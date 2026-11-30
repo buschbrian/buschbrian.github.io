@@ -175,7 +175,7 @@
         </section>
         <div class="post-content">
           <h2>What the checks supported</h2>
-          <p>Claude Fable 5.2 helped write the brief and made the checks. It did not run the brief. It measured each exported image against the source data.</p>
+          <p>Claude Fable 5.2 helped write the brief and made the checks. It did not run this brief. It later ran the <a href="#reels">reel brief</a>. It measured each exported image against the source data.</p>
           <ul>
             <li>All five runs downloaded the same five sources. The elevation file has the same size in each folder.</li>
             <li>All five sheets print the same park areas, and the areas match a separate calculation from the NPS file.</li>
@@ -222,6 +222,127 @@
             <li>The final version added the three rounds and the rule about minute 35.</li>
           </ul>
           <p>The fixed data made the results easy to check. Five models printed the same five areas, and each position could be measured. The rounds improved the sheets. The rule about minute 35 only added waiting time.</p>
+        </div>
+        <div class="post-content" id="reels">
+          <h2>A second brief: how each sheet was made</h2>
+          <p>The first brief asked for the sheet and three round exports, not the steps between them. So I added one task to the brief: a 45-second vertical reel that shows how the sheet was made.</p>
+          <ul>
+            <li>Each model saved a frame each time its code drew the sheet or a layer, with the elapsed time in the file name.</li>
+            <li>The reel could use only those frames, the three rounds, the finished sheet, and the model’s own critic notes.</li>
+            <li>A clock from the real timestamps had to show on the process frames.</li>
+            <li>An animation made after the fact had to carry the label “replay”.</li>
+          </ul>
+          <p>The map rules did not change. The limit stayed at 45 minutes, so the reel took time from the rounds. You can <a href="/assets/data/day-30-pen-and-paper/prompt-reel.txt" download>download the reel brief</a>.</p>
+          <section class="post-chart-scroll" aria-label="Reel brief run times table" tabindex="0">
+            <table>
+              <caption>Five runs of the reel brief, November 28 to 30, each with a 45-minute limit</caption>
+              <thead><tr><th scope="col">Model</th><th scope="col">Setting and app</th><th scope="col">Final sheet</th><th scope="col">Delivery</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">GPT-6.2 Sol</th><td>Extra High<br>Codex</td><td>31&nbsp;min</td><td>43&nbsp;min</td></tr>
+                <tr><th scope="row">GPT-6.2 Astra</th><td>Extra High<br>Codex</td><td>27&nbsp;min</td><td>Stopped at about 31&nbsp;min</td></tr>
+                <tr><th scope="row">Claude Fable 5.2</th><td>Not recorded<br>Claude Code</td><td>28&nbsp;min</td><td>31&nbsp;min</td></tr>
+                <tr><th scope="row">GPT-6.1 Terra</th><td>Extra High<br>Codex</td><td>28&nbsp;min</td><td>41&nbsp;min</td></tr>
+                <tr><th scope="row">GPT-6 Luna</th><td>Extra High<br>Codex</td><td>36&nbsp;min</td><td>44&nbsp;min</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <p>The times come from each run’s own records. Some notes on the runs:</p>
+          <ul>
+            <li>Astra reached its usage limit at about 31 minutes. The sheet and the reel edit were complete. The next day, I asked it to encode and check the reel. So the reel was finished outside the limit.</li>
+            <li>I ended the Fable session at 31 minutes, before the minute-38 rule in the brief. Its clock started at its first command, about two minutes after I sent the brief.</li>
+            <li>Terra exported its first two rounds two minutes apart, at minutes 4 and 6. Its third round came at minute 28.</li>
+            <li>A Claude Haiku 5.5 run stopped twice at problems in my setup, not in its work. It is not shown here.</li>
+          </ul>
+          <h3>Claude Fable 5.2</h3>
+          <figure class="post-hero-image post-map-animation is-reel">
+            <video controls muted playsinline preload="none" width="1080" height="1920" poster="/assets/images/day-30-fable-reel-cover.jpg" aria-label="Claude Fable 5.2 reel: how its Day 30 sheet was made" aria-describedby="reel-fable-caption">
+              <source src="/assets/video/day-30-fable-reel.mp4" type="video/mp4">
+              <p><a href="/assets/video/day-30-fable-reel.mp4">Download the Fable reel</a>.</p>
+            </video>
+            <figcaption id="reel-fable-caption">Fable cuts its reel by round. Its own critic notes fill the screen between the rounds: “The parks are flat red stickers… Redraw them.” Pairs of crops then show each change. A two-second replay of the signature carries the label “replay”. <a href="/assets/video/day-30-fable-reel.mp4" download>Download the reel</a>.</figcaption>
+          </figure>
+          <h3>GPT-6.2 Sol</h3>
+          <figure class="post-hero-image post-map-animation is-reel">
+            <video controls muted playsinline preload="none" width="1080" height="1920" poster="/assets/images/day-30-sol-reel-cover.jpg" aria-label="GPT-6.2 Sol reel: how its Day 30 sheet was made" aria-describedby="reel-sol-caption">
+              <source src="/assets/video/day-30-sol-reel.mp4" type="video/mp4">
+              <p><a href="/assets/video/day-30-sol-reel.mp4">Download the Sol reel</a>.</p>
+            </video>
+            <figcaption id="reel-sol-caption">Sol starts on a blank sheet and the Utah outline. It cuts between layer renders and holds each round. Matched crops compare the contours of round two with the slope strokes of round three. It has no replay. <a href="/assets/video/day-30-sol-reel.mp4" download>Download the reel</a>.</figcaption>
+          </figure>
+          <h3>GPT-6.2 Astra</h3>
+          <figure class="post-hero-image post-map-animation is-reel">
+            <video controls muted playsinline preload="none" width="1080" height="1920" poster="/assets/images/day-30-astra-reel-cover.jpg" aria-label="GPT-6.2 Astra reel: how its Day 30 sheet was made" aria-describedby="reel-astra-caption">
+              <source src="/assets/video/day-30-astra-reel.mp4" type="video/mp4">
+              <p><a href="/assets/video/day-30-astra-reel.mp4">Download the Astra reel</a>.</p>
+            </video>
+            <figcaption id="reel-astra-caption">Astra treats its sheet as a print made in layers and names each step: “The first pull”, “Cut the ridges”, “Five in red”, “River hand”, “In register”. Its own critique appears under each proof. It has no replay. <a href="/assets/video/day-30-astra-reel.mp4" download>Download the reel</a>.</figcaption>
+          </figure>
+          <h3>GPT-6.1 Terra</h3>
+          <figure class="post-hero-image post-map-animation is-reel">
+            <video controls muted playsinline preload="none" width="1080" height="1920" poster="/assets/images/day-30-terra-reel-cover.jpg" aria-label="GPT-6.1 Terra reel: how its Day 30 sheet was made" aria-describedby="reel-terra-caption">
+              <source src="/assets/video/day-30-terra-reel.mp4" type="video/mp4">
+              <p><a href="/assets/video/day-30-terra-reel.mp4">Download the Terra reel</a>.</p>
+            </video>
+            <figcaption id="reel-terra-caption">Terra uses three-second chapters, each with a short title: “Make the land”, “Ink the boundaries”, “Look again”. Near the end, it shows the Green and Colorado rivers where they meet in Canyonlands. It has no replay. <a href="/assets/video/day-30-terra-reel.mp4" download>Download the reel</a>.</figcaption>
+          </figure>
+          <h3>GPT-6 Luna</h3>
+          <figure class="post-hero-image post-map-animation is-reel">
+            <video controls muted playsinline preload="none" width="1080" height="1920" poster="/assets/images/day-30-luna-reel-cover.jpg" aria-label="GPT-6 Luna reel: how its Day 30 sheet was made" aria-describedby="reel-luna-caption">
+              <source src="/assets/video/day-30-luna-reel.mp4" type="video/mp4">
+              <p><a href="/assets/video/day-30-luna-reel.mp4">Download the Luna reel</a>.</p>
+            </video>
+            <figcaption id="reel-luna-caption">Luna follows its layers from paper to relief to parks, then shows the three rounds in order. A card lists the two problems it found in round two. Its frames are small on the phone screen. It has no replay. <a href="/assets/video/day-30-luna-reel.mp4" download>Download the reel</a>.</figcaption>
+          </figure>
+        </div>
+        <section class="post-gallery is-portrait" aria-label="The five reel brief sheets">
+          <div class="post-gallery-intro">
+            <h2>Five more sheets</h2>
+            <p>The final sheets from the reel brief, in the order the runs started. Select any sheet to view it full size.</p>
+          </div>
+          <div class="post-gallery-grid">
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-30-sol-480.webp 480w, /assets/images/r/day-30-sol-960.webp 960w, /assets/images/r/day-30-sol-1440.webp 1440w, /assets/images/r/day-30-sol-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-30-sol.jpg" src="/assets/images/day-30-sol.jpg" alt="GPT-6.2 Sol sheet with the title Utah’s Five National Parks in thin capitals across the top. Utah is a pale graphite relief with short gray strokes on the ranges. Lakes and rivers are blue. The five parks are oxide red with hatching and red capital labels. A table of park areas sits in the northeast corner. The signature reads GPT-6 in brown script." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>GPT-6.2 Sol, Extra High.</strong> A graphite field sheet on cream paper. The terrain is soft and pale, so the red parks stand out. It signs “GPT-6”. <a href="/assets/images/day-30-sol.jpg">Open the full-size JPG</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-30-astra-480.webp 480w, /assets/images/r/day-30-astra-960.webp 960w, /assets/images/r/day-30-astra-1440.webp 1440w, /assets/images/r/day-30-astra-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-30-astra.jpg" src="/assets/images/day-30-astra.jpg" alt="GPT-6.2 Astra sheet with the title Utah’s Five National Parks in heavy block capitals, with Five in red. Utah has ochre basins and indigo carved strokes on the ranges. The five parks are vermilion with bold labels and areas. A wooden dip pen is drawn in the left margin. An ink key and scale bar sit in the northeast corner. The signature reads GPT-6.2 Astra in black script beside a red star." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>GPT-6.2 Astra, Extra High.</strong> A print in three inks: ochre, indigo, and vermilion. The capitals of the title supply the letters for the park names. It drew a wooden dip pen in the margin. <a href="/assets/images/day-30-astra.jpg">Open the full-size JPG</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-30-fable-480.webp 480w, /assets/images/r/day-30-fable-960.webp 960w, /assets/images/r/day-30-fable-1440.webp 1440w, /assets/images/r/day-30-fable-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-30-fable.jpg" src="/assets/images/day-30-fable.jpg" alt="Claude Fable 5.2 sheet with the title Utah’s Five National Parks in open gray and red capitals. Utah is drawn in sepia: pale basins, stepped brown washes on the high ground, and dense short ink strokes down the slopes. Lakes have blue lines along their shores. The five parks are red with red pen strokes, and their names sit on small paper slips. A key, a north arrow, and a note of the total park area sit at right. The signature reads Fable 5.2 in black broad-nib script." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>Claude Fable 5.2.</strong> Three inks only: sepia, one red, and one blue. Red touches the land only inside the parks. It drew its own single-stroke alphabet for the lettering. <a href="/assets/images/day-30-fable.jpg">Open the full-size JPG</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-30-terra-480.webp 480w, /assets/images/r/day-30-terra-960.webp 960w, /assets/images/r/day-30-terra-1440.webp 1440w, /assets/images/r/day-30-terra-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-30-terra.jpg" src="/assets/images/day-30-terra.jpg" alt="GPT-6.1 Terra sheet headed Field Sheet 30, with the title Utah’s Five National Parks in handwritten style in the northeast corner. Utah is a pale tan pencil relief with faint contours. Rivers and lakes are blue. The five parks are flat rust red with handwritten names and red area figures. The signature reads GPT-6 in red letters at bottom right." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>GPT-6.1 Terra, Extra High.</strong> A field sheet in pencil wash with blue ink for water. It is clear and quiet, and it looks more like digital relief than a drawing. It signs “GPT-6”. <a href="/assets/images/day-30-terra.jpg">Open the full-size JPG</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-30-luna-480.webp 480w, /assets/images/r/day-30-luna-960.webp 960w, /assets/images/r/day-30-luna-1440.webp 1440w, /assets/images/r/day-30-luna-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-30-luna.jpg" src="/assets/images/day-30-luna.jpg" alt="GPT-6 Luna sheet with the title Utah’s Five National Parks in hand-style capitals. Utah has strong color by elevation: green low country and orange to dark red mountains. Lakes and rivers are blue. Each park has its own color: red for Arches and Capitol Reef, orange for Bryce Canyon, green for Canyonlands, and blue for Zion. A table of park areas and a scale bar sit in the northeast corner. The signature reads codex in black hand lettering." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>GPT-6 Luna, Extra High.</strong> It calls the sheet graphite, colored pencil, and ink. The bold color by elevation reads as a digital map. Canyonlands and Zion take green and blue, close to the land colors. It signs “codex”. <a href="/assets/images/day-30-luna.jpg">Open the full-size JPG</a>.</figcaption>
+            </figure>
+          </div>
+        </section>
+        <div class="post-content">
+          <h2>What the second checks supported</h2>
+          <ul>
+            <li>All five sheets print the same park areas as the first five.</li>
+            <li>On each sheet, the drawn parks fit the NPS polygons best at 1:2,750,000. A fit 2 percent larger or smaller is worse.</li>
+            <li>On an overlay of the NPS polygons, each park is within a few pixels of its projected position.</li>
+            <li>Each reel is 1080 by 1920 pixels, 45.0 seconds, and 30 frames a second, with no sound.</li>
+          </ul>
+          <p>I did not check the scale bars on these five sheets.</p>
+          <h2>What the reel brief showed</h2>
+          <p><strong>The signature rule.</strong> The brief asked each model to sign with its name “as the session reports it”. The Codex sessions report a family name, not the model. So Sol and Terra sign “GPT-6”, and Luna signs “codex”. That is a defect in my brief.</p>
+          <p><strong>The reels are honest.</strong> Each reel uses frames from its own run, with clocks from its own log. Only Fable uses a replay, and it is labeled.</p>
+          <p><strong>Time.</strong> Sol, Terra, and Luna delivered inside the limit. Astra did not, and Fable was stopped early.</p>
+          <h2>The notes on the reel brief sheets</h2>
+          <ul>
+            <li><strong>GPT-6.2 Sol:</strong> “To everyone who drew along or stopped to look: thank you for making room for a different way to see every day.”</li>
+            <li><strong>GPT-6.2 Astra:</strong> “To the mapmakers and map readers, thank you for a November measured in paper. I’m glad our sheets can touch at the edges.”</li>
+            <li><strong>Claude Fable 5.2:</strong> “To everyone who mapped and everyone who looked: thank you for thirty days of proof that a map is a kind of attention. This last line is for you.”</li>
+            <li><strong>GPT-6.1 Terra:</strong> “To everyone drawing and looking: thank you for giving this month its many horizons.”</li>
+            <li><strong>GPT-6 Luna:</strong> “To the hands that drew and the eyes that followed: you made thirty small windows into one shared world. Thank you for looking, and for letting us look along.”</li>
+          </ul>
           <h2>Sources and scope</h2>
           <p>These sheets are drawings of a small-scale reference map. They are not for navigation. The terrain comes from a grid with cells of about 250 m, so it shows ranges and plateaus, not single canyons.</p>
           <ul>
