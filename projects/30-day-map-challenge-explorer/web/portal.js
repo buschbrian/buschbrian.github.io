@@ -362,11 +362,11 @@ const FS = `
     vec3 threadLight = mix(deep, hot, clamp(bead, 0.0, 1.0)) * (thread * (bead * 3.0 + 0.7)) * braid * energy;
     o = vec4(o.rgb * (1.0 - lipShade) + threadLight, min(o.a + thread * 0.3 * braid, 1.0));
     o *= 1.0 - smoothstep(REACH * 0.82, REACH * 0.98, rho);
-    // His day has bloom and tone mapping; here, roll the hot light off above a knee by its brightest channel, so ember
-    // stays orange instead of clipping to yellow-white.
+    // Roll off hot portal light above a high knee by its brightest channel, preserving hue while letting the
+    // selective bloom pass catch the brightest embers, arcs, and beads.
     // Only the edge's light is rolled off; the world seen through the hole passes through as it is.
     float L = max(o.r, max(o.g, o.b));
-    vec3 kneed = L > 0.7 ? o.rgb * (0.7 + (L - 0.7) / (1.0 + (L - 0.7) / 0.3)) / L : o.rgb;
+    vec3 kneed = L > 0.9 ? o.rgb * (0.9 + (L - 0.9) / (1.0 + (L - 0.9) / 0.75)) / L : o.rgb;
     o.rgb = mix(kneed, o.rgb, 1.0 - smoothstep(-0.05, -0.02, dm));
     if (hasCard > 0.5) {
       gl_FragColor = vec4(o.rgb + card * (1.0 - clamp(o.a, 0.0, 1.0)), 1.0);

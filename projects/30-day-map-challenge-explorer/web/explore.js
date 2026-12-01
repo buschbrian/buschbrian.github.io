@@ -30,11 +30,34 @@ const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const fmt = (v) => v.toLocaleString('en-US');
 
+// Selective HDR bloom passes (bright-pass extraction + separable 9-tap Gaussian blur) for glowing portal rims,
+// embers, stream pulses, and sunlit highlights without washing out daylit maps.
+const FULL_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+const BLOOM_PRE_FS = `
+  uniform sampler2D tex; uniform float threshold;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = texture2D(tex, vUv).rgb;
+    float br = max(c.r, max(c.g, c.b));
+    float soft = clamp(br - threshold + 0.18, 0.0, 0.36);
+    float w = max(br - threshold, soft * soft / 0.72) / max(br, 1e-4);
+    gl_FragColor = vec4(c * clamp(w, 0.0, 1.5), 1.0);
+  }`;
+const BLOOM_BLUR_FS = `
+  uniform sampler2D tex; uniform vec2 dir;
+  varying vec2 vUv;
+  void main() {
+    vec3 c = texture2D(tex, vUv).rgb * 0.227027;
+    c += (texture2D(tex, vUv + dir * 1.384615).rgb + texture2D(tex, vUv - dir * 1.384615).rgb) * 0.316216;
+    c += (texture2D(tex, vUv + dir * 3.230769).rgb + texture2D(tex, vUv - dir * 3.230769).rgb) * 0.070270;
+    gl_FragColor = vec4(c, 1.0);
+  }`;
+
 // The pass that puts the frame on screen; during a portal crossing it pulls the image toward the centre. On the way back
 // to the West, the day's last frame is held over the hub and goes to water, rippling out from its middle, then stills
 // and fades (after Adam Chernick's hub return in codevember-2026, shared/hub/portal.ts, MIT).
 const POST_FS = `
-  uniform sampler2D tex, held; uniform float warp, stir, fade, holding, time; uniform vec2 cen, size;
+  uniform sampler2D tex, held, bloomTex; uniform float warp, stir, fade, holding, time, bloomStrength; uniform vec2 cen, size;
   varying vec2 vUv;
   vec3 water() {
     vec2 aspect = vec2(size.x / size.y, 1.0);
@@ -60,6 +83,10 @@ const POST_FS = `
       }
       c = acc / 12.0 + vec3(1.0, 0.62, 0.35) * warp * warp * 0.35 * smoothstep(0.2, 0.9, r);
     } else c = texture2D(tex, vUv).rgb;
+    if (bloomStrength > 0.001) c += texture2D(bloomTex, vUv).rgb * bloomStrength;
+    // Soft highlight rolloff above 0.92 so HDR bloom preserves warm/cool hues without hard clipping
+    float hi = max(c.r, max(c.g, c.b));
+    if (hi > 0.92) c *= (0.92 + (hi - 0.92) / (1.0 + (hi - 0.92) * 1.4)) / hi;
     c *= 1.0 - 0.35 * smoothstep(0.45, 1.1, length(vUv - 0.5));
     if (holding > 0.5) c = mix(c, water(), 1.0 - fade);
     gl_FragColor = vec4(c, 1.0);
@@ -113,6 +140,8 @@ export async function startExplorer(startDay) {
   const rtOpts = { type: THREE.HalfFloatType, samples: 4 };
   const rtMain = new THREE.WebGLRenderTarget(1, 1, rtOpts);
   const rtPortal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
+  const rtBloomA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const rtBloomB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
 
   // ---- terrain: one 2 km mesh, shared by every world (Day 20 gets a copy with Utah laid flat) ----
@@ -197,21 +226,54 @@ export async function startExplorer(startDay) {
   reliefTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
   const SKY_VS = 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }';
-  const SKY_FS = `uniform vec3 horizon, low, belt, high, zen; uniform float beltOn; varying vec3 vD;
+  const SKY_FS = `uniform vec3 horizon, low, belt, high, zen, sunDir, sunCol; uniform float beltOn, starsOn, sunGlow, clock; varying vec3 vD;
+    float hash31(vec3 p) {
+      p = fract(p * vec3(443.897, 441.423, 437.195));
+      p += dot(p, p.yzx + 19.19);
+      return fract((p.x + p.y) * p.z);
+    }
+    float starLayer(vec3 d, float scale, float thresh) {
+      vec3 g = d * scale;
+      vec3 id = floor(g);
+      vec3 f = fract(g) - 0.5;
+      float rnd = hash31(id);
+      if (rnd < thresh) return 0.0;
+      vec3 jitter = vec3(hash31(id + 7.1), hash31(id + 13.7), hash31(id + 29.3)) - 0.5;
+      float dist = length(f - jitter * 0.55);
+      float core = smoothstep(0.16, 0.0, dist);
+      float tw = 0.72 + 0.28 * sin(clock * (1.3 + fract(rnd * 91.7) * 2.4) + rnd * 62.83);
+      return core * core * pow((rnd - thresh) / (1.0 - thresh), 1.6) * tw;
+    }
     void main(){
-      float e = degrees(asin(clamp(vD.y,-1.0,1.0)));
+      vec3 d = normalize(vD);
+      float e = degrees(asin(clamp(d.y,-1.0,1.0)));
       vec3 c = mix(horizon, low, smoothstep(-1.0, 1.5, e));
       c = mix(c, belt, beltOn * smoothstep(3.0, 7.0, e) * (1.0 - smoothstep(9.0, 17.0, e)));
       c = mix(c, high, smoothstep(10.0, 22.0, e));
       c = mix(c, zen, smoothstep(25.0, 75.0, e));
+      // Directional solar / dusk afterglow along the world's sun vector
+      if (sunGlow > 0.001) {
+        float sd = max(dot(d, normalize(sunDir)), 0.0);
+        float horMask = 1.0 - smoothstep(14.0, 52.0, e);
+        c += sunCol * (pow(sd, 6.0) * 0.28 * horMask + pow(sd, 48.0) * 0.45) * sunGlow;
+      }
+      // Procedural multi-layer starfield for dusk and night skies
+      if (starsOn > 0.001 && e > 4.0) {
+        float elevMask = smoothstep(5.0, 24.0, e);
+        float s1 = starLayer(d, 150.0, 0.992);
+        float s2 = starLayer(d, 260.0, 0.995) * 0.65;
+        float tint = hash31(floor(d * 150.0) + 3.7);
+        vec3 starCol = mix(vec3(0.78, 0.86, 1.0), vec3(1.0, 0.88, 0.74), tint);
+        c += starCol * (s1 + s2) * elevMask * starsOn * 1.15;
+      }
       gl_FragColor = vec4(c, 1.0);
       #include <colorspace_fragment>
     }`;
   const SKIES = {
-    dusk: { horizon: '#2f3858', low: '#384266', belt: '#b3858f', high: '#1c2240', zen: '#0b0e1f', beltOn: 1 },
-    day: { horizon: '#d9e2ea', low: '#c4d4e4', belt: '#ffffff', high: '#8fb1d4', zen: '#4f7cb0', beltOn: 0 },
-    night: { horizon: '#141b24', low: '#10161e', belt: '#000000', high: '#0b1017', zen: '#05080c', beltOn: 0 },
-    earth: { horizon: '#2a241d', low: '#2b251e', belt: '#5a4636', high: '#1d1914', zen: '#100d0a', beltOn: 1 },
+    dusk: { horizon: '#2f3858', low: '#384266', belt: '#b3858f', high: '#1c2240', zen: '#0b0e1f', beltOn: 1, starsOn: 0.75, sunGlow: 0.85, sunCol: '#ff9460', bloom: 0.34 },
+    day: { horizon: '#d9e2ea', low: '#c4d4e4', belt: '#ffffff', high: '#8fb1d4', zen: '#4f7cb0', beltOn: 0, starsOn: 0, sunGlow: 0.45, sunCol: '#fff3dc', bloom: 0.10 },
+    night: { horizon: '#141b24', low: '#10161e', belt: '#000000', high: '#0b1017', zen: '#05080c', beltOn: 0, starsOn: 1.0, sunGlow: 0.0, sunCol: '#88a8ff', bloom: 0.38 },
+    earth: { horizon: '#2a241d', low: '#2b251e', belt: '#5a4636', high: '#1d1914', zen: '#100d0a', beltOn: 1, starsOn: 0.35, sunGlow: 0.55, sunCol: '#e8a26a', bloom: 0.28 },
   };
 
   function makeWorld(o) {
@@ -245,11 +307,17 @@ export async function startExplorer(startDay) {
     scene.add(skirt);
     const u = {}; for (const k of ['horizon', 'low', 'belt', 'high', 'zen']) u[k] = { value: new THREE.Color(sky[k]) };
     u.beltOn = { value: sky.beltOn };
+    u.starsOn = { value: sky.starsOn ?? 0 };
+    u.sunGlow = { value: sky.sunGlow ?? 0 };
+    u.sunDir = { value: sun.clone() };
+    u.sunCol = { value: new THREE.Color(sky.sunCol ?? '#ffc79a') };
+    u.clock = { value: 0 };
     const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 24), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: SKY_VS, fragmentShader: SKY_FS }));
     skyMesh.renderOrder = -1;
     scene.add(skyMesh);
-    return { lineMats: [], portals: [], update() {}, enter() {}, labels: [], far: 12000, labelTone: o.sky === 'day' ? 'day' : '', ...o,
+    return { lineMats: [], portals: [], update() {}, enter() {}, labels: [], far: 12000, labelTone: o.sky === 'day' ? 'day' : '',
+      bloomStrength: sky.bloom ?? 0.28, ...o,
       scene, sky: skyMesh, hv: o.geo ? o.geo.userData.hv : o.flat ? HVflat : HV };
   }
   const look = (x, y) => new THREE.Vector3(x, surf(HV, x, -y), -y);
@@ -337,7 +405,7 @@ export async function startExplorer(startDay) {
     hub.scene.add(mesh);
     const lg = new THREE.BufferGeometry().setFromPoints([d.anchor, d.center.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cardQuat), -SH / 2)]);
     if (d.scale === 'site' || d.scale === 'region') hub.scene.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#ffe3c8', transparent: true, opacity: 0.6 })));
-    d.mesh = mesh; d.mat = mat; d.SW = SW; d.SH = SH;
+    d.mesh = mesh; d.mat = mat; d.SW = SW; d.SH = SH; d.hoverLift = 0;
     loader.load(XB + `assets/previews/${cardFile(d)}.webp`, (texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -348,11 +416,117 @@ export async function startExplorer(startDay) {
     const dist = Math.max((d.h / 0.62) / (2 * Math.tan(vf / 2)), d.w / 0.7 / (2 * Math.tan(vf / 2) * cam.aspect));
     d.shot = viewOf(d.center, dist, 0.20);
   }
+  // Glowing ground anchor beacons at each card's geographic anchor on the terrain
+  const beaconMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    uniforms: { clock: { value: 0 } },
+    vertexShader: `attribute float aLive, aPhase; varying vec2 vUv; varying float vLive, vPhase;
+      void main() {
+        vUv = uv; vLive = aLive; vPhase = aPhase;
+        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `uniform float clock; varying vec2 vUv; varying float vLive, vPhase;
+      void main() {
+        float r = length(vUv - 0.5) * 2.0;
+        if (r > 1.0) discard;
+        float core = exp(-r * r * 14.0);
+        float pulse = fract(clock * 0.42 + vPhase);
+        float ring = exp(-pow((r - pulse) / 0.09, 2.0)) * (1.0 - pulse) * vLive;
+        float rim = exp(-pow((r - 0.55) / 0.08, 2.0)) * 0.45;
+        vec3 col = mix(vec3(0.96, 0.93, 0.88), vec3(1.0, 0.68, 0.36), vLive);
+        float a = (core * (0.55 + 0.55 * vLive) + ring * 0.9 + rim) * smoothstep(1.0, 0.75, r);
+        gl_FragColor = vec4(col * (1.1 + vLive * 0.5), a * (0.55 + 0.45 * vLive));
+      }`,
+  });
+  const beaconGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const beaconLive = new Float32Array(days.length), beaconPhase = new Float32Array(days.length);
+  const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, days.length);
+  {
+    const bm4 = new THREE.Matrix4(), bq = new THREE.Quaternion(), bv = new THREE.Vector3(), bs = new THREE.Vector3();
+    days.forEach((d, i) => {
+      if (d.scale !== 'site' && d.scale !== 'region') {
+        beacons.setMatrixAt(i, bm4.compose(bv.set(0, -999, 0), bq, bs.set(0, 0, 0)));
+        return;
+      }
+      const sz = d.scale === 'site' ? 14 : 22;
+      beacons.setMatrixAt(i, bm4.compose(bv.set(d.anchor.x, d.anchor.y + 0.4, d.anchor.z), bq, bs.set(sz, 1, sz)));
+      beaconPhase[i] = (i * 0.37) % 1;
+    });
+    beacons.instanceMatrix.needsUpdate = true;
+  }
+  beaconGeo.setAttribute('aLive', new THREE.InstancedBufferAttribute(beaconLive, 1));
+  beaconGeo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(beaconPhase, 1));
+  beacons.renderOrder = 2;
+  hub.scene.add(beacons);
+
+  // Subtle twilight dust / ember motes drifting above the West at dusk
+  const moteMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    uniforms: { clock: { value: 0 }, pr: { value: Math.min(devicePixelRatio, 1.5) } },
+    vertexShader: `attribute float aSeed, aSize; uniform float clock, pr; varying float vAlpha, vWarm;
+      void main() {
+        vec3 p = position;
+        p.x += sin(clock * 0.14 + aSeed * 13.7) * 18.0;
+        p.y += sin(clock * 0.22 + aSeed * 7.3) * 8.0 + mod(clock * 2.2 + aSeed * 90.0, 140.0) - 70.0;
+        p.z += cos(clock * 0.16 + aSeed * 11.1) * 18.0;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = clamp(aSize * pr * (680.0 / max(-mv.z, 20.0)), 1.5, 11.0);
+        float fade = smoothstep(-2600.0, -400.0, mv.z) * smoothstep(-40.0, -140.0, mv.z);
+        vAlpha = (0.35 + 0.65 * (0.5 + 0.5 * sin(clock * 1.1 + aSeed * 31.4))) * fade;
+        vWarm = fract(aSeed * 7.13);
+      }`,
+    fragmentShader: `varying float vAlpha, vWarm;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float g = exp(-d * d * 4.5);
+        vec3 col = mix(vec3(0.75, 0.84, 1.0), vec3(1.0, 0.72, 0.45), step(0.45, vWarm));
+        gl_FragColor = vec4(col * 1.15, g * vAlpha * 0.48);
+      }`,
+  });
+  {
+    const MOTE_N = 320;
+    const mpos = new Float32Array(MOTE_N * 3), mseed = new Float32Array(MOTE_N), msize = new Float32Array(MOTE_N);
+    let s = 1337;
+    const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+    for (let i = 0; i < MOTE_N; i++) {
+      const mx = (rnd() - 0.5) * 1600, mz = (rnd() - 0.5) * 1500;
+      mpos[3 * i] = mx; mpos[3 * i + 1] = surf(HV, mx, mz) + 25 + rnd() * 240; mpos[3 * i + 2] = mz;
+      mseed[i] = rnd(); msize[i] = 2.0 + rnd() * 3.8;
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.BufferAttribute(mpos, 3));
+    mg.setAttribute('aSeed', new THREE.BufferAttribute(mseed, 1));
+    mg.setAttribute('aSize', new THREE.BufferAttribute(msize, 1));
+    const motes = new THREE.Points(mg, moteMat);
+    motes.frustumCulled = false;
+    hub.scene.add(motes);
+  }
+  let panelHoverDay = null;
   hub.cards = days.map((d) => d.mesh);
   hub.view = viewOf(new THREE.Vector3(0, 20, -15), 1050, 0.32);
   hub.title = { kicker: 'The American West, mostly Utah', name: 'Thirty days, thirty maps', note: '' };
-  hub.panel = () => `<h4>Live days</h4>${LIVE.map((n) => { const d = days[n - 1]; return `<div class="row"><span class="sw" style="background:#ffc79a"></span>${String(n).padStart(2, '0')} · ${d.title}</div>`; }).join('')}
+  hub.panel = () => `<h4>Live days</h4>${LIVE.map((n) => { const d = days[n - 1]; return `<button type="button" class="row hub-live" data-day="${n}"><span class="sw" style="background:#ffc79a"></span><span>${String(n).padStart(2, '0')} · ${d.title}</span></button>`; }).join('')}
     <div class="credit">Terrain: USGS 3DEP, 3x vertical · Water: Natural Earth · Made with Three.js</div>`;
+  hub.bind = () => {
+    for (const btn of $('panel').querySelectorAll('.hub-live')) {
+      const n = Number(btn.dataset.day);
+      const d = days[n - 1];
+      btn.onpointerenter = btn.onfocus = () => {
+        panelHoverDay = d;
+        if (builders[n] && !worlds[n]) ensureWorld(n).catch(() => {});
+      };
+      btn.onpointerleave = btn.onblur = () => { if (panelHoverDay === d) panelHoverDay = null; };
+      btn.onclick = () => {
+        panelHoverDay = null;
+        const p = hub.portals.find((q) => q.day === d);
+        if (p) go(p);
+      };
+    }
+  };
+  hub.leave = () => { panelHoverDay = null; };
 
   // ---------------- Day 1: reservoirs as glass tubes, water level = share stored ----------------
   // the dusk relief paints flat lowlands in sky colours, which read as water next to the tubes: warm, near-grey earth here
@@ -365,21 +539,49 @@ export async function startExplorer(startDay) {
     const TUBE = 34;
     const rad = res.map((r) => 2.2 + 17 * Math.sqrt(r.cap / maxcap));
     const base = res.map((r) => surf(w01.hv, r.x, -r.y));
-    const glass = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, false).translate(0, 0.5, 0),
-      new THREE.MeshBasicMaterial({ color: '#e4f0f6', transparent: true, opacity: 0.10, side: THREE.DoubleSide, depthWrite: false }), n);
-    const rim = new THREE.InstancedMesh(new THREE.RingGeometry(0.9, 1, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f4efe6', transparent: true, opacity: 0.75, side: THREE.DoubleSide }), n);
-    const fill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.97, 0.97, 1, 40).translate(0, 0.5, 0),
+    const glassMat = new THREE.ShaderMaterial({
+      transparent: true, side: THREE.DoubleSide, depthWrite: false,
+      uniforms: { sunDir: { value: sunDir(245, 22) } },
+      vertexShader: `varying vec3 vNormalW, vViewDir; varying float vH;
+        void main() {
+          vH = position.y;
+          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+          vViewDir = normalize(cameraPosition - wp.xyz);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }`,
+      fragmentShader: `uniform vec3 sunDir; varying vec3 vNormalW, vViewDir; varying float vH;
+        void main() {
+          vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
+          vec3 v = normalize(vViewDir);
+          float ndv = abs(dot(n, v));
+          float fres = pow(1.0 - ndv, 2.6);
+          vec3 h = normalize(normalize(sunDir) + v);
+          float spec = pow(max(dot(n, h), 0.0), 48.0) * 0.95;
+          float topBand = smoothstep(0.92, 1.0, vH) * 0.35;
+          vec3 col = mix(vec3(0.76, 0.87, 0.96), vec3(1.0, 0.93, 0.84), spec * 0.6 + topBand);
+          float alpha = clamp(0.05 + fres * 0.42 + spec * 0.45 + topBand * 0.35, 0.0, 0.85);
+          gl_FragColor = vec4(col + vec3(1.0, 0.92, 0.82) * spec, alpha);
+          #include <colorspace_fragment>
+        }`,
+    });
+    const glass = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0), glassMat, n);
+    const rim = new THREE.InstancedMesh(new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#f8f2e8', transparent: true, opacity: 0.85, side: THREE.DoubleSide }), n);
+    const fill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.96, 0.96, 1, 40).translate(0, 0.5, 0),
       new THREE.MeshLambertMaterial({ color: '#ffffff' }), n);
+    const meniscus = new THREE.InstancedMesh(new THREE.CircleGeometry(0.96, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9 }), n);
     const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       glass.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i], -res[i].y), q0, s.set(rad[i], TUBE, rad[i])));
       rim.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i] + TUBE, -res[i].y), q0, s.set(rad[i], 1, rad[i])));
     }
-    fill.renderOrder = 1; glass.renderOrder = 2; rim.renderOrder = 3;
-    scene.add(fill, glass, rim);
+    fill.renderOrder = 1; meniscus.renderOrder = 2; glass.renderOrder = 3; rim.renderOrder = 4;
+    scene.add(fill, meniscus, glass, rim);
     const classes = d01.classes.map(([lo, c, label]) => ({ lo, c: new THREE.Color(c), hex: c, label }));
     const colorOf = (pct) => { for (let i = classes.length - 1; i > 0; i--) if (pct >= classes[i].lo) return classes[i]; return classes[0]; };
+    const menCol = new THREE.Color();
     const months = d01.months.map((m) => new Date(m + '-15T00:00:00'));
     const monthNames = months.map((m) => m.toLocaleString('en-US', { month: 'long', year: 'numeric' }));
     let shown = -1;
@@ -391,12 +593,22 @@ export async function startExplorer(startDay) {
         // an observed month shows as itself; between months, interpolate only when both ends were observed
         const a = res[i].m[i0], b = res[i].m[i1];
         const val = t < 1e-6 ? a : t > 1 - 1e-6 ? b : (a == null || b == null ? null : a + (b - a) * t);
-        if (val == null) { fill.setMatrixAt(i, m4.compose(v.set(0, -99, 0), q0, s.set(0, 0, 0))); continue; }
+        if (val == null) {
+          fill.setMatrixAt(i, m4.compose(v.set(0, -99, 0), q0, s.set(0, 0, 0)));
+          meniscus.setMatrixAt(i, m4.compose(v.set(0, -99, 0), q0, s.set(0, 0, 0)));
+          continue;
+        }
         const pct = 100 * val / res[i].cap;
-        fill.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i], -res[i].y), q0, s.set(rad[i], Math.max(0.05, TUBE * Math.min(pct, 100) / 100), rad[i])));
-        fill.setColorAt(i, colorOf(pct).c);
+        const hFill = Math.max(0.05, TUBE * Math.min(pct, 100) / 100);
+        const col = colorOf(pct).c;
+        fill.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i], -res[i].y), q0, s.set(rad[i], hFill, rad[i])));
+        fill.setColorAt(i, col);
+        meniscus.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i] + hFill + 0.06, -res[i].y), q0, s.set(rad[i], 1, rad[i])));
+        menCol.copy(col).lerp(WARM, 0.28).multiplyScalar(1.22);
+        meniscus.setColorAt(i, menCol);
       }
       fill.instanceMatrix.needsUpdate = true; if (fill.instanceColor) fill.instanceColor.needsUpdate = true;
+      meniscus.instanceMatrix.needsUpdate = true; if (meniscus.instanceColor) meniscus.instanceColor.needsUpdate = true;
       const k = Math.round(f);
       const mEl = $('d01-month'), cEl = $('d01-combined'), sl = $('d01-slider');
       if (mEl && mEl.textContent !== monthNames[k]) mEl.textContent = monthNames[k];
@@ -462,11 +674,13 @@ export async function startExplorer(startDay) {
   LIVE.forEach((n, k) => {
     const d = days[n - 1];
     d.mat.uniforms.live.value = 1;
+    beaconLive[n - 1] = 1;
     if (k >= LENS_ROW) throw new Error(`too many live days for the portal atlas (${MAX_PORTALS} rows)`);
     const p = { mesh: d.mesh, mat: d.mat, world: hub, w: d.SW, h: d.SH, card: true, day: d, jelly: makePortal(k), turn: k * 0.03 };
     setEdge(d.mat, edgeIndex, 0, p.turn);
     hub.portals.push(p); allPortals.push(p);
   });
+  beaconGeo.attributes.aLive.needsUpdate = true;
   hub.title.note = `Lit cards are portals: Days ${LIVE.slice(0, -1).join(', ')} and ${LIVE.at(-1)}. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
   dress(1, w01);
 
@@ -486,10 +700,18 @@ export async function startExplorer(startDay) {
   const setPose = (v) => { cam.position.copy(v.pos); controls.target.copy(v.look); cam.lookAt(v.look); };
   setPose(hub.view);
 
-  const postMat = new THREE.ShaderMaterial({ vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: POST_FS, uniforms: { tex: { value: rtMain.texture }, held: { value: dummy }, warp: { value: 0 }, stir: { value: 0 }, fade: { value: 0 },
+  const fullQuad = new THREE.PlaneGeometry(2, 2);
+  const bloomPreMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS, fragmentShader: BLOOM_PRE_FS,
+    uniforms: { tex: { value: rtMain.texture }, threshold: { value: 0.88 } }, depthTest: false, depthWrite: false });
+  const bloomPreScene = new THREE.Scene(); { const m = new THREE.Mesh(fullQuad, bloomPreMat); m.frustumCulled = false; bloomPreScene.add(m); }
+  const bloomBlurMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS, fragmentShader: BLOOM_BLUR_FS,
+    uniforms: { tex: { value: rtBloomA.texture }, dir: { value: new THREE.Vector2(1, 0) } }, depthTest: false, depthWrite: false });
+  const bloomBlurScene = new THREE.Scene(); { const m = new THREE.Mesh(fullQuad, bloomBlurMat); m.frustumCulled = false; bloomBlurScene.add(m); }
+  const postMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS,
+    fragmentShader: POST_FS, uniforms: { tex: { value: rtMain.texture }, held: { value: dummy }, bloomTex: { value: rtBloomA.texture },
+      bloomStrength: { value: 0.34 }, warp: { value: 0 }, stir: { value: 0 }, fade: { value: 0 },
       holding: { value: 0 }, time: { value: 0 }, cen: { value: new THREE.Vector2(0.5, 0.5) }, size: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false });
-  const post = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMat); post.frustumCulled = false;
+  const post = new THREE.Mesh(fullQuad, postMat); post.frustumCulled = false;
   const postScene = new THREE.Scene(); postScene.add(post);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const pcam = new THREE.PerspectiveCamera();
@@ -500,6 +722,9 @@ export async function startExplorer(startDay) {
     renderer.getDrawingBufferSize(size);
     rtMain.setSize(size.x, size.y);
     rtPortal.setSize(Math.ceil(size.x * 0.7), Math.ceil(size.y * 0.7));
+    const bw = Math.max(1, Math.ceil(size.x * 0.25)), bh = Math.max(1, Math.ceil(size.y * 0.25));
+    rtBloomA.setSize(bw, bh); rtBloomB.setSize(bw, bh);
+    moteMat.uniforms.pr.value = renderer.getPixelRatio();
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   }
   addEventListener('resize', resize); resize();
@@ -928,7 +1153,10 @@ export async function startExplorer(startDay) {
     renderer.domElement.style.cursor = hover || hoverGate ? 'pointer' : 'default';
     if (html) {
       if (html !== lastTip) tip.innerHTML = html;
-      tip.style.display = 'block'; tip.style.left = (lastMove.x + 14) + 'px'; tip.style.top = (lastMove.y + 14) + 'px';
+      tip.style.display = 'block';
+      const tx = Math.min(lastMove.x + 14, Math.max(12, innerWidth - tip.offsetWidth - 12));
+      const ty = Math.min(lastMove.y + 14, Math.max(12, innerHeight - tip.offsetHeight - 12));
+      tip.style.left = tx + 'px'; tip.style.top = ty + 'px';
     } else if (lastTip !== null) tip.style.display = 'none';
     lastTip = html;
   }
@@ -1054,14 +1282,25 @@ export async function startExplorer(startDay) {
     if (flight) (flight.water ? waterStep : flight.simple ? simpleStep : flightStep)(dt); else controls.update();
     pick();
     if (active === hub) {
-      // hub cards: a lit card under the pointer opens part way, as a portal carried in hand would
+      // hub cards: a lit card under the pointer (or hovered in the panel) opens part way and lifts slightly
       const k = 1 - Math.exp(-dt * 8);
+      const focusDay = hover ?? panelHoverDay;
       for (const p of hub.portals) {
-        if (!(flight && flight.p === p)) p.jelly.scaleGoal = hover === p.day ? CARRY_SCALE : 0;
-        p.mat.uniforms.hover.value += ((hover === p.day ? 1 : 0) - p.mat.uniforms.hover.value) * k;
+        if (!(flight && flight.p === p)) p.jelly.scaleGoal = focusDay === p.day ? CARRY_SCALE : 0;
+        p.mat.uniforms.hover.value += ((focusDay === p.day ? 1 : 0) - p.mat.uniforms.hover.value) * k;
       }
-      for (const d of days) d.mat.uniforms.dim.value = hover && hover !== d ? 0.82 : 1;
+      for (const d of days) {
+        d.mat.uniforms.dim.value = focusDay && focusDay !== d ? 0.82 : 1;
+        const liftGoal = !reducedMotion.matches && focusDay === d ? Math.max(2.5, d.h * 0.045) : 0;
+        d.hoverLift += (liftGoal - d.hoverLift) * k;
+        d.mesh.position.y = d.center.y + d.hoverLift;
+      }
+      if (!reducedMotion.matches) {
+        beaconMat.uniforms.clock.value = time;
+        moteMat.uniforms.clock.value = time;
+      }
     }
+    if (active.sky?.material?.uniforms?.clock && !reducedMotion.matches) active.sky.material.uniforms.clock.value = time;
     carryLens(dt);
     tendGates();
     // the jelly of the portals in this world that are open or opening, then the views, the world, the post pass
@@ -1089,6 +1328,21 @@ export async function startExplorer(startDay) {
     if (open[0]?.target) renderPortalView(open[0]);   // a portal whose world is still building shows its swirl
     postMat.uniforms.time.value = time; postMat.uniforms.size.value.set(size.x, size.y);
     renderWorld(active, cam, rtMain, size.x, size.y);
+    const bloomStrength = active.bloomStrength ?? 0.28;
+    postMat.uniforms.bloomStrength.value = bloomStrength;
+    if (bloomStrength > 0.001) {
+      bloomPreMat.uniforms.tex.value = rtMain.texture;
+      renderer.setRenderTarget(rtBloomA);
+      renderer.render(bloomPreScene, postCam);
+      bloomBlurMat.uniforms.tex.value = rtBloomA.texture;
+      bloomBlurMat.uniforms.dir.value.set(1.2 / rtBloomA.width, 0);
+      renderer.setRenderTarget(rtBloomB);
+      renderer.render(bloomBlurScene, postCam);
+      bloomBlurMat.uniforms.tex.value = rtBloomB.texture;
+      bloomBlurMat.uniforms.dir.value.set(0, 1.2 / rtBloomA.height);
+      renderer.setRenderTarget(rtBloomA);
+      renderer.render(bloomBlurScene, postCam);
+    }
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCam);
     // labels, nearest first; one that would overlap a label already placed waits (approximate boxes, 7 px per character)
