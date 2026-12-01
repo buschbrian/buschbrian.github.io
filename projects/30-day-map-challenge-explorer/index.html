@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en" data-base="/projects/30-day-map-challenge-explorer/">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and ten open as live worlds.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>Thirty days, one West | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/30-day-map-challenge-explorer/">
+  <meta property="og:title" content="Thirty days, one West | Brian Busch, GISP">
+  <meta property="og:description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and ten open as live worlds.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/map-challenge-explorer.jpg">
+  <meta property="og:image:alt" content="The explorer's hub: thirty posted maps standing over shaded terrain of the American West at dusk">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/30-day-map-challenge-explorer/">
+  <link rel="alternate" type="application/rss+xml" title="Notes by Brian Busch" href="/feed.xml">
+<style>
+  @font-face { font-family: "Bahn"; src: url("/assets/fonts/inter-latin-var.woff2"); font-weight: 100 900; }
+  :root { --paper: #f4efe6; --warm: #ffc79a; --ink: #0b0f1c; --glass: rgba(12, 16, 28, .62); --rule: rgba(244, 239, 230, .16);
+    --gap: 28px; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); color: var(--paper); font-family: Bahn, "Segoe UI", sans-serif;
+    font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+  canvas { display: block; outline: none; }
+  #intro { position: fixed; inset: 0; overflow: auto; display: grid; align-items: end; }
+  #intro[hidden] { display: none; }
+  #intro picture, #intro picture::after { position: absolute; inset: 0; }
+  #intro picture::after { content: ""; background: linear-gradient(0deg, #0b0f1c 0%, rgba(11,15,28,.8) 30%, transparent 78%); }
+  #intro img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center 42%; }
+  #intro-copy { position: relative; padding: clamp(20px, 6vw, 84px); max-width: 640px; }
+  #intro h1 { font-size: clamp(32px, 7vw, 68px); line-height: 1; margin: 10px 0 14px; }
+  #intro-copy p { max-width: 46ch; margin: 0 0 16px; line-height: 1.5; }
+  #intro-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; }
+  #intro-actions button { background: var(--warm); color: var(--ink); min-height: 44px; }
+  #intro-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--paper); text-underline-offset: 4px; }
+  #intro-actions a:focus-visible { outline: 2px solid var(--warm); outline-offset: 3px; }
+  #intro-copy #status { margin: 10px 0 0; min-height: 1.5em; }
+  #experience { position: fixed; inset: 0; overflow: hidden; }
+  #experience[hidden] { display: none; }
+  .hud { position: absolute; pointer-events: none; }
+  #top { left: var(--gap); top: 22px; right: var(--gap); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+  .kicker { font-stretch: 75%; font-weight: 600; letter-spacing: .16em; font-size: 12px; opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+  #where { margin-top: 4px; font-size: 13px; opacity: .72; text-shadow: 0 1px 8px rgba(0,0,0,.5); min-height: 1.2em; }
+  #nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; pointer-events: auto; max-width: 70vw; }
+  button, select { font: inherit; font-stretch: 75%; font-weight: 600; letter-spacing: .07em; font-size: 12.5px; color: var(--paper);
+    background: var(--glass); border: 1px solid rgba(244,239,230,.28); border-radius: 6px; padding: 7px 12px; cursor: pointer;
+    backdrop-filter: blur(8px); transition: border-color .15s, color .15s, background .15s; }
+  button { text-transform: uppercase; }
+  button:hover, select:hover { border-color: var(--warm); color: var(--warm); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+  button.on, #panel button[id^="d22-place-"][aria-pressed="true"] { background: var(--warm); color: var(--ink); border-color: var(--warm); }
+  button:disabled { opacity: .35; cursor: default; }
+  select { padding: 6px 8px; }
+  select option { background: #141a2e; }
+  #title { left: var(--gap); bottom: 26px; max-width: min(540px, 44vw); transition: opacity .4s; text-shadow: 0 2px 18px rgba(0,0,0,.55);
+    display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: start; }
+  #title > * { grid-column: 1 / -1; }
+  #title .num { grid-column: 1; grid-row: 1 / span 2; font-weight: 700; font-stretch: 75%; font-size: 84px; line-height: .8; letter-spacing: -.01em; }
+  #title .num ~ .theme, #title .num ~ .name { grid-column: 2; }
+  #title .theme { color: var(--warm); font-stretch: 75%; font-weight: 600; letter-spacing: .14em; font-size: 13px; text-transform: uppercase; margin-top: 3px; }
+  #title .name { font-size: 23px; line-height: 1.15; margin: 5px 0 0; font-weight: 500; }
+  #title .note { font-size: 13.5px; line-height: 1.45; opacity: .82; padding-top: 12px; max-width: 470px; }
+  #panel { right: var(--gap); bottom: 26px; width: 300px; max-height: calc(100vh - 140px); overflow: auto; font-size: 13px; line-height: 1.38;
+    pointer-events: auto; transition: opacity .4s; background: var(--glass); border: 1px solid var(--rule); border-radius: 10px;
+    padding: 14px 16px; backdrop-filter: blur(10px); box-shadow: 0 10px 40px rgba(0,0,0,.35); scrollbar-width: thin; }
+  #panel:empty { display: none; }
+  #panel h4 { margin: 0 0 7px; font-stretch: 75%; font-weight: 600; letter-spacing: .14em; font-size: 11px; text-transform: uppercase; opacity: .7; }
+  #panel h4:not(:first-child) { margin-top: 12px; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .d24-dest { width: 100%; text-align: left; text-transform: none; letter-spacing: normal; background: transparent;
+    font-size: 13px; font-weight: 400; border-color: var(--rule); padding: 5px 8px; backdrop-filter: none; }
+  .d24-dest[aria-pressed="true"] { border-color: var(--warm); }
+  .row > span { min-width: 0; }
+  #panel select { max-width: 100%; }
+  .sw { width: 13px; height: 13px; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12); }
+  .ln { width: 22px; height: 0; border-top-style: solid; flex: none; }
+  .big { font-size: 32px; font-weight: 700; font-stretch: 75%; line-height: 1; }
+  .credit { margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--rule); font-size: 10.5px; line-height: 1.45; opacity: .62; }
+  .hint { opacity: .72; font-size: 12.5px; margin-top: 7px; line-height: 1.42; }
+  input[type=range] { width: 100%; accent-color: var(--warm); }
+  #tip { position: absolute; pointer-events: none; padding: 7px 10px; font-size: 12.5px; line-height: 1.4; background: rgba(10,13,24,.9);
+    border: 1px solid var(--rule); border-radius: 7px; display: none; max-width: 340px; box-shadow: 0 6px 24px rgba(0,0,0,.4); z-index: 5; }
+  #tip b { font-weight: 600; }
+  /* place labels: dark text with a light halo in daylit worlds, light text with a dark halo elsewhere */
+  .label { position: absolute; left: 0; top: 0; will-change: transform; font-size: 12px; font-weight: 600; letter-spacing: .02em;
+    pointer-events: none; white-space: nowrap; color: #f4efe6; text-shadow: 0 0 2px #0b0f1c, 0 0 4px #0b0f1c, 0 1px 6px rgba(11,15,28,.8); }
+  #labels.day .label { color: #15202e; text-shadow: 0 0 2px #fff, 0 0 4px #fff, 0 1px 6px rgba(255,255,255,.8); }
+  /* the index of all 30 days */
+  #index { width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; margin: 0; padding: 0; border: 0; color: var(--paper); background: rgba(8,10,20,.78); backdrop-filter: blur(6px); overflow: auto; }
+  #index::backdrop { background: rgba(8,10,20,.35); }
+  #index .wrap { max-width: 1180px; margin: 0 auto; padding: 34px var(--gap) 40px; }
+  #index .dialog-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 18px; }
+  #index h2 { margin: 0; font-stretch: 75%; font-size: 30px; letter-spacing: .02em; font-weight: 700; }
+  #index .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 14px; }
+  #index .item { display: flex; flex-direction: column; overflow: hidden; border-radius: 9px; background: rgba(255,255,255,.04); border: 1px solid var(--rule); }
+  #index .item button { text-transform: none; letter-spacing: 0; font-stretch: 100%; font-weight: 400; border: 0; border-radius: 0; text-align: left;
+    background: none; backdrop-filter: none; padding: 0; }
+  #index .item button:hover { color: var(--paper); background: rgba(255,255,255,.06); }
+  #index .item img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; display: block; background: #141a2e; cursor: zoom-in; }
+  #index .item .meta { padding: 8px 10px 10px; font-size: 12.5px; line-height: 1.3; }
+  #index .item .go { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; opacity: .7; margin-top: 4px; display: block; }
+  #index .item .d { font-stretch: 75%; font-weight: 700; font-size: 13px; letter-spacing: .08em; color: var(--warm); text-transform: uppercase; }
+  #index .item .live { float: right; font-size: 10px; letter-spacing: .12em; padding: 2px 6px; border-radius: 4px; background: var(--warm); color: var(--ink); }
+  #index .foot { margin-top: 22px; font-size: 11.5px; opacity: .6; line-height: 1.5; }
+  #lightbox { padding: 12px; border: 0; color: var(--paper); background: var(--ink); }
+  #lightbox::backdrop { background: rgba(5,6,12,.92); }
+  #lightbox .dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+  #lightbox img { display: block; max-width: 100%; max-height: 80vh; margin: auto; object-fit: contain; }
+  #lightbox a { color: var(--paper); }
+  #labels { left: 0; top: 0; z-index: 0; }
+  #top, #title, #panel, #caption { z-index: 1; }
+  #caption { left: 50%; top: 84px; transform: translateX(-50%); max-width: min(620px, 80vw); padding: 10px 16px; font-size: 15px; line-height: 1.45;
+    text-align: center; background: var(--glass); border: 1px solid var(--rule); border-radius: 10px; backdrop-filter: blur(10px); display: none; }
+  #caption.on { display: block; }
+  @media (max-width: 720px) {
+    :root { --gap: 12px; }
+    #top { top: 10px; flex-direction: column; }
+    #nav { max-width: none; justify-content: flex-start; }
+    button, select { font-size: 11.5px; padding: 6px 9px; }
+    #title { bottom: auto; top: calc(var(--toph, 118px) + 12px); max-width: calc(100vw - 24px); }
+    #title { column-gap: 10px; }
+    #title .num { font-size: 40px; }
+    #title .theme { font-size: 11.5px; margin-top: 0; }
+    #title .name { font-size: 16px; margin-top: 3px; }
+    #title .note { display: none; }
+    #panel { left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 36vh; padding: 10px 12px; }
+    #caption { top: auto; bottom: calc(36vh + 24px); font-size: 13.5px; }
+    #index .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<!-- where the explorer's files sit: "/" here; the portfolio copy sets its own folder -->
+<script>window.XB = document.documentElement.dataset.base;</script>
+<script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/map-challenge-explorer-480.webp 480w, /assets/images/r/map-challenge-explorer-960.webp 960w, /assets/images/r/map-challenge-explorer-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/map-challenge-explorer.jpg" alt="" width="1200" height="630">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker">30 DAY MAP CHALLENGE · NOVEMBER 2026</p>
+    <h1>Thirty days, one West</h1>
+    <p>Browse thirty maps and step into ten interactive scenes, from Utah’s streams to the walls of Zion.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Launch 3D</button>
+      <a href="/projects/#map-challenge-2026">Browse maps</a>
+    </div>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" hidden>
+<div id="top" class="hud"><div><div class="kicker">30 DAY MAP CHALLENGE · NOVEMBER 2026</div><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
+<div id="title" class="hud"></div>
+<div id="panel" class="hud"></div>
+<div id="labels" class="hud"></div>
+<div id="caption" class="hud" role="status" aria-live="polite"></div>
+<div id="tip"></div>
+<dialog id="index" aria-labelledby="index-title"><div class="wrap">
+  <div class="dialog-header"><h2 id="index-title">Thirty days, thirty maps</h2><button id="index-close" type="button" autofocus>Close (Esc)</button></div>
+  <div class="grid" id="index-grid"></div>
+  <div class="foot">Maps by Brian Busch for the #30DayMapChallenge, November 2026. Portals after Adam Chernick's Codevember 2026 (MIT).
+    Terrain: USGS 3DEP. Each live day's numbers are checked against its posted map.</div>
+</div></dialog>
+<dialog id="lightbox" aria-label="Posted map">
+  <div class="dialog-header"><a id="full-map" href="/projects/#map-challenge-2026">Open full-size map</a><button id="lightbox-close" type="button" autofocus>Close map</button></div>
+  <div id="posted-map"></div>
+</dialog>
+</div>
+<script type="module">
+  const intro = document.getElementById("intro");
+  const experience = document.getElementById("experience");
+  const launch = document.getElementById("launch");
+  const status = document.getElementById("status");
+  const day = Number(new URLSearchParams(location.search).get("day"));
+
+  async function openExplorer() {
+    launch.disabled = true;
+    status.textContent = day === 24 ? "Loading Utah’s streams…" : "Loading the 3D explorer…";
+    try {
+      const { startExplorer } = await import("./web/explore.js");
+      await startExplorer(day);
+      intro.hidden = true;
+      experience.hidden = false;
+      document.getElementById("scene-name").focus();
+    } catch (error) {
+      console.error(error);
+      launch.hidden = true;
+      status.textContent = "The 3D explorer could not open. You can still browse every map.";
+    }
+  }
+
+  launch.hidden = false;
+  launch.addEventListener("click", openExplorer);
+  if (Number.isInteger(day) && day >= 1 && day <= 30) openExplorer();
+</script>
+</body>
+</html>
