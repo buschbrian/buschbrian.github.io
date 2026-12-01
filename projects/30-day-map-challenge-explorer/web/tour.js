@@ -27,11 +27,15 @@ const TOURS = [
   {
     id: "inside-zion",
     name: "Inside Zion",
-    blurb: "Terrain at true scale at Canyon Overlook and in the Narrows, then an 80-second walk through the Subway.",
+    blurb: "Holmes's 1882 panorama, true-scale viewshed and lidar in Zion, then an 80-second walk through the Subway.",
     steps: [
       {
+        day: 6,
+        caption: "Stand at Dutton's 1882 crest station to look across the Virgin River toward the West and East Temples, drawn from 3DEP terrain after W. H. Holmes's plate.",
+      },
+      {
         day: 5,
-        caption: "Look at the highlighted bare-earth terrain in sight from the orange pin along the trail, shown at true vertical scale on the 10 m DEM.",
+        caption: "Look at the highlighted bare-earth terrain in sight from the orange pin along the trail, shown at true vertical scale on the 10 m DEM and 1 m rim lidar.",
       },
       {
         day: 14,

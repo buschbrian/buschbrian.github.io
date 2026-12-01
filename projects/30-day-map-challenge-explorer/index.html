@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and ten open as live worlds.">
+  <meta name="description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and eleven open as live worlds.">
   <meta name="theme-color" content="#0b0f1c">
   <title>Thirty days, one West | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -15,7 +15,7 @@
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/30-day-map-challenge-explorer/">
   <meta property="og:title" content="Thirty days, one West | Brian Busch, GISP">
-  <meta property="og:description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and ten open as live worlds.">
+  <meta property="og:description" content="An interactive 3D companion to the 2026 30 Day Map Challenge. Thirty posted maps stand over terrain of the American West, and eleven open as live worlds.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/map-challenge-explorer.jpg">
   <meta property="og:image:alt" content="The explorer's hub: thirty posted maps standing over shaded terrain of the American West at dusk">
   <meta property="og:image:width" content="1200">
@@ -45,6 +45,8 @@
   #intro-copy #status { margin: 10px 0 0; min-height: 1.5em; }
   #experience { position: fixed; inset: 0; overflow: hidden; }
   #experience[hidden] { display: none; }
+  #experience.paper-hud #top > div, #experience.paper-hud #title { color: #241e18; text-shadow: 0 1px 8px rgba(239,232,216,.9); }
+  #experience.paper-hud #title .theme { color: #7a4b1f; }
   .hud { position: absolute; pointer-events: none; }
   #top { left: var(--gap); top: 22px; right: var(--gap); display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .kicker { font-stretch: 75%; font-weight: 600; letter-spacing: .16em; font-size: 12px; opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
@@ -154,7 +156,7 @@
   <div id="intro-copy">
     <p class="kicker">30 DAY MAP CHALLENGE · NOVEMBER 2026</p>
     <h1>Thirty days, one West</h1>
-    <p>Browse thirty maps and step into ten interactive scenes, from Utah’s streams to the walls of Zion.</p>
+    <p>Browse thirty maps and step into eleven interactive scenes, from Utah’s streams to the walls of Zion.</p>
     <div id="intro-actions">
       <button id="launch" type="button" hidden>Launch 3D</button>
       <a href="/projects/#map-challenge-2026">Browse maps</a>

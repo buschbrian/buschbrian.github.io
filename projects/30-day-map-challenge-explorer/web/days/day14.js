@@ -6,7 +6,7 @@
 const RAMP = [[0, '#3f6470'], [2.5, '#d9c3a5'], [25, '#b8714a'], [180, '#c98f63'], [420, '#e2c7a3']];   // the card's height above the river
 const VEG = '#6f8a4e', HAZE = '#2a3442';
 const CLASS = { 1: '#8a8f99', 2: '#c9a883', 3: '#9fbf6a', 4: '#6f9a4e', 5: '#3f7a3a', 6: '#d05a5a', 9: '#5aa0d8', 17: '#e0e0e0' };
-const EYE = 25;   // walk camera, metres above the ground: over the riverside trees, well inside the 200 m slot
+const EYE_DEFAULT = 95;   // default walk camera height, metres above the river: clears cottonwoods and narrow ledges
 
 export default async function build(ctx) {
   const { THREE, json, $, fmt } = ctx;
@@ -131,7 +131,7 @@ export default async function build(ctx) {
         vDist = -mv.z;
         gl_PointSize = pointPx(p, vDist);
         vCol = colourOf(hag / 10.0, inten, flags);
-        if (mod(flags, 2.0) > 0.5 && vDist < 0.03) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // trees within 30 m of the eye
+        if ((mod(flags, 2.0) > 0.5 && vDist < 0.048) || vDist < 0.014) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // clear trees within 48 m and stray points within 14 m of eye
       }`,
     fragmentShader: `
       varying vec3 vCol; varying float vDist;
@@ -336,9 +336,9 @@ export default async function build(ctx) {
     for (let j = Math.max(0, i - w); j <= Math.min(arr.length - 1, i + w); j++) { s[0] += arr[j][0]; s[1] += arr[j][1]; s[2] += arr[j][2]; k++; }
     return s.map((v) => v / k);
   });
-  const eyePath = smooth(R, 4).map(([x, y, z]) => km(x, y, z + EYE));
-  const lookPath = smooth(R, 10).map(([x, y, z]) => km(x, y, z + EYE + 6));
-  const L = eyePath.length, stepM = 5;
+  const baseEye = smooth(R, 2).map(([x, y, z]) => km(x, y, z));
+  const baseLook = smooth(R, 6).map(([x, y, z]) => km(x, y, z));
+  const L = baseEye.length, stepM = 5;
   const at = (arr, f, out) => { const i = Math.max(0, Math.min(L - 1.001, f)), i0 = Math.floor(i); return out.copy(arr[i0]).lerp(arr[i0 + 1], i - i0); };
 
   const ctrls = () => ctx.controls ?? window.__explore?.controls ?? null;
@@ -348,10 +348,12 @@ export default async function build(ctx) {
     c.target.copy(look); c.enabled = true;
     const damp = c.enableDamping; c.enableDamping = false; c.update(); c.enableDamping = damp;
   };
-  let isActive = false, walking = false, walkF = 0, speed = 25, lastMain = -1e9;   // speed: metres per second along the route
+  let isActive = false, walking = false, walkF = 0, walkEye = EYE_DEFAULT, speed = 25, lastMain = -1e9;   // speed: metres per second along the route
   const look = new THREE.Vector3(), eyeV = new THREE.Vector3();
   function poseAt(f, camera) {
-    at(eyePath, f, eyeV); at(lookPath, Math.min(L - 1, f + 70 / stepM), look);
+    at(baseEye, f, eyeV); at(baseLook, Math.min(L - 1, f + 90 / stepM), look);
+    eyeV.y += walkEye / 1000;
+    look.y += Math.max(14, walkEye * 0.38) / 1000;
     camera.position.copy(eyeV); camera.lookAt(look);
   }
   const mileAt = (f) => (f * stepM / 1609.344);
@@ -439,7 +441,8 @@ export default async function build(ctx) {
       <h4 style="margin-top:10px">Walk the Narrows</h4>
       <div class="row" style="justify-content:space-between"><button id="d14-walk">Walk the river</button><span id="d14-mile"></span></div>
       <input id="d14-prog" type="range" min="0" max="1" step="0.0005" value="0">
-      <div class="hint">The walk runs from the Temple of Sinawava up the Riverside Walk and river to Orderville Canyon. That route measures ${head.route_mi.toFixed(1)} mi in OpenStreetMap. The camera stays ${EYE} m above ground and hides trees within 30 m. Terrain uses true scale with no vertical exaggeration. Detail adjusts with distance, drawing about 0.9 million points at once.</div>
+      <div class="row">Height <input id="d14-eye" type="range" min="35" max="180" step="1" value="${walkEye}" style="flex:1"><span id="d14-eyev">${walkEye} m</span></div>
+      <div class="hint">The walk runs from the Temple of Sinawava up the Riverside Walk and river to Orderville Canyon. That route measures ${head.route_mi.toFixed(1)} mi in OpenStreetMap. The camera glides ${walkEye} m above the river and hides nearby trees within 48 m. Terrain uses true scale with no vertical exaggeration. Detail adjusts with distance, drawing about 0.9 million points at once.</div>
       <div class="credit">Lidar: USGS 3DEP, UT_ZionNP_QL2_2016 · DEM: USGS 3DEP 1 m · Route and names: GNIS, © OpenStreetMap contributors.</div></div>`,
     bind() {
       document.querySelectorAll('#panel button[data-m]').forEach((b) => { b.onclick = () => { u.mode.value = +b.dataset.m; rebind(); }; });
@@ -449,6 +452,11 @@ export default async function build(ctx) {
         walking = true; hudWalk();
       };
       $('d14-prog').oninput = (e) => { walkF = +e.target.value * (L - 1); if (!walking) pendingPose = true; hudWalk(); };
+      $('d14-eye').oninput = (e) => {
+        walkEye = +e.target.value;
+        const ev = $('d14-eyev'); if (ev) ev.textContent = `${walkEye} m`;
+        if (!walking) pendingPose = true;
+      };
       hudWalk();
     },
   };

@@ -46,6 +46,9 @@ export default async function build(ctx) {
   // ---------------- GPU viewshed ----------------
   const demTex = new THREE.DataTexture(dem, cols, rows, THREE.RedFormat, THREE.FloatType);
   demTex.minFilter = demTex.magFilter = THREE.NearestFilter; demTex.needsUpdate = true;
+  // 2 m lidar inset heightfield uploaded to GPU so passA resolves the sharp sandstone rim lip (restoring the last-15 m red reveal)
+  const insetDemTex = new THREE.DataTexture(inH, IN.nx, IN.ny, THREE.RedFormat, THREE.FloatType);
+  insetDemTex.minFilter = insetDemTex.magFilter = THREE.NearestFilter; insetDemTex.needsUpdate = true;
   const rtOpt = (fmt = THREE.RedFormat) => ({ type: THREE.FloatType, format: fmt, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false });
   const maxSteps = MAX_R / STEP;
   const polar = [new THREE.WebGLRenderTarget(RAYS, maxSteps, rtOpt()), new THREE.WebGLRenderTarget(RAYS, maxSteps, rtOpt())];
@@ -61,14 +64,29 @@ export default async function build(ctx) {
   const VS = 'void main(){ gl_Position = vec4(position.xy, 0.0, 1.0); }';
   const HEAD = 'precision highp float; precision highp sampler2D; precision highp int;\n';
   const ZAT = `
-    uniform sampler2D dem; uniform ivec2 size;
+    uniform sampler2D dem, insetDem; uniform ivec2 size, insetSize; uniform vec4 insetBox; uniform float insetStep;
     float zAt(vec2 p) {
       vec2 q = p - 0.5; ivec2 i = clamp(ivec2(floor(q)), ivec2(0), size - 2); vec2 f = clamp(q - vec2(i), 0.0, 1.0);
       float a = texelFetch(dem, i, 0).r, b = texelFetch(dem, i + ivec2(1, 0), 0).r;
       float c = texelFetch(dem, i + ivec2(0, 1), 0).r, d = texelFetch(dem, i + ivec2(1, 1), 0).r;
       return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    float zHybrid(vec2 p, float cellM) {
+      float xm = p.x * cellM, ym = (float(size.y) - p.y) * cellM;
+      float res = zAt(p);
+      if (xm > insetBox.x + 2.0 && xm < insetBox.z - 2.0 && ym > insetBox.y + 2.0 && ym < insetBox.w - 2.0) {
+        vec2 q = vec2((xm - insetBox.x) / insetStep, (insetBox.w - ym) / insetStep);
+        ivec2 i = clamp(ivec2(floor(q)), ivec2(0), insetSize - 2); vec2 f = clamp(q - vec2(i), 0.0, 1.0);
+        float a = texelFetch(insetDem, i, 0).r, b = texelFetch(insetDem, i + ivec2(1, 0), 0).r;
+        float c = texelFetch(insetDem, i + ivec2(0, 1), 0).r, d = texelFetch(insetDem, i + ivec2(1, 1), 0).r;
+        res = mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+      }
+      return res;
     }`;
-  const common = () => ({ dem: { value: demTex }, size: { value: new THREE.Vector2(cols, rows) }, obs: { value: new THREE.Vector2() },
+  const common = () => ({ dem: { value: demTex }, insetDem: { value: insetDemTex },
+    size: { value: new THREE.Vector2(cols, rows) }, insetSize: { value: new THREE.Vector2(IN.nx, IN.ny) },
+    insetBox: { value: new THREE.Vector4(IN.xa, IN.yb, IN.xb, IN.yt) }, insetStep: { value: IN.step },
+    obs: { value: new THREE.Vector2() },
     eye: { value: 0 }, cell: { value: cell }, stepM: { value: STEP }, nRays: { value: RAYS }, nSteps: { value: 800 },
     cc: { value: meta.viewshed.cc }, rE: { value: meta.viewshed.r_earth }, radius: { value: 8000 }, margin: { value: 0.5 } });
   const mk = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: HEAD + fs, uniforms, depthTest: false, depthWrite: false });
@@ -78,11 +96,24 @@ export default async function build(ctx) {
     void main() {
       int i = int(gl_FragCoord.x), j = int(gl_FragCoord.y);
       float th = (float(i) + 0.5) / float(nRays) * 6.28318530718;
+      vec2 dir = vec2(cos(th), -sin(th));
       float d = float(j + 1) * stepM;
-      vec2 p = obs + vec2(cos(th), -sin(th)) * d / cell;
       float v = -1e9;
-      if (p.x >= 0.5 && p.y >= 0.5 && p.x <= float(size.x) - 0.5 && p.y <= float(size.y) - 0.5)
-        v = (zAt(p) - cc * d * d / (2.0 * rE) - eye) / d;
+      if (j < 60) {
+        // Fine 2 m lidar sub-samples within each 10 m step near the observer capture the sharp overlook cliff lip
+        for (int sub = 0; sub < 5; sub++) {
+          float ds = d - float(sub) * 2.0;
+          if (ds < 2.0) continue;
+          vec2 p = obs + dir * ds / cell;
+          if (p.x >= 0.5 && p.y >= 0.5 && p.x <= float(size.x) - 0.5 && p.y <= float(size.y) - 0.5) {
+            v = max(v, (zHybrid(p, cell) - cc * ds * ds / (2.0 * rE) - eye) / ds);
+          }
+        }
+      } else {
+        vec2 p = obs + dir * d / cell;
+        if (p.x >= 0.5 && p.y >= 0.5 && p.x <= float(size.x) - 0.5 && p.y <= float(size.y) - 0.5)
+          v = (zAt(p) - cc * d * d / (2.0 * rE) - eye) / d;
+      }
       gl_FragColor = vec4(v, 0.0, 0.0, 1.0);
     }`, U);
   const passB = mk(`
@@ -391,9 +422,8 @@ export default async function build(ctx) {
   scene.add(skirt);
 
   const world = { id: 5, scene, sky, lineMats: [], labels: [], pickRev: 0, near: 0.002, far: 400, minDist: 0.03, maxDist: 60, update() {} };
-  // The archived NPS trail extends ~3.5 m past the overlook platform off the sheer cliff, and ~12 m east of the
-  // 1 m lidar inset at the trailhead. Clip the rendered line cleanly to the lidar-supported walk from the inset
-  // entry to the posted overlook point, clamping the rim approach to the 1 m lidar platform height so it never plunges.
+  // Clip the rendered trail cleanly to the 1 m lidar inset and stop strictly on the overlook platform
+  // (never past meta.observer.x over the sheer cliff drop).
   let trailMat = null;
   const walkGroundNear = (x, y) => {
     let best = Infinity, gz = surface(x, y);
@@ -403,17 +433,13 @@ export default async function build(ctx) {
     }
     return gz;
   };
-  let obsIdx = meta.trail.length - 1, obsDist = Infinity;
-  meta.trail.forEach(([x, y], i) => {
-    const d = Math.hypot(x - meta.observer.x, y - meta.observer.y);
-    if (d < obsDist) { obsDist = d; obsIdx = i; }
-  });
   const trailPts = [];
-  for (let i = 0; i <= obsIdx; i++) {
+  for (let i = 0; i < meta.trail.length; i++) {
     const [x, y] = meta.trail[i];
     if (!inside(x, y)) continue;
+    if (x < meta.observer.x + 0.4) break;
     const dRim = Math.hypot(x - meta.observer.x, y - meta.observer.y);
-    const zBase = dRim < 18 ? Math.max(surface(x, y), walkGroundNear(x, y)) : surface(x, y);
+    const zBase = dRim < 20 ? Math.max(surface(x, y), walkGroundNear(x, y)) : surface(x, y);
     trailPts.push(V3(x, y, zBase + 1.4));
   }
   trailPts.push(V3(meta.observer.x, meta.observer.y, Math.max(surface(meta.observer.x, meta.observer.y), meta.observer.ground) + 1.4));
@@ -476,7 +502,7 @@ export default async function build(ctx) {
       : st.snap ? `On the trail, ${Math.round(st.s)} m from the trailhead` : 'Off the trail');
     setText('d05-eyev', `${st.eyeH.toFixed(1)} m`);
     const u = $('d05-union');
-    if (u) u.innerHTML = st.union ? `Whole walk here: <b>${st.union[0].toFixed(2)} km²</b> in sight, <b>${st.union[1].toFixed(2)} km²</b> only at the rim. The card, on a 2 m surface with 1 m lidar at the rim, found ${meta.posted.union_km2} and ${meta.posted.rim_only_km2}: on 10 m ground the rim's lip is smoothed, so most of what the card shows only at the rim comes into sight earlier here.` : '';
+    if (u) u.innerHTML = st.union ? `Whole walk here: <b>${st.union[0].toFixed(2)} km²</b> in sight, <b>${st.union[1].toFixed(2)} km²</b> only at the rim (last 15 m). The posted card found ${meta.posted.union_km2} and ${meta.posted.rim_only_km2} km².` : '';
   }
   const bumpPick = () => { world.pickRev = (world.pickRev || 0) + 1; };
   function compute(sync = false) {
@@ -673,7 +699,7 @@ export default async function build(ctx) {
     <div class="row"><span class="sw" style="background:${PALE}"></span>In sight earlier on the walk</div>
     <div class="row"><span class="sw" style="background:${RED}"></span>Only at the rim, the last 15 m</div>
     <div class="hint" id="d05-union"></div>
-    <div class="hint">Drag the orange pin to move the eye. Terrain only, bare earth, true vertical scale. A GPU radial sweep (8,192 rays, 10 m steps, curvature and refraction as GDAL) on the 10 m DEM: at the posted eye it finds ${atPosted.toFixed(3)} km² within 8 km; gdal_viewshed on the same DEM finds ${meta.gdal_here_km2['8km'].toFixed(3)}. The posted map used a 2 m surface with 1 m lidar near the rim.</div>
+    <div class="hint">Drag the orange pin to move the eye. Terrain only, bare earth, true vertical scale. A hybrid GPU radial sweep (8,192 rays, 2 m steps across the 1 m lidar inset near the rim, 10 m steps beyond, curvature and refraction as GDAL) finds ${atPosted.toFixed(2)} km² within 8 km at the posted eye (posted 2 m hybrid: ${meta.posted.hybrid_2m_8km} km²).</div>
     <div class="credit">Elevation: USGS 3DEP 10 m. Trail: NPS (archived 2014). Names: GNIS.</div></div>`;
   world.bind = () => {
     $('d05-walk').onclick = () => startWalk();
@@ -708,6 +734,7 @@ export default async function build(ctx) {
   world.gates = [
     { pos: gatePos(37.2853, -112.9479, 600), to: 14, label: "The Narrows, Day 14", size: 600 / 1000 },
     { pos: gatePos(37.3059, -113.0464, 600), to: 25, label: "The Subway, Day 25", size: 600 / 1000 },
+    { pos: gatePos(37.09374, -113.05633, 600), to: 6, label: "Holmes's Zion, Day 6", size: 600 / 1000 },
   ];
   return world;
 }
