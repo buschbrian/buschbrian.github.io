@@ -66,7 +66,6 @@ export default async function build(ctx) {
     cv.width = cv.height = S;
     const g = cv.getContext('2d');
     const px = (x) => (x - bx0) / (bx1 - bx0) * S, py = (y) => (by1 - y) / (by1 - by0) * S;
-    g.filter = 'blur(5px)';
     g.fillStyle = 'rgba(0,0,0,0.55)';
     for (const c of D.cells) {
       const off = H8(c.e) * 0.9;   // km, thrown away from the sun
@@ -79,7 +78,14 @@ export default async function build(ctx) {
         g.closePath(); g.fill();
       }
     }
-    const tex = new THREE.CanvasTexture(cv);
+    // Blur all the footprints in one pass. A blur filter left on for each fill costs one GPU pass per hexagon (1,023),
+    // which can exhaust GPU memory and lose the WebGL context.
+    const soft = document.createElement('canvas');
+    soft.width = soft.height = S;
+    const sg = soft.getContext('2d');
+    sg.filter = 'blur(5px)';
+    sg.drawImage(cv, 0, 0);
+    const tex = new THREE.CanvasTexture(soft);
     tex.colorSpace = THREE.SRGBColorSpace;
     const m = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, by1 - by0),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
