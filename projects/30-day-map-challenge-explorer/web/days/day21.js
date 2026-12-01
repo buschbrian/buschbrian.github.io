@@ -11,7 +11,7 @@ const FT = 3.280839895;
 const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 
 export default async function build(ctx) {
-  const { THREE, EX, makeWorld, viewOf, surf, HV, realGeo, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
+  const { THREE, EX, makeWorld, viewOf, surf, HV, realGeo, reliefTex, normTex, terrain, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const M = await json(XB + 'assets/explore/day21.json');
   const P = new Float32Array(await (await fetch(XB + 'assets/explore/day21-runs.bin')).arrayBuffer());
   const loader = new THREE.TextureLoader();
@@ -25,38 +25,127 @@ export default async function build(ctx) {
     return { ...p, h: new Uint16Array(hbuf), tex };
   }));
   for (const p of patches) {
-    const [ax, ay] = p.affine, [x0, y0] = p.utm;
+    const [ax, ay] = p.affine, [x0, y0, x1, y1] = p.utm;
     p.toT = (ux, uy) => [ax[0] * (ux - x0) + ax[1] * (uy - y0) + ax[2], ay[0] * (ux - x0) + ay[1] * (uy - y0) + ay[2]];
     const det = ax[0] * ay[1] - ax[1] * ay[0];
     p.toU = (tx, ty) => { const dx = tx - ax[2], dy = ty - ay[2]; return [x0 + (ay[1] * dx - ax[1] * dy) / det, y0 + (-ay[0] * dx + ax[0] * dy) / det]; };
+    p.feather = Math.min(2000, Math.min(x1 - x0, y1 - y0) * 0.24);
   }
   const inPatch = (p, ux, uy, inset = 0) => ux > p.utm[0] + inset && ux < p.utm[2] - inset && uy > p.utm[1] + inset && uy < p.utm[3] - inset;
 
-  // ---- the West mesh, at the reel's 3x, lowered under the patches so the two never fight ----
+  // ---- the West mesh, at the reel's 3x, lowered only where all incident 2 km triangles lie inside a patch ----
   const geo = realGeo.clone();
   geo.userData.hv = HV;
   const gp = geo.attributes.position;
   for (let i = 0; i < gp.count; i++) {
     const tx = gp.getX(i), ty = -gp.getZ(i);
-    // 3 km down where the patch has fully taken over (past its 2.5 km blend), so no West ridge pokes through a valley
-    for (const p of patches) { const [ux, uy] = p.toU(tx, ty); if (inPatch(p, ux, uy, 2000)) { gp.setY(i, gp.getY(i) - 3.0); break; } }
+    for (const p of patches) {
+      const [ux, uy] = p.toU(tx, ty);
+      if (inPatch(p, ux, uy, 2050)) { gp.setY(i, gp.getY(i) - 3.0); break; }
+    }
   }
-  const world = makeWorld({ id: 21, sky: 'day', tint: [1.18, 1.2, 1.26], sat: 0.3, fog: 0.0022, geo });
+  const world = makeWorld({ id: 21, sky: 'day', tint: [1, 1, 1], fog: 0.0013, geo });
 
-  // ---- patch meshes, blended into the West over their outer 2.5 km ----
-  const BLEND = 2500;
+  // Shared procedural winter alpine shader so the surrounding West and every 10 m resort patch edge match seamlessly
+  const [tx0, ty0, tx1, ty1] = terrain.te.map((v) => v / 1000);
+  const wSun = new THREE.Vector3(
+    Math.sin(300 * Math.PI / 180) * Math.cos(40 * Math.PI / 180),
+    Math.sin(40 * Math.PI / 180),
+    -Math.cos(300 * Math.PI / 180) * Math.cos(40 * Math.PI / 180),
+  );
+  const WINTER_FN = `
+    uniform sampler2D westRelief, westNorm;
+    uniform vec4 westTe;
+    uniform vec3 wSun;
+    float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float wNoise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
+                 mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    vec3 winterWestColor(vec3 wp) {
+      vec2 wuv = clamp((vec2(wp.x, -wp.z) - westTe.xy) / (westTe.zw - westTe.xy), 0.001, 0.999);
+      vec2 ng = texture2D(westNorm, wuv).rg * 2.0 - 1.0;
+      vec3 n = normalize(vec3(ng.x, sqrt(max(1.0 - dot(ng, ng), 0.0)), ng.y));
+      float elev = wp.y / ${EX.toFixed(1)};
+      float slope = 1.0 - n.y;
+      float n1 = wNoise(wp.xz * 0.14) * 0.55 + wNoise(wp.xz * 0.42) * 0.30 + wNoise(wp.xz * 1.15) * 0.15;
+      float north = clamp(-n.z * 0.5 + 0.5, 0.0, 1.0);
+      float snowLine = 1.84 - north * 0.20 + (n1 - 0.5) * 0.24;
+      float snowElev = smoothstep(snowLine - 0.24, snowLine + 0.26, elev);
+      float snowCliff = 1.0 - smoothstep(0.14, 0.36, slope);
+      float snow = clamp(snowElev * (0.22 + 0.78 * snowCliff), 0.0, 1.0);
+      vec3 rel = texture2D(westRelief, wuv).rgb;
+      float relLum = dot(rel, vec3(0.299, 0.587, 0.114));
+      float forestBand = smoothstep(1.68, 2.05, elev) * (1.0 - smoothstep(2.90, 3.30, elev)) * (1.0 - smoothstep(0.18, 0.40, slope));
+      float trees = forestBand * smoothstep(0.28, 0.68, n1 * 0.72 + (1.0 - relLum) * 0.42);
+      vec3 valley = vec3(0.56, 0.58, 0.62);
+      vec3 rock = vec3(0.24, 0.23, 0.22);
+      vec3 pine = vec3(0.14, 0.24, 0.17);
+      vec3 snowAlb = vec3(0.86, 0.90, 0.96);
+      vec3 alb = mix(valley, rock, smoothstep(0.06, 0.22, slope));
+      alb = mix(alb, pine, trees * 0.78);
+      alb = mix(alb, snowAlb, snow * (1.0 - trees * 0.52));
+      float ndl = max(dot(n, wSun), 0.0);
+      float skyFill = 0.45 + 0.55 * n.y;
+      vec3 lit = vec3(1.0, 0.96, 0.90) * ndl * 0.96 + vec3(0.46, 0.60, 0.82) * skyFill * 0.48 + vec3(0.10, 0.13, 0.18) * 0.20;
+      return alb * lit * (0.76 + 0.46 * relLum);
+    }`;
+  const winterUniforms = () => ({
+    ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog),
+    westRelief: { value: reliefTex },
+    westNorm: { value: normTex },
+    westTe: { value: new THREE.Vector4(tx0, ty0, tx1, ty1) },
+    wSun: { value: wSun },
+  });
+  const westWinterMat = new THREE.ShaderMaterial({
+    fog: true,
+    polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2,
+    uniforms: winterUniforms(),
+    vertexShader: `#include <fog_pars_vertex>
+      varying vec3 vW;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vW = wp.xyz;
+        vec4 mvPosition = viewMatrix * wp;
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: `#include <fog_pars_fragment>
+      ${WINTER_FN}
+      varying vec3 vW;
+      void main() {
+        gl_FragColor = vec4(winterWestColor(vW), 1.0);
+        #include <fog_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const westMesh = world.scene.children.find((o) => o.isMesh && o.geometry === geo);
+  if (westMesh) { westMesh.material.dispose(); westMesh.material = westWinterMat; }
+
+  // ---- patch meshes: opaque depth-correct 10 m winter relief seamlessly feathered into winterWestColor ----
   for (const p of patches) {
     const [mx, my, step] = p.mesh, [x0, y0, x1, y1] = p.utm;
-    const pos = new Float32Array(mx * my * 3), uv = new Float32Array(mx * my * 2), vy = new Float32Array(mx * my);
+    const BLEND = p.feather;
+    const pos = new Float32Array(mx * my * 3), uv = new Float32Array(mx * my * 2), edgeA = new Float32Array(mx * my), vy = new Float32Array(mx * my);
     for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
       const k = j * mx + i, ux = x0 + i * step, uy = y1 - j * step;
       const [tx, ty] = p.toT(ux, uy);
       const edge = Math.min(ux - x0, x1 - ux, uy - y0, y1 - uy);
       const t = Math.min(1, Math.max(0, edge / BLEND)), s = t * t * (3 - 2 * t);
       const h = (p.h[k] / 10 + 1000) / 1000 * EX;
-      vy[k] = s * h + (1 - s) * surf(HV, tx, -ty);
+      const westH = surf(HV, tx, -ty);
+      let yv = s * h + (1 - s) * westH;
+      // In the outer 2.1 km collar where the coarse 2 km West mesh is intact underneath, keep the patch cleanly above it
+      if (edge < 2100) {
+        const collar = 1 - Math.min(1, Math.max(0, (edge - 1500) / 600));
+        yv = Math.max(yv, westH + 0.004 * s) * collar + yv * (1 - collar);
+      }
+      vy[k] = yv;
       pos[3 * k] = tx; pos[3 * k + 1] = vy[k]; pos[3 * k + 2] = -ty;
       uv[2 * k] = (ux - x0) / (x1 - x0); uv[2 * k + 1] = (uy - y0) / (y1 - y0);
+      edgeA[k] = edge;
     }
     const idx = new Uint32Array((mx - 1) * (my - 1) * 6);
     let n = 0;
@@ -67,11 +156,43 @@ export default async function build(ctx) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('aEdge', new THREE.BufferAttribute(edgeA, 1));
     g.setIndex(new THREE.BufferAttribute(idx, 1));
     g.computeBoundingSphere();
     p.tex.colorSpace = THREE.SRGBColorSpace;
     p.tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: p.tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
+    const patchMat = new THREE.ShaderMaterial({
+      fog: true,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      uniforms: { ...winterUniforms(), patchMap: { value: p.tex }, feather: { value: BLEND } },
+      vertexShader: `#include <fog_pars_vertex>
+        attribute float aEdge;
+        varying vec2 vUv; varying vec3 vW; varying float vEdge;
+        void main() {
+          vUv = uv; vEdge = aEdge;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vW = wp.xyz;
+          vec4 mvPosition = viewMatrix * wp;
+          gl_Position = projectionMatrix * mvPosition;
+          #include <fog_vertex>
+        }`,
+      fragmentShader: `#include <fog_pars_fragment>
+        ${WINTER_FN}
+        uniform sampler2D patchMap; uniform float feather;
+        varying vec2 vUv; varying vec3 vW; varying float vEdge;
+        void main() {
+          vec3 patchCol = texture2D(patchMap, vUv).rgb;
+          vec3 westCol = winterWestColor(vW);
+          // Organic mountain-ridge breakup along the feather margin so no straight patch box edge ever shows
+          float n = wNoise(vW.xz * 0.45) * 0.65 + wNoise(vW.xz * 1.1) * 0.35;
+          float d = vEdge + (n - 0.5) * feather * 0.36;
+          float m = smoothstep(feather * 0.14, feather * 0.96, d);
+          gl_FragColor = vec4(mix(westCol, patchCol, m), 1.0);
+          #include <fog_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    const mesh = new THREE.Mesh(g, patchMat);
     world.scene.add(mesh);
     p.vy = vy;
   }
@@ -229,7 +350,10 @@ export default async function build(ctx) {
     const pr = picked;
     return `<h4>Fly to a resort</h4>
       <select id="d21-resort" style="width:100%"><option value="">The Wasatch, all 14 north to south…</option>${M.resorts.map((r) => `<option value="${r.slug}"${pr && pr.slug === r.slug ? ' selected' : ''}>${r.label} · ${total(r)} runs</option>`).join('')}</select>
-      ${pr ? `<div class="hint" style="margin-top:6px"><b>${pr.label}</b>: ${Object.entries(RATING).map(([k, [c, n]]) => `<span style="color:${c === '#15161a' ? '#e8e4dc' : c}">${pr.counts[k] ?? 0} ${n.toLowerCase()}</span>`).join(' · ')}.
+      ${pr ? `<div class="hint" style="margin-top:6px"><b>${pr.label}</b>: ${Object.entries(RATING).map(([k, [, n]]) => {
+        const tc = k === 'easy' ? '#58d684' : k === 'intermediate' ? '#6eb0ff' : k === 'expert' ? '#ff7078' : '#e8e4dc';
+        return `<span style="color:${tc}">${pr.counts[k] ?? 0} ${n.toLowerCase()}</span>`;
+      }).join(' · ')}.
         Steepest 100 m: ${pr.steepest}°. Lifts: ${fmt(pr.lift_ft[0])}–${fmt(pr.lift_ft[1])} ft. Longest run: ${pr.longest.name}, ${fmt(pr.longest.length_ft)} ft.</div>` : ''}
       <h4 style="margin-top:10px">Color</h4>
       <div class="row"><button id="d21-rating" class="${mode === 'rating' ? 'on' : ''}">Rating</button><button id="d21-pitch" class="${mode === 'pitch' ? 'on' : ''}">Pitch</button></div>

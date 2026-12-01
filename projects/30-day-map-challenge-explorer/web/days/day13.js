@@ -2,6 +2,58 @@
 // (assets/explore/day13.*, from the posted map's own 15-minute rings); a sheet laid on the terrain mesh reads them per
 // pixel and shows only what lies within the slider's minutes, so time pours outward from the visitor centres. By default
 // each place is coloured by how many parks it reaches in that time (the card's ramp); one park can be swept alone.
+
+// The terrain's Albers (GRS80), forward, for GNIS place coordinates: Snyder, Map Projections (1987), eqs. 14-12 to 14-15.
+function albers(proj) {
+  const P = Object.fromEntries(proj.split(' ').filter((s) => s.includes('=')).map((s) => s.replace('+', '').split('=')));
+  const a = 6378137, f = 1 / 298.257222101, e2 = 2 * f - f * f, e = Math.sqrt(e2), r = Math.PI / 180;
+  const m = (p) => Math.cos(p) / Math.sqrt(1 - e2 * Math.sin(p) ** 2);
+  const q = (p) => { const s = Math.sin(p); return (1 - e2) * (s / (1 - e2 * s * s) - Math.log((1 - e * s) / (1 + e * s)) / (2 * e)); };
+  const p1 = +P.lat_1 * r, p2 = +P.lat_2 * r, p0 = +P.lat_0 * r, l0 = +P.lon_0 * r;
+  const n = (m(p1) ** 2 - m(p2) ** 2) / (q(p2) - q(p1)), C = m(p1) ** 2 + n * q(p1);
+  const rho0 = a * Math.sqrt(C - n * q(p0)) / n;
+  return (lon, lat) => {
+    const rho = a * Math.sqrt(C - n * q(lat * r)) / n, th = n * (lon * r - l0);
+    return [rho * Math.sin(th) / 1000, (rho0 - rho * Math.cos(th)) / 1000];
+  };
+}
+
+// Known GNIS populated places in and around Utah's five-park drive-time footprint (name, lat, lon, priority: 0 major, 1 town).
+const GNIS_PLACES = [
+  ['Salt Lake City', 40.7608, -111.8910, 0],
+  ['Provo', 40.2338, -111.6585, 0],
+  ['Ogden', 41.2230, -111.9738, 0],
+  ['St. George', 37.0965, -113.5684, 0],
+  ['Cedar City', 37.6775, -113.0619, 0],
+  ['Logan', 41.7370, -111.8338, 0],
+  ['Moab', 38.5733, -109.5498, 0],
+  ['Richfield', 38.7725, -112.0841, 0],
+  ['Price', 39.5994, -110.8107, 0],
+  ['Vernal', 40.4555, -109.5287, 0],
+  ['Grand Junction', 39.0639, -108.5506, 0],
+  ['Page', 36.9147, -111.4558, 0],
+  ['Park City', 40.6461, -111.4980, 1],
+  ['Heber City', 40.5070, -111.4133, 1],
+  ['Tooele', 40.5308, -112.2983, 1],
+  ['Nephi', 39.7102, -111.8363, 1],
+  ['Delta', 39.3522, -112.5772, 1],
+  ['Ephraim', 39.3597, -111.5863, 1],
+  ['Fillmore', 38.9688, -112.3235, 1],
+  ['Beaver', 38.2769, -112.6411, 1],
+  ['Green River', 38.9953, -110.1618, 1],
+  ['Torrey', 38.2989, -111.4188, 1],
+  ['Hanksville', 38.3730, -110.7140, 1],
+  ['Escalante', 37.7703, -111.6021, 1],
+  ['Panguitch', 37.8228, -112.4358, 1],
+  ['Kanab', 37.0475, -112.5263, 1],
+  ['Springdale', 37.1889, -112.9986, 1],
+  ['Hurricane', 37.1753, -113.2899, 1],
+  ['Monticello', 37.8711, -109.3429, 1],
+  ['Blanding', 37.6242, -109.4782, 1],
+  ['Roosevelt', 40.2994, -109.9888, 1],
+  ['Mesquite', 36.8055, -114.0672, 1],
+];
+
 export default async function build(ctx) {
   const { THREE, makeWorld, draped, surf, look, viewOf, json, terrain, realGeo, $ } = ctx;
   const meta = await json(XB + 'assets/explore/day13.json');
@@ -157,6 +209,36 @@ export default async function build(ctx) {
     dots.push({ dot, base: y });
   }
 
+  // ---- known GNIS cities and gateway towns: subtle terrain markers + priority-ordered labels ----
+  const toAlbers = albers(terrain.proj);
+  const places = GNIS_PLACES.map(([name, lat, lon, prio]) => {
+    const [x, y] = toAlbers(lon, lat);
+    const z = -y, gy = surf(hv, x, z);
+    return { name, x, z, y: gy, prio };
+  });
+  {
+    const tm4 = new THREE.Matrix4(), tq = new THREE.Quaternion(), tv = new THREE.Vector3(), ts = new THREE.Vector3();
+    const townDots = new THREE.InstancedMesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#f4efe6', transparent: true, opacity: 0.9, depthWrite: false }), places.length);
+    const townRings = new THREE.InstancedMesh(new THREE.RingGeometry(1.3, 1.85, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#0b0f1c', transparent: true, opacity: 0.85, depthWrite: false }), places.length);
+    places.forEach((pl, i) => {
+      const r = pl.prio === 0 ? 2.4 : 1.65;
+      townDots.setMatrixAt(i, tm4.compose(tv.set(pl.x, pl.y + 0.55, pl.z), tq, ts.set(r, 1, r)));
+      townRings.setMatrixAt(i, tm4.compose(tv.set(pl.x, pl.y + 0.50, pl.z), tq, ts.set(r, 1, r)));
+    });
+    townRings.renderOrder = 14; townDots.renderOrder = 15;
+    world.scene.add(townRings, townDots);
+  }
+  world.labelRange = 2200;
+  world.labels = places.map((pl) => ({
+    text: pl.name,
+    prio: pl.prio,
+    // Keep gateway towns sitting right beside park visitor centers from overlapping the park sprites at statewide zoom
+    maxDist: pl.name === 'Moab' || pl.name === 'Springdale' ? 520 : undefined,
+    p: new THREE.Vector3(pl.x, pl.y + 2.2, pl.z),
+  }));
+
   // ---- time: the slider, Play, and the share of Utahns it covers ----
   let M = 270, playing = 0, sel = -1;
   const fmtMin = (m) => { m = Math.round(m); const hh = Math.floor(m / 60), mm = m % 60; return hh ? `${hh} h${mm ? ` ${mm} min` : ''}` : `${mm} min`; };
@@ -203,7 +285,7 @@ export default async function build(ctx) {
       `<button data-k="${k}" class="${sel === k ? 'on' : ''}" style="border-color:${meta.colors[p]}">${p}</button>`).join('')}</div>
     <div style="margin-top:10px">${legend()}</div>
     <div class="hint">Each place uses the upper limit of its 15-minute ring, as on the card. Ring edges are smoothed on a 1 km grid. The solve limit is five hours.</div>
-    <div class="credit">Drive times: ArcGIS Online Service Area, solved Nov 5, 2026, to each park's main visitor center · 2020 Census blocks (${meta.population.toLocaleString('en-US')} people) · NPS park boundaries.</div>`;
+    <div class="credit">Drive times: ArcGIS Online Service Area, solved Nov 5, 2026, to each park's main visitor center · 2020 Census blocks (${meta.population.toLocaleString('en-US')} people) · NPS park boundaries · Place names: GNIS.</div>`;
   const repaint = () => { const p = $('panel'); if (p) { p.innerHTML = world.panel(); world.bind(); } };
   world.bind = () => {
     $('d13-slider').oninput = (e) => { playing = 0; setM(+e.target.value); };
@@ -233,7 +315,13 @@ export default async function build(ctx) {
     const v = minutesAt(p.x, p.z);
     if (!v || v.every((x) => x === meta.beyond)) return null;
     const within = v.filter((x) => x !== meta.beyond && x * SCALE <= M).length;
-    return `<b>${within} of 5 parks</b> within ${fmtMin(M)}<br>` + parks.map((name, k) =>
+    let nearPlace = null, nearD2 = 14 * 14;
+    for (const pl of places) {
+      const d2 = (pl.x - p.x) ** 2 + (pl.z - p.z) ** 2;
+      if (d2 < nearD2) { nearD2 = d2; nearPlace = pl; }
+    }
+    const head = nearPlace ? `<b>${nearPlace.name}</b> · ${within} of 5 parks within ${fmtMin(M)}` : `<b>${within} of 5 parks</b> within ${fmtMin(M)}`;
+    return `${head}<br>` + parks.map((name, k) =>
       `<span style="color:${tone(meta.colors[name])}">${name}</span> ${v[k] === meta.beyond ? 'over 5 h' : 'within ' + fmtMin(v[k] * SCALE)}`).join('<br>');
   };
   return world;
