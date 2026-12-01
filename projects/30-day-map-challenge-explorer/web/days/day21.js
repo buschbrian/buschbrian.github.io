@@ -256,43 +256,140 @@ export default async function build(ctx) {
     }
     for (let i = 0; i < n - 1; i++) cable.push(...top[i], ...top[i + 1]);
   }
+  const liftGroup = new THREE.Group();
   {
     const g = new LineSegmentsGeometry(); g.setPositions(cable);
     const m = new LineMaterial({ color: '#2b2e35', linewidth: 1.3, worldUnits: false, fog: true });
-    const o = new LineSegments2(g, m); o.frustumCulled = false; world.scene.add(o); world.lineMats.push(m);
+    const o = new LineSegments2(g, m); o.frustumCulled = false; liftGroup.add(o); world.lineMats.push(m);
     const tg = new THREE.CylinderGeometry(0.0012, 0.0016, 1, 5).translate(0, 0.5, 0);
     const im = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: '#3a3d44' }), towers.length);
     const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
     towers.forEach((t, i) => im.setMatrixAt(i, m4.compose(v.set(...t), q, sc.set(1, 0.012 * EX, 1))));
-    world.scene.add(im);
+    liftGroup.add(im);
+    world.scene.add(liftGroup);
   }
 
-  // ---- hovering: a highlight over the run under the pointer ----
+  // ---- hovering & pinned run highlight ----
   const hi = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ color: '#ffffff', linewidth: 6, worldUnits: false, transparent: true, opacity: 0.85, depthTest: false }));
-  hi.frustumCulled = false; hi.renderOrder = 1; hi.visible = false;
+  hi.frustumCulled = false; hi.renderOrder = 3; hi.visible = false;
   world.scene.add(hi); world.lineMats.push(hi.material);
+  const selLine = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ color: '#ffb84d', linewidth: 6.5, worldUnits: false, transparent: true, opacity: 0.95, depthTest: false }));
+  selLine.frustumCulled = false; selLine.renderOrder = 4; selLine.visible = false;
+  world.scene.add(selLine); world.lineMats.push(selLine.material);
   const BIN = 0.05, bins = new Map(), key = (x, y) => Math.floor(x / BIN) * 100003 + Math.floor(y / BIN);
   M.parts.forEach(([run, start, n]) => {
     for (let q = start; q < start + n; q++) { const k = key(P[4 * q], P[4 * q + 1]); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(q); }
   });
   const runOfPoint = new Int32Array(P.length / 4);
   M.parts.forEach(([run, start, n]) => { for (let q = start; q < start + n; q++) runOfPoint[q] = run; });
-  let hoverRun = -1;
+  const runSegs = (run, liftY = 0.002) => {
+    const pos = [];
+    for (const [r, start, n] of M.parts) if (r === run) for (let q = start; q < start + n - 1; q++) pos.push(P[4 * q], ptY[q] + liftY, -P[4 * q + 1], P[4 * q + 4], ptY[q + 1] + liftY, -P[4 * q + 5]);
+    return pos;
+  };
+  let hoverRun = -1, selectedRun = -1;
   const highlight = (run) => {
     if (run === hoverRun) return;
-    hoverRun = run; hi.visible = run >= 0;
-    if (run < 0) return;
-    const pos = [];
-    for (const [r, start, n] of M.parts) if (r === run) for (let q = start; q < start + n - 1; q++) pos.push(P[4 * q], ptY[q] + 0.002, -P[4 * q + 1], P[4 * q + 4], ptY[q + 1] + 0.002, -P[4 * q + 5]);
-    hi.geometry.dispose(); hi.geometry = new LineSegmentsGeometry(); hi.geometry.setPositions(pos);
+    hoverRun = run; hi.visible = run >= 0 && run !== selectedRun;
+    if (!hi.visible) return;
+    hi.geometry.dispose(); hi.geometry = new LineSegmentsGeometry(); hi.geometry.setPositions(runSegs(run, 0.002));
   };
+
+  // Build ordered downhill 3D samples for a selected run (for SVG profile + "Ski this run" flythrough)
+  function runTrack(run) {
+    let bestPart = null;
+    for (const part of M.parts) if (part[0] === run && (!bestPart || part[2] > bestPart[2])) bestPart = part;
+    if (!bestPart) return [];
+    const [, start, n] = bestPart;
+    const pts = [];
+    for (let q = start; q < start + n; q++) {
+      pts.push({ x: P[4 * q], y: ptY[q], z: -P[4 * q + 1], elev: P[4 * q + 2], pitch: P[4 * q + 3] });
+    }
+    if (pts.length > 1 && pts[0].elev < pts[pts.length - 1].elev) pts.reverse();
+    let dist = 0;
+    pts.forEach((pt, i) => {
+      if (i > 0) dist += Math.hypot(pt.x - pts[i - 1].x, pt.z - pts[i - 1].z) * 1000;
+      pt.d = dist;
+    });
+    return pts;
+  }
+
+  function runProfileSvg(pts) {
+    if (pts.length < 2) return '';
+    const W = 264, Hh = 56, pad = 4;
+    const maxD = Math.max(pts[pts.length - 1].d, 1);
+    const zMin = Math.min(...pts.map((p) => p.elev)), zMax = Math.max(...pts.map((p) => p.elev));
+    const dz = Math.max(zMax - zMin, 10);
+    const px = (d) => (pad + (d / maxD) * (W - 2 * pad)).toFixed(1);
+    const py = (z) => (pad + (1 - (z - zMin) / dz) * (Hh - 2 * pad)).toFixed(1);
+    const segs = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const c = '#' + pitchCol(pts[i].pitch).getHexString();
+      segs.push(`<line x1="${px(pts[i].d)}" y1="${py(pts[i].elev)}" x2="${px(pts[i + 1].d)}" y2="${py(pts[i + 1].elev)}" stroke="${c}" stroke-width="2.6" stroke-linecap="round"/>`);
+    }
+    const area = `M ${px(pts[0].d)},${Hh - pad} ` + pts.map((p) => `L ${px(p.d)},${py(p.elev)}`).join(' ') + ` L ${px(pts[pts.length - 1].d)},${Hh - pad} Z`;
+    return `<svg width="${W}" height="${Hh + 14}" style="display:block;margin:6px 0 4px">
+      <rect width="${W}" height="${Hh}" rx="4" fill="rgba(255,255,255,.04)"/>
+      <path d="${area}" fill="rgba(255,199,154,.12)"/>${segs.join('')}
+      <text x="${pad}" y="${Hh + 12}" fill="#b8b0a6" font-size="10">Top ${fmt(Math.round(zMax * FT))} ft</text>
+      <text x="${W - pad}" y="${Hh + 12}" fill="#b8b0a6" font-size="10" text-anchor="end">Base ${fmt(Math.round(zMin * FT))} ft</text></svg>`;
+  }
 
   // ---- state ----
   const show = { easy: true, intermediate: true, advanced: true, expert: true };
-  let mode = 'rating', picked = null;
+  let mode = 'rating', picked = null, showLifts = true, skiRide = null;
   world.pickRev = 0;
   const applyMode = () => { for (const s of Object.values(sets)) s.obj.geometry.setColors(mode === 'pitch' ? s.byPitch : s.byRating); world.pickRev++; };
   const applyShow = () => { for (const [r, s] of Object.entries(sets)) s.obj.visible = show[r]; world.pickRev++; };
+  function selectRun(run, fly = false) {
+    selectedRun = run;
+    skiRide = null;
+    selLine.visible = run >= 0;
+    if (run >= 0) {
+      selLine.geometry.dispose(); selLine.geometry = new LineSegmentsGeometry(); selLine.geometry.setPositions(runSegs(run, 0.004));
+      const slug = M.runs[run][0];
+      picked = M.resorts.find((r) => r.slug === slug) ?? picked;
+      if (fly && ctx.controls) {
+        const pts = runTrack(run);
+        if (pts.length >= 2) {
+          const mid = pts[Math.floor(pts.length / 2)];
+          const span = Math.max(0.8, Math.hypot(pts[0].x - pts[pts.length - 1].x, pts[0].z - pts[pts.length - 1].z));
+          const L = new THREE.Vector3(mid.x, mid.y, mid.z);
+          const v = viewOf(L, Math.max(2.6, span * 2.2), 0.58);
+          glide = { t: 0, T: 1.4, from: ctx.controls.object.position.clone(), fromL: ctx.controls.target.clone(), to: v.pos, toL: v.look };
+          ctx.controls.enabled = false;
+        }
+      }
+    }
+    world.pickRev++;
+    renderPanel();
+  }
+  function startSkiRide() {
+    if (selectedRun < 0 || !ctx.controls) return;
+    const pts = runTrack(selectedRun);
+    if (pts.length < 2) return;
+    glide = null;
+    if (ctx.reducedMotion?.matches) {
+      const end = pts[pts.length - 1], start = pts[0];
+      ctx.controls.object.position.set(start.x, start.y + 0.25, start.z);
+      ctx.controls.target.set(end.x, end.y, end.z);
+      ctx.controls.update();
+      return;
+    }
+    skiRide = { pts, t: 0, dur: Math.min(14, Math.max(5.5, pts[pts.length - 1].d / 190)) };
+    ctx.controls.enabled = false;
+    renderPanel();
+  }
+
+  // Click any run on the map to pin it and open its elevation/pitch profile
+  const canvas = ctx.renderer.domElement;
+  let downAt = null;
+  canvas.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!downAt || $('where')?.textContent !== 'Inside day 21' || glide || skiRide) return;
+    if (Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > 5) return;
+    if (hoverRun >= 0) selectRun(hoverRun === selectedRun ? -1 : hoverRun, false);
+  });
 
   // labels: resorts, and the highest few named peaks in each patch (all 109 crowd the view)
   const peaksShown = [];
@@ -306,7 +403,7 @@ export default async function build(ctx) {
     ...peaksShown.map(([name, x, y, z]) => ({ text: `${name} · ${fmt(Math.round(z * FT))} ft`, p: new THREE.Vector3(x, hAt(x, y) + 0.25, -y) })),
   ];
 
-  // ---- flying to a resort (a glide of our own; stop() hands the camera back) ----
+  // ---- flying to a resort or skiing a run (stop() hands the camera back) ----
   let glide = null;
   const resortView = (r) => {
     const L = new THREE.Vector3(r.x, hAt(r.x, r.y), -r.y);
@@ -315,25 +412,49 @@ export default async function build(ctx) {
   const flyResort = (slug) => {
     const r = M.resorts.find((q) => q.slug === slug);
     if (!r || !ctx.controls) return;
-    picked = r; world.pickRev++;
+    picked = r; skiRide = null; world.pickRev++;
     const cam = ctx.controls.object, v = resortView(r);
     glide = { t: 0, T: Math.min(3.2, 1.4 + cam.position.distanceTo(v.pos) / 120), from: cam.position.clone(), fromL: ctx.controls.target.clone(), to: v.pos, toL: v.look };
     ctx.controls.enabled = false;
     renderPanel();
   };
   world.stop = () => {
-    if (glide && ctx.controls) { glide = null; ctx.controls.enabled = true; }
+    if ((glide || skiRide) && ctx.controls) { glide = null; skiRide = null; ctx.controls.enabled = true; }
   };
+  const sampleTrack = (pts, frac, out) => {
+    const f = Math.max(0, Math.min(1, frac)) * (pts.length - 1);
+    const i = Math.min(pts.length - 2, Math.floor(f)), t = f - i;
+    const a = pts[i], b = pts[i + 1];
+    return out.set(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+  };
+  const _pA = new THREE.Vector3(), _pB = new THREE.Vector3(), _pBack = new THREE.Vector3();
   world.update = (dt) => {
-    if (!glide) return;
-    const c = ctx.controls, cam = c.object;
+    const c = ctx.controls;
+    if (skiRide && c) {
+      const cam = c.object;
+      skiRide.t += dt;
+      const u = Math.min(1, skiRide.t / skiRide.dur);
+      sampleTrack(skiRide.pts, u, _pA);
+      sampleTrack(skiRide.pts, Math.min(1, u + 0.14), _pB);
+      _pBack.copy(_pA).sub(_pB);
+      if (_pBack.lengthSq() < 1e-6) _pBack.set(0, 0, 1);
+      _pBack.y = 0; _pBack.normalize();
+      cam.position.copy(_pA).addScaledVector(_pBack, 0.35);
+      cam.position.y += 0.22;
+      c.target.copy(_pB);
+      cam.lookAt(c.target);
+      if (u >= 1) { skiRide = null; c.enabled = true; c.enableDamping = false; c.update(); c.enableDamping = !ctx.reducedMotion?.matches; renderPanel(); }
+      return;
+    }
+    if (!glide || !c) return;
+    const cam = c.object;
     glide.t += dt;
     const u = easeIO(Math.min(1, glide.t / glide.T));
     cam.position.copy(glide.from).lerp(glide.to, u);
     cam.position.y += Math.sin(Math.PI * u) * Math.min(60, 0.35 * glide.from.distanceTo(glide.to));   // arc over the ridges
     c.target.copy(glide.fromL).lerp(glide.toL, u);
     cam.lookAt(c.target);
-    if (u >= 1) { glide = null; c.enabled = true; c.enableDamping = false; c.update(); c.enableDamping = true; }
+    if (u >= 1) { glide = null; c.enabled = true; c.enableDamping = false; c.update(); c.enableDamping = !ctx.reducedMotion?.matches; }
   };
 
   // ---- view, panel, picking ----
@@ -348,6 +469,21 @@ export default async function build(ctx) {
     const counts = { easy: 0, intermediate: 0, advanced: 0, expert: 0 };
     for (const r of M.resorts) for (const k in counts) counts[k] += r.counts[k] ?? 0;
     const pr = picked;
+    // Top steepest named runs for the active resort (or statewide)
+    const topRuns = M.runs.map((r, i) => ({ r, i }))
+      .filter(({ r }) => r[1] && (!pr || r[0] === pr.slug))
+      .sort((a, b) => b.r[5] - a.r[5]).slice(0, 12);
+    let selHtml = '';
+    if (selectedRun >= 0) {
+      const [slug, name, rating, len, drop, pitch] = M.runs[selectedRun];
+      const rl = M.resorts.find((r) => r.slug === slug)?.label ?? slug;
+      const tc = rating === 'easy' ? '#58d684' : rating === 'intermediate' ? '#6eb0ff' : rating === 'expert' ? '#ff7078' : '#e8e4dc';
+      selHtml = `<h4 style="margin-top:10px">Selected run</h4>
+        <div class="hint" style="margin-top:0"><b>${name ?? 'Unnamed run'}</b> · ${rl}<br>
+        <span style="color:${tc}">${RATING[rating][1]}</span> · ${fmt(len)} ft · ${fmt(drop)} ft drop · max <b>${pitch.toFixed(1)}°</b></div>
+        ${runProfileSvg(runTrack(selectedRun))}
+        <div class="row"><button id="d21-ski" class="${skiRide ? 'on' : ''}">${skiRide ? 'Stop ski' : 'Ski this run'}</button><button id="d21-clear">Clear</button></div>`;
+    }
     return `<h4>Fly to a resort</h4>
       <select id="d21-resort" style="width:100%"><option value="">The Wasatch, all 14 north to south…</option>${M.resorts.map((r) => `<option value="${r.slug}"${pr && pr.slug === r.slug ? ' selected' : ''}>${r.label} · ${total(r)} runs</option>`).join('')}</select>
       ${pr ? `<div class="hint" style="margin-top:6px"><b>${pr.label}</b>: ${Object.entries(RATING).map(([k, [, n]]) => {
@@ -355,6 +491,8 @@ export default async function build(ctx) {
         return `<span style="color:${tc}">${pr.counts[k] ?? 0} ${n.toLowerCase()}</span>`;
       }).join(' · ')}.
         Steepest 100 m: ${pr.steepest}°. Lifts: ${fmt(pr.lift_ft[0])}–${fmt(pr.lift_ft[1])} ft. Longest run: ${pr.longest.name}, ${fmt(pr.longest.length_ft)} ft.</div>` : ''}
+      <div class="row" style="margin-top:6px"><select id="d21-top-run" aria-label="Jump to a steep named run" style="width:100%"><option value="">Inspect a steepest run…</option>${topRuns.map(({ r, i }) => `<option value="${i}"${i === selectedRun ? ' selected' : ''}>${r[1]} · ${r[5].toFixed(1)}° (${M.resorts.find((q) => q.slug === r[0])?.label ?? r[0]})</option>`).join('')}</select></div>
+      ${selHtml}
       <h4 style="margin-top:10px">Color</h4>
       <div class="row"><button id="d21-rating" class="${mode === 'rating' ? 'on' : ''}">Rating</button><button id="d21-pitch" class="${mode === 'pitch' ? 'on' : ''}">Pitch</button></div>
       ${mode === 'rating'
@@ -363,13 +501,21 @@ export default async function build(ctx) {
            <div class="row" style="justify-content:space-between;font-size:11px;opacity:.75;margin-top:2px">${PITCH.map(([v]) => `<span>${v}°</span>`).join('')}</div>
            <div class="hint" style="margin-top:4px">Each stretch shows the steepest 100 m window it lies in along the mapped line on 5 m 3DEP. This applies the card's measure along the run.</div>
            ${Object.entries(RATING).map(([k, [, n]]) => `<label class="row" style="cursor:pointer"><input type="checkbox" data-r="${k}"${show[k] ? ' checked' : ''}><span style="flex:1">${n}</span>${fmt(counts[k])}</label>`).join('')}`}
-      <div class="row"><span class="ln" style="border-top:2px solid #2b2e35"></span>Lifts with towers at mapped vertices</div>
-      <div class="hint">${fmt(M.runs.length)} runs at ${M.resorts.length} resorts, matching the posted strip. Hover over a run for its length, drop, and steepest 100 m. Terrain uses 10 m 3DEP around the resorts at 3x vertical exaggeration. Snow is illustrative, and forest cover comes from NLCD 2025.</div>
+      <label class="row" style="cursor:pointer"><input type="checkbox" id="d21-lifts"${showLifts ? ' checked' : ''}><span class="ln" style="border-top:2px solid #2b2e35"></span>Lifts with towers at mapped vertices</label>
+      <div class="hint">${fmt(M.runs.length)} runs at ${M.resorts.length} resorts. Hover or click any run to inspect its profile and ski down it. Snow clears along mapped runs and above alpine treeline; forest cover comes from NLCD 2025.</div>
       <div class="credit">Runs, lifts, and ratings: © OpenStreetMap contributors, Nov 2, 2026. Terrain: USGS 3DEP. Land cover: Annual NLCD 2025.</div>`;
   };
   world.bind = () => {
     const s = $('d21-resort');
     if (s) s.onchange = () => { if (s.value) flyResort(s.value); else { picked = null; renderPanel(); } };
+    const tr = $('d21-top-run');
+    if (tr) tr.onchange = () => { if (tr.value !== '') selectRun(+tr.value, true); };
+    const sk = $('d21-ski');
+    if (sk) sk.onclick = () => { if (skiRide) { skiRide = null; ctx.controls.enabled = true; renderPanel(); } else startSkiRide(); };
+    const cl = $('d21-clear');
+    if (cl) cl.onclick = () => selectRun(-1, false);
+    const lf = $('d21-lifts');
+    if (lf) lf.onchange = () => { showLifts = lf.checked; liftGroup.visible = showLifts; };
     const br = $('d21-rating'), bp = $('d21-pitch');
     if (br) br.onclick = () => { mode = 'rating'; applyMode(); renderPanel(); };
     if (bp) bp.onclick = () => { mode = 'pitch'; applyMode(); renderPanel(); };

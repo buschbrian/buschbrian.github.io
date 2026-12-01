@@ -21,7 +21,7 @@ const SCALE = {
 let LIVE = [1, 20, 21, 24];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
 // module is skipped, and its card stays a card.
-const MODULE_DAYS = [5, 8, 13, 14, 20, 21, 22, 24, 25];
+const MODULE_DAYS = [5, 6, 8, 13, 14, 20, 21, 22, 24, 25];
 const WARM = new THREE.Color('#ffc79a');
 
 const $ = (id) => document.getElementById(id);
@@ -294,8 +294,8 @@ export async function startExplorer(startDay) {
            if (boost > 0.0) {
              vec2 ng = texture2D(normMap, vMapUv).rg * 2.0 - 1.0;
              vec3 nrm = normalize(vec3(ng.x, sqrt(max(1.0 - dot(ng, ng), 0.0)), ng.y));
-             float lit = max(dot(nrm, sunDir), 0.0) / max(sunDir.y, 0.2);
-             diffuseColor.rgb *= mix(1.0, clamp(0.35 + 0.65 * lit, 0.3, 1.6), boost);
+             float lit = max(dot(nrm, sunDir), 0.0) / max(sunDir.y, 0.42);
+             diffuseColor.rgb *= mix(1.0, clamp(0.52 + 0.48 * lit, 0.48, 1.24), boost);
            }`);
       };
       tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}`;
@@ -530,7 +530,7 @@ export async function startExplorer(startDay) {
 
   // ---------------- Day 1: reservoirs as glass tubes, water level = share stored ----------------
   // the dusk relief paints flat lowlands in sky colours, which read as water next to the tubes: warm, near-grey earth here
-  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.35 });
+  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16 });
   {
     const scene = w01.scene;
     const d01Sun = sunDir(245, 22);
@@ -539,10 +539,9 @@ export async function startExplorer(startDay) {
     const rad = res.map((r) => 2.2 + 17 * Math.sqrt(r.cap / maxcap));
     const base = res.map((r) => surf(w01.hv, r.x, -r.y));
     const cylOpen = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
-    // Subtle opaque plinth collar seated slightly into sloped terrain so wide tubes never look detached on hillsides
-    const plinth = new THREE.InstancedMesh(new THREE.CylinderGeometry(1.01, 1.04, 1, 32).translate(0, -0.5, 0),
-      new THREE.MeshBasicMaterial({ color: '#1b1e28' }), n);
-    // Two-pass glass: BackSide interior before opaque fill, FrontSide Fresnel/specular sorted back-to-front after fill
+    // Two-pass glass: BackSide interior before opaque fill, FrontSide Fresnel/specular sorted back-to-front after fill.
+    // Tubes seat slightly below `base` so sloped valleys never show a floating gap or dark protruding collar.
+    const SEAT = 1.6;
     const makeGlassMat = (front) => new THREE.ShaderMaterial({
       transparent: true, side: front ? THREE.FrontSide : THREE.BackSide, depthWrite: false,
       uniforms: { sunDir: { value: d01Sun }, isFront: { value: front ? 1 : 0 } },
@@ -613,16 +612,15 @@ export async function startExplorer(startDay) {
     const glassOrder = new Int32Array(n), glassDist = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       glassOrder[i] = i;
-      const gm = new THREE.Matrix4().compose(v.set(res[i].x, base[i], -res[i].y), q0, s.set(rad[i], TUBE, rad[i]));
+      const gm = new THREE.Matrix4().compose(v.set(res[i].x, base[i] - SEAT, -res[i].y), q0, s.set(rad[i], TUBE + SEAT, rad[i]));
       const rm = new THREE.Matrix4().compose(v.set(res[i].x, base[i] + TUBE, -res[i].y), q0, s.set(rad[i], 1, rad[i]));
       glassMats[i] = gm; rimMats[i] = rm;
-      plinth.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i] + 0.08, -res[i].y), q0, s.set(rad[i], Math.min(4.5, rad[i] * 0.45 + 1.2), rad[i])));
       glassBack.setMatrixAt(i, gm);
       glassFront.setMatrixAt(i, gm);
       rim.setMatrixAt(i, rm);
     }
-    plinth.renderOrder = 0; glassBack.renderOrder = 1; fill.renderOrder = 2; glassFront.renderOrder = 3; rim.renderOrder = 4;
-    scene.add(plinth, glassBack, fill, glassFront, rim);
+    glassBack.renderOrder = 1; fill.renderOrder = 2; glassFront.renderOrder = 3; rim.renderOrder = 4;
+    scene.add(glassBack, fill, glassFront, rim);
     const sortCam = new THREE.Vector3(1e9, 1e9, 1e9);
     const sortIdx = Array.from({ length: n }, (_, i) => i);
     w01.beforeRender = (camera) => {
@@ -662,7 +660,7 @@ export async function startExplorer(startDay) {
         }
         const pct = 100 * val / res[i].cap;
         const hFill = Math.max(0.05, TUBE * Math.min(pct, 100) / 100);
-        fill.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i], -res[i].y), q0, s.set(rad[i], hFill, rad[i])));
+        fill.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i] - SEAT, -res[i].y), q0, s.set(rad[i], hFill + SEAT, rad[i])));
         fill.setColorAt(i, colorOf(pct).c);
       }
       fill.instanceMatrix.needsUpdate = true; if (fill.instanceColor) fill.instanceColor.needsUpdate = true;
@@ -1043,6 +1041,7 @@ export async function startExplorer(startDay) {
     renderPanel();
     $('labels').innerHTML = '';
     $('labels').className = 'hud ' + (w.labelTone ?? '');
+    $('experience').classList.toggle('paper-hud', w.hudTone === 'paper');
     for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = undefined; }
     nav.innerHTML = '';
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };

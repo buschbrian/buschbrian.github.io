@@ -114,11 +114,37 @@ export default async function build(ctx) {
     return m;
   });
 
-  // ---- the lens world: the 2025 pixels (majority of 30 m, at 200 m) on the same flat ground ----
+  // ---- the lens world: 1985, 2005, and 2025 NLCD pixels (200 m mode) on the same flat ground ----
+  const lensTexes = {};
+  const nlcdLoader = new THREE.TextureLoader();
+  const loadNlcd = async (yr) => {
+    const tex = await nlcdLoader.loadAsync(XB + `assets/explore/day20-nlcd-${yr}.png`);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.magFilter = THREE.NearestFilter;
+    tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
+    lensTexes[yr] = tex;
+    return tex;
+  };
+  await Promise.all(YEARS.map(loadNlcd));
+  const lensMat = new THREE.ShaderMaterial({
+    transparent: true,
+    uniforms: {
+      texA: { value: lensTexes[YEARS[NY - 1]] },
+      texB: { value: lensTexes[YEARS[NY - 1]] },
+      mixT: { value: 0 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform sampler2D texA, texB; uniform float mixT; varying vec2 vUv;
+      void main() {
+        vec4 a = texture2D(texA, vUv), b = texture2D(texB, vUv);
+        vec4 c = mix(a, b, mixT);
+        if (c.a < 0.01) discard;
+        gl_FragColor = c;
+        #include <colorspace_fragment>
+      }`,
+  });
   {
-    const tex = await new THREE.TextureLoader().loadAsync(XB + `assets/explore/${D.nlcd.img}`);
-    tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter; tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, by1 - by0), new THREE.MeshBasicMaterial({ map: tex, transparent: true }));
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(bx1 - bx0, by1 - by0), lensMat);
     m.rotation.x = -Math.PI / 2; m.position.set((bx0 + bx1) / 2, 0.05, -(by0 + by1) / 2);
     lensWorld.scene.add(m);
   }
@@ -186,8 +212,44 @@ export default async function build(ctx) {
   };
   const heightAt = (x, z) => { const c = hexAt(x, -z); return c ? H8(c.e) : surf(world.hv, x, z); };
 
-  // ---- state: year (0..2 across the three snapshots), playback, selection, glide ----
-  let yearF = NY - 1, playing = false, selected = null, glide = null, showImagery = true;
+  // ---- state: year (0..2 across the three snapshots), playback, selection, glide, lens mode, tile sort ----
+  let yearF = NY - 1, playing = false, selected = null, glide = null, showImagery = true, allImagery = false;
+  let lensYear = 'sync', tileSort = 'order';
+  const panelDelta = (p) => {
+    const j = ORDER.indexOf(p.story);
+    return Math.abs((p.annual['2025'][j] ?? 0) - (p.annual['1985'][j] ?? 0));
+  };
+  const panelDevGain = (p) => {
+    const j = ORDER.indexOf('developed');
+    return (p.annual['2025'][j] ?? 0) - (p.annual['1985'][j] ?? 0);
+  };
+  const sortedPanels = () => {
+    const arr = D.panels.slice();
+    if (tileSort === 'change') arr.sort((a, b) => panelDelta(b) - panelDelta(a));
+    else if (tileSort === 'developed') arr.sort((a, b) => panelDevGain(b) - panelDevGain(a));
+    else if (tileSort === 'elev') arr.sort((a, b) => b.cell.e - a.cell.e);
+    else arr.sort((a, b) => a.n - b.n);
+    return arr;
+  };
+  const syncLensTexture = () => {
+    if (lensYear !== 'sync' && lensTexes[lensYear]) {
+      lensMat.uniforms.texA.value = lensTexes[lensYear];
+      lensMat.uniforms.texB.value = lensTexes[lensYear];
+      lensMat.uniforms.mixT.value = 0;
+      return;
+    }
+    const i = Math.min(NY - 2, Math.floor(yearF)), t = yearF - i;
+    lensMat.uniforms.texA.value = lensTexes[YEARS[i]];
+    lensMat.uniforms.texB.value = lensTexes[YEARS[i + 1]];
+    lensMat.uniforms.mixT.value = t;
+  };
+  const syncNaipTargets = () => {
+    for (const p of D.panels) {
+      const want = allImagery || (showImagery && selected && selected.id === p.id) ? 1 : 0;
+      if (want > 0) naipFor(p).then((m) => { m.userData.want = allImagery || (showImagery && selected && selected.id === p.id) ? 1 : 0; });
+      else if (naipMeshes.has(p.id)) naipMeshes.get(p.id).userData.want = 0;
+    }
+  };
   world.pickRev = 0;
   const setYear = (f) => {
     yearF = Math.max(0, Math.min(NY - 1, f));
@@ -197,6 +259,7 @@ export default async function build(ctx) {
       m.material.opacity = k === i ? 1 : t;
       m.material.depthWrite = k === i;
     });
+    syncLensTexture();
     world.pickRev++;
   };
   setYear(yearF);
@@ -210,9 +273,8 @@ export default async function build(ctx) {
 
   function select(c, fly) {
     selected = c;
-    for (const m of naipMeshes.values()) m.userData.want = 0;
+    syncNaipTargets();
     const p = c && D.panels.find((q) => q.id === c.id);
-    if (p) naipFor(p).then((m) => { m.userData.want = showImagery && selected === c ? 1 : 0; });
     if (c && fly) {
       const L = new THREE.Vector3(c.c[0], H8(c.e), -c.c[1]);
       const v = viewOf(L, p ? 46 : 90, 0.95);
@@ -308,14 +370,18 @@ export default async function build(ctx) {
           <div class="credit" style="margin-top:4px">Imagery: USDA NAIP ${p.naip_years.join(', ')} via USGS The National Map.</div>`;
       }
     }
+    const ordered = sortedPanels();
+    const curIdx = p ? ordered.findIndex((q) => q.id === p.id) : -1;
     return `<h4>Utah's land cover · <span id="d20-ylabel">${yearLabel()}</span></h4>
       <div class="row"><input id="d20-year" type="range" min="0" max="${NY - 1}" step="0.01" value="${yearF}" style="flex:1"><button id="d20-play">${playing ? 'Pause' : 'Play'}</button></div>
       <div class="row" style="justify-content:space-between;font-size:11px;opacity:.7;margin-top:-4px">${YEARS.map((y) => `<span>${y}</span>`).join('')}</div>
+      <div class="row" style="margin-top:6px"><span style="flex:1">Lens raster</span><select id="d20-lens-yr" aria-label="NLCD year shown in the lens"><option value="sync"${lensYear === 'sync' ? ' selected' : ''}>Match slider</option>${YEARS.map((y) => `<option value="${y}"${lensYear === y ? ' selected' : ''}>${y} NLCD</option>`).join('')}</select></div>
       ${ORDER.map((k, j) => `<div class="row"><span class="sw" style="background:${D.palette[k]}"></span><span style="flex:1">${D.names[k]}</span>${(100 * s0[j]).toFixed(1)}% → <b>${(100 * st[j]).toFixed(1)}%</b></div>`).join('')}
-      <h4 style="margin-top:10px">Six close-ups</h4>
-      <div class="row" style="flex-wrap:wrap;gap:4px">${D.panels.map((q) => `<button data-p="${q.id}" title="${q.name}" style="border-color:${D.palette[q.story]}">${q.n}</button>`).join('')}</div>
+      <h4 style="margin-top:10px">Six imagery tiles</h4>
+      <div class="row" style="justify-content:space-between;gap:6px"><select id="d20-sort" aria-label="Sort close-up tiles" style="flex:1"><option value="order"${tileSort === 'order' ? ' selected' : ''}>Sort: Map order</option><option value="change"${tileSort === 'change' ? ' selected' : ''}>Sort: Largest shift</option><option value="developed"${tileSort === 'developed' ? ' selected' : ''}>Sort: Developed growth</option><option value="elev"${tileSort === 'elev' ? ' selected' : ''}>Sort: Highest elevation</option></select><button id="d20-all-img" class="${allImagery ? 'on' : ''}">${allImagery ? 'All NAIP on' : 'All NAIP'}</button></div>
+      <div class="row" style="flex-wrap:wrap;gap:4px">${ordered.map((q) => `<button data-p="${q.id}" class="${selected && selected.id === q.id ? 'on' : ''}" title="${q.name}" style="border-color:${D.palette[q.story]}">${q.n}</button>`).join('')}${ordered.length ? `<button id="d20-prev" title="Previous tile">←</button><button id="d20-next" title="Next tile">→</button>` : ''}</div>
       ${detail}
-      <div class="hint">10-mile hexagons. Height shows mean elevation at 8x vertical exaggeration, as on the card. Surrounding terrain uses 3x. The rim shows the most common cover, and the center shows the rarest. Hover over a hexagon for its mix, or click to pin it. Press L to carry a lens over the 2025 pixels. The lens shows 2025 cover at 200 m using the majority of 30 m pixels. Scattered classes such as developed look smaller there than in the shares.</div>
+      <div class="hint">10-mile hexagons. Height shows mean elevation at 8x vertical exaggeration, as on the card. Press L to carry a lens over the 1985, 2005, or 2025 NLCD rasters at 200 m. Sort and step through all six NAIP aerial imagery tiles above.</div>
       <div class="credit">Land cover: Annual NLCD Collection 1.2 (USGS EROS). Elevation: USGS 3DEP.</div>`;
   };
   world.bind = () => {
@@ -323,12 +389,23 @@ export default async function build(ctx) {
     s.oninput = () => { playing = false; setYear(+s.value); $('d20-ylabel').textContent = yearLabel(); };
     s.onchange = () => { setYear(Math.round(+s.value)); ctx.renderPanel(); };
     $('d20-play').onclick = () => { if (!playing && yearF >= NY - 1) setYear(0); playing = !playing; ctx.renderPanel(); };
+    $('d20-lens-yr').onchange = (e) => { lensYear = e.target.value; syncLensTexture(); ctx.showLens(); };
+    $('d20-sort').onchange = (e) => { tileSort = e.target.value; ctx.renderPanel(); };
+    $('d20-all-img').onclick = () => { allImagery = !allImagery; syncNaipTargets(); ctx.renderPanel(); };
     for (const b of document.querySelectorAll('#panel button[data-p]')) b.onclick = () => select(D.panels.find((q) => q.id === +b.dataset.p).cell, true);
+    const stepTile = (dir) => {
+      const ord = sortedPanels();
+      const idx = selected ? ord.findIndex((q) => q.id === selected.id) : -1;
+      const next = ord[(idx + dir + ord.length) % ord.length];
+      if (next) select(next.cell, true);
+    };
+    const bp = $('d20-prev'), bn = $('d20-next');
+    if (bp) bp.onclick = () => stepTile(-1);
+    if (bn) bn.onclick = () => stepTile(1);
     const im = $('d20-img');
     if (im) im.onclick = () => {
       showImagery = !showImagery;
-      const m = selected && naipMeshes.get(selected.id);
-      if (m) m.userData.want = showImagery ? 1 : 0;
+      syncNaipTargets();
       ctx.renderPanel();
     };
   };
