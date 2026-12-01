@@ -1,0 +1,276 @@
+// Day 21, OpenStreetMap: Utah ski runs, rated and measured. The posted strip's 1,608 runs at 14 resorts, draped on
+// 10 m USGS 3DEP terrain around each resort cluster (a 40 m mesh with a 10 m winter-relief texture), blended into
+// the reel's West. Hover a run for the card's numbers; colour by rating or by pitch along the run; fly to a resort.
+// Pitch is the card's: the steepest 100 m along the mapped line on 5 m 3DEP (src/explore_prep_day21.py asserts it).
+
+const RATING = {
+  easy: ['#2f9e55', 'Green'], intermediate: ['#1f63c4', 'Blue'], advanced: ['#15161a', 'Black'], expert: ['#c2272d', 'Double black'],
+};
+const PITCH = [[0, '#fbe7a3'], [12, '#f6c35a'], [22, '#ec8a35'], [30, '#d4482b'], [38, '#9d1a3a'], [46, '#3f0a33']];
+const FT = 3.280839895;
+const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
+
+export default async function build(ctx) {
+  const { THREE, EX, makeWorld, viewOf, surf, HV, realGeo, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
+  const M = await json(XB + 'assets/explore/day21.json');
+  const P = new Float32Array(await (await fetch(XB + 'assets/explore/day21-runs.bin')).arrayBuffer());
+  const loader = new THREE.TextureLoader();
+
+  // ---- patches: UTM grid -> terrain km by each patch's fitted affine map ----
+  const patches = await Promise.all(M.patches.map(async (p, k) => {
+    const [hbuf, tex] = await Promise.all([
+      fetch(XB + `assets/explore/day21-p${k}.bin`).then((r) => r.arrayBuffer()),
+      loader.loadAsync(XB + `assets/explore/day21-p${k}.jpg`),
+    ]);
+    return { ...p, h: new Uint16Array(hbuf), tex };
+  }));
+  for (const p of patches) {
+    const [ax, ay] = p.affine, [x0, y0] = p.utm;
+    p.toT = (ux, uy) => [ax[0] * (ux - x0) + ax[1] * (uy - y0) + ax[2], ay[0] * (ux - x0) + ay[1] * (uy - y0) + ay[2]];
+    const det = ax[0] * ay[1] - ax[1] * ay[0];
+    p.toU = (tx, ty) => { const dx = tx - ax[2], dy = ty - ay[2]; return [x0 + (ay[1] * dx - ax[1] * dy) / det, y0 + (-ay[0] * dx + ax[0] * dy) / det]; };
+  }
+  const inPatch = (p, ux, uy, inset = 0) => ux > p.utm[0] + inset && ux < p.utm[2] - inset && uy > p.utm[1] + inset && uy < p.utm[3] - inset;
+
+  // ---- the West mesh, at the reel's 3x, lowered under the patches so the two never fight ----
+  const geo = realGeo.clone();
+  geo.userData.hv = HV;
+  const gp = geo.attributes.position;
+  for (let i = 0; i < gp.count; i++) {
+    const tx = gp.getX(i), ty = -gp.getZ(i);
+    // 3 km down where the patch has fully taken over (past its 2.5 km blend), so no West ridge pokes through a valley
+    for (const p of patches) { const [ux, uy] = p.toU(tx, ty); if (inPatch(p, ux, uy, 2000)) { gp.setY(i, gp.getY(i) - 3.0); break; } }
+  }
+  const world = makeWorld({ id: 21, sky: 'day', tint: [1.18, 1.2, 1.26], sat: 0.3, fog: 0.0022, geo });
+
+  // ---- patch meshes, blended into the West over their outer 2.5 km ----
+  const BLEND = 2500;
+  for (const p of patches) {
+    const [mx, my, step] = p.mesh, [x0, y0, x1, y1] = p.utm;
+    const pos = new Float32Array(mx * my * 3), uv = new Float32Array(mx * my * 2), vy = new Float32Array(mx * my);
+    for (let j = 0; j < my; j++) for (let i = 0; i < mx; i++) {
+      const k = j * mx + i, ux = x0 + i * step, uy = y1 - j * step;
+      const [tx, ty] = p.toT(ux, uy);
+      const edge = Math.min(ux - x0, x1 - ux, uy - y0, y1 - uy);
+      const t = Math.min(1, Math.max(0, edge / BLEND)), s = t * t * (3 - 2 * t);
+      const h = (p.h[k] / 10 + 1000) / 1000 * EX;
+      vy[k] = s * h + (1 - s) * surf(HV, tx, -ty);
+      pos[3 * k] = tx; pos[3 * k + 1] = vy[k]; pos[3 * k + 2] = -ty;
+      uv[2 * k] = (ux - x0) / (x1 - x0); uv[2 * k + 1] = (uy - y0) / (y1 - y0);
+    }
+    const idx = new Uint32Array((mx - 1) * (my - 1) * 6);
+    let n = 0;
+    for (let j = 0; j < my - 1; j++) for (let i = 0; i < mx - 1; i++) {
+      const a = j * mx + i, b = a + mx;
+      idx[n++] = a; idx[n++] = b; idx[n++] = a + 1; idx[n++] = b; idx[n++] = b + 1; idx[n++] = a + 1;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setIndex(new THREE.BufferAttribute(idx, 1));
+    g.computeBoundingSphere();
+    p.tex.colorSpace = THREE.SRGBColorSpace;
+    p.tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: p.tex, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
+    world.scene.add(mesh);
+    p.vy = vy;
+  }
+  // Ground height (km, as drawn) at terrain (x, y north): the patch's vertex grid where there is one, else the West mesh.
+  const hAt = (tx, ty) => {
+    for (const p of patches) {
+      const [ux, uy] = p.toU(tx, ty);
+      if (!inPatch(p, ux, uy)) continue;
+      const [mx, my, step] = p.mesh;
+      const fx = (ux - p.utm[0]) / step, fy = (p.utm[3] - uy) / step;
+      const i = Math.min(mx - 2, Math.floor(fx)), j = Math.min(my - 2, Math.floor(fy)), u = fx - i, v = fy - j;
+      const a = p.vy[j * mx + i], b = p.vy[j * mx + i + 1], c = p.vy[(j + 1) * mx + i], d = p.vy[(j + 1) * mx + i + 1];
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+    return surf(HV, tx, -ty);
+  };
+
+  // ---- runs: one fat-line set per rating, coloured by rating or by pitch ----
+  const LIFT = 0.012;
+  const pitchCol = (() => {
+    const stops = PITCH.map(([v, c]) => [v, new THREE.Color(c)]), out = new THREE.Color();
+    return (deg) => {
+      if (deg <= stops[0][0]) return stops[0][1];
+      for (let i = 1; i < stops.length; i++) if (deg <= stops[i][0]) return out.copy(stops[i - 1][1]).lerp(stops[i][1], (deg - stops[i - 1][0]) / (stops[i][0] - stops[i - 1][0]));
+      return stops[stops.length - 1][1];
+    };
+  })();
+  const sets = {};
+  for (const r of Object.keys(RATING)) sets[r] = { pos: [], byRating: [], byPitch: [], segRun: [] };
+  const ptY = new Float32Array(P.length / 4);
+  for (let i = 0; i < ptY.length; i++) ptY[i] = hAt(P[4 * i], P[4 * i + 1]) + LIFT;
+  M.parts.forEach(([run, start, n]) => {
+    const rating = M.runs[run][2], s = sets[rating];
+    if (!s) return;
+    const rc = new THREE.Color(RATING[rating][0]);
+    for (let q = start; q < start + n - 1; q++) {
+      s.pos.push(P[4 * q], ptY[q], -P[4 * q + 1], P[4 * q + 4], ptY[q + 1], -P[4 * q + 5]);
+      s.byRating.push(rc.r, rc.g, rc.b, rc.r, rc.g, rc.b);
+      const a = pitchCol(P[4 * q + 3]).clone(), b = pitchCol(P[4 * q + 7]);
+      s.byPitch.push(a.r, a.g, a.b, b.r, b.g, b.b);
+      s.segRun.push(run);
+    }
+  });
+  const lineMat = (px) => { const m = new LineMaterial({ vertexColors: true, linewidth: px, worldUnits: false, fog: true }); m.alphaToCoverage = true; return m; };
+  for (const [r, s] of Object.entries(sets)) {
+    const g = new LineSegmentsGeometry(); g.setPositions(s.pos); g.setColors(s.byRating);
+    s.obj = new LineSegments2(g, lineMat(r === 'advanced' || r === 'expert' ? 2.6 : 2.4));
+    s.obj.frustumCulled = false; s.obj.renderOrder = 2;
+    world.scene.add(s.obj); world.lineMats.push(s.obj.material);
+  }
+
+  // ---- lifts: cables between towers at the mapped line's vertices (towers 12 m, drawn at the 3x vertical) ----
+  const cable = [], towers = [];
+  for (const l of M.lifts) {
+    const p = l.p, n = p.length / 3, tall = l.type === 'magic_carpet' || l.type === 'rope_tow' ? 0.002 : 0.012;
+    const top = [];
+    for (let i = 0; i < n; i++) {
+      const tx = p[3 * i], ty = p[3 * i + 1], g = hAt(tx, ty), end = i === 0 || i === n - 1;
+      top.push([tx, g + (end ? 0.006 : tall) * EX, -ty]);
+      if (!end && tall > 0.005) towers.push([tx, g, -ty]);
+    }
+    for (let i = 0; i < n - 1; i++) cable.push(...top[i], ...top[i + 1]);
+  }
+  {
+    const g = new LineSegmentsGeometry(); g.setPositions(cable);
+    const m = new LineMaterial({ color: '#2b2e35', linewidth: 1.3, worldUnits: false, fog: true });
+    const o = new LineSegments2(g, m); o.frustumCulled = false; world.scene.add(o); world.lineMats.push(m);
+    const tg = new THREE.CylinderGeometry(0.0012, 0.0016, 1, 5).translate(0, 0.5, 0);
+    const im = new THREE.InstancedMesh(tg, new THREE.MeshBasicMaterial({ color: '#3a3d44' }), towers.length);
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), v = new THREE.Vector3(), sc = new THREE.Vector3();
+    towers.forEach((t, i) => im.setMatrixAt(i, m4.compose(v.set(...t), q, sc.set(1, 0.012 * EX, 1))));
+    world.scene.add(im);
+  }
+
+  // ---- hovering: a highlight over the run under the pointer ----
+  const hi = new LineSegments2(new LineSegmentsGeometry(), new LineMaterial({ color: '#ffffff', linewidth: 6, worldUnits: false, transparent: true, opacity: 0.85, depthTest: false }));
+  hi.frustumCulled = false; hi.renderOrder = 1; hi.visible = false;
+  world.scene.add(hi); world.lineMats.push(hi.material);
+  const BIN = 0.05, bins = new Map(), key = (x, y) => Math.floor(x / BIN) * 100003 + Math.floor(y / BIN);
+  M.parts.forEach(([run, start, n]) => {
+    for (let q = start; q < start + n; q++) { const k = key(P[4 * q], P[4 * q + 1]); if (!bins.has(k)) bins.set(k, []); bins.get(k).push(q); }
+  });
+  const runOfPoint = new Int32Array(P.length / 4);
+  M.parts.forEach(([run, start, n]) => { for (let q = start; q < start + n; q++) runOfPoint[q] = run; });
+  let hoverRun = -1;
+  const highlight = (run) => {
+    if (run === hoverRun) return;
+    hoverRun = run; hi.visible = run >= 0;
+    if (run < 0) return;
+    const pos = [];
+    for (const [r, start, n] of M.parts) if (r === run) for (let q = start; q < start + n - 1; q++) pos.push(P[4 * q], ptY[q] + 0.002, -P[4 * q + 1], P[4 * q + 4], ptY[q + 1] + 0.002, -P[4 * q + 5]);
+    hi.geometry.dispose(); hi.geometry = new LineSegmentsGeometry(); hi.geometry.setPositions(pos);
+  };
+
+  // ---- state ----
+  const show = { easy: true, intermediate: true, advanced: true, expert: true };
+  let mode = 'rating', picked = null;
+  world.pickRev = 0;
+  const applyMode = () => { for (const s of Object.values(sets)) s.obj.geometry.setColors(mode === 'pitch' ? s.byPitch : s.byRating); world.pickRev++; };
+  const applyShow = () => { for (const [r, s] of Object.entries(sets)) s.obj.visible = show[r]; world.pickRev++; };
+
+  // labels: resorts, and the highest few named peaks in each patch (all 109 crowd the view)
+  const peaksShown = [];
+  for (const p of patches) {
+    const mine = M.peaks.filter(([, x, y]) => { const [ux, uy] = p.toU(x, y); return inPatch(p, ux, uy, 500); });
+    mine.sort((a, b) => b[3] - a[3]);
+    peaksShown.push(...mine.slice(0, p.resorts.length > 2 ? 7 : 3));
+  }
+  world.labels = [
+    ...M.resorts.map((r) => ({ text: r.label, p: new THREE.Vector3(r.x, hAt(r.x, r.y) + 0.5, -r.y) })),
+    ...peaksShown.map(([name, x, y, z]) => ({ text: `${name} · ${fmt(Math.round(z * FT))} ft`, p: new THREE.Vector3(x, hAt(x, y) + 0.25, -y) })),
+  ];
+
+  // ---- flying to a resort (a glide of our own; stop() hands the camera back) ----
+  let glide = null;
+  const resortView = (r) => {
+    const L = new THREE.Vector3(r.x, hAt(r.x, r.y), -r.y);
+    return viewOf(L, Math.max(5, r.extent_km * 2.4), 0.55);
+  };
+  const flyResort = (slug) => {
+    const r = M.resorts.find((q) => q.slug === slug);
+    if (!r || !ctx.controls) return;
+    picked = r; world.pickRev++;
+    const cam = ctx.controls.object, v = resortView(r);
+    glide = { t: 0, T: Math.min(3.2, 1.4 + cam.position.distanceTo(v.pos) / 120), from: cam.position.clone(), fromL: ctx.controls.target.clone(), to: v.pos, toL: v.look };
+    ctx.controls.enabled = false;
+    renderPanel();
+  };
+  world.stop = () => {
+    if (glide && ctx.controls) { glide = null; ctx.controls.enabled = true; }
+  };
+  world.update = (dt) => {
+    if (!glide) return;
+    const c = ctx.controls, cam = c.object;
+    glide.t += dt;
+    const u = easeIO(Math.min(1, glide.t / glide.T));
+    cam.position.copy(glide.from).lerp(glide.to, u);
+    cam.position.y += Math.sin(Math.PI * u) * Math.min(60, 0.35 * glide.from.distanceTo(glide.to));   // arc over the ridges
+    c.target.copy(glide.fromL).lerp(glide.toL, u);
+    cam.lookAt(c.target);
+    if (u >= 1) { glide = null; c.enabled = true; c.enableDamping = false; c.update(); c.enableDamping = true; }
+  };
+
+  // ---- view, panel, picking ----
+  const core = M.resorts.filter((r) => ['alta', 'snowbird', 'brighton', 'solitude', 'park-city', 'deer-valley'].includes(r.slug));
+  const cx = core.reduce((a, r) => a + r.x, 0) / core.length, cy = core.reduce((a, r) => a + r.y, 0) / core.length;
+  world.view = viewOf(new THREE.Vector3(cx, hAt(cx, cy), -cy), 30, 0.55);
+  world.minDist = 0.4;
+  world.near = 0.02;
+  const total = (r) => Object.values(r.counts).reduce((a, b) => a + b, 0);
+  const renderPanel = () => { const el = $('panel'); if (!el) return; el.innerHTML = world.panel(); world.bind(); };
+  world.panel = () => {
+    const counts = { easy: 0, intermediate: 0, advanced: 0, expert: 0 };
+    for (const r of M.resorts) for (const k in counts) counts[k] += r.counts[k] ?? 0;
+    const pr = picked;
+    return `<h4>Fly to a resort</h4>
+      <select id="d21-resort" style="width:100%"><option value="">The Wasatch, all 14 north to south…</option>${M.resorts.map((r) => `<option value="${r.slug}"${pr && pr.slug === r.slug ? ' selected' : ''}>${r.label} · ${total(r)} runs</option>`).join('')}</select>
+      ${pr ? `<div class="hint" style="margin-top:6px"><b>${pr.label}</b>: ${Object.entries(RATING).map(([k, [c, n]]) => `<span style="color:${c === '#15161a' ? '#e8e4dc' : c}">${pr.counts[k] ?? 0} ${n.toLowerCase()}</span>`).join(' · ')}.
+        Steepest 100 m: ${pr.steepest}°. Lifts: ${fmt(pr.lift_ft[0])}–${fmt(pr.lift_ft[1])} ft. Longest run: ${pr.longest.name}, ${fmt(pr.longest.length_ft)} ft.</div>` : ''}
+      <h4 style="margin-top:10px">Color</h4>
+      <div class="row"><button id="d21-rating" class="${mode === 'rating' ? 'on' : ''}">Rating</button><button id="d21-pitch" class="${mode === 'pitch' ? 'on' : ''}">Pitch</button></div>
+      ${mode === 'rating'
+        ? Object.entries(RATING).map(([k, [c, n]]) => `<label class="row" style="cursor:pointer"><input type="checkbox" data-r="${k}"${show[k] ? ' checked' : ''}><span class="ln" style="border-top:3px solid ${c === '#15161a' ? '#15161a;outline:1px solid #888' : c}"></span><span style="flex:1">${n}</span>${fmt(counts[k])}</label>`).join('')
+        : `<div class="row" style="gap:0;margin-top:4px">${PITCH.map(([, c]) => `<span style="flex:1;height:10px;background:${c}"></span>`).join('')}</div>
+           <div class="row" style="justify-content:space-between;font-size:11px;opacity:.75;margin-top:2px">${PITCH.map(([v]) => `<span>${v}°</span>`).join('')}</div>
+           <div class="hint" style="margin-top:4px">Each stretch shows the steepest 100 m window it lies in along the mapped line on 5 m 3DEP. This applies the card's measure along the run.</div>
+           ${Object.entries(RATING).map(([k, [, n]]) => `<label class="row" style="cursor:pointer"><input type="checkbox" data-r="${k}"${show[k] ? ' checked' : ''}><span style="flex:1">${n}</span>${fmt(counts[k])}</label>`).join('')}`}
+      <div class="row"><span class="ln" style="border-top:2px solid #2b2e35"></span>Lifts with towers at mapped vertices</div>
+      <div class="hint">${fmt(M.runs.length)} runs at ${M.resorts.length} resorts, matching the posted strip. Hover over a run for its length, drop, and steepest 100 m. Terrain uses 10 m 3DEP around the resorts at 3x vertical exaggeration. Snow is illustrative, and forest cover comes from NLCD 2025.</div>
+      <div class="credit">Runs, lifts, and ratings: © OpenStreetMap contributors, Nov 2, 2026. Terrain: USGS 3DEP. Land cover: Annual NLCD 2025.</div>`;
+  };
+  world.bind = () => {
+    const s = $('d21-resort');
+    if (s) s.onchange = () => { if (s.value) flyResort(s.value); else { picked = null; renderPanel(); } };
+    const br = $('d21-rating'), bp = $('d21-pitch');
+    if (br) br.onclick = () => { mode = 'rating'; applyMode(); renderPanel(); };
+    if (bp) bp.onclick = () => { mode = 'pitch'; applyMode(); renderPanel(); };
+    for (const cb of document.querySelectorAll('#panel input[data-r]')) cb.onchange = () => { show[cb.dataset.r] = cb.checked; applyShow(); };
+  };
+  world.pick = (ray) => {
+    const hit = ctx.marchHeight(ray, (x, z) => hAt(x, -z), 3000, 0.005);
+    if (!hit) { highlight(-1); return null; }
+    const x = hit.x, y = -hit.z, cam = ctx.controls?.object;
+    const tol = Math.max(0.02, (cam ? cam.position.distanceTo(hit) : 10) * 0.006);
+    let best = -1, bd = tol * tol;
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) {
+      for (const q of bins.get(Math.floor(x / BIN + dx) * 100003 + Math.floor(y / BIN + dy)) ?? []) {
+        const rating = M.runs[runOfPoint[q]][2];
+        if (!show[rating]) continue;
+        const d = (P[4 * q] - x) ** 2 + (P[4 * q + 1] - y) ** 2;
+        if (d < bd) { bd = d; best = q; }
+      }
+    }
+    if (best < 0) { highlight(-1); return null; }
+    const run = runOfPoint[best], [resort, name, rating, len, drop, pitch] = M.runs[run];
+    highlight(run);
+    const rl = M.resorts.find((r) => r.slug === resort)?.label ?? resort;
+    return `<b>${name ?? 'Unnamed run'}</b> · ${rl}<br><span style="color:${RATING[rating][0] === '#15161a' ? '#e8e4dc' : RATING[rating][0]}">${RATING[rating][1]}</span> · ${fmt(len)} ft long · ${fmt(drop)} ft drop<br>`
+      + `Steepest 100 m: <b>${pitch.toFixed(1)}°</b> · here: ${P[4 * best + 3].toFixed(0)}°`;
+  };
+  return world;
+}

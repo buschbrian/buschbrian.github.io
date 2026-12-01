@@ -16,3 +16,5 @@
 *.webp binary
 *.ico binary
 *.woff2 binary
+*.bin binary
+projects/30-day-map-challenge-explorer/three/** -whitespace
