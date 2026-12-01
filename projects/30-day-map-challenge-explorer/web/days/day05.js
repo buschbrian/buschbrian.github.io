@@ -305,14 +305,20 @@ export default async function build(ctx) {
     gold: { value: col3(GOLD) }, pale: { value: col3(PALE) }, red: { value: col3(RED) },
     sunDir: { value: SUN }, haze: { value: HAZE }, hazeSun: { value: HAZE_SUN },
   };
-  const terrainMat = (nt, st_, curvGain) => new THREE.ShaderMaterial({
+  const inSpanW = IN.xb - IN.xa, inSpanH = IN.yt - IN.yb;
+  const terrainMat = (nt, st_, curvGain, isInset = false) => new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...shared, normTex: { value: nt }, shadeTex: { value: st_ }, curvGain: { value: curvGain } },
+    uniforms: {
+      ...shared,
+      normTex: { value: nt }, shadeTex: { value: st_ }, curvGain: { value: curvGain },
+      baseNormTex: { value: normTex }, baseShadeTex: { value: shadeTex },
+      isInset: { value: isInset ? 1 : 0 }, inSpan: { value: new THREE.Vector2(inSpanW, inSpanH) },
+    },
     vertexShader: `attribute vec2 tuv; varying vec2 vUv, vT; varying vec3 vW;
       void main() { vUv = uv; vT = tuv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `precision highp sampler2D;
-      uniform sampler2D normTex, shadeTex, vis, firstSeen; uniform int mode; uniform float rimS, radius, cell, curvGain;
-      uniform ivec2 size; uniform vec2 obs; uniform vec3 gold, pale, red, sunDir, haze, hazeSun;
+      uniform sampler2D normTex, shadeTex, baseNormTex, baseShadeTex, vis, firstSeen; uniform int mode; uniform float rimS, radius, cell, curvGain, isInset;
+      uniform ivec2 size; uniform vec2 obs, inSpan; uniform vec3 gold, pale, red, sunDir, haze, hazeSun;
       varying vec2 vUv, vT; varying vec3 vW;
       vec2 seenRim(vec2 uv) {   // bilinear "ever seen" and "seen only at the rim" from the first-seen distances
         vec2 p = uv * vec2(size) - 0.5; ivec2 i = ivec2(floor(p)); vec2 f = p - vec2(i), s = vec2(0.0);
@@ -327,10 +333,19 @@ export default async function build(ctx) {
       float crisp(float v) { float fw = max(fwidth(v), 1e-4); return smoothstep(0.5 - fw, 0.5 + fw, v); }
       void main() {
         vec3 nm = texture2D(normTex, vT).rgb;
+        vec3 sh = texture2D(shadeTex, vT).rgb;          // sunlit, sky view, broad slope
+        float cg = curvGain;
+        if (isInset > 0.5) {
+          // Feather the 1 m lidar normals and shade into the 10 m surround over the outer 45 m so no straight seam shows
+          float edgeM = min(min(vT.x, 1.0 - vT.x) * inSpan.x, min(vT.y, 1.0 - vT.y) * inSpan.y);
+          float blend = smoothstep(0.0, 45.0, edgeM);
+          nm = mix(texture2D(baseNormTex, vUv).rgb, nm, blend);
+          sh = mix(texture2D(baseShadeTex, vUv).rgb, sh, blend);
+          cg = mix(0.9, curvGain, blend);
+        }
         vec2 nxz = nm.rg * 2.0 - 1.0;
         vec3 n = normalize(vec3(nxz.x, sqrt(max(0.0, 1.0 - dot(nxz, nxz))), nxz.y));
         if (!gl_FrontFacing) n = vec3(0.0, 1.0, 0.0);
-        vec3 sh = texture2D(shadeTex, vT).rgb;          // sunlit, sky view, broad slope
         // rock or flat is decided on the ground's broad slope (~50 m, baked the same for both meshes), not pixel noise
         float slope = sh.b, elev = vW.y * 1000.0;
         // Zion's rock by height: red slopes low, salmon then cream Navajo sandstone high, sage-tan flats
@@ -342,7 +357,7 @@ export default async function build(ctx) {
                    + vec3(0.42, 0.52, 0.72) * 0.95 * (0.3 + 0.7 * max(dot(n, vec3(-0.24, 0.93, 0.28)), 0.0)) * sh.g   // sky, brighter from the open west
                    + vec3(0.16, 0.09, 0.05) * (1.0 - n.y) * sh.g    // warm bounce off the rock
                    + vec3(0.20, 0.11, 0.06) * (1.0 - sh.r) * sh.g;  // and into the shade, so shadow stays warm
-        light *= 1.0 + clamp((nm.b - 0.5) * curvGain, -0.25, 0.25);   // ridges catch light, gullies keep shade
+        light *= 1.0 + clamp((nm.b - 0.5) * cg, -0.25, 0.25);   // ridges catch light, gullies keep shade
         vec3 c = 1.0 - exp(-alb * light * 1.15);         // soft shoulder instead of clipping
         // the viewshed: thresholded on the filtered mask, so its edge is a crisp, antialiased line at every distance
         float v = texture2D(vis, vUv).r, a = crisp(v);
@@ -368,7 +383,7 @@ export default async function build(ctx) {
         #include <colorspace_fragment>
       }`,
   });
-  const tmat = terrainMat(normTex, shadeTex, 0.9), imat = terrainMat(inNormTex, inShadeTex, 1.6);
+  const tmat = terrainMat(normTex, shadeTex, 0.9, false), imat = terrainMat(inNormTex, inShadeTex, 1.6, true);
   shared.vis.value = visRT.texture; shared.firstSeen.value = first[0].texture;
   scene.add(new THREE.Mesh(geo, tmat), new THREE.Mesh(igeo, imat));
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: HAZE, fog: false }));
@@ -376,9 +391,32 @@ export default async function build(ctx) {
   scene.add(skirt);
 
   const world = { id: 5, scene, sky, lineMats: [], labels: [], pickRev: 0, near: 0.002, far: 400, minDist: 0.03, maxDist: 60, update() {} };
-  // the trail, draped 2.5 m above the drawn surface (the lidar inset where it reaches)
+  // The archived NPS trail extends ~3.5 m past the overlook platform off the sheer cliff, and ~12 m east of the
+  // 1 m lidar inset at the trailhead. Clip the rendered line cleanly to the lidar-supported walk from the inset
+  // entry to the posted overlook point, clamping the rim approach to the 1 m lidar platform height so it never plunges.
   let trailMat = null;
-  const trailPts = meta.trail.map(([x, y]) => V3(x, y, surface(x, y) + 2.5));
+  const walkGroundNear = (x, y) => {
+    let best = Infinity, gz = surface(x, y);
+    for (const w of meta.walk) {
+      const dd = (w.x - x) ** 2 + (w.y - y) ** 2;
+      if (dd < best) { best = dd; gz = w.ground; }
+    }
+    return gz;
+  };
+  let obsIdx = meta.trail.length - 1, obsDist = Infinity;
+  meta.trail.forEach(([x, y], i) => {
+    const d = Math.hypot(x - meta.observer.x, y - meta.observer.y);
+    if (d < obsDist) { obsDist = d; obsIdx = i; }
+  });
+  const trailPts = [];
+  for (let i = 0; i <= obsIdx; i++) {
+    const [x, y] = meta.trail[i];
+    if (!inside(x, y)) continue;
+    const dRim = Math.hypot(x - meta.observer.x, y - meta.observer.y);
+    const zBase = dRim < 18 ? Math.max(surface(x, y), walkGroundNear(x, y)) : surface(x, y);
+    trailPts.push(V3(x, y, zBase + 1.4));
+  }
+  trailPts.push(V3(meta.observer.x, meta.observer.y, Math.max(surface(meta.observer.x, meta.observer.y), meta.observer.ground) + 1.4));
   {
     const seg = [];
     for (let i = 1; i < trailPts.length; i++) seg.push(...trailPts[i - 1].toArray(), ...trailPts[i].toArray());

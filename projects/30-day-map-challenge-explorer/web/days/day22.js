@@ -98,8 +98,8 @@ export default async function build(ctx) {
   };
 
   const own = sys.findIndex((s) => s.key === 'own');
-  const world = makeWorld({ id: 22, sky: 'dusk', tint: [0.6, 0.6, 0.64], sat: 0.3 });
-  const lensWorld = makeWorld({ id: '22-lens', sky: 'dusk', tint: [0.6, 0.6, 0.64], sat: 0.3 });
+  const world = makeWorld({ id: 22, sky: 'dusk', tint: [0.6, 0.6, 0.64], sat: 0.3, bloomStrength: 0.16 });
+  const lensWorld = makeWorld({ id: '22-lens', sky: 'dusk', tint: [0.6, 0.6, 0.64], sat: 0.3, bloomStrength: 0.16 });
   const ground = meshFor(own);
   world.scene.add(ground);
   let lensK = sys.findIndex((s) => s.key === 'spc83');
