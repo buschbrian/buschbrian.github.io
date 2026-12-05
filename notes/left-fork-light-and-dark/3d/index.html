@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Subway in 3D, with Photos | Brian Busch, GISP</title>
+<meta name="description" content="A 3D model of the Left Fork of North Creek in Zion National Park, with the two routes to the Subway and photos and video from a hike on November 12, 2026.">
+<link rel="canonical" href="https://buschbrian.github.io/notes/left-fork-light-and-dark/3d/">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Inter;src:url(/assets/fonts/inter-latin-var.woff2) format("woff2");font-weight:100 900;font-display:swap}
+/*
+VOICE: a field guide at dusk, quiet and exact; numbers do the talking.
+IDEA: a ranger's relief model of the Left Fork you can pick up and turn.
+PICTURE: the canyon itself, full bleed, routes laid on it like painted trail lines.
+COLOUR and TYPE: slickrock reds and sage on night slate; trail orange, track white, rappel red. Inter / Inter.
+LAYOUT: model fills the window, legend panel on the right, profile strip along the bottom; stacks on phones.
+*/
+:root{color-scheme:dark;--bg:#141a22;--panel:rgba(20,26,34,.88);--ink:#f0ece4;--muted:#a9b3bd;--line:#2a333e;--orange:#f29e2e;--white:#f7f5ee;--red:#e0533d;--blue:#5aa7d6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+#app{position:fixed;inset:0;display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:minmax(0,1fr) 190px}
+#view{position:relative;grid-row:1;grid-column:1;overflow:hidden}
+#view canvas{display:block;width:100%;height:100%;touch-action:none}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lb{position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:600 13px Inter,sans-serif;color:var(--ink);text-shadow:0 1px 2px #000,0 0 6px #000;padding-bottom:10px}
+.lb.r{color:#ff9c88}.lb.c{color:#9fd0ef}.lb.f{color:#9fd0ef;font-weight:500}.lb.th{font-size:15px}
+.lb.hide{display:none}
+header{position:absolute;left:20px;top:16px;pointer-events:none;max-width:min(640px,80%)}
+h1{font:700 clamp(28px,4vw,46px)/1.02 "Inter",sans-serif;margin:0;text-wrap:balance;text-shadow:0 2px 12px rgba(0,0,0,.6)}
+header p{margin:6px 0 0;color:var(--muted);text-shadow:0 1px 6px #000}
+aside{grid-row:1/3;grid-column:2;background:var(--panel);border-left:1px solid var(--line);padding:20px 20px 16px;overflow-y:auto}
+aside h2{font:700 21px/1.1 "Inter",sans-serif;margin:18px 0 8px}
+aside h2 .h2sub{font:400 13px Inter;color:var(--muted)}
+aside h2:first-child{margin-top:0}
+.key{display:grid;grid-template-columns:34px minmax(0,1fr);gap:4px 10px;align-items:start;margin:0 0 10px}
+.sw{height:8px;border-radius:4px;margin-top:8px;box-shadow:0 0 0 2px #241a16}.sw.td{background:var(--orange)}.sw.bu{background:var(--white)}.sw.sh{background:var(--orange) linear-gradient(90deg,var(--white) 0 55%,transparent 55%) 0 50%/9px 3px repeat-x}
+.key b{font-weight:600}.key span{color:var(--muted);font-size:14px}
+.toggle{display:flex;gap:8px;align-items:center;min-height:36px;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--orange)}
+ol{list-style:none;margin:0;padding:0}
+ol button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;width:100%;min-height:44px;padding:7px 8px;border-radius:6px;cursor:pointer;align-items:center}
+ol button:hover,ol button:focus-visible{background:#222b36;outline:1px solid #3a4655}
+.tag{font:700 14px "Inter",sans-serif;color:var(--red)}.tag.f{color:var(--blue)}.tag.s{color:var(--ink)}
+.mi{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ex{display:block;margin-bottom:0;margin-top:6px;color:var(--muted)}
+input[type=range]{width:100%;accent-color:var(--orange);height:32px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btns button{font:500 14px Inter,sans-serif;color:var(--ink);background:#222b36;border:1px solid #3a4655;border-radius:6px;min-height:40px;padding:0 12px;cursor:pointer}
+.btns button:focus-visible{outline:2px solid var(--orange)}
+.note{color:var(--muted);font-size:13px;margin-top:14px}
+#prof{grid-row:2;grid-column:1;position:relative;border-top:1px solid var(--line);background:var(--bg)}
+#prof svg{position:absolute;inset:0;width:100%;height:100%}
+#load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--muted);font-size:15px}
+.strip{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 2px 8px}
+.strip button{all:unset;flex:none;scroll-snap-align:start;cursor:pointer;border-radius:6px;position:relative}
+.strip .tn{display:block;border-radius:6px;background:#222b36 url(media/thumbs.jpg) no-repeat}
+.strip button:focus-visible{outline:2px solid var(--orange)}
+.strip button.on .tn{outline:3px solid var(--orange);outline-offset:-3px}
+.strip .vd::after{content:"▶";position:absolute;right:5px;bottom:4px;font-size:12px;color:#fff;text-shadow:0 0 4px #000}
+#feat button{width:120px}#feat .tn{width:120px;height:120px}#feat span{display:block;font-size:13px;line-height:1.25;margin-top:4px;color:var(--ink);white-space:normal}
+.muted{color:var(--muted);font-size:14px;margin:0 0 6px}
+#lbx{position:absolute;left:14px;bottom:14px;width:min(600px,62%);max-height:calc(100% - 28px);display:flex;flex-direction:column;background:rgba(14,18,24,.96);border:1px solid #3a4655;border-radius:10px;box-shadow:0 12px 40px rgba(0,0,0,.55);z-index:5;overflow:hidden}
+#lbx[hidden]{display:none}
+#lbx.big{left:0;bottom:0;width:100%;height:100%;max-height:none;border-radius:0}
+#lbxMedia{display:flex;justify-content:center;align-items:center;background:#000;min-height:120px;flex:1 1 auto;overflow:hidden}
+#lbxMedia img,#lbxMedia video{display:block;max-width:100%;max-height:52vh;object-fit:contain}
+#lbx.big #lbxMedia img,#lbx.big #lbxMedia video{max-height:calc(100vh - 230px)}
+.lbx-bar{padding:10px 12px 4px}
+#lbxCap{font-size:14px;color:var(--muted)}#lbxCap b{display:block;color:var(--ink);font:600 17px Inter,sans-serif}
+#lbx .btns{margin-top:6px}#lbx .btns button{min-height:36px;padding:0 10px}
+#lbxStrip{padding:6px 12px 10px}#lbxStrip .tn{width:56px;height:56px}
+#lbxMsg{color:var(--orange);font-size:13px;margin-left:4px;align-self:center}
+@media(max-width:760px){
+ #lbx{left:8px;right:8px;width:auto;bottom:8px}
+ html,body{overflow:auto}
+ #app{position:static;display:block}
+ #view{height:62vh}
+ #prof{height:170px}
+ aside{border-left:0;border-top:1px solid var(--line)}
+ .lb{font-size:12px}.lb.f{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+ <div id="view">
+  <header><h1>Two ways into the Subway</h1><p>Left Fork of North Creek, Zion. Drag to turn, scroll or pinch to zoom, right-drag to pan. <a href="/notes/left-fork-light-and-dark/#day-17-bonus">Back to the Day 17 note</a>.</p></header>
+  <div id="load">Loading terrain…</div>
+  <div id="labels"></div>
+  <div id="lbx" hidden role="dialog" aria-label="Photo and video viewer">
+   <div id="lbxMedia"></div>
+   <div class="lbx-bar"><div id="lbxCap"></div>
+    <div class="btns"><button type="button" id="lbxPrev" aria-label="Previous">‹ Prev</button><button type="button" id="lbxNext" aria-label="Next">Next ›</button><button type="button" id="lbxMap">Show on map</button><button type="button" id="lbxBig">Enlarge</button><button type="button" id="lbxCopy">Copy link</button><button type="button" id="lbxClose">Close</button><span id="lbxMsg" aria-live="polite"></span></div>
+   </div>
+   <div class="strip" id="lbxStrip"></div>
+  </div>
+ </div>
+ <aside>
+  <h2>Routes</h2>
+  <div class="key"><div class="sw td"></div><div><b>Top-down</b>, Wildcat Canyon TH to Left Fork TH<br><span id="tdStat"></span></div></div>
+  <div class="key"><div class="sw bu"></div><div><b>Bottom-up</b>, Left Fork TH to the Subway and back<br><span id="buStat"></span></div></div>
+  <div class="key"><div class="sw sh"></div><div><b>Shared trail</b>: bottom-up walks this stretch both ways; top-down finishes on it<br><span>Miles are measured on the mapped trail lines; NPS lists longer distances.</span></div></div>
+  <label class="toggle"><input type="checkbox" id="tTD" checked> Top-down line</label>
+  <label class="toggle"><input type="checkbox" id="tBU" checked> Bottom-up line</label>
+  <label class="toggle"><input type="checkbox" id="tGPS"> My GPS track, Nov 12 (drawing only)</label>
+  <label class="toggle"><input type="checkbox" id="tLab" checked> Labels</label>
+  <h2>Photos and video, Nov 12</h2>
+  <p class="muted" id="phCount">Loading photos…</p>
+  <div class="strip" id="feat"></div>
+  <div class="btns"><button type="button" id="phAll">Browse all in order</button></div>
+  <label class="toggle"><input type="checkbox" id="tPh" checked> Photo pins on the map</label>
+  <label class="toggle"><input type="checkbox" id="tFollow" checked> Fly the map to each photo</label>
+  <h2>Along the top-down route <span class="h2sub">mapped miles</span></h2>
+  <ol id="pts"></ol>
+  <h2>View</h2>
+  <p class="ex"><label for="ex">Vertical exaggeration</label> <output id="exv" for="ex">1.0×</output></p>
+  <input type="range" id="ex" min="1" max="2.5" step="0.1" value="1">
+  <div class="btns"><button type="button" id="vSouth">Overview</button><button type="button" id="vTop">Straight down</button><button type="button" id="vSlot">Above the Subway</button><button type="button" id="vCreek">The climb out</button></div>
+  <p class="note">Terrain: USGS 3DEP 3 m DEM resampled to a 12.5 m mesh. Trails, rappel anchors and falls: OpenStreetMap. Creek: USGS NHD. Colors show elevation bands, not geology. Rappel anchors are mapped OSM points with reported heights; their position on the line does not confirm the drop or anchor condition. Both routes need an NPS wilderness permit; check current conditions and flash-flood guidance before going. Photos and video: Dust &amp; Starlight. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+ </aside>
+ <div id="prof"><svg id="psvg" role="img" aria-label="Elevation profile of the top-down route with rappel anchors"></svg></div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from "three";
+import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
+{
+const FT = 3.28084, MI = 1609.344;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const load = $("load");
+
+async function getBin(url) {
+  const r = await fetch(url), total = +r.headers.get("Content-Length") || 0, rd = r.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length;
+    load.textContent = `Loading terrain… ${(got / 1e6).toFixed(1)} MB` + (total ? ` of ${(total / 1e6).toFixed(1)}` : ""); }
+  const bmp = await createImageBitmap(new Blob(parts, {type: "image/png"}), {colorSpaceConversion: "none", premultiplyAlpha: "none"});
+  const cv = document.createElement("canvas"); cv.width = bmp.width; cv.height = bmp.height;
+  const cx = cv.getContext("2d", {willReadFrequently: true}); cx.drawImage(bmp, 0, 0);
+  const px = cx.getImageData(0, 0, bmp.width, bmp.height).data, out = new Uint16Array(bmp.width * bmp.height);
+  for (let i = 0; i < out.length; i++) out[i] = px[i * 4] << 8 | px[i * 4 + 1];
+  return out;
+}
+
+const [data, hraw, tex, mediaPack] = await Promise.all([
+  fetch("data.json").then(r => r.json()), getBin("terrain.png"),
+  new THREE.TextureLoader().loadAsync("albedo.jpg"),
+  fetch("media.json").then(r => r.ok ? r.json() : {items: []}).catch(() => ({items: []}))]);
+load.remove();
+const G = data.grid, C = G.cols, R = G.rows, W = G.width, D = G.depth, S = G.step;
+const H = new Float32Array(hraw.length); for (let i = 0; i < H.length; i++) H[i] = hraw[i] * G.scale;
+const hAt = (x, y) => { const c = Math.min(Math.max(x / S - .5, 0), C - 1.001), r = Math.min(Math.max(y / S - .5, 0), R - 1.001);
+  const c0 = c | 0, r0 = r | 0, fc = c - c0, fr = r - r0, i = r0 * C + c0;
+  return H[i] * (1 - fc) * (1 - fr) + H[i + 1] * fc * (1 - fr) + H[i + C] * (1 - fc) * fr + H[i + C + 1] * fc * fr; };
+const P = (x, y, lift = 0) => new THREE.Vector3(x - W / 2, hAt(x, y) + lift, y - D / 2);
+
+const view = $("view"), renderer = new THREE.WebGLRenderer({antialias: true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b2430);
+scene.fog = new THREE.Fog(0x1b2430, 14000, 30000);
+const camera = new THREE.PerspectiveCamera(36, 1, 20, 60000);
+const controls = new OrbitControls(camera, renderer.domElement);
+const size = () => { const w = view.clientWidth || 1, h = view.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 300; controls.maxDistance = 22000;
+
+const world = new THREE.Group(); scene.add(world);
+const pos = new Float32Array(C * R * 3), uv = new Float32Array(C * R * 2);
+for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { const i = r * C + c;
+  pos.set([(c + .5) * S - W / 2, H[i], (r + .5) * S - D / 2], i * 3); uv.set([(c + .5) / C, 1 - (r + .5) / R], i * 2); }
+const idx = new Uint32Array((C - 1) * (R - 1) * 6); let k = 0;
+for (let r = 0; r < R - 1; r++) for (let c = 0; c < C - 1; c++) { const a = r * C + c, b = a + 1, d = a + C, e = d + 1; idx.set([a, d, b, b, d, e], k); k += 6; }
+const geo = new THREE.BufferGeometry();
+geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeVertexNormals();
+tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+world.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({map: tex})));
+scene.add(new THREE.HemisphereLight(0xdde6f0, 0x3a2a22, 1.5));
+const sun = new THREE.DirectionalLight(0xfff1dc, 1.6); sun.position.set(-6000, 9000, -6000); scene.add(sun);
+
+const tubeGeo = (pts, r, lift) => { const v = pts.map(p => P(p[0], p[1], lift));
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(v), Math.max(v.length * 2, 4), r, 6, false); };
+const tube = (pts, color, r, lift) => { const m = new THREE.Mesh(tubeGeo(pts, r, lift), new THREE.MeshBasicMaterial({color})); world.add(m); return m; };
+const dashed = (pts, color, r, lift, on = 3, off = 2) => { const gs = [];
+  for (let i = 0; i + 1 < pts.length; i += on + off) gs.push(tubeGeo(pts.slice(i, Math.min(i + on + 1, pts.length)), r, lift));
+  const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshBasicMaterial({color})); world.add(m); return m; };
+const CASE = 0x241a16;
+const lines = {
+  tdCase: tube(data.top_down, CASE, 13, 0), td: tube(data.top_down, 0xf29e2e, 9, 6),
+  buCase: tube(data.bottom_up, CASE, 11, 0), bu: tube(data.bottom_up, 0xf7f5ee, 7, 6),
+  dash: dashed(data.bottom_up, 0xf7f5ee, 3.6, 13), gps: tube(data.gps, 0xbfe6ff, 4, 18)};
+const arrows = new THREE.Group(); world.add(arrows);
+{ const cone = new THREE.ConeGeometry(16, 46, 10), mat = new THREE.MeshBasicMaterial({color: 0xf29e2e}), td = data.top_down;
+  for (let i = 40; i < td.length - 10; i += 75) { const a = P(td[i][0], td[i][1], 30), b = P(td[i + 3][0], td[i + 3][1], 30);
+    const m = new THREE.Mesh(cone, mat); m.position.copy(a);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); arrows.add(m); } }
+const routeVis = () => { const t = $("tTD").checked, b = $("tBU").checked;
+  lines.td.visible = lines.tdCase.visible = arrows.visible = t;
+  lines.bu.visible = b && !t; lines.buCase.visible = b && !t; lines.dash.visible = b && t;
+  lines.gps.visible = $("tGPS").checked; };
+
+const labels = $("labels"), marks = [];
+const addMark = (p, cls, text, color, shape) => {
+  const g = new THREE.Group(); g.position.copy(P(p.x, p.y, 0));
+  const m = shape === "cone" ? new THREE.Mesh(new THREE.ConeGeometry(16, 44, 12), new THREE.MeshBasicMaterial({color}))
+    : new THREE.Mesh(new THREE.SphereGeometry(shape === "big" ? 26 : 14, 16, 12), new THREE.MeshBasicMaterial({color}));
+  if (shape === "cone") { m.rotation.x = Math.PI; m.position.y = 40; } else m.position.y = shape === "big" ? 30 : 18;
+  g.add(m); world.add(g);
+  if (!text) return g;
+  const el = document.createElement("div"); el.className = "lb " + cls; el.textContent = text; labels.append(el);
+  marks.push({g, el, top: cls === "th s" ? 150 : shape === "cone" ? 64 : 50, pri: cls.startsWith("th") ? 0 : cls === "c" ? 1 : cls === "r" ? 2 : 3}); return g; };
+
+for (const t of data.trailheads) addMark(t, "th", t.name, 0xf0ece4, "big");
+const creekG = addMark(data.creek, "c", "Creek crossing: climb out starts", 0x5aa7d6, "big");
+const short = n => n.replace(/^(R\d) - (Keyhole Falls - )?Bolted Rappel Anchor: ?(\d+) ?ft\.?$/, (m, a, kf, h) => `${a}${kf ? " Keyhole Falls" : ""}, mapped anchor, ${h} ft reported`);
+const list = $("pts"), stops = [];
+for (const p of data.points) {
+  const isR = p.kind === "rappel", isS = p.kind === "subway", name = isR ? short(p.name) : p.name;
+  const g = isR ? addMark(p, "r", name.split(",")[0] + " " + name.split(", ").at(-1).replace(" reported", ""), 0xe0533d, "cone")
+    : addMark(p, isS ? "th s" : "f", p.name.startsWith("Waterfall") ? "" : name, isS ? 0xf0ece4 : 0x5aa7d6, isS ? "big" : "small");
+  stops.push({p, g, name: isS ? "The Subway, bottom-up turnaround" : name});
+  const tag = isR ? name.slice(0, 2) : isS ? "◆" : "≈";
+  list.insertAdjacentHTML("beforeend", `<li><button type="button" data-i="${stops.length - 1}"><span class="tag ${isR ? "" : isS ? "s" : "f"}">${esc(tag)}</span><span>${esc(stops.at(-1).name)}</span><span class="mi">${p.mi.toFixed(2)} mi</span></button></li>`);
+}
+stops.push({p: data.creek, g: creekG, name: "Creek crossing, start of the 414 ft climb out"});
+list.insertAdjacentHTML("beforeend", `<li><button type="button" data-i="${stops.length - 1}"><span class="tag f">⌃</span><span>${esc(stops.at(-1).name)}</span><span class="mi">${data.creek.mi.toFixed(2)} mi</span></button></li>`);
+const st = data.stats, nps = data.nps;
+$("tdStat").textContent = `${st.top_down_mi.toFixed(1)} mi mapped · NPS ${nps.top_down_mi} mi one way. Mapped: ${Math.round(st.top_down_gl_ft[0] / 10) * 10} ft up, ${Math.round(st.top_down_gl_ft[1] / 10) * 10} ft down; four mapped rappel anchors`;
+$("buStat").textContent = `${(2 * st.bottom_up_mi).toFixed(1)} mi mapped · NPS ${nps.bottom_up_rt_mi.toFixed(1)} mi round trip. Ends with a ${Math.round(st.climb_ft)} ft net rise from the creek to the lot`;
+
+let fly = null;
+const flyTo = (target, eye) => { fly = {t0: performance.now(), a: [controls.target.clone(), camera.position.clone()], b: [target, eye]}; };
+const tgtOf = g => g.getWorldPosition(new THREE.Vector3());
+const fitView = () => { const pts = [...data.trailheads, stops.find(s => s.p.kind === "subway").p].map(p => P(p.x, p.y, 0));
+  const box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 + 900;
+  const vf = THREE.MathUtils.degToRad(camera.fov), hf = 2 * Math.atan(Math.tan(vf / 2) * camera.aspect);
+  const dist = r / Math.sin(Math.min(vf, hf) / 2), dir = new THREE.Vector3(-0.18, 0.62, 0.76).normalize();
+  return [c, c.clone().addScaledVector(dir, dist)]; };
+const views = {
+  vSouth: fitView,
+  vCreek: () => { const t = tgtOf(creekG); return [t, t.clone().add(new THREE.Vector3(-900, 1300, 1500))]; },
+  vTop: () => [new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 13500, 1)],
+  vSlot: () => { const t = tgtOf(stops.find(s => s.p.kind === "subway").g); return [t, t.clone().add(new THREE.Vector3(-900, 2300, 650))]; },
+};
+for (const id in views) $(id).onclick = () => flyTo(...views[id]());
+list.onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = tgtOf(stops[+b.dataset.i].g);
+  flyTo(t, t.clone().add(new THREE.Vector3(-800, 1700, 1100))); };
+controls.addEventListener("start", () => { fly = null; });
+size(); { const [t0, e0] = fitView(); controls.target.copy(t0); camera.position.copy(e0); }
+
+for (const id of ["tTD", "tBU", "tGPS"]) $(id).onchange = routeVis;
+routeVis();
+$("tLab").onchange = e => labels.style.display = e.target.checked ? "" : "none";
+$("ex").oninput = e => { world.scale.y = +e.target.value; $("exv").textContent = (+e.target.value).toFixed(1) + "×"; };
+
+const cursor = new THREE.Mesh(new THREE.SphereGeometry(22, 16, 12), new THREE.MeshBasicMaterial({color: 0xffe08a}));
+cursor.visible = false; world.add(cursor);
+const tdPts = data.top_down, prof = data.profile, svg = $("psvg");
+const drawProf = () => {
+  const w = svg.clientWidth, h = svg.clientHeight, L = 52, Rm = 18, T = 30, B = 34, sMax = prof.s.at(-1);
+  const zf = prof.z.map(z => (z + G.base_m) * FT), lo = 4500, hi = 7200;
+  const X = s => L + s / sMax * (w - L - Rm), Y = f => T + (hi - f) / (hi - lo) * (h - T - B);
+  let d = prof.s.map((s, i) => `${i ? "L" : "M"}${X(s).toFixed(1)},${Y(zf[i]).toFixed(1)}`).join("");
+  let out = `<path d="${d}L${X(sMax)},${h - B}L${L},${h - B}Z" fill="rgba(242,158,46,.12)"/><path d="${d}" fill="none" stroke="#f29e2e" stroke-width="2.5"/>`;
+  for (let f = 5000; f <= 7000; f += 1000) out += `<line x1="${L}" x2="${w - Rm}" y1="${Y(f)}" y2="${Y(f)}" stroke="#2a333e"/><text x="${L - 6}" y="${Y(f) + 4}" fill="#a9b3bd" font-size="12" text-anchor="end">${f.toLocaleString()} ft</text>`;
+  const step = w < 520 ? 2 : 1;
+  for (let m = 0; m <= sMax / MI; m += step) out += `<text x="${X(m * MI)}" y="${h - B + 18}" fill="#a9b3bd" font-size="12" text-anchor="middle">${m} mi</text>`;
+  let n = 0;
+  for (const s of stops) { const sx = X(s.p.mi * MI), sy = Y(((s.p.z) + G.base_m) * FT);
+    const zi = prof.s.findIndex(v => v >= s.p.mi * MI), yy = Y(zf[Math.max(zi, 0)]);
+    if (s.p.kind === "rappel") { n++; out += `<path d="M${sx - 6},${yy - 14}L${sx + 6},${yy - 14}L${sx},${yy - 3}Z" fill="#e0533d"/>` +
+      (w > 520 ? `<text x="${sx}" y="${yy - 20 - (n % 2) * 13}" fill="#ff9c88" font-size="12" font-weight="600" text-anchor="middle">R${n}</text>` : ""); }
+    if (s.p.kind === "subway") out += `<line x1="${sx}" x2="${sx}" y1="${yy}" y2="${h - B}" stroke="#a9b3bd"/><text x="${sx + 5}" y="${h - B - 6}" fill="#f0ece4" font-size="12">The Subway</text>`; }
+  { const cx0 = X(data.creek.mi * MI), cx1 = X(sMax), yb = Y(zf.at(-1)) - 26;
+    out += `<rect x="${cx0}" y="${T}" width="${cx1 - cx0}" height="${h - T - B}" fill="rgba(90,167,214,.12)"/>` +
+      `<line x1="${cx0}" x2="${cx0}" y1="${T}" y2="${h - B}" stroke="#5aa7d6" stroke-dasharray="3 3"/>` +
+      `<text x="${cx1 - 4}" y="${yb}" fill="#9fd0ef" font-size="12" font-weight="600" text-anchor="end">${w > 520 ? "climb out: " : ""}${Math.round(data.stats.climb_ft)} ft net rise</text>`; }
+  for (const m of media) { const s = sMax - m.mi_lf * MI; if (s >= 0) out += `<line x1="${X(s)}" x2="${X(s)}" y1="${h - B - 7}" y2="${h - B}" stroke="${m.kind === "video" ? "#7fd3ff" : "#f7f5ee"}" stroke-opacity=".7"/>`; }
+  out += `<text x="${L}" y="18" fill="#f0ece4" font-size="14" font-weight="600">Top-down route elevation, mapped miles · hover to find a spot on the model</text>`;
+  out += `<line id="pc" y1="${T}" y2="${h - B}" stroke="#ffe08a" stroke-width="1.5" visibility="hidden"/><text id="pt" y="${T + 12}" fill="#ffe08a" font-size="13" visibility="hidden"></text>`;
+  svg.innerHTML = out; svg.dataset.l = L; svg.dataset.w = w - L - Rm;
+};
+// ---------- photos and video ----------
+const media = mediaPack.items || [], AC = mediaPack.cols || 16, AR = mediaPack.rows || 1;
+const tn = m => `<span class="tn" style="background-position:${(m.ti % AC) / (AC - 1) * 100}% ${AR > 1 ? Math.floor(m.ti / AC) / (AR - 1) * 100 : 0}%;background-size:${AC * 100}% ${AR * 100}%"></span>`;
+const MED = "media/", hashOf = m => "m-" + m.id.replace(/[^A-Za-z0-9]/g, "");
+const fmtTime = t => { const [hh, mm] = t.slice(11, 16).split(":").map(Number); return `${(hh + 11) % 12 + 1}:${String(mm).padStart(2, "0")} ${hh < 12 ? "am" : "pm"}`; };
+const clusters = [];
+for (const [i, m] of media.entries()) {
+  let c = clusters.find(c => Math.hypot(c.x - m.x, c.y - m.y) < 70);
+  if (!c) { c = {x: m.x, y: m.y, items: []}; clusters.push(c); }
+  c.items.push(i); m.cl = c;
+}
+const pinTex = (n, vid) => { const cv = document.createElement("canvas"); cv.width = cv.height = 96; const g = cv.getContext("2d");
+  g.beginPath(); g.arc(48, 48, 40, 0, 7); g.fillStyle = "#f7f5ee"; g.fill(); g.lineWidth = 8; g.strokeStyle = vid ? "#2fb3f0" : "#241a16"; g.stroke();
+  g.fillStyle = "#241a16"; g.font = "700 38px Inter, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(n), 48, 51);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const pins = new THREE.Group(); world.add(pins);
+for (const c of clusters) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: pinTex(c.items.length, c.items.some(i => media[i].kind === "video")), depthTest: false, sizeAttenuation: false}));
+  sp.scale.set(0.027, 0.027, 1); sp.position.copy(P(c.x, c.y, 45)); sp.renderOrder = 10; sp.userData.c = c; pins.add(sp);
+}
+$("tPh").onchange = e => pins.visible = e.target.checked;
+$("phCount").textContent = media.length ? `${media.filter(m => m.kind === "photo").length} photos and ${media.filter(m => m.kind === "video").length} video clips, pinned where they were taken. Phone and Sony positions come from GPS; GoPro positions come from its GPS where it had a fix, and from the time on the hiking track elsewhere. A number on a pin counts the shots at that spot.` : "No photos found.";
+
+const lbx = $("lbx"), lbxMedia = $("lbxMedia"), strip = $("lbxStrip");
+strip.innerHTML = media.map((m, i) => `<button type="button" data-i="${i}" class="${m.kind === "video" ? "vd" : ""}" aria-label="${esc((m.title || m.id) + ", " + fmtTime(m.time))}">${tn(m)}</button>`).join("");
+const feat = media.map((m, i) => [m, i]).filter(([m]) => m.feat);
+$("feat").innerHTML = feat.map(([m, i]) => `<button type="button" data-i="${i}" class="${m.kind === "video" ? "vd" : ""}">${tn(m)}<span>${esc(m.title)}</span></button>`).join("");
+let cur = -1;
+const mapTo = m => { const t = P(m.x, m.y, 0); flyTo(t, t.clone().add(new THREE.Vector3(-520, 760, 760))); };
+const show = (i, fly = $("tFollow").checked) => {
+  cur = (i + media.length) % media.length; const m = media[cur];
+  lbxMedia.innerHTML = m.kind === "video"
+    ? `<video src="${MED}${esc(m.id)}.mp4" preload="auto" controls autoplay muted loop playsinline></video>`
+    : `<img src="${MED}${esc(m.id)}.jpg" alt="${esc(m.title || "Photo taken along the Left Fork")}">`;
+  const where = `${m.mi_lf.toFixed(2)} mi up-canyon from Left Fork TH`;
+  $("lbxCap").innerHTML = `<b>${esc(m.title || (m.kind === "video" ? "Video clip" : "Photo"))}</b>${esc(m.cam)} · ${esc(fmtTime(m.time))} · ${esc(where)}` +
+    (m.kind === "video" ? ` · ${Math.round(m.clip)} s excerpt, no sound` : "") + (m.edit ? ` · edit: ${esc(m.edit)}` : "") + ` · ${cur + 1} of ${media.length}`;
+  $("lbxMsg").textContent = "";
+  lbx.hidden = false;
+  for (const b of strip.children) b.classList.toggle("on", +b.dataset.i === cur);
+  strip.children[cur]?.scrollIntoView({block: "nearest", inline: "center"});
+  try { history.replaceState(null, "", "#" + hashOf(m)); } catch (e) {}
+  if (fly) mapTo(m);
+};
+const closeLbx = () => { lbx.hidden = true; lbxMedia.innerHTML = ""; cur = -1; try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {} };
+$("lbxPrev").onclick = () => show(cur - 1); $("lbxNext").onclick = () => show(cur + 1);
+$("lbxClose").onclick = closeLbx; $("lbxMap").onclick = () => mapTo(media[cur]);
+$("lbxBig").onclick = () => { const b = lbx.classList.toggle("big"); $("lbxBig").textContent = b ? "Shrink" : "Enlarge"; };
+$("lbxCopy").onclick = async () => { try { await navigator.clipboard.writeText(location.href); $("lbxMsg").textContent = "Link copied"; } catch (e) { $("lbxMsg").textContent = "Copy failed; link: " + location.href; } };
+strip.onclick = $("feat").onclick = e => { const b = e.target.closest("button"); if (b) show(+b.dataset.i); };
+$("phAll").onclick = () => show(0);
+addEventListener("keydown", e => { if (lbx.hidden || e.target.closest("input")) return;
+  if (e.key === "ArrowRight") show(cur + 1); else if (e.key === "ArrowLeft") show(cur - 1); else if (e.key === "Escape") closeLbx(); });
+const openHash = () => { const h = location.hash.slice(1); const i = media.findIndex(m => hashOf(m) === h); if (i >= 0 && i !== cur) show(i); };
+addEventListener("hashchange", openHash); openHash();
+{ const ray = new THREE.Raycaster(), nd = new THREE.Vector2(); let down = null;
+  renderer.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+  renderer.domElement.addEventListener("pointerup", e => {
+    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5 || !pins.visible) return;
+    const r = renderer.domElement.getBoundingClientRect(); nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    ray.setFromCamera(nd, camera); const hit = ray.intersectObjects(pins.children)[0];
+    if (hit) show(hit.object.userData.c.items[0], false); });
+  renderer.domElement.addEventListener("pointermove", e => {
+    if (e.buttons) return; const r = renderer.domElement.getBoundingClientRect();
+    nd.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1); ray.setFromCamera(nd, camera);
+    renderer.domElement.style.cursor = pins.visible && ray.intersectObjects(pins.children).length ? "pointer" : ""; }); }
+const profRO = new ResizeObserver(drawProf); profRO.observe(svg);
+svg.onpointermove = e => { const r = svg.getBoundingClientRect(), L = +svg.dataset.l, pw = +svg.dataset.w;
+  const f = Math.min(Math.max((e.clientX - r.left - L) / pw, 0), 1), s = f * prof.s.at(-1);
+  let lo = 0, hi = prof.s.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (prof.s[m] <= s) lo = m; else hi = m; }
+  const u = Math.min(Math.max((s - prof.s[lo]) / ((prof.s[hi] - prof.s[lo]) || 1), 0), 1);
+  const a = tdPts[lo], b = tdPts[hi];
+  cursor.position.copy(P(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, 30)); cursor.visible = true;
+  const z = (prof.z[lo] + (prof.z[hi] - prof.z[lo]) * u + G.base_m) * FT;
+  const pc = $("pc"), pt = $("pt"); pc.setAttribute("x1", e.clientX - r.left); pc.setAttribute("x2", e.clientX - r.left); pc.setAttribute("visibility", "visible");
+  pt.setAttribute("x", Math.min(e.clientX - r.left + 6, r.width - 150)); pt.setAttribute("visibility", "visible");
+  pt.textContent = `${(s / MI).toFixed(2)} mi · ${Math.round(z).toLocaleString()} ft`; };
+svg.onpointerleave = () => { cursor.visible = false; $("pc")?.setAttribute("visibility", "hidden"); $("pt")?.setAttribute("visibility", "hidden"); };
+
+const viewRO = new ResizeObserver(size); viewRO.observe(view);
+const v = new THREE.Vector3(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+renderer.setAnimationLoop(now => {
+  if (fly) { const t = reduce ? 1 : Math.min((now - fly.t0) / 1200, 1), q = t * t * (3 - 2 * t);
+    controls.target.lerpVectors(fly.a[0], fly.b[0], q); camera.position.lerpVectors(fly.a[1], fly.b[1], q); if (t >= 1) fly = null; }
+  controls.update(); renderer.render(scene, camera);
+  const w = view.clientWidth, h = view.clientHeight;
+  if (labels.style.display !== "none") { const placed = [];
+    for (const m of [...marks].sort((a, b) => a.pri - b.pri)) { m.g.getWorldPosition(v); v.y += m.top * world.scale.y; v.project(camera);
+      let off = v.z > 1 || v.z < -1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h, hw = m.el.offsetWidth / 2 || 40;
+      if (!off && placed.some(r => x - hw < r[2] && x + hw > r[0] && y - 22 < r[3] && y > r[1])) off = true;
+      m.el.classList.toggle("hide", off);
+      if (!off) { placed.push([x - hw - 4, y - 24, x + hw + 4, y + 2]); m.el.style.left = x + "px"; m.el.style.top = y + "px"; } } }
+});
+}
+</script>
+</body>
+</html>
