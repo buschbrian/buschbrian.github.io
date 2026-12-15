@@ -1,6 +1,6 @@
 # Brian Busch Portfolio
 
-A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. It loads no external resources. The site serves its own copy of the Inter font from `assets/fonts/`.
+A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/` load from the owner's Cloudflare R2 bucket.
 
 The live site is at <https://buschbrian.github.io/>.
 
@@ -26,6 +26,7 @@ Each page is an `index.html` file in its own folder.
 - Involvement: `involvement/index.html`
 - Page not found: `404.html`
 - Western Water Dashboard system atlas: `projects/western-water-dashboard-atlas/`
+- Grosvenor Arch 3D scene: `projects/grosvenor-arch/` (large binary splat and terrain files load from Cloudflare R2)
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
