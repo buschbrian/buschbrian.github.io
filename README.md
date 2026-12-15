@@ -27,6 +27,7 @@ Each page is an `index.html` file in its own folder.
 - Page not found: `404.html`
 - Western Water Dashboard system atlas: `projects/western-water-dashboard-atlas/`
 - Grosvenor Arch 3D scene: `projects/grosvenor-arch/` (large binary splat and terrain files load from Cloudflare R2)
+- The Subway 3D scene: `projects/zion-subway/` (uses the styles and the Spark copy in `projects/grosvenor-arch/`; the full model is in six parts)
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`

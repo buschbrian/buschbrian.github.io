@@ -1,0 +1,464 @@
+import * as THREE from "three";
+import { SparkRenderer, SplatMesh, dyno } from "@sparkjsdev/spark";
+
+const $ = (id) => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const easeInOut = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+const TOUR_SPEED = 2;
+const YAW_LIMIT = THREE.MathUtils.degToRad(75);
+const PITCH_LIMIT = THREE.MathUtils.degToRad(38);
+const WORLD_UP = new THREE.Vector3(0, 1, 0);
+
+function setProgress(pct, text) {
+  $("loading-bar").style.width = `${clamp(pct, 4, 100)}%`;
+  if (text) $("loading-status").textContent = text;
+}
+
+async function fetchJson(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url} did not load (${res.status})`);
+  return res.json();
+}
+
+// The full model is in parts, because the repository does not accept a file larger than 5 MB.
+async function fetchParts(urls) {
+  const parts = await Promise.all(urls.map(async (url) => {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url} did not load (${res.status})`);
+    return res.arrayBuffer();
+  }));
+  const bytes = new Uint8Array(parts.reduce((sum, p) => sum + p.byteLength, 0));
+  let offset = 0;
+  for (const p of parts) {
+    bytes.set(new Uint8Array(p), offset);
+    offset += p.byteLength;
+  }
+  return bytes;
+}
+
+function lookQuaternion(forward, up) {
+  const m = new THREE.Matrix4().lookAt(new THREE.Vector3(), forward, up);
+  return new THREE.Quaternion().setFromRotationMatrix(m);
+}
+
+function createModifier(uMode, uCamPos) {
+  return dyno.dynoBlock({ gsplat: dyno.Gsplat }, { gsplat: dyno.Gsplat }, ({ gsplat }) => {
+    const mod = dyno.dyno({
+      inTypes: { gsplat: dyno.Gsplat, mode: "int", camPos: "vec3" },
+      outTypes: { gsplat: dyno.Gsplat },
+      inputs: { gsplat, mode: uMode, camPos: uCamPos },
+      statements: ({ inputs, outputs }) => dyno.unindentLines(`
+        ${outputs.gsplat} = ${inputs.gsplat};
+        if (${inputs.mode} == 1) {
+          float t = clamp(length(${inputs.gsplat}.center - ${inputs.camPos}) / 7.0, 0.0, 1.0);
+          vec3 nearC = vec3(1.00, 0.85, 0.54);
+          vec3 midC = vec3(0.84, 0.33, 0.36);
+          vec3 farC = vec3(0.14, 0.20, 0.44);
+          ${outputs.gsplat}.rgba.rgb = t < 0.35
+            ? mix(nearC, midC, t / 0.35)
+            : mix(midC, farC, (t - 0.35) / 0.65);
+        } else if (${inputs.mode} == 2) {
+          ${outputs.gsplat}.scales = min(${inputs.gsplat}.scales, vec3(0.0035));
+        }
+      `),
+    });
+    return { gsplat: mod.outputs.gsplat };
+  });
+}
+
+async function init() {
+  const container = $("viewport");
+  const isCompact = window.innerWidth <= 900;
+  const isConstrained =
+    window.matchMedia("(pointer: coarse)").matches ||
+    isCompact ||
+    Boolean(navigator.connection && navigator.connection.saveData);
+  if (isCompact) {
+    $("controls-drawer").hidden = true;
+    $("btn-drawer").setAttribute("aria-expanded", "false");
+  }
+
+  setProgress(10, "Loading the walk...");
+  const [meta, manifest] = await Promise.all([
+    fetchJson("./assets/scene-meta.json"),
+    fetchJson("./assets/splats/manifest.json"),
+  ]);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.5 : 2));
+  container.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x15130f);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 400);
+  scene.add(new SparkRenderer({
+    renderer,
+    enableLod: isConstrained,
+    lodSplatCount: isConstrained ? 900_000 : 2_000_000,
+    sortRadial: true,
+    maxStdDev: Math.sqrt(8),
+  }));
+
+  // One path sample is one video frame, except in the gap between the two clips.
+  const last = meta.path.length - 1;
+  const positions = meta.path.map((p) => new THREE.Vector3(...p));
+  const turns = meta.forward.map((f) => lookQuaternion(new THREE.Vector3(...f), WORLD_UP));
+  const stops = meta.stops.map((s) => ({
+    ...s,
+    position: new THREE.Vector3(...s.pos),
+    turn: lookQuaternion(new THREE.Vector3(...s.forward), new THREE.Vector3(...s.up)),
+  }));
+
+  const requested = new URLSearchParams(window.location.search).get("stop");
+  const firstStop = stops.find((s) => s.id === requested) || stops[3];
+  const state = {
+    sample: firstStop.sample,
+    stop: firstStop,
+    lock: 1,
+    yaw: 0,
+    pitch: 0,
+    travel: null,
+    tour: false,
+    keys: new Set(),
+  };
+
+  const uMode = dyno.dynoInt(0);
+  const uCamPos = dyno.dynoVec3(new THREE.Vector3());
+  let activeSplat = null;
+
+  const basePos = new THREE.Vector3();
+  const baseTurn = new THREE.Quaternion();
+  const yawTurn = new THREE.Quaternion();
+  const pitchTurn = new THREE.Quaternion();
+  const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+  function placeCamera() {
+    const i = Math.min(Math.floor(state.sample), last - 1);
+    const t = state.sample - i;
+    basePos.lerpVectors(positions[i], positions[i + 1], t);
+    baseTurn.slerpQuaternions(turns[i], turns[i + 1], t);
+    // At a stop, the camera uses the exact position and direction of the video frame.
+    if (state.stop && state.lock > 0) {
+      basePos.lerp(state.stop.position, state.lock);
+      baseTurn.slerp(state.stop.turn, state.lock);
+    }
+    yawTurn.setFromAxisAngle(WORLD_UP, state.yaw);
+    pitchTurn.setFromAxisAngle(X_AXIS, state.pitch);
+    camera.position.copy(basePos);
+    camera.quaternion.copy(yawTurn).multiply(baseTurn).multiply(pitchTurn);
+  }
+
+  function setCaption(title, note) {
+    $("caption-title").textContent = title;
+    $("caption-note").textContent = note;
+  }
+
+  const frame = document.createElement("img");
+  frame.className = "video-frame";
+  frame.hidden = true;
+  container.append(frame);
+  const compareOn = () => !frame.hidden;
+
+  function setCompare(on) {
+    if (on && state.stop) {
+      state.yaw = 0;
+      state.pitch = 0;
+      frame.src = `./assets/frames/${state.stop.id}.jpg`;
+      frame.alt = `Video frame at this stop: ${state.stop.title}`;
+    }
+    frame.hidden = !(on && state.stop);
+    $("btn-compare").setAttribute("aria-pressed", String(compareOn()));
+    $("btn-compare").textContent = compareOn() ? "Show 3D model" : "Show video frame";
+  }
+
+  const stopButtons = new Map();
+  function markStop() {
+    for (const [id, b] of stopButtons) {
+      const on = Boolean(state.stop) && state.stop.id === id;
+      b.setAttribute("aria-pressed", String(on));
+      if (on) $("preset-bar").scrollLeft = b.offsetLeft - ($("preset-bar").clientWidth - b.offsetWidth) / 2;
+    }
+    $("btn-compare").disabled = !state.stop || Boolean(state.travel);
+  }
+
+  function setTour(on) {
+    state.tour = on;
+    $("btn-tour").setAttribute("aria-pressed", String(on));
+    $("btn-tour").textContent = on ? "Pause the walk" : "Walk upstream";
+  }
+
+  function leaveStop() {
+    if (compareOn()) setCompare(false);
+    state.travel = null;
+    if (!state.stop) return;
+    state.stop = null;
+    state.lock = 0;
+    markStop();
+  }
+
+  function goToStop(stop) {
+    setTour(false);
+    setCompare(false);
+    const distance = Math.abs(stop.sample - state.sample);
+    state.travel = {
+      start: performance.now(),
+      duration: reducedMotion ? 1 : clamp(distance * 14, 900, 3600),
+      from: state.sample,
+      fromLock: state.stop === stop ? state.lock : 0,
+      yaw: state.yaw,
+      pitch: state.pitch,
+    };
+    state.stop = stop;
+    state.lock = state.travel.fromLock;
+    setCaption(stop.title, stop.note);
+    markStop();
+  }
+
+  function moveBy(samples) {
+    if (!samples) return;
+    leaveStop();
+    state.sample = clamp(state.sample + samples, 0, last);
+  }
+
+  for (const stop of stops) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "preset-btn";
+    const key = document.createElement("span");
+    key.className = "preset-key";
+    key.textContent = stop.key;
+    btn.append(key, stop.label);
+    btn.addEventListener("click", () => goToStop(stop));
+    $("preset-bar").append(btn);
+    stopButtons.set(stop.id, btn);
+
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "photo-chip";
+    chip.setAttribute("aria-label", `Go to the video frame: ${stop.title}`);
+    const img = document.createElement("img");
+    img.src = `./assets/thumbs/${stop.id}.jpg`;
+    img.alt = "";
+    img.loading = "lazy";
+    chip.append(img);
+    chip.addEventListener("click", () => goToStop(stop));
+    $("photo-strip").append(chip);
+  }
+  setCaption(firstStop.title, firstStop.note);
+  markStop();
+
+  const svgNs = "http://www.w3.org/2000/svg";
+  const routeMap = $("route-map");
+  // The plan is turned on its side: upstream is to the right.
+  const plan = positions.map((p) => [-p.z, p.x]);
+  const xs = plan.map((p) => p[0]);
+  const ys = plan.map((p) => p[1]);
+  const pad = 1.1;
+  routeMap.setAttribute("viewBox", [
+    Math.min(...xs) - pad,
+    Math.min(...ys) - pad,
+    Math.max(...xs) - Math.min(...xs) + pad * 2,
+    Math.max(...ys) - Math.min(...ys) + pad * 2,
+  ].join(" "));
+  const route = document.createElementNS(svgNs, "polyline");
+  route.setAttribute("points", plan.map((p) => p.map((v) => v.toFixed(2)).join(",")).join(" "));
+  const dot = document.createElementNS(svgNs, "circle");
+  dot.setAttribute("r", "0.5");
+  dot.setAttribute("fill", "#ffc79a");
+  routeMap.append(route, dot);
+
+  function resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const native = Math.tan(THREE.MathUtils.degToRad(meta.frame_vfov_deg / 2));
+    // A tall screen gets a taller field of view, so the walls stay in the picture.
+    const half = clamp(Math.tan(THREE.MathUtils.degToRad(26)) / (w / h), native, Math.tan(THREE.MathUtils.degToRad(41)));
+    camera.aspect = w / h;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(half));
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+    const frameHeight = (h * native) / half;
+    frame.style.height = `${frameHeight}px`;
+    frame.style.width = `${frameHeight * meta.frame_aspect}px`;
+  }
+  resize();
+  window.addEventListener("resize", resize);
+
+  async function mountSplat(part, label, useLod) {
+    const fileBytes = await fetchParts(part.files);
+    const next = new SplatMesh({ fileBytes, fileType: "spz", lod: useLod, raycastable: false });
+    next.matrixAutoUpdate = false;
+    next.matrix.set(...meta.splat_matrix);
+    next.worldModifier = createModifier(uMode, uCamPos);
+    next.updateGenerator();
+    await next.initialized;
+    if (activeSplat) {
+      scene.remove(activeSplat);
+      activeSplat.dispose();
+    }
+    activeSplat = next;
+    scene.add(next);
+    $("stat-quality").textContent = label;
+  }
+
+  const count = (n) => n.toLocaleString("en-US");
+  const previewLabel = `${count(manifest.preview.splats)} splats (preview)`;
+  setProgress(40, "Loading the preview model...");
+  await mountSplat(manifest.preview, previewLabel, false);
+  setProgress(100, "Ready");
+  const overlay = $("loading-overlay");
+  overlay.classList.add("done");
+  window.setTimeout(() => { overlay.hidden = true; }, 500);
+
+  const heroButton = $("btn-load-hero");
+  async function loadHero() {
+    heroButton.hidden = true;
+    $("stat-quality").textContent = "Loading full detail...";
+    try {
+      await mountSplat(manifest.hero, `${count(manifest.hero.splats)} splats`, isConstrained);
+    } catch (err) {
+      console.error(err);
+      $("stat-quality").textContent = previewLabel;
+      heroButton.hidden = false;
+    }
+  }
+  heroButton.textContent = `Load full detail (${Math.round(manifest.hero.totalBytes / 1e6)} MB)`;
+  heroButton.addEventListener("click", loadHero);
+  if (isConstrained) heroButton.hidden = false;
+  else loadHero();
+
+  document.querySelectorAll("[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      uMode.value = Number(btn.dataset.mode);
+      if (activeSplat) activeSplat.updateVersion();
+      document.querySelectorAll("[data-mode]").forEach((b) => {
+        b.classList.toggle("on", b === btn);
+        b.setAttribute("aria-pressed", String(b === btn));
+      });
+    });
+  });
+
+  function toggleTour() {
+    if (state.tour) {
+      setTour(false);
+      return;
+    }
+    leaveStop();
+    if (state.sample > last - 1) state.sample = 0;
+    setCaption("Walking upstream", "The view follows the route of the video at two times its speed. Drag to pause.");
+    setTour(true);
+  }
+
+  function setCleanView(on) {
+    document.body.classList.toggle("clean-view", on);
+    $("btn-restore-hud").hidden = !on;
+  }
+
+  $("btn-tour").addEventListener("click", toggleTour);
+  $("btn-compare").addEventListener("click", () => setCompare(!compareOn()));
+  $("btn-hud").addEventListener("click", () => setCleanView(true));
+  $("btn-restore-hud").addEventListener("click", () => setCleanView(false));
+  $("btn-drawer").addEventListener("click", (e) => {
+    const drawer = $("controls-drawer");
+    drawer.hidden = !drawer.hidden;
+    e.currentTarget.setAttribute("aria-expanded", String(!drawer.hidden));
+  });
+  $("walk-range").addEventListener("input", (e) => {
+    setTour(false);
+    leaveStop();
+    state.sample = (Number(e.target.value) / 100) * last;
+  });
+
+  let drag = null;
+  const canvas = renderer.domElement;
+  canvas.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary) return;
+    canvas.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY };
+    setTour(false);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drag || !e.isPrimary) return;
+    if (compareOn()) setCompare(false);
+    const perPixel = THREE.MathUtils.degToRad(camera.fov) / window.innerHeight;
+    state.yaw = clamp(state.yaw + (e.clientX - drag.x) * perPixel, -YAW_LIMIT, YAW_LIMIT);
+    state.pitch = clamp(state.pitch + (e.clientY - drag.y) * perPixel, -PITCH_LIMIT, PITCH_LIMIT);
+    drag = { x: e.clientX, y: e.clientY };
+  });
+  const endDrag = () => { drag = null; };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("wheel", (e) => {
+    e.preventDefault();
+    setTour(false);
+    moveBy(-e.deltaY * 0.03);
+  }, { passive: false });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    const stop = stops.find((s) => s.key === k);
+    if (stop) goToStop(stop);
+    else if (e.repeat) return;
+    else if (k === "t") toggleTour();
+    else if (k === "v" && !$("btn-compare").disabled) setCompare(!compareOn());
+    else if (k === "h") setCleanView(!document.body.classList.contains("clean-view"));
+    else if ("ws".includes(k)) {
+      setTour(false);
+      state.keys.add(k);
+    }
+  });
+  window.addEventListener("keyup", (e) => state.keys.delete(e.key.toLowerCase()));
+  window.addEventListener("blur", () => state.keys.clear());
+
+  let lastTime = performance.now();
+  let shownSample = -1;
+  renderer.setAnimationLoop((now) => {
+    const dt = Math.min((now - lastTime) / 1000, 0.1);
+    lastTime = now;
+
+    if (state.travel) {
+      const { start, duration, from, fromLock, yaw, pitch } = state.travel;
+      const u = clamp((now - start) / duration, 0, 1);
+      const e = easeInOut(u);
+      state.sample = THREE.MathUtils.lerp(from, state.stop.sample, e);
+      state.lock = THREE.MathUtils.lerp(fromLock, 1, e);
+      state.yaw = yaw * (1 - e);
+      state.pitch = pitch * (1 - e);
+      if (u >= 1) {
+        state.travel = null;
+        markStop();
+      }
+    } else if (state.tour) {
+      state.sample = Math.min(state.sample + dt * meta.samples_per_second * TOUR_SPEED, last);
+      const settle = Math.exp(-dt * 1.5);
+      state.yaw *= settle;
+      state.pitch *= settle;
+      if (state.sample >= last) {
+        setTour(false);
+        goToStop(stops[stops.length - 1]);
+      }
+    } else if (state.keys.size) {
+      moveBy(((state.keys.has("w") ? 1 : 0) - (state.keys.has("s") ? 1 : 0)) * dt * 18);
+    }
+
+    placeCamera();
+    uCamPos.value.copy(camera.position);
+    if (shownSample !== state.sample) {
+      shownSample = state.sample;
+      const pct = (state.sample / last) * 100;
+      $("walk-range").value = String(pct);
+      $("walk-val").textContent = `${Math.round(pct)}%`;
+      dot.setAttribute("cx", (-camera.position.z).toFixed(2));
+      dot.setAttribute("cy", camera.position.x.toFixed(2));
+      if (uMode.value === 1 && activeSplat) activeSplat.updateVersion();
+    }
+    renderer.render(scene, camera);
+  });
+}
+
+init().catch((err) => {
+  console.error(err);
+  setProgress(100, `The 3D scene did not start: ${err.message}`);
+});

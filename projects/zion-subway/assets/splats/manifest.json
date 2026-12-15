@@ -1,0 +1,25 @@
+{
+  "source_ply": "export_25000.ply, corridor 2.0 plus 100,000 outer splats (widen.py)",
+  "trained_splats": 2000000,
+  "preview": {
+    "splats": 250000,
+    "totalBytes": 4123368,
+    "maxSh": 0,
+    "files": [
+      "./assets/splats/subway-preview.spz"
+    ]
+  },
+  "hero": {
+    "splats": 1291210,
+    "totalBytes": 27370185,
+    "maxSh": 3,
+    "files": [
+      "./assets/splats/subway-hero.01.bin",
+      "./assets/splats/subway-hero.02.bin",
+      "./assets/splats/subway-hero.03.bin",
+      "./assets/splats/subway-hero.04.bin",
+      "./assets/splats/subway-hero.05.bin",
+      "./assets/splats/subway-hero.06.bin"
+    ]
+  }
+}
