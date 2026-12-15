@@ -248,25 +248,52 @@ async function init() {
   setCaption(firstStop.title, firstStop.note);
   markStop();
 
-  const svgNs = "http://www.w3.org/2000/svg";
+  // The scene axes are +X east, +Y up, and -Z true north. The plan is in meters, with north at the top.
+  const metersPerUnit = meta.meters_per_unit;
+  const toPlan = (p) => [p.x * metersPerUnit, p.z * metersPerUnit];
+  const walked = [0];
+  for (let i = 1; i <= last; i += 1) {
+    walked.push(walked[i - 1] + positions[i].distanceTo(positions[i - 1]) * metersPerUnit);
+  }
+  const feetAndMeters = (m) => `${Math.round(m / 0.3048)} ft (${Math.round(m)} m)`;
+  const total = feetAndMeters(walked[last]);
+
   const routeMap = $("route-map");
-  // The plan is turned on its side: upstream is to the right.
-  const plan = positions.map((p) => [-p.z, p.x]);
+  const svgNode = (tag, attrs, text) => {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text) node.textContent = text;
+    return node;
+  };
+  const plan = positions.map(toPlan);
   const xs = plan.map((p) => p[0]);
   const ys = plan.map((p) => p[1]);
-  const pad = 1.1;
+  const pad = 7;
+  const left = Math.min(...xs) - pad;
+  const top = Math.min(...ys) - pad;
+  const barLeft = Math.max(...xs) + 18;
+  const barY = top + 62;
   routeMap.setAttribute("viewBox", [
-    Math.min(...xs) - pad,
-    Math.min(...ys) - pad,
-    Math.max(...xs) - Math.min(...xs) + pad * 2,
-    Math.max(...ys) - Math.min(...ys) + pad * 2,
-  ].join(" "));
-  const route = document.createElementNS(svgNs, "polyline");
-  route.setAttribute("points", plan.map((p) => p.map((v) => v.toFixed(2)).join(",")).join(" "));
-  const dot = document.createElementNS(svgNs, "circle");
-  dot.setAttribute("r", "0.5");
-  dot.setAttribute("fill", "#ffc79a");
-  routeMap.append(route, dot);
+    left,
+    top,
+    barLeft + 44 - left,
+    Math.max(...ys) - top + pad,
+  ].map((v) => v.toFixed(1)).join(" "));
+  const tick = (length, up) => `M${barLeft},${barY}v${up}M${barLeft},${barY}h${length}v${up}`;
+  const you = svgNode("g", {});
+  you.append(
+    svgNode("path", { class: "map-view", d: "M0,0L-9,-17A19.2,19.2 0 0 1 9,-17Z" }),
+    svgNode("circle", { class: "map-dot", r: 3.4 }),
+  );
+  routeMap.append(
+    svgNode("polyline", { points: plan.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ") }),
+    svgNode("path", { class: "map-north", d: `M${barLeft + 15},${top + 14}l5,15l-5,-4l-5,4Z` }),
+    svgNode("text", { x: barLeft + 15, y: top + 11, "text-anchor": "middle" }, "N"),
+    svgNode("path", { class: "map-scale", d: tick(30.48, -3) + tick(30, 3) }),
+    svgNode("text", { x: barLeft, y: barY - 5 }, "100 ft"),
+    svgNode("text", { x: barLeft, y: barY + 13 }, "30 m"),
+    you,
+  );
 
   function resize() {
     const w = window.innerWidth;
@@ -414,6 +441,9 @@ async function init() {
 
   let lastTime = performance.now();
   let shownSample = -1;
+  let shownHeading = -1;
+  const view = new THREE.Vector3();
+  const CARDINALS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   renderer.setAnimationLoop((now) => {
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
@@ -450,10 +480,20 @@ async function init() {
       const pct = (state.sample / last) * 100;
       $("walk-range").value = String(pct);
       $("walk-val").textContent = `${Math.round(pct)}%`;
-      dot.setAttribute("cx", (-camera.position.z).toFixed(2));
-      dot.setAttribute("cy", camera.position.x.toFixed(2));
+      const i = Math.min(Math.floor(state.sample), last - 1);
+      const distance = THREE.MathUtils.lerp(walked[i], walked[i + 1], state.sample - i);
+      $("stat-distance").textContent = `${feetAndMeters(distance)} of ${total}`;
       if (uMode.value === 1 && activeSplat) activeSplat.updateVersion();
     }
+    camera.getWorldDirection(view);
+    const heading = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(view.x, -view.z))) + 360) % 360;
+    if (shownHeading !== heading) {
+      shownHeading = heading;
+      $("compass-needle").setAttribute("transform", `rotate(${-heading} 20 20)`);
+      $("compass-deg").textContent = `${CARDINALS[Math.round(heading / 45) % 8]} ${String(heading).padStart(3, "0")}°`;
+    }
+    const [px, py] = toPlan(camera.position);
+    you.setAttribute("transform", `translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${heading})`);
     renderer.render(scene, camera);
   });
 }
