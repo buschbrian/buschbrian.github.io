@@ -3,15 +3,28 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="An interactive 3D Gaussian splat and metric surface model of Grosvenor Arch in Grand Staircase-Escalante National Monument, built from DJI Mini 4 Pro video and raw stills.">
-    <meta name="theme-color" content="#0b0f1c">
-    <title>Grosvenor Arch in 3D | Brian Busch, GISP</title>
+    <meta name="description" content="Three views of Grosvenor Arch in Utah from a drone survey, and an optional 3D model to explore. The model is an estimate from photographs.">
+    <meta name="theme-color" content="#faf9f5">
+    <title>Grosvenor Arch, three views | Brian Busch, GISP</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
     <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
     <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
     <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/projects/grosvenor-arch/">
+    <meta property="og:title" content="Grosvenor Arch, three views">
+    <meta property="og:description" content="Three views of Grosvenor Arch in Utah from a drone survey, and an optional 3D model to explore. The model is an estimate from photographs.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/grosvenor-below.jpg">
+    <meta property="og:image:alt" content="A 3D model view from below Grosvenor Arch, looking up at pale sandstone and two openings, with a juniper in the smaller opening.">
+    <meta property="og:image:width" content="1440">
+    <meta property="og:image:height" content="900">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/projects/grosvenor-arch/">
+    <link rel="alternate" type="application/rss+xml" title="Notes by Brian Busch" href="/feed.xml">
     <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/site.css">
     <link rel="stylesheet" href="./styles.css">
     <script type="importmap">
       {
@@ -24,118 +37,324 @@
       }
     </script>
   </head>
-  <body>
-    <a class="skip-link" href="#controls-drawer">Skip to scene controls</a>
-    <main id="viewport" class="viewport" aria-label="Interactive 3D scene of Grosvenor Arch"></main>
-
-    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
-      <div class="loading-card">
-        <p class="kicker">GRAND STAIRCASE-ESCALANTE · UTAH</p>
-        <p class="loading-title">Grosvenor Arch in 3D</p>
-        <p id="loading-status">Loading metric geometry and 3D Gaussian splat...</p>
-        <div class="progress-track" aria-hidden="true">
-          <div id="loading-bar" class="progress-bar"></div>
-        </div>
-        <p class="loading-meta">357 registered DJI Mini 4 Pro views · 1:1 meter scale · USGS 3DEP NAVD88 datum</p>
-      </div>
-    </div>
-
-    <header id="top-bar" class="hud top-bar">
-      <div class="title-block">
-        <p class="kicker">3D GAUSSIAN SPLAT · METRIC MODEL</p>
-        <h1 class="scene-heading">Grosvenor Arch</h1>
-        <p id="scene-subtitle" class="scene-subtitle">Grand Staircase-Escalante National Monument, Utah</p>
-      </div>
-      <div class="top-actions">
-        <a class="hud-link" href="/projects/">Portfolio</a>
-        <button id="btn-tour" type="button" aria-pressed="false">Guided tour</button>
-        <button id="btn-measure" type="button" aria-pressed="false">Measure</button>
-        <button id="btn-hud" type="button" aria-pressed="false" title="Hide interface (H)">Clean view</button>
-        <button id="btn-drawer" type="button" aria-expanded="true" aria-controls="controls-drawer">Controls</button>
-      </div>
+  <body class="field-atlas ga-page">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
     </header>
 
-    <nav id="preset-bar" class="hud preset-bar" aria-label="Camera viewpoints"></nav>
-
-    <aside id="controls-drawer" class="hud drawer" aria-label="Scene inspection controls">
-      <section class="drawer-section">
-        <h2>Shading mode</h2>
-        <div class="seg-grid" role="group" aria-label="Splat rendering mode">
-          <button type="button" class="seg-btn on" data-mode="0" aria-pressed="true">Photoreal</button>
-          <button type="button" class="seg-btn" data-mode="1" aria-pressed="false">Contours</button>
-          <button type="button" class="seg-btn" data-mode="2" aria-pressed="false">Depth</button>
-          <button type="button" class="seg-btn" data-mode="3" aria-pressed="false">Normals</button>
+    <main id="main" class="ga-story">
+      <section class="ga-intro" aria-labelledby="ga-title">
+        <div class="ga-intro-text">
+          <p class="eyebrow">Grand Staircase-Escalante National Monument, Utah</p>
+          <h1 id="ga-title">Grosvenor Arch</h1>
+          <p class="ga-lede">Why do two openings in one sandstone fin look like a solid wall from some places? Three drone views show why.</p>
+        </div>
+        <div class="ga-launch">
+          <button class="ga-launch-button" id="ga-launch" type="button">Open the 3D model</button>
+          <p class="ga-launch-note">Downloads a 5 MB preview plus surface and terrain files. Full detail (40 MB) is optional. Needs WebGL 2.</p>
+          <p class="ga-launch-status" id="ga-launch-status" role="status"></p>
         </div>
       </section>
 
-      <section class="drawer-section">
-        <h2>Sky and atmosphere</h2>
-        <div class="seg-grid" role="group" aria-label="Sky mood">
-          <button type="button" class="seg-btn on" data-sky="morning" aria-pressed="true">Morning</button>
-          <button type="button" class="seg-btn" data-sky="golden" aria-pressed="false">Golden</button>
-          <button type="button" class="seg-btn" data-sky="blue" aria-pressed="false">Twilight</button>
-          <button type="button" class="seg-btn" data-sky="night" aria-pressed="false">Starlight</button>
+      <section class="ga-viewer" aria-labelledby="ga-stops-title">
+        <div class="ga-figures">
+          <figure class="ga-figure" data-stop-figure="below">
+            <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-below-480.webp 480w, /assets/images/r/grosvenor-below-960.webp 960w, /assets/images/r/grosvenor-below-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 64vw"><img src="/assets/images/grosvenor-below.jpg" alt="A 3D model view from below Grosvenor Arch, looking up at pale sandstone. A juniper fills the smaller opening on the left. The larger opening is to its right, with rendered sky behind it." width="1440" height="900" fetchpriority="high"></picture>
+            <figcaption>Below. The model from the registered position of raw drone still 0145, with a 50&deg; vertical field of view. The sky is rendered.</figcaption>
+          </figure>
+          <figure class="ga-figure" data-stop-figure="across" hidden>
+            <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-across-480.webp 480w, /assets/images/r/grosvenor-across-960.webp 960w, /assets/images/r/grosvenor-across-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 64vw"><img src="/assets/images/grosvenor-across.jpg" alt="A 3D model view across the double arch. Rock behind the two openings fills the gaps, so the fin looks almost solid." width="1440" height="900" loading="lazy"></picture>
+            <figcaption>Across. The model from the &ldquo;Double arch&rdquo; viewpoint. The sky is rendered.</figcaption>
+          </figure>
+          <figure class="ga-figure" data-stop-figure="above" hidden>
+            <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-above-480.webp 480w, /assets/images/r/grosvenor-above-960.webp 960w, /assets/images/r/grosvenor-above-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 64vw"><img src="/assets/images/grosvenor-above.jpg" alt="A 3D model view from above and east of the arch, looking down on the narrow ridge of sandstone that joins the two sides." width="1440" height="900" loading="lazy"></picture>
+            <figcaption>Above. The model from the registered position of raw drone still 0133, with a 50&deg; vertical field of view. The sky is rendered.</figcaption>
+          </figure>
         </div>
-        <div class="slider-row">
-          <label for="slice-range">Elevation slice <span id="slice-val">Full height</span></label>
+
+        <div class="ga-panel">
+          <h2 id="ga-stops-title">Three places to look</h2>
+          <div class="ga-stop-buttons" role="group" aria-label="Story stops" data-stop-buttons hidden>
+            <button type="button" data-stop="below" aria-pressed="true">Below</button>
+            <button type="button" data-stop="across" aria-pressed="false">Across</button>
+            <button type="button" data-stop="above" aria-pressed="false">Above</button>
+          </div>
+          <div class="ga-stop" data-stop-text="below">
+            <h3>Below</h3>
+            <p><strong>Find the juniper.</strong> From below, look up at the arch. A juniper grows in the smaller opening on the left. The larger opening is to its right.</p>
+          </div>
+          <div class="ga-stop" data-stop-text="across">
+            <h3>Across</h3>
+            <p>Move across to the face of the fin. The far wall now sits behind both openings. It fills the gaps, and the arch can look like one wall.</p>
+          </div>
+          <div class="ga-stop" data-stop-text="above">
+            <h3>Above</h3>
+            <p>Rise above the arch from the east. Trace the narrow ridge of rock that joins the two sides over both openings.</p>
+          </div>
+          <p class="ga-observation"><strong>Observation.</strong> Each view shows a different part of the same rock. No single view shows both openings and the ridge clearly.</p>
+          <p class="ga-share-note" id="ga-share-note" hidden>This link holds a saved 3D view. Open the 3D model to see it.</p>
+        </div>
+      </section>
+
+      <section class="ga-section" id="photo-and-model" aria-labelledby="photo-and-model-title">
+        <h2 id="photo-and-model-title">Photo and model</h2>
+        <p>The model is an estimate made from photographs. Compare one raw still with the model from the same registered camera position.</p>
+        <div class="ga-compare">
+          <figure>
+            <img src="/projects/grosvenor-arch/assets/thumbs/dng_0145.jpg" alt="A small copy of raw drone still 0145. It looks up at the arch from below. A juniper grows in the smaller opening on the left." width="360" height="203" loading="lazy">
+            <figcaption>Raw still 0145, reduced to a small copy.</figcaption>
+          </figure>
+          <figure>
+            <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-below-480.webp 480w, /assets/images/r/grosvenor-below-960.webp 960w" sizes="(max-width: 720px) 100vw, 50vw"><img src="/assets/images/grosvenor-below.jpg" alt="The 3D model from the registered position of raw still 0145." width="1440" height="900" loading="lazy"></picture>
+            <figcaption>The model from the same camera position.</figcaption>
+          </figure>
+        </div>
+        <p class="ga-limit">The framing of the two images is not the same. The photo is a small, reduced copy with the drone camera&rsquo;s own lens and crop. The model view has a 50&deg; vertical field of view at 1440 by 900 pixels. For this reason the page shows the two side by side and does not lay one over the other.</p>
+      </section>
+
+      <section class="ga-section" id="how-it-was-made" aria-labelledby="how-it-was-made-title">
+        <h2 id="how-it-was-made-title">How the model was made</h2>
+        <ol class="ga-steps">
+          <li><strong>Flights.</strong> On <time datetime="2026-12-12">December 12, 2026</time>, from 9:45 to 10:00 a.m. Mountain Standard Time, 3 flights of a DJI Mini 4 Pro recorded video and 8 raw stills.</li>
+          <li><strong>Registration.</strong> Software estimated the position and direction of the camera for 357 views. It also placed 105,820 sparse points, which are 3D points seen in more than one view. The sparse points are not in the files of this site, so this page does not show them.</li>
+          <li><strong>Geometry and splat.</strong> A surface mesh estimates the shape of the rock. A 3D Gaussian splat gives the color and fine detail. A splat is a model made of many small, soft blobs. The splat trained for 30,000 steps.</li>
+          <li><strong>Terrain.</strong> U.S. Geological Survey (USGS) 3D Elevation Program (3DEP) elevation and USGS National Agriculture Imagery Program (NAIP) imagery make the land around the arch, out to 3,920 m.</li>
+          <li><strong>Sky.</strong> The sky is rendered. It does not come from the photographs.</li>
+        </ol>
+        <ol class="ga-sequence">
+          <li>
+            <img src="/projects/grosvenor-arch/assets/thumbs/dng_0145.jpg" alt="Raw still 0145, a real photograph from the survey." width="360" height="203" loading="lazy">
+            <p><strong>1. Real capture.</strong> A raw still from one of the 8 camera positions.</p>
+          </li>
+          <li>
+            <p><strong>2. Estimated positions and surfaces.</strong> In the 3D model, open Settings. Turn on the drone flight paths, the raw still cameras and the surface wireframe. These layers show the estimated camera positions and the estimated surface.</p>
+          </li>
+          <li>
+            <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-below-480.webp 480w" sizes="240px"><img src="/assets/images/grosvenor-below.jpg" alt="The final rendering from the same position." width="1440" height="900" loading="lazy"></picture>
+            <p><strong>3. Final rendering.</strong> The splat and terrain, drawn from the same position.</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="ga-section" id="what-the-numbers-mean" aria-labelledby="numbers-title">
+        <h2 id="numbers-title">What the numbers mean</h2>
+        <dl class="ga-facts">
+          <div>
+            <dt>Image fit</dt>
+            <dd>The model was tested on 15 views that it did not train on, 1 of every 25. On the foreground, the mean peak signal-to-noise ratio (PSNR) is 24.51 dB and the median is 25.25 dB. The structural similarity (SSIM) is 0.8435. A value of 1 is a perfect match. These numbers tell how well the model&rsquo;s images match photographs. They do not measure distance.</dd>
+          </div>
+          <div>
+            <dt>Terrain fit</dt>
+            <dd>The USGS terrain was fitted to the model at 4,368 sample points. The median absolute difference between the two surfaces is 0.58 m. This number tells how well the two surfaces agree. It does not check either surface against the ground.</dd>
+          </div>
+          <div>
+            <dt>Checked distances</dt>
+            <dd>None. This study did not measure any distance on the arch with an independent method, such as a tape or a survey instrument. The lengths in the 3D model are estimates, and this page gives no height for the arch.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="ga-section" id="scale" aria-labelledby="scale-title">
+        <h2 id="scale-title">Scale</h2>
+        <p>The <a href="/notes/subway-gaussian-splat/">Subway splat in Zion</a> has no north and no scale, because the camera had no usable GPS fix in the canyon. This model of Grosvenor Arch sits on USGS terrain, so it has north and an estimated scale. No independent measure checks that scale.</p>
+        <p class="ga-related"><a href="/atlas/#grosvenor-arch">See this stop in the field atlas</a> &middot; <a href="/projects/#grosvenor-arch-3d">Back to projects</a></p>
+      </section>
+
+      <p class="ga-credit">Capture: Brian Busch, with a DJI Mini 4 Pro. Terrain: USGS 3DEP. Imagery: USGS NAIP. Renderer: three.js and Spark from World Labs, under the MIT License.</p>
+    </main>
+
+    <section class="ga-scene" id="scene-layer" aria-labelledby="scene-title" hidden>
+      <div class="ga-viewport" id="viewport"></div>
+
+      <div class="ga-loading" id="loading-overlay">
+        <div class="ga-loading-card">
+          <p class="ga-kicker">Grand Staircase-Escalante, Utah</p>
+          <p class="ga-loading-title">Grosvenor Arch in 3D</p>
+          <p id="loading-status" role="status">Starting the 3D view.</p>
+          <div class="ga-progress" aria-hidden="true"><div class="ga-progress-bar" id="loading-bar"></div></div>
+          <p class="ga-loading-meta">357 registered drone views. USGS 3DEP terrain. Rendered sky.</p>
+          <div class="ga-loading-actions">
+            <button id="btn-cancel" type="button">Cancel and go back</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ga-reticle" id="reticle" aria-hidden="true" hidden></div>
+
+      <div class="ga-hud ga-top" id="top-bar">
+        <div class="ga-title-block">
+          <h2 class="ga-scene-heading" id="scene-title">Grosvenor Arch in 3D</h2>
+          <p class="ga-scene-status" id="scene-status" role="status"></p>
+        </div>
+        <div class="ga-top-actions">
+          <button id="btn-exit" type="button" aria-label="Back to the story"><span class="ga-long">Back to the story</span><span class="ga-short">Back</span></button>
+          <button id="btn-measure" type="button" aria-pressed="false" disabled>Measure</button>
+          <button id="btn-section" type="button" aria-pressed="false" aria-expanded="false" aria-controls="section-panel" disabled>Section</button>
+          <button id="btn-share" type="button" aria-label="Share: copy link to this view"><span class="ga-long">Copy link</span><span class="ga-short">Share</span></button>
+          <button id="btn-drawer" type="button" aria-expanded="false" aria-controls="controls-drawer" aria-label="Tools and settings"><span class="ga-long">Settings</span><span class="ga-short">Tools</span></button>
+        </div>
+        <div class="ga-measure" id="measure-strip" hidden>
+          <p class="ga-measure-text" id="measure-text" aria-live="polite">Tap two points, or aim the ring and select Mark.</p>
+          <div class="ga-measure-actions">
+            <button id="btn-measure-center" type="button" aria-label="Mark the point under the center ring">Mark</button>
+            <button id="btn-measure-undo" type="button" disabled>Undo</button>
+            <button id="btn-measure-clear" type="button" disabled>Clear</button>
+            <button id="btn-measure-units" type="button">Units: ft</button>
+            <button id="btn-measure-exit" type="button" aria-label="Done measuring">Done</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ga-hud ga-bottom" id="bottom-bar">
+        <div class="ga-caption" id="caption-card">
+          <p class="ga-caption-title" id="caption-title"></p>
+          <p class="ga-caption-note" id="caption-note"></p>
+          <p class="ga-mode" id="mode-badge">Mode: Photoreal</p>
+        </div>
+        <div class="ga-bottom-row">
+          <div class="ga-presets" id="preset-bar" role="group" aria-label="Story stops"></div>
+          <div class="ga-compass" id="compass-badge">
+            <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+              <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.5"></circle>
+              <g id="compass-needle">
+                <polygon points="20,5 24,20 20,17 16,20" fill="#ffcea5"></polygon>
+                <polygon points="20,35 24,20 20,23 16,20" fill="currentColor" fill-opacity="0.4"></polygon>
+              </g>
+            </svg>
+            <span id="compass-deg">N 000&deg;</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="ga-hud ga-section-panel" id="section-panel" hidden>
+        <div class="ga-panel-head">
+          <h3>Vertical section</h3>
+          <div class="ga-panel-actions">
+            <button id="btn-section-remove" type="button">Remove cut</button>
+            <button id="btn-section-close" type="button" aria-label="Hide the panel and keep the cut">Hide</button>
+          </div>
+        </div>
+        <fieldset class="ga-axis">
+          <legend>Plane direction</legend>
+          <label><input type="radio" name="section-axis" value="ew" checked> East to west</label>
+          <label><input type="radio" name="section-axis" value="ns"> North to south</label>
+        </fieldset>
+        <label class="ga-range" for="section-offset">Plane position <span id="section-offset-val"></span></label>
+        <input id="section-offset" type="range" min="-60" max="60" step="0.25" value="0">
+        <svg class="ga-profile" id="section-svg" viewBox="0 0 480 240" role="img" aria-labelledby="section-summary"></svg>
+        <p class="ga-section-summary" id="section-summary">The section appears when the surface model loads.</p>
+        <p class="ga-section-note">The lines are where the plane cuts the loaded surface mesh. A gap means the mesh has no surface there, for open air or rock the photographs did not cover. The section does not fill in solid rock. Hide keeps the cut in the 3D view.</p>
+        <div class="ga-section-compare">
+          <img id="section-photo" src="/projects/grosvenor-arch/assets/thumbs/dng_0145.jpg" alt="Raw drone still 0145, looking up at the arch from below." width="360" height="203" loading="lazy">
+          <button id="btn-section-photo" type="button">Go to the Below viewpoint (raw still 0145) to compare</button>
+        </div>
+      </div>
+
+      <div class="ga-hud ga-drawer" id="controls-drawer" hidden>
+        <div class="ga-panel-head">
+          <h3>Tools and settings</h3>
+          <button id="btn-drawer-close" type="button">Close</button>
+        </div>
+
+        <div class="ga-drawer-section">
+          <h4>More viewpoints</h4>
+          <div class="ga-seg" id="viewpoint-list" role="group" aria-label="Viewpoints, keys 1 to 6"></div>
+        </div>
+
+        <div class="ga-drawer-section">
+          <h4>Shading mode</h4>
+          <div class="ga-seg" role="group" aria-label="Shading mode">
+            <button type="button" data-mode="0" aria-pressed="true">Photoreal</button>
+            <button type="button" data-mode="1" aria-pressed="false">Contours</button>
+            <button type="button" data-mode="2" aria-pressed="false">Depth</button>
+            <button type="button" data-mode="3" aria-pressed="false">Normals</button>
+          </div>
+        </div>
+
+        <div class="ga-drawer-section">
+          <h4>Sky</h4>
+          <div class="ga-seg" role="group" aria-label="Sky preset">
+            <button type="button" data-sky="morning" aria-pressed="true">Morning</button>
+            <button type="button" data-sky="golden" aria-pressed="false">Golden</button>
+            <button type="button" data-sky="blue" aria-pressed="false">Twilight</button>
+            <button type="button" data-sky="night" aria-pressed="false">Starlight</button>
+          </div>
+          <p class="ga-help">The light on the rock came from the morning of the capture. It is part of the colors in the model. A sky preset changes the rendered sky and the terrain light. It tints the rock, but it cannot move the shadows that the photographs recorded.</p>
+        </div>
+
+        <div class="ga-drawer-section">
+          <h4>Solar study</h4>
+          <label class="ga-check"><input id="study-on" type="checkbox"> Use the solar study</label>
+          <label class="ga-range" for="study-day">Day</label>
+          <select id="study-day">
+            <option value="capture" selected>December 12 (capture day)</option>
+            <option value="winter">December 21 (winter solstice)</option>
+            <option value="spring">March 20 (equinox)</option>
+            <option value="summer">June 21 (summer solstice)</option>
+            <option value="autumn">September 22 (equinox)</option>
+          </select>
+          <label class="ga-range" for="study-hour">Local solar time <span id="study-hour-val">9:45 a.m.</span></label>
+          <input id="study-hour" type="range" min="5" max="19" step="0.25" value="9.75">
+          <p class="ga-readout" id="study-readout" aria-live="polite">The solar study is off. The sky preset controls the sun.</p>
+          <p class="ga-help">This is an approximate simulation for the latitude of the arch. It moves the sun in the rendered sky and on the terrain. It does not predict shadows on the rock or the daylight on a real day. Local solar time puts the sun highest at 12:00. Clock time differs by the time zone, the longitude and the time of year.</p>
+        </div>
+
+        <div class="ga-drawer-section">
+          <h4>Elevation and lens</h4>
+          <label class="ga-range" for="slice-range">Elevation slice <span id="slice-val">Full height</span></label>
           <input id="slice-range" type="range" min="2" max="75" step="0.5" value="75">
-        </div>
-        <div class="slider-row">
-          <label for="dof-range">Lens depth of field <span id="dof-val">Off</span></label>
+          <p class="ga-help">The slice hides rock and terrain above a height. Measurement is off while the slice hides rock.</p>
+          <label class="ga-range" for="dof-range">Lens depth of field <span id="dof-val">Off</span></label>
           <input id="dof-range" type="range" min="0" max="100" step="5" value="0">
         </div>
-      </section>
 
-      <section class="drawer-section">
-        <h2>Layers and telemetry</h2>
-        <div class="toggle-list">
-          <button id="toggle-terrain" type="button" class="toggle-btn" aria-pressed="true">USGS 3DEP terrain (8 km)</button>
-          <button id="toggle-flights" type="button" class="toggle-btn" aria-pressed="false">Drone flight paths (3)</button>
-          <button id="toggle-photos" type="button" class="toggle-btn" aria-pressed="false">Raw still cameras (8)</button>
-          <button id="toggle-mesh" type="button" class="toggle-btn" aria-pressed="false">Surface wireframe</button>
-          <button id="toggle-units" type="button" class="toggle-btn" aria-pressed="false">Units: Feet (ft)</button>
+        <div class="ga-drawer-section">
+          <h4>Layers</h4>
+          <div class="ga-toggles">
+            <button id="toggle-terrain" type="button" aria-pressed="true" disabled>USGS 3DEP terrain</button>
+            <button id="toggle-flights" type="button" aria-pressed="false">Drone flight paths (3)</button>
+            <button id="toggle-photos" type="button" aria-pressed="false">Raw still cameras (8)</button>
+            <button id="toggle-mesh" type="button" aria-pressed="false" disabled>Surface wireframe</button>
+            <button id="toggle-units" type="button" aria-pressed="false">Units: feet</button>
+            <button id="toggle-orbit" type="button" aria-pressed="false">Slow orbit</button>
+            <button id="btn-hud" type="button" aria-pressed="false">Clean view (H)</button>
+          </div>
         </div>
-      </section>
 
-      <section class="drawer-section">
-        <h2>Drone still viewpoints</h2>
-        <div id="photo-strip" class="photo-strip"></div>
-      </section>
-
-      <section class="drawer-section stats-section">
-        <div class="stat-row"><span>Model detail</span><span id="stat-quality">Loading...</span></div>
-        <button id="btn-load-hero" type="button" class="toggle-btn hero-load-btn" hidden>Load full detail (40 MB)</button>
-        <div class="stat-row"><span>Camera altitude</span><span id="stat-cam-alt">--</span></div>
-        <div class="stat-row"><span>Cursor surface</span><span id="stat-probe">Hover rock</span></div>
-        <div id="measure-readout" class="measure-readout" hidden>
-          <p id="measure-text">Click two points on the arch to measure.</p>
-          <button id="btn-measure-clear" type="button" class="mini-btn">Clear</button>
+        <div class="ga-drawer-section">
+          <h4>Camera locator</h4>
+          <svg class="ga-locator" id="locator-svg" viewBox="0 0 280 280" role="img" aria-labelledby="locator-desc"></svg>
+          <p class="ga-help" id="locator-desc">A plan view with north at the top. Lines show the 3 flights. Dots show the 8 raw still cameras. The wedge shows where the camera looks now.</p>
+          <div class="ga-locator-list" id="locator-list" role="group" aria-label="Camera stops"></div>
+          <p class="ga-help">The plan shows where the drone flew. It does not show how sharp each photo was, or which parts of the rock each photo saw well.</p>
         </div>
-        <p class="key-hint">Drag to orbit. Right-drag to pan. Scroll to zoom. Keys 1 to 6 switch views. W A S D move. Shift-click focuses lens.</p>
-        <p class="credit-note">Capture: DJI Mini 4 Pro (Dec 12, 2026). Terrain: USGS 3DEP (NAVD88). Imagery: USGS NAIP. Renderer: Three.js and Spark (MIT).</p>
-      </section>
-    </aside>
 
-    <div id="caption-card" class="hud caption-card" aria-live="polite">
-      <p id="caption-title" class="caption-title"></p>
-      <p id="caption-note" class="caption-note"></p>
-    </div>
+        <div class="ga-drawer-section">
+          <h4>Raw still viewpoints</h4>
+          <div class="ga-photo-strip" id="photo-strip"></div>
+        </div>
 
-    <div id="compass-badge" class="hud compass-badge">
-      <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
-        <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.5"></circle>
-        <g id="compass-needle">
-          <polygon points="20,5 24,20 20,17 16,20" fill="#ffc79a"></polygon>
-          <polygon points="20,35 24,20 20,23 16,20" fill="currentColor" fill-opacity="0.4"></polygon>
-        </g>
-      </svg>
-      <span id="compass-deg">N 000°</span>
-    </div>
+        <div class="ga-drawer-section">
+          <h4>Detail</h4>
+          <p class="ga-stat"><span>Model detail</span> <span id="stat-quality">Loading</span></p>
+          <button id="btn-load-hero" type="button" hidden>Load full detail (40 MB)</button>
+          <p class="ga-stat"><span>Camera height</span> <span id="stat-cam-alt">--</span></p>
+          <p class="ga-stat"><span>Pointer on surface</span> <span id="stat-probe">--</span></p>
+          <p class="ga-help">Drag to turn the view. Right-drag to pan. Scroll or pinch to zoom. With the 3D view selected, keys 1 to 6 change the viewpoint. W, A, S and D move. Q and E move down and up. Shift and select sets the lens focus.</p>
+          <p class="ga-help">Capture: DJI Mini 4 Pro, December 12, 2026. Terrain: USGS 3DEP. Imagery: USGS NAIP. Renderer: three.js and Spark (MIT License).</p>
+        </div>
+      </div>
 
-    <div id="hover-tip" class="hover-tip" hidden></div>
-    <div id="measure-label" class="measure-label" hidden></div>
-    <button id="btn-restore-hud" type="button" class="hud restore-hud" hidden>Show interface (H)</button>
+      <div class="ga-tip" id="hover-tip" hidden></div>
+      <div class="ga-tip ga-measure-label" id="measure-label" hidden></div>
+      <button class="ga-restore" id="btn-restore-hud" type="button" hidden>Show the controls (H)</button>
+    </section>
 
-    <script type="module" src="./app.js"></script>
+    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; Cartography</p><div class="footer-right"><a href="/atlas/">Field atlas</a><a href="/projects/">Projects</a></div></footer>
+    <script src="/assets/js/site.js"></script>
+    <script type="module" src="./story.js"></script>
   </body>
 </html>

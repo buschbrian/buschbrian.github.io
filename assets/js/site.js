@@ -30,6 +30,62 @@ if (navToggle && navMenu) {
   });
 }
 
+// Collections. Long archives (details[data-archive-for]) are open in the HTML,
+// so they work without this script. The script closes them, except the one
+// that a link points into. A link to an item, or to the heading named in
+// data-archive-for, opens its collection before the browser scrolls.
+const hashId = hash => {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+};
+
+const groupsFor = target => {
+  const groups = [];
+  for (let node = target.parentElement; node; node = node.parentElement) {
+    if (node.tagName === "DETAILS") groups.push(node);
+  }
+  for (const archive of document.querySelectorAll("details[data-archive-for]")) {
+    if (archive.dataset.archiveFor === target.id) groups.push(archive);
+  }
+  return groups;
+};
+
+const openGroupsFor = id => {
+  const target = id ? document.getElementById(id) : null;
+  if (!target) return null;
+  for (const group of groupsFor(target)) group.open = true;
+  return target;
+};
+
+if (document.querySelector("details")) {
+  const startTarget = openGroupsFor(hashId(window.location.hash));
+  const keepOpen = startTarget ? groupsFor(startTarget) : [];
+  for (const archive of document.querySelectorAll("details[data-archive-for]")) {
+    if (!keepOpen.includes(archive)) archive.open = false;
+  }
+  if (startTarget) startTarget.scrollIntoView({ block: "start" });
+
+  window.addEventListener("hashchange", () => {
+    const target = openGroupsFor(hashId(window.location.hash));
+    if (target) target.scrollIntoView({ block: "start" });
+  });
+
+  document.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target instanceof Element ? event.target.closest("a[href*='#']") : null;
+    if (!link || !(link instanceof HTMLAnchorElement)) return;
+    if (link.pathname !== window.location.pathname || link.origin !== window.location.origin) return;
+    const target = openGroupsFor(hashId(link.hash));
+    if (target && link.hash === window.location.hash) {
+      event.preventDefault();
+      target.scrollIntoView({ block: "start" });
+    }
+  });
+}
+
 if (document.querySelector("[data-image-viewer], .post-hero-image img, .post-gallery img")) {
   import("./image-viewer.mjs").then(({ initImageViewer }) => initImageViewer()).catch(error => {
     console.warn("The image viewer is unavailable.", error);
