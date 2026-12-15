@@ -10,6 +10,7 @@ export function initImageViewer() {
     const anchor = thumbnail.closest("a");
     if (anchor && !anchor.hasAttribute("data-image-viewer") && !/\.(jpe?g|png|webp|svg)(?:[?#]|$)/i.test(anchor.href)) continue;
     const figure = thumbnail.closest("figure");
+    const card = figure || thumbnail.closest(".project-feature");
     const plainCaption = figure?.querySelector("figcaption")?.cloneNode(true);
     plainCaption?.querySelectorAll("a").forEach(link => link.remove());
     const text = plainCaption?.textContent.replace(/\s+/g, " ").trim().replace(/\.\s*\.$/, ".");
@@ -20,7 +21,7 @@ export function initImageViewer() {
       index = entries.length;
       entries.push({
         thumbnail, full,
-        title: figure?.querySelector("h3")?.textContent || headings.at(-1)?.textContent || document.querySelector("h1")?.textContent || "Image",
+        title: card?.querySelector("h3")?.textContent || headings.at(-1)?.textContent || document.querySelector("h1")?.textContent || "Image",
         caption: thumbnail.dataset.caption || text || thumbnail.alt,
       });
     }
@@ -36,7 +37,7 @@ export function initImageViewer() {
     }
     trigger.setAttribute("aria-haspopup", "dialog");
     triggers.set(trigger, index);
-    figure?.querySelectorAll("a[href]").forEach(link => {
+    card?.querySelectorAll("a[href]").forEach(link => {
       if (link.href === full && !link.hasAttribute("download")) {
         triggers.set(link, index);
         link.setAttribute("aria-haspopup", "dialog");

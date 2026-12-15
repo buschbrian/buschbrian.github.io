@@ -1,5 +1,5 @@
 export function initChallengeReading() {
-  const collection = document.querySelector("#map-challenge-2026 ~ .map-grid");
+  const collection = document.querySelector('.map-grid[data-collection="2026"]');
   if (collection) {
     collection.classList.add("collection-2026");
     for (const card of collection.querySelectorAll(".map-card")) {

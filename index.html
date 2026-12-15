@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brian Busch, GISP | Geospatial Web Development and Cartography</title>
-<meta name="description" content="Geospatial web applications, Python data pipelines, and cartography by Brian Busch, GISP.">
-<meta name="theme-color" content="#ffffff">
+<title>Brian Busch, GISP | Maps and tools for the American West</title>
+<meta name="description" content="Maps, public tools and field studies of the American West by Brian Busch, GISP, a Senior GIS Analyst at the City of Millcreek, Utah.">
+<meta name="theme-color" content="#faf9f5">
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
 <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
 <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
@@ -16,12 +16,12 @@
 <meta property="og:url" content="https://buschbrian.github.io/">
 <link rel="canonical" href="https://buschbrian.github.io/">
 <link rel="alternate" type="application/rss+xml" title="Notes by Brian Busch" href="/feed.xml">
-<meta property="og:title" content="Brian Busch, GISP | Geospatial Web Development and Cartography">
-<meta property="og:description" content="Geospatial web applications, Python data pipelines, and cartography by Brian Busch, GISP.">
-<meta property="og:image" content="https://buschbrian.github.io/assets/images/western-water-dashboard-map.jpg">
-    <meta property="og:image:alt" content="The Western Water Dashboard storage map, covering eleven western states">
-    <meta property="og:image:width" content="1400">
-    <meta property="og:image:height" content="840">
+<meta property="og:title" content="Brian Busch, GISP | Maps and tools for the American West">
+<meta property="og:description" content="Maps, public tools and field studies of the American West by Brian Busch, GISP, a Senior GIS Analyst at the City of Millcreek, Utah.">
+<meta property="og:image" content="https://buschbrian.github.io/assets/images/grosvenor-below.jpg">
+    <meta property="og:image:alt" content="A 3D model view from below Grosvenor Arch, looking up at pale sandstone and two openings, with a juniper in the smaller opening.">
+    <meta property="og:image:width" content="1440">
+    <meta property="og:image:height" content="900">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/css/site.css">
@@ -85,7 +85,7 @@
           "@id": "https://buschbrian.github.io/#site",
           "url": "https://buschbrian.github.io/",
           "name": "Brian Busch, GISP",
-          "description": "Geospatial web applications, Python data pipelines, and cartography by Brian Busch, GISP.",
+          "description": "Maps, public tools and field studies of the American West by Brian Busch, GISP.",
           "publisher": {
             "@id": "https://buschbrian.github.io/#brian"
           }
@@ -94,142 +94,71 @@
     }
     </script>
   </head>
-<body>
+<body class="field-atlas">
 <a class="skip-link" href="#top">Skip to content</a>
 
 <header class="site-header">
   <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
   <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
-  <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+  <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
 </header>
 
-<main class="wrap">
+<main class="wrap fa-home">
 
-  <section id="top" class="band" aria-labelledby="challenge-title">
-    <div class="band-head">
-      <p class="kicker">Brian Busch, GISP &middot; Salt Lake City</p>
-      <h1 id="challenge-title">In November I took part in the <a href="https://30daymapchallenge.com/" target="_blank" rel="noreferrer">30 Day Map Challenge</a>, with one map for each day.</h1>
-    </div>
-
-    <!-- The challenge is complete. One selected map leads. -->
-    <div class="band-feature">
-      <a class="band-art" href="/notes/where-utah-raindrops-end-up/"><picture><source type="image/webp" srcset="/assets/images/r/where-utah-raindrops-end-up-480.webp 480w, /assets/images/r/where-utah-raindrops-end-up-960.webp 960w, /assets/images/r/where-utah-raindrops-end-up-1440.webp 1440w, /assets/images/r/where-utah-raindrops-end-up-2160.webp 2160w" sizes="(max-width: 860px) 92vw, 760px"><img src="/assets/images/where-utah-raindrops-end-up.jpg" alt="Dark map titled Where a raindrop in Utah ends up. Every stream in Utah has the color of the place where its water ends up, and line width shows mean annual flow. Blue streams in the east and south drain to the Gulf of California. Orange streams in the north drain to Great Salt Lake. Purple streams in the center drain to Sevier Lake. Pale tan streams fill the closed basins of the West Desert, and a few green streams in the northwest drain to the Pacific." width="2160" height="2700" fetchpriority="high"></picture></a>
-      <div class="band-text">
-        <p class="band-day">Day 24 &middot; Network</p>
-        <h2 class="band-title"><a href="/notes/where-utah-raindrops-end-up/">Where a Raindrop in Utah Ends Up</a></h2>
-        <p class="band-blurb">Every stream in Utah, colored by where its water ends up by the drainage network, with line width by mean annual flow, from the NHDPlus Version 2 stream data.</p>
-        <p class="band-action"><a href="/notes/where-utah-raindrops-end-up/">Read the note <span aria-hidden="true">&rarr;</span></a></p>
-      </div>
-    </div>
-
-    <!-- The last five days, newest first. -->
-    <div class="band-recent">
-      <a class="tile" href="/notes/utah-five-parks-one-brief/"><picture><source type="image/webp" srcset="/assets/images/r/day-30-sonnet-480.webp 480w, /assets/images/r/day-30-sonnet-960.webp 960w" sizes="(max-width: 860px) 45vw, 240px"><img src="/assets/images/day-30-sonnet.jpg" alt="" width="2160" height="2700" loading="lazy"></picture><span class="tile-day">Day 30 &middot; Pen &amp; paper</span><span class="visually-hidden">: Five AI drawings of Utah's national parks</span></a>
-      <a class="tile" href="/notes/utah-five-parks-one-brief/#day-29"><picture><source type="image/webp" srcset="/assets/images/r/day-29-six-palettes-480.webp 480w, /assets/images/r/day-29-six-palettes-960.webp 960w" sizes="(max-width: 860px) 45vw, 240px"><img src="/assets/images/day-29-six-palettes.jpg" alt="" width="2160" height="2700" loading="lazy"></picture><span class="tile-day">Day 29 &middot; Raster</span><span class="visually-hidden">: Utah in six color ramps</span></a>
-      <a class="tile" href="/notes/exposure-around-moab/"><picture><source type="image/webp" srcset="/assets/images/r/exposure-around-moab-480.webp 480w, /assets/images/r/exposure-around-moab-960.webp 960w" sizes="(max-width: 860px) 45vw, 240px"><img src="/assets/images/exposure-around-moab.jpg" alt="" width="2160" height="2700" loading="lazy"></picture><span class="tile-day">Day 28 &middot; Feeling</span><span class="visually-hidden">: Exposure around Moab</span></a>
-      <a class="tile" href="/notes/shading-the-san-rafael-swell/"><picture><source type="image/webp" srcset="/assets/images/r/san-rafael-swell-eduard-480.webp 480w, /assets/images/r/san-rafael-swell-eduard-960.webp 960w" sizes="(max-width: 860px) 45vw, 240px"><img src="/assets/images/san-rafael-swell-eduard.jpg" alt="" width="2160" height="2700" loading="lazy"></picture><span class="tile-day">Day 27 &middot; New tool</span><span class="visually-hidden">: The San Rafael Swell shaded by Eduard</span></a>
-      <a class="tile" href="/notes/four-rivers-in-relative-elevation/"><picture><source type="image/webp" srcset="/assets/images/r/musselshell-river-relative-elevation-480.webp 480w, /assets/images/r/musselshell-river-relative-elevation-960.webp 960w" sizes="(max-width: 860px) 45vw, 240px"><img src="/assets/images/musselshell-river-relative-elevation.jpg" alt="" width="2160" height="2700" loading="lazy"></picture><span class="tile-day">Day 26 &middot; Water</span><span class="visually-hidden">: Four rivers in relative elevation</span></a>
-    </div>
-
-    <!-- When a day is posted, give its chip the is-posted form and update the count below. -->
-    <ol class="month" aria-label="November 2026, day by day">
-        <li class="chip is-posted"><a href="/notes/western-reservoir-storage/" aria-label="Day 1, Points, posted">1</a></li>
-        <li class="chip is-posted"><a href="/notes/two-lakes-two-river-systems/" aria-label="Day 2, Lines, posted">2</a></li>
-        <li class="chip is-posted"><a href="/notes/drought-in-western-basins/" aria-label="Day 3, Polygons, posted">3</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-wildfire-starts-by-cause/" aria-label="Day 4, Clusters, posted">4</a></li>
-        <li class="chip is-posted"><a href="/notes/canyon-overlook-trail-viewshed/" aria-label="Day 5, Senses: Sight, posted">5</a></li>
-        <li class="chip is-posted"><a href="/notes/holmes-zion-panorama/" aria-label="Day 6, Vintage, posted">6</a></li>
-        <li class="chip is-posted"><a href="/notes/wasatch-front-walk-to-transit/" aria-label="Day 7, 10 minute map, posted">7</a></li>
-        <li class="chip is-posted"><a href="/notes/great-salt-lake-at-4198-feet/" aria-label="Day 8, Utopia, posted">8</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-urban-and-rural/" aria-label="Day 9, Urban-rural, posted">9</a></li>
-        <li class="chip is-posted"><a href="/notes/beneath-japan-one-prompt/" aria-label="Day 10, Prompting only, posted">10</a></li>
-        <li class="chip is-posted"><a href="/notes/the-mighty-five-by-decibel/" aria-label="Day 11, Senses: Sound, posted">11</a></li>
-        <li class="chip is-posted"><a href="/notes/a-field-guide-to-the-megawatt/" aria-label="Day 12, Power, posted">12</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-park-drive-times/" aria-label="Day 13, Interactions, posted">13</a></li>
-        <li class="chip is-posted"><a href="/notes/zion-narrows-lidar/" aria-label="Day 14, Borgesian map, posted">14</a></li>
-        <li class="chip is-posted"><a href="/notes/western-reservoir-sources/" aria-label="Day 15, Inside out, posted">15</a></li>
-        <li class="chip is-posted"><a href="/notes/two-years-of-utah/" aria-label="Day 16, Collaborative map, posted">16</a></li>
-        <li class="chip is-posted"><a href="/notes/left-fork-light-and-dark/" aria-label="Day 17, Light &amp; dark, posted">17</a></li>
-        <li class="chip is-posted"><a href="/notes/western-reservoir-absences/" aria-label="Day 18, NULL, posted">18</a></li>
-        <li class="chip is-posted"><a href="/notes/grand-staircase-scent-strata/" aria-label="Day 19, Senses: Smell, posted">19</a></li>
-        <li class="chip is-posted"><a href="/notes/forty-years-of-ground/" aria-label="Day 20, Hexagons, posted">20</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-ski-runs-rated-and-measured/" aria-label="Day 21, OpenStreetMap, posted">21</a></li>
-        <li class="chip is-posted"><a href="/notes/79-ways-to-flatten-utah/" aria-label="Day 22, Projections, posted">22</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-fruit-belts/" aria-label="Day 23, Senses: Taste, posted">23</a></li>
-        <li class="chip is-posted"><a href="/notes/where-utah-raindrops-end-up/" aria-label="Day 24, Network, posted">24</a></li>
-        <li class="chip is-posted"><a href="/notes/subway-gaussian-splat/" aria-label="Day 25, Is this a map?, posted">25</a></li>
-        <li class="chip is-posted"><a href="/notes/four-rivers-in-relative-elevation/" aria-label="Day 26, Water, portfolio note">26</a></li>
-        <li class="chip is-posted"><a href="/notes/shading-the-san-rafael-swell/" aria-label="Day 27, New tool, portfolio note">27</a></li>
-        <li class="chip is-posted"><a href="/notes/exposure-around-moab/" aria-label="Day 28, Senses: Feeling, portfolio note">28</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-five-parks-one-brief/#day-29" aria-label="Day 29, Raster, portfolio note">29</a></li>
-        <li class="chip is-posted"><a href="/notes/utah-five-parks-one-brief/" aria-label="Day 30, Pen &amp; paper, portfolio note">30</a></li>
-    </ol>
-
-    <div class="band-foot">
-      <p class="band-count"><strong>30</strong> of 30 days posted</p>
-      <p class="challenge-more"><a href="/projects/#map-challenge-2026">See every challenge map and how each was made</a></p>
+  <section id="top" class="fa-hero" aria-labelledby="challenge-title">
+    <h1 id="challenge-title">Maps and tools for the American West.</h1>
+    <div class="fa-hero-intro">
+      <p>I&rsquo;m a Senior GIS Analyst at the City of Millcreek, Utah. I help build public planning maps and tools with the city&rsquo;s planners and staff. On weekends I photograph the West for <a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer">Dust and Starlight</a>, and the places tend to end up on a map.</p>
+      <p class="fa-hero-links"><a href="/about/">About me</a><a href="/about/#contact">Get in touch</a></p>
     </div>
   </section>
 
-  <section id="intro" class="intro-strip" aria-labelledby="intro-title">
-    <div>
-      <h2 id="intro-title">From city plans to western waters.</h2>
-      <p class="intro-lede">I help build public planning tools for Millcreek, Utah. My personal work explores water, drought, and landscapes across the West.</p>
-    </div>
-    <div class="intro-side">
-      <div class="hero-actions">
-        <a class="hero-primary" href="#work">Explore selected work <span aria-hidden="true">&darr;</span></a>
-        <a class="hero-secondary" href="/about/">About me</a>
-      </div>
-      <p class="intro-creds">Esri User Conference (UC) Map Gallery finalist maps, 2025 and 2026</p>
+  <section class="fa-feature" aria-labelledby="feature-title">
+    <div class="fa-feature-art"><picture><source type="image/webp" srcset="/assets/images/r/grosvenor-below-480.webp 480w, /assets/images/r/grosvenor-below-960.webp 960w, /assets/images/r/grosvenor-below-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 62vw"><img src="/assets/images/grosvenor-below.jpg" alt="A 3D model view from below Grosvenor Arch, looking up at pale sandstone. A juniper fills the smaller opening on the left. The larger opening is to its right." width="1440" height="900" fetchpriority="high"></picture></div>
+    <div class="fa-feature-panel">
+      <p class="fa-eyebrow">Field atlas &middot; Grand Staircase-Escalante</p>
+      <h2 id="feature-title">What does Grosvenor Arch hide from below?</h2>
+      <p>Find the juniper in the smaller opening. Then turn the model until the rock behind it fills the gap.</p>
+      <p><a class="fa-cta" href="/projects/grosvenor-arch/">Explore Grosvenor Arch</a></p>
     </div>
   </section>
 
   <section id="work" aria-labelledby="work-title">
-    <div class="head">
-      <h2 id="work-title">Selected work</h2>
-      <a href="/projects/">All projects &rarr;</a>
+    <div class="fa-head">
+      <h2 id="work-title">Questions behind the work</h2>
+      <a href="/projects/">All projects</a>
     </div>
-    <div class="work-grid">
-      <article class="work-card work-card-wide">
-        <a class="collection-preview" href="/projects/#map-challenge-2026" aria-label="Browse the 2026 30 Day Map Challenge"><picture><source type="image/webp" srcset="/assets/images/r/holmes-zion-panorama-card-480.webp 480w, /assets/images/r/holmes-zion-panorama-card-648.webp 648w" sizes="(max-width: 720px) 44vw, 240px"><img src="/assets/images/holmes-zion-panorama.jpg" alt="A pen-and-ink panorama of Zion redrawn from elevation data." width="2160" height="1638" loading="lazy"></picture><picture><source type="image/webp" srcset="/assets/images/r/utah-wildfire-starts-by-cause-480.webp 480w, /assets/images/r/utah-wildfire-starts-by-cause-960.webp 960w" sizes="(max-width: 720px) 44vw, 240px"><img src="/assets/images/utah-wildfire-starts-by-cause.jpg" alt="Utah wildfire starts by cause, as density over shaded relief." width="2160" height="2160" loading="lazy"></picture><picture><source type="image/webp" srcset="/assets/images/r/drought-in-western-basins-480.webp 480w, /assets/images/r/drought-in-western-basins-960.webp 960w" sizes="(max-width: 720px) 44vw, 240px"><img src="/assets/images/drought-in-western-basins.jpg" alt="Western drainage basins colored by their share of severe drought." width="2160" height="2160" loading="lazy"></picture><picture><source type="image/webp" srcset="/assets/images/r/western-reservoir-storage-480.webp 480w, /assets/images/r/western-reservoir-storage-960.webp 960w" sizes="(max-width: 720px) 44vw, 240px"><img src="/assets/images/western-reservoir-storage.jpg" alt="Reservoir storage across the western states." width="2160" height="2160" loading="lazy"></picture></a>
-        <div class="work-card-text">
-        <p class="project-meta">November 2026 &middot; 30 maps in the collection</p>
-        <h3><a href="/projects/#map-challenge-2026">30 Day Map Challenge</a></h3>
-        <p>Maps of western water and Utah landscapes. Explore the data, methods, and stories behind each day&rsquo;s map.</p>
-        <a class="work-action" href="/projects/#map-challenge-2026">Explore the collection &rarr;</a>
-        </div>
+    <div class="fa-trio">
+      <article class="fa-piece">
+        <div class="fa-piece-art"><picture><source type="image/webp" srcset="/assets/images/r/sidewalk-trails-master-plan-480.webp 480w, /assets/images/r/sidewalk-trails-master-plan-960.webp 960w" sizes="(max-width: 900px) 100vw, 30vw"><img src="/assets/images/sidewalk-trails-master-plan.jpg" alt="Millcreek Sidewalk and Trails Master Plan, showing designated centers, paths, and trails." width="2200" height="1650" loading="lazy"></picture></div>
+        <p class="fa-meta">City of Millcreek, with Landmark Design</p>
+        <h3><a href="/notes/sidewalk-trails-master-plan/">Where can people walk across Millcreek?</a></h3>
+        <p>The Sidewalk &amp; Trails Master Plan maps the city&rsquo;s centers, paths and trails on one sheet. It was a 2026 Esri User Conference Map Gallery finalist.</p>
       </article>
+      <article class="fa-piece">
+        <div class="fa-piece-art"><picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-map-card-480.webp 480w, /assets/images/r/western-water-dashboard-map-card-960.webp 960w" sizes="(max-width: 900px) 100vw, 30vw"><img src="/assets/images/western-water-dashboard-map-card.jpg" alt="The Western Water Dashboard map and storage summary for the western states." width="1400" height="1050" loading="lazy"></picture></div>
+        <p class="fa-meta">Personal application</p>
+        <h3><a href="/notes/utah-water-dashboard-rebuild/">How much water do the West&rsquo;s reservoirs hold?</a></h3>
+        <p>The Western Water Dashboard shows reservoir storage, mountain snow and drought for eleven western states. A Python pipeline rebuilds the data each morning.</p>
+        <p class="fa-actions"><a href="https://buschbrian.github.io/western-water-dashboard/" target="_blank" rel="noreferrer">Open the dashboard <span aria-hidden="true">&nearr;</span><span class="visually-hidden"> (opens a new tab)</span></a></p>
+      </article>
+      <article class="fa-piece">
+        <div class="fa-piece-art"><picture><source type="image/webp" srcset="/assets/images/r/white-rim-sunrise-skyline-photo-480.webp 480w, /assets/images/r/white-rim-sunrise-skyline-photo-960.webp 960w" sizes="(max-width: 900px) 100vw, 30vw"><img src="/assets/images/white-rim-sunrise-skyline-photo.jpg" alt="Candlestick Tower in silhouette against an orange glow under dark cloud, just before sunrise. The slickrock and shrubs in the foreground are in shade." width="2160" height="1440" loading="lazy"></picture></div>
+        <p class="fa-meta">GIS method, Canyonlands</p>
+        <h3><a href="/notes/white-rim-sunrise-skyline/">When does the sun clear a desert rim?</a></h3>
+        <p>A terrain model predicts that the rim delays first light at one White Rim camp by about 26 minutes. Cloud hid the moment that it predicts.</p>
+      </article>
+    </div>
+  </section>
 
-      <article class="work-card">
-        <a class="work-art" href="/assets/images/sidewalk-trails-master-plan.jpg" data-image-viewer aria-label="View the Sidewalk and Trails Master Plan map"><picture><source type="image/webp" srcset="/assets/images/r/sidewalk-trails-master-plan-480.webp 480w, /assets/images/r/sidewalk-trails-master-plan-960.webp 960w, /assets/images/r/sidewalk-trails-master-plan-1600.webp 1600w" sizes="(max-width: 720px) 90vw, 560px"><img src="/assets/images/sidewalk-trails-master-plan.jpg" alt="Millcreek Sidewalk and Trails Master Plan, showing designated centers, paths, and trails." width="2200" height="1650" loading="lazy"></picture></a>
-        <p class="project-meta">Esri UC Map Gallery finalist &middot; 2026</p>
-        <h3><a href="/notes/sidewalk-trails-master-plan/">Sidewalk &amp; Trails Master Plan</a></h3>
-        <p>A citywide map of centers, paths, and trails for Millcreek. Made with Landmark Design.</p>
-        <a class="work-action" href="/notes/sidewalk-trails-master-plan/">Read the case study &rarr;</a>
-      </article>
-      <article class="work-card">
-        <a class="work-art" href="/assets/images/future-land-use-millcreek.jpg" data-image-viewer aria-label="View the Future Land Use map"><picture><source type="image/webp" srcset="/assets/images/r/future-land-use-millcreek-480.webp 480w, /assets/images/r/future-land-use-millcreek-960.webp 960w, /assets/images/r/future-land-use-millcreek-1600.webp 1600w" sizes="(max-width: 720px) 90vw, 560px"><img src="/assets/images/future-land-use-millcreek.jpg" alt="The Future Land Use map for Millcreek, Utah." width="2200" height="1467" loading="lazy"></picture></a>
-        <p class="project-meta">Esri UC Map Gallery finalist &middot; 2025</p>
-        <h3><a href="/notes/future-land-use-millcreek/">Future Land Use, Millcreek</a></h3>
-        <p>The General Plan&rsquo;s 13 future land use categories on one public wall map.</p>
-        <a class="work-action" href="/notes/future-land-use-millcreek/">Read the case study &rarr;</a>
-      </article>
-      <article class="work-card">
-        <a class="work-art" href="/assets/images/western-water-dashboard-map.jpg" data-image-viewer aria-label="View the Western Water Dashboard screenshot"><picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-map-card-480.webp 480w, /assets/images/r/western-water-dashboard-map-card-960.webp 960w, /assets/images/r/western-water-dashboard-map-card-1400.webp 1400w" sizes="(max-width: 720px) 90vw, 560px"><img src="/assets/images/western-water-dashboard-map-card.jpg" alt="The Western Water Dashboard map and storage summary for the western states." width="1400" height="1050" loading="lazy"></picture></a>
-        <p class="project-meta">Personal application &middot; 2026</p>
-        <h3><a href="/notes/utah-water-dashboard-rebuild/">Western Water Dashboard</a></h3>
-        <p>Reservoir storage, mountain snow, and drought across eleven states. A Python pipeline rebuilds the data each morning.</p>
-        <div class="work-actions"><a class="work-action" href="https://buschbrian.github.io/western-water-dashboard/" target="_blank" rel="noreferrer">Open the dashboard &nearr;</a><a class="work-action" href="/notes/utah-water-dashboard-rebuild/">Read the case study &rarr;</a></div>
-      </article>
-      <article class="work-card">
-        <a class="work-art" href="/projects/30-day-map-challenge-explorer/" aria-label="Open Thirty days, one West, the 3D explorer for the 2026 30 Day Map Challenge"><picture><source type="image/webp" srcset="/assets/images/r/map-challenge-explorer-480.webp 480w, /assets/images/r/map-challenge-explorer-960.webp 960w, /assets/images/r/map-challenge-explorer-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 560px"><img src="/assets/images/map-challenge-explorer.jpg" alt="The explorer's hub: thirty posted maps standing over shaded terrain of the American West at dusk" width="1200" height="630" loading="lazy"></picture></a>
-        <p class="project-meta">30 Day Map Challenge 2026 &middot; Interactive 3D</p>
-        <h3><a href="/projects/30-day-map-challenge-explorer/">Thirty days, one West</a></h3>
-        <p>All 30 posted maps stand over U.S. Geological Survey (USGS) terrain of the American West. Eleven open as live 3D worlds in three.js through portals adapted from Adam Chernick&rsquo;s Codevember 2026 work.</p>
-        <a class="work-action" href="/projects/30-day-map-challenge-explorer/?day=24">Follow a raindrop in 3D &rarr;</a>
-      </article>
-    </div>
+  <section id="intro" class="fa-more" aria-labelledby="intro-title">
+    <h2 id="intro-title">More to explore</h2>
+    <ul class="fa-more-list">
+      <li><a href="/notes/millcreek-property-lookup/">Millcreek Property Lookup</a><span>A civic tool. It gives zoning, hazard and district facts for a property as text.</span></li>
+      <li><a href="/atlas/">Field atlas</a><span>Three places where terrain hides something, each with its evidence and its limits.</span></li>
+      <li><a href="/projects/#map-challenge-2026">30 Day Map Challenge, November 2026</a><span>All 30 days, with the data and the method for each map.</span></li>
+      <li><a href="/projects/30-day-map-challenge-explorer/">Thirty days, one West</a><span>The 30 maps over 3D terrain of the American West.</span></li>
+    </ul>
   </section>
 
   <section id="about" class="cols">

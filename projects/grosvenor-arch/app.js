@@ -1,635 +1,491 @@
+// The Grosvenor Arch 3D viewer. story.js imports this module only after the
+// reader selects "Open the 3D model". startScene() returns { ready, dispose }.
+// All listeners use one AbortSignal, so dispose() removes them, stops the
+// render loop and releases the WebGL context.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { SparkRenderer, SplatMesh, dyno } from "@sparkjsdev/spark";
+import { SKY_PRESETS, buildDesertSkyDome, buildStarfield, fetchChunks, loadSurfaceMesh, loadTerrain3dep } from "./scene-builders.js";
+import { CAMERA_LIMITS, PHOTO_FOV, STOP_VIEWS, STORY_STOPS, applySceneOverrides, fovForAspect, resolveStopView } from "./lib/scene-presets.mjs";
+import { compassLabel, headingDegrees } from "./lib/camera.mjs";
+import { STUDY_DAYS, clockHourFromSolar, formatClock, skyForAltitude, solarPosition, sunVector } from "./lib/solar.mjs";
+import { clampOffset, meshBounds, profileLayout, sectionRange, sectionSegments, tickStep } from "./lib/section.mjs";
+import { M_TO_FT, describeMeasurement, formatElevation, formatLength, planProjector, thin, verifyEndpoints } from "./lib/measure.mjs";
+import { SCENE_BOX, SLICE_MAX, TARGET_BOX, buildUrl, isSliced } from "./lib/view-state.mjs";
+import { cancelPointRestore, createPointRestore, pointRestoreDecision } from "./lib/restore.mjs";
+import { openArea } from "./lib/layout.mjs";
 
-const M_TO_FT = 3.28084;
-const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 const easeInOut = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const MODE_NAMES = ["Photoreal", "Contours", "Depth", "Normals"];
+const SKY_NAMES = { morning: "Morning", golden: "Golden", blue: "Twilight", night: "Starlight" };
+const SVG_NS = "http://www.w3.org/2000/svg";
+const asset = (path) => new URL(path, import.meta.url).href;
+const resolveUrl = (relOrAbs) => (/^https?:\/\//i.test(relOrAbs) ? relOrAbs : asset(`./${relOrAbs}`));
+const TARGET_MIN = new THREE.Vector3(TARGET_BOX.minX, TARGET_BOX.minY, TARGET_BOX.minZ);
+const TARGET_MAX = new THREE.Vector3(TARGET_BOX.maxX, TARGET_BOX.maxY, TARGET_BOX.maxZ);
+const SURFACE_LABELS = { arch: "arch surface model", terrain: "USGS terrain" };
+// A signed length, with a true minus sign for values below zero.
+const signedLength = (meters, units) => formatLength(meters, units).replace(/^-/, "−");
 
-const SKY_PRESETS = {
-  morning: {
-    elevation: 24,
-    azimuth: 142,
-    zenith: new THREE.Color(0x2d5fa3),
-    midSky: new THREE.Color(0x6c9dd1),
-    horizon: new THREE.Color(0xd2dfec),
-    ground: new THREE.Color(0x52483e),
-    sunColor: new THREE.Color(0xfff4e0),
-    cloudAlpha: 0.24,
-    exposure: 1.0,
-    relightAmt: 0.0,
-    tint: new THREE.Vector3(1.0, 1.0, 1.0),
-    hazeColor: new THREE.Vector3(0.80, 0.86, 0.92),
-    hazeStrength: 0.0,
-    starsOpacity: 0.0,
-  },
-  golden: {
-    elevation: 7.5,
-    azimuth: 246,
-    zenith: new THREE.Color(0x1f3664),
-    midSky: new THREE.Color(0x7c5a6c),
-    horizon: new THREE.Color(0xe99d66),
-    ground: new THREE.Color(0x433228),
-    sunColor: new THREE.Color(0xffbd72),
-    cloudAlpha: 0.30,
-    exposure: 1.04,
-    relightAmt: 0.24,
-    tint: new THREE.Vector3(1.13, 0.94, 0.78),
-    hazeColor: new THREE.Vector3(0.87, 0.59, 0.40),
-    hazeStrength: 0.0014,
-    starsOpacity: 0.0,
-  },
-  blue: {
-    elevation: -2.0,
-    azimuth: 262,
-    zenith: new THREE.Color(0x0b142c),
-    midSky: new THREE.Color(0x1d315c),
-    horizon: new THREE.Color(0x6e5c78),
-    ground: new THREE.Color(0x181c28),
-    sunColor: new THREE.Color(0xe69878),
-    cloudAlpha: 0.14,
-    exposure: 0.82,
-    relightAmt: 0.22,
-    tint: new THREE.Vector3(0.74, 0.84, 1.12),
-    hazeColor: new THREE.Vector3(0.20, 0.27, 0.43),
-    hazeStrength: 0.0018,
-    starsOpacity: 0.48,
-  },
-  night: {
-    elevation: -18,
-    azimuth: 280,
-    zenith: new THREE.Color(0x050812),
-    midSky: new THREE.Color(0x0a1122),
-    horizon: new THREE.Color(0x141e33),
-    ground: new THREE.Color(0x0b0e16),
-    sunColor: new THREE.Color(0x9bb7e8),
-    cloudAlpha: 0.04,
-    exposure: 0.56,
-    relightAmt: 0.28,
-    tint: new THREE.Vector3(0.58, 0.72, 1.04),
-    hazeColor: new THREE.Vector3(0.06, 0.09, 0.16),
-    hazeStrength: 0.0020,
-    starsOpacity: 1.0,
-  },
-};
-
-function setProgress(pct, text) {
-  const bar = $("loading-bar");
-  const status = $("loading-status");
-  if (bar) bar.style.width = `${clamp(pct, 4, 100)}%`;
-  if (status && text) status.textContent = text;
+function abortError() {
+  return new DOMException("The 3D view was closed.", "AbortError");
 }
 
-async function fetchChunks(chunks, onChunkDone) {
-  let done = 0;
-  const buffers = await Promise.all(
-    chunks.map(async (entry) => {
-      const url = typeof entry === "string" ? entry : entry.file;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`Failed to fetch ${url} (${res.status})`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      done += 1;
-      if (onChunkDone) onChunkDone(done, chunks.length);
-      return buf;
-    })
+function stageError(message, cause) {
+  if (cause?.name === "AbortError") return cause;
+  return new Error(message, { cause });
+}
+
+function svgNode(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, String(value));
+  return node;
+}
+
+function inSceneBox(p) {
+  return p.x >= SCENE_BOX.minX && p.x <= SCENE_BOX.maxX && p.y >= SCENE_BOX.minY && p.y <= SCENE_BOX.maxY && p.z >= SCENE_BOX.minZ && p.z <= SCENE_BOX.maxZ;
+}
+
+// GPU modifier for the splat. The shader text is unchanged from the first viewer.
+function createArchModifier(u) {
+  return dyno.dynoBlock(
+    { gsplat: dyno.Gsplat },
+    { gsplat: dyno.Gsplat },
+    ({ gsplat }) => {
+      const normal = dyno.gsplatNormal(gsplat);
+      const mod = dyno.dyno({
+        inTypes: {
+          gsplat: dyno.Gsplat,
+          normal: "vec3",
+          mode: "int",
+          sliceY: "float",
+          camPos: "vec3",
+          sunDir: "vec3",
+          tint: "vec3",
+          relightAmt: "float",
+          hazeColor: "vec3",
+          hazeStrength: "float",
+          exposure: "float",
+        },
+        outTypes: { gsplat: dyno.Gsplat },
+        inputs: {
+          gsplat,
+          normal,
+          mode: u.mode,
+          sliceY: u.sliceY,
+          camPos: u.camPos,
+          sunDir: u.sunDir,
+          tint: u.tint,
+          relightAmt: u.relightAmt,
+          hazeColor: u.hazeColor,
+          hazeStrength: u.hazeStrength,
+          exposure: u.exposure,
+        },
+        statements: ({ inputs, outputs }) => dyno.unindentLines(`
+          ${outputs.gsplat} = ${inputs.gsplat};
+          vec3 p = ${inputs.gsplat}.center;
+          vec3 col = ${inputs.gsplat}.rgba.rgb;
+          float a = ${inputs.gsplat}.rgba.a;
+
+          if (p.y > ${inputs.sliceY}) {
+            a = 0.0;
+          } else if (p.y > ${inputs.sliceY} - 0.35 && ${inputs.sliceY} < 74.0) {
+            col = mix(col, vec3(1.0, 0.78, 0.48), 0.84);
+          }
+
+          float rHoriz = length(p.xz);
+          float edgeFade = 1.0 - smoothstep(188.0, 238.0, rHoriz);
+          a *= edgeFade;
+
+          if (${inputs.mode} == 0) {
+            vec3 n = normalize(${inputs.normal} + vec3(1e-4));
+            float ndl = clamp(dot(n, normalize(${inputs.sunDir})) * 0.5 + 0.5, 0.0, 1.0);
+            float shade = mix(1.0, mix(0.76, 1.18, ndl), ${inputs.relightAmt});
+            col = col * ${inputs.tint} * shade * ${inputs.exposure};
+            if (${inputs.hazeStrength} > 0.00001) {
+              float dCam = max(0.0, length(p - ${inputs.camPos}) - 45.0);
+              float fog = 1.0 - exp(-pow(dCam * ${inputs.hazeStrength}, 1.25));
+              col = mix(col, ${inputs.hazeColor}, clamp(fog, 0.0, 0.65));
+            }
+          } else if (${inputs.mode} == 1) {
+            float hNorm = clamp((p.y + 40.0) / 220.0, 0.0, 1.0);
+            vec3 c0 = vec3(0.16, 0.24, 0.34);
+            vec3 c1 = vec3(0.36, 0.50, 0.43);
+            vec3 c2 = vec3(0.77, 0.63, 0.39);
+            vec3 c3 = vec3(0.87, 0.45, 0.25);
+            vec3 c4 = vec3(0.98, 0.91, 0.79);
+            vec3 ramp = hNorm < 0.25 ? mix(c0, c1, hNorm * 4.0)
+                      : hNorm < 0.50 ? mix(c1, c2, (hNorm - 0.25) * 4.0)
+                      : hNorm < 0.75 ? mix(c2, c3, (hNorm - 0.50) * 4.0)
+                      : mix(c3, c4, (hNorm - 0.75) * 4.0);
+            float luma = dot(col, vec3(0.299, 0.587, 0.114));
+            vec3 shaded = ramp * mix(0.58, 1.24, luma);
+            float minorBand = abs(fract(p.y * 0.5) - 0.5) * 2.0;
+            float majorBand = abs(fract(p.y * 0.1) - 0.5) * 2.0;
+            float minorLine = 1.0 - smoothstep(0.0, 0.085, minorBand);
+            float majorLine = 1.0 - smoothstep(0.0, 0.048, majorBand);
+            col = mix(shaded, vec3(0.11, 0.09, 0.08), minorLine * 0.38);
+            col = mix(col, vec3(0.98, 0.92, 0.78), majorLine * 0.85);
+          } else if (${inputs.mode} == 2) {
+            float dCam = length(p - ${inputs.camPos});
+            float t = clamp((dCam - 12.0) / 165.0, 0.0, 1.0);
+            vec3 nearC = vec3(1.00, 0.85, 0.54);
+            vec3 midC = vec3(0.84, 0.33, 0.36);
+            vec3 farC = vec3(0.14, 0.20, 0.44);
+            col = t < 0.45 ? mix(nearC, midC, t / 0.45) : mix(midC, farC, (t - 0.45) / 0.55);
+          } else if (${inputs.mode} == 3) {
+            vec3 n = normalize(${inputs.normal} + vec3(1e-4));
+            col = n * 0.5 + 0.5;
+          }
+          ${outputs.gsplat}.rgba = vec4(col, a);
+        `),
+      });
+      return { gsplat: mod.outputs.gsplat };
+    }
   );
-  if (buffers.length === 1) return buffers[0];
-  const total = buffers.reduce((sum, b) => sum + b.byteLength, 0);
-  const merged = new Uint8Array(total);
-  let offset = 0;
-  for (let i = 0; i < buffers.length; i += 1) {
-    merged.set(buffers[i], offset);
-    offset += buffers[i].byteLength;
-    buffers[i] = null;
-  }
-  return merged;
 }
 
-async function loadSurfaceMesh(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
-  const buf = await res.arrayBuffer();
-  const dv = new DataView(buf);
-  const nVerts = dv.getUint32(4, true);
-  const nFaces = dv.getUint32(8, true);
-  const verts = new Float32Array(buf, 12, nVerts * 3);
-  const indices = new Uint32Array(buf, 12 + nVerts * 12, nFaces * 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(verts, 3));
-  geo.setIndex(new THREE.BufferAttribute(indices, 1));
-  geo.computeVertexNormals();
-  geo.computeBoundingSphere();
-  return geo;
-}
+export function startScene({ layer, stop = "below", view = null, onExit = () => {} }) {
+  const $ = (id) => document.getElementById(id);
+  const ac = new AbortController();
+  const { signal } = ac;
+  const on = (target, type, fn, options = {}) => target.addEventListener(type, fn, { ...options, signal });
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let disposed = false;
 
-async function loadTerrain3dep(binUrl, texUrl) {
-  const texLoader = new THREE.TextureLoader();
-  texLoader.setCrossOrigin("anonymous");
-  const [res, tex] = await Promise.all([
-    fetch(binUrl),
-    texLoader.loadAsync(texUrl),
-  ]);
-  if (!res.ok) throw new Error(`Failed to load ${binUrl} (${res.status})`);
-  const buf = await res.arrayBuffer();
-  const dv = new DataView(buf);
-  const nVerts = dv.getUint32(4, true);
-  const nTris = dv.getUint32(8, true);
-  let off = 12;
-  const pos = new Float32Array(buf, off, nVerts * 3); off += nVerts * 12;
-  const nrm = new Float32Array(buf, off, nVerts * 3); off += nVerts * 12;
-  const uv = new Float32Array(buf, off, nVerts * 2); off += nVerts * 8;
-  const idx = new Uint32Array(buf, off, nTris * 3);
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-  geo.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
-  geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
-  geo.setIndex(new THREE.BufferAttribute(idx, 1));
-  geo.computeBoundingSphere();
-
-  tex.anisotropy = 8;
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-
-  const uniforms = {
-    uMap: { value: tex },
-    uMode: { value: 0 },
-    uSliceY: { value: 600.0 },
-    uCamPos: { value: new THREE.Vector3() },
-    uSunDir: { value: new THREE.Vector3(0.5, 0.4, 0.6) },
-    uTint: { value: new THREE.Vector3(1.0, 1.0, 1.0) },
-    uRelightAmt: { value: 0.0 },
-    uExposure: { value: 1.0 },
-    uHorizon: { value: new THREE.Color(0xd2dfec) },
-    uInnerCut: { value: 212.0 },
+  const el = {
+    viewport: $("viewport"),
+    overlay: $("loading-overlay"),
+    loadingStatus: $("loading-status"),
+    loadingBar: $("loading-bar"),
+    cancel: $("btn-cancel"),
+    sceneStatus: $("scene-status"),
+    exit: $("btn-exit"),
+    measure: $("btn-measure"),
+    section: $("btn-section"),
+    share: $("btn-share"),
+    drawerToggle: $("btn-drawer"),
+    drawer: $("controls-drawer"),
+    drawerClose: $("btn-drawer-close"),
+    presetBar: $("preset-bar"),
+    viewpointList: $("viewpoint-list"),
+    topBar: $("top-bar"),
+    bottomBar: $("bottom-bar"),
+    captionTitle: $("caption-title"),
+    captionNote: $("caption-note"),
+    modeBadge: $("mode-badge"),
+    measureStrip: $("measure-strip"),
+    measureText: $("measure-text"),
+    measureCenter: $("btn-measure-center"),
+    measureUndo: $("btn-measure-undo"),
+    measureClear: $("btn-measure-clear"),
+    measureUnits: $("btn-measure-units"),
+    measureExit: $("btn-measure-exit"),
+    reticle: $("reticle"),
+    sectionPanel: $("section-panel"),
+    sectionClose: $("btn-section-close"),
+    sectionRemove: $("btn-section-remove"),
+    sectionOffset: $("section-offset"),
+    sectionOffsetVal: $("section-offset-val"),
+    sectionSvg: $("section-svg"),
+    sectionSummary: $("section-summary"),
+    sectionPhoto: $("btn-section-photo"),
+    studyOn: $("study-on"),
+    studyDay: $("study-day"),
+    studyHour: $("study-hour"),
+    studyHourVal: $("study-hour-val"),
+    studyReadout: $("study-readout"),
+    slice: $("slice-range"),
+    sliceVal: $("slice-val"),
+    dof: $("dof-range"),
+    dofVal: $("dof-val"),
+    toggleTerrain: $("toggle-terrain"),
+    toggleFlights: $("toggle-flights"),
+    togglePhotos: $("toggle-photos"),
+    toggleMesh: $("toggle-mesh"),
+    toggleUnits: $("toggle-units"),
+    toggleOrbit: $("toggle-orbit"),
+    hud: $("btn-hud"),
+    restoreHud: $("btn-restore-hud"),
+    locatorSvg: $("locator-svg"),
+    locatorList: $("locator-list"),
+    photoStrip: $("photo-strip"),
+    statQuality: $("stat-quality"),
+    loadHero: $("btn-load-hero"),
+    statCamAlt: $("stat-cam-alt"),
+    statProbe: $("stat-probe"),
+    compassNeedle: $("compass-needle"),
+    compassDeg: $("compass-deg"),
+    hoverTip: $("hover-tip"),
+    measureLabel: $("measure-label"),
   };
+  const axisInputs = [...layer.querySelectorAll('input[name="section-axis"]')];
+  const modeButtons = [...layer.querySelectorAll("[data-mode]")];
+  const skyButtons = [...layer.querySelectorAll("[data-sky]")];
 
-  const mat = new THREE.ShaderMaterial({
-    uniforms,
-    side: THREE.FrontSide,
-    depthWrite: true,
-    depthTest: true,
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying vec3 vNormal;
-      void main() {
-        vUv = uv;
-        vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
-        vNormal = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D uMap;
-      uniform int uMode;
-      uniform float uSliceY, uRelightAmt, uExposure, uInnerCut;
-      uniform vec3 uCamPos, uSunDir, uTint, uHorizon;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying vec3 vNormal;
-
-      void main() {
-        float rHoriz = length(vWorldPos.xz);
-        if (rHoriz < uInnerCut) discard;
-        if (vWorldPos.y > uSliceY) discard;
-
-        vec3 n = normalize(vNormal);
-        vec3 sun = normalize(uSunDir);
-        vec3 base = texture2D(uMap, vUv).rgb;
-        vec3 col = base;
-
-        if (uMode == 0) {
-          float hill = clamp(dot(n, sun) * 0.55 + 0.58, 0.45, 1.25);
-          float moodShade = mix(mix(0.84, 1.14, clamp(dot(n, sun) * 0.5 + 0.5, 0.0, 1.0)), hill, 0.65);
-          col = base * uTint * mix(moodShade, hill, uRelightAmt) * uExposure;
-          // Natural desert aerial perspective dissolving distant mesas into the sky horizon
-          float dCam = max(0.0, length(vWorldPos - uCamPos) - 220.0);
-          float aerial = 1.0 - exp(-pow(dCam * 0.00034, 1.2));
-          float rimFade = smoothstep(2300.0, 3880.0, rHoriz);
-          float haze = clamp(max(aerial * 0.72, rimFade), 0.0, 1.0);
-          col = mix(col, uHorizon, haze);
-        } else if (uMode == 1) {
-          float hNorm = clamp((vWorldPos.y + 40.0) / 220.0, 0.0, 1.0);
-          vec3 c0 = vec3(0.16, 0.24, 0.34);
-          vec3 c1 = vec3(0.36, 0.50, 0.43);
-          vec3 c2 = vec3(0.77, 0.63, 0.39);
-          vec3 c3 = vec3(0.87, 0.45, 0.25);
-          vec3 c4 = vec3(0.98, 0.91, 0.79);
-          vec3 ramp = hNorm < 0.25 ? mix(c0, c1, hNorm * 4.0)
-                    : hNorm < 0.50 ? mix(c1, c2, (hNorm - 0.25) * 4.0)
-                    : hNorm < 0.75 ? mix(c2, c3, (hNorm - 0.50) * 4.0)
-                    : mix(c3, c4, (hNorm - 0.75) * 4.0);
-          float hill = clamp(dot(n, sun) * 0.5 + 0.62, 0.45, 1.2);
-          vec3 shaded = ramp * hill;
-          float majorBand = abs(fract(vWorldPos.y * 0.1) - 0.5) * 2.0;  // 10m contours matching splat
-          float fiftyBand = abs(fract(vWorldPos.y * 0.02) - 0.5) * 2.0; // 50m index contours
-          float majorLine = 1.0 - smoothstep(0.0, 0.048, majorBand);
-          float fiftyLine = 1.0 - smoothstep(0.0, 0.032, fiftyBand);
-          col = mix(shaded, vec3(0.95, 0.88, 0.74), majorLine * 0.65);
-          col = mix(col, vec3(1.0, 0.96, 0.84), fiftyLine * 0.92);
-          float rimFade = smoothstep(2600.0, 3900.0, rHoriz);
-          col = mix(col, uHorizon, rimFade * 0.85);
-        } else if (uMode == 2) {
-          float dCam = length(vWorldPos - uCamPos);
-          float t = clamp((dCam - 12.0) / 1400.0, 0.0, 1.0);
-          vec3 nearC = vec3(1.00, 0.85, 0.54);
-          vec3 midC = vec3(0.84, 0.33, 0.36);
-          vec3 farC = vec3(0.10, 0.14, 0.32);
-          col = t < 0.35 ? mix(nearC, midC, t / 0.35) : mix(midC, farC, (t - 0.35) / 0.65);
-        } else if (uMode == 3) {
-          col = n * 0.5 + 0.5;
-        }
-
-        if (vWorldPos.y > uSliceY - 0.6 && uSliceY < 74.0) {
-          col = mix(col, vec3(1.0, 0.78, 0.48), 0.85);
-        }
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `,
-  });
-
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.renderOrder = -5;
-  return { mesh, uniforms };
-}
-
-function buildDesertSkyDome() {
-  const uniforms = {
-    uZenith: { value: new THREE.Color(0x2d5fa3) },
-    uMidSky: { value: new THREE.Color(0x6c9dd1) },
-    uHorizon: { value: new THREE.Color(0xd2dfec) },
-    uGround: { value: new THREE.Color(0x52483e) },
-    uSunDir: { value: new THREE.Vector3(0.5, 0.4, 0.6) },
-    uSunColor: { value: new THREE.Color(0xfff4e0) },
-    uCloudAlpha: { value: 0.24 },
+  const state = {
+    stop,
+    units: view?.units === "m" ? "m" : "ft",
+    mode: 0,
+    slice: SLICE_MAX,
+    baseFov: 50,
+    measuring: false,
+    points: [],
+    orbit: false,
+    orbitTime: 0,
+    flyAnim: null,
+    dof: 0,
+    keys: new Set(),
+    sun: { source: "preset", key: "morning" },
+    previewReady: false,
+    // "loading", "ready", "failed" or "none" (no terrain in the scene file).
+    surfaceStatus: "loading",
+    terrainStatus: "loading",
+    message: "",
+    cleanReturn: null,
+    section: { open: false, axis: "ew", offset: null },
   };
-  const mat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    depthWrite: false,
-    uniforms,
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uZenith, uMidSky, uHorizon, uGround, uSunDir, uSunColor;
-      uniform float uCloudAlpha;
-      varying vec3 vDir;
-
-      float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-      }
-
-      float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
-          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
-      float fbm(vec2 p) {
-        float v = 0.0;
-        float a = 0.5;
-        for (int i = 0; i < 4; i++) {
-          v += a * noise(p);
-          p = p * 2.04 + vec2(11.3, 5.7);
-          a *= 0.5;
-        }
-        return v;
-      }
-
-      void main() {
-        vec3 d = normalize(vDir);
-        float y = d.y;
-        vec3 sky;
-        if (y >= 0.0) {
-          float t1 = smoothstep(0.0, 0.22, y);
-          float t2 = smoothstep(0.16, 0.78, y);
-          sky = mix(uHorizon, uMidSky, t1);
-          sky = mix(sky, uZenith, t2);
-        } else {
-          sky = mix(uHorizon, uGround, smoothstep(0.0, -0.24, y));
-        }
-
-        // Subtle desert cirrus streaks above horizon
-        if (y > 0.03 && uCloudAlpha > 0.001) {
-          vec2 uv = d.xz / (y + 0.18) * vec2(1.4, 0.65);
-          float c = fbm(uv + vec2(2.3, -1.1));
-          float wisps = smoothstep(0.50, 0.80, c) * smoothstep(0.03, 0.22, y) * (1.0 - smoothstep(0.55, 0.92, y));
-          vec3 cloudCol = mix(uHorizon, vec3(1.0), 0.55);
-          sky = mix(sky, cloudCol, wisps * uCloudAlpha);
-        }
-
-        // Soft Mie sun glow and crisp solar disc when above horizon
-        vec3 sunDir = normalize(uSunDir);
-        float sunAmt = max(dot(d, sunDir), 0.0);
-        float sunVis = smoothstep(-0.06, 0.06, sunDir.y);
-        sky += uSunColor * pow(sunAmt, 14.0) * 0.22 * sunVis;
-        sky += uSunColor * pow(sunAmt, 380.0) * 0.85 * sunVis;
-
-        gl_FragColor = vec4(sky, 1.0);
-      }
-    `,
-  });
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(5200, 48, 32), mat);
-  dome.renderOrder = -10;
-  return { dome, uniforms };
-}
-
-function buildStarfield(radius = 4800) {
-  const count = 2600;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  let seed = 12122026;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
+  const pending = { section: view?.section || null };
+  // Shared points wait for the layers they need. Any measurement action by the
+  // reader cancels them, so a late download cannot replace newer points.
+  let pointRestore = createPointRestore(view?.points);
+  const cancelRestore = () => {
+    pointRestore = cancelPointRestore();
   };
-  for (let i = 0; i < count; i += 1) {
-    const u = rand();
-    const v = rand();
-    const theta = u * Math.PI * 2;
-    const phi = Math.acos(clamp(v * 0.96 + 0.04, 0, 1));
-    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = radius * Math.cos(phi);
-    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-    const bright = 0.45 + Math.pow(rand(), 2.2) * 0.55;
-    const warm = rand();
-    colors[i * 3] = bright * (warm > 0.7 ? 1.0 : 0.88);
-    colors[i * 3 + 1] = bright * 0.92;
-    colors[i * 3 + 2] = bright * (warm < 0.35 ? 1.0 : 0.84);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
-  geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  const mat = new THREE.PointsMaterial({
-    size: 2.0,
-    sizeAttenuation: false,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0,
-    depthTest: false,
-    depthWrite: false,
-  });
-  const pts = new THREE.Points(geo, mat);
-  pts.renderOrder = -9;
-  return pts;
-}
+  // Every interactive part of the layer except the loading overlay. These
+  // stay inert until the preview mounts.
+  const hudParts = [el.viewport, el.topBar, el.bottomBar, el.drawer, el.sectionPanel, el.restoreHud];
+  let layoutObserver = null;
+  const reticleNdc = new THREE.Vector2(0, 0);
 
-async function init() {
-  const container = $("viewport");
-  const isCompact = window.innerWidth <= 900;
-  const isConstrained =
-    window.matchMedia("(pointer: coarse)").matches ||
-    isCompact ||
-    Boolean(navigator.connection && navigator.connection.saveData);
-  if (isCompact) {
-    const drawer = $("controls-drawer");
-    const btnDrawer = $("btn-drawer");
-    if (drawer) drawer.hidden = true;
-    if (btnDrawer) btnDrawer.setAttribute("aria-expanded", "false");
-  }
-
-  setProgress(10, "Loading scene metadata and metric coordinates...");
-  const [metaRes, manifestRes] = await Promise.all([
-    fetch("./assets/scene-meta.json"),
-    fetch("./assets/splats/manifest.json"),
-  ]);
-  if (!metaRes.ok || !manifestRes.ok) {
-    throw new Error("Scene asset manifests are not ready yet.");
-  }
-  const meta = await metaRes.json();
-  const manifest = await manifestRes.json();
-  const tf = meta.transform;
-
-  // Tune curated camera framings for hero visual impact
-  const byId = Object.fromEntries(meta.presets.map((p) => [p.id, p]));
-  if (byId.overview) {
-    byId.overview.pos = [-96, 68, 114];
-    byId.overview.target = [0, 26, 0];
-    byId.overview.fov = 46;
-  }
-  if (byId.face) {
-    byId.face.pos = [-38, 49, 46];
-    byId.face.target = [0, 35, 0];
-    byId.face.fov = 44;
-  }
-  if (byId.boardwalk) {
-    byId.boardwalk.pos = [-48, 16, 86];
-    byId.boardwalk.target = [0, 32, 0];
-    byId.boardwalk.fov = 50;
-  }
-
-  // Three.js core setup: NoToneMapping preserves SparkJS's exact photographic sRGB calibration
-  const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCompact ? 1.5 : 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.toneMapping = THREE.NoToneMapping;
-  container.appendChild(renderer.domElement);
-
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x0b0f1c);
-
-  const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.4, 7200);
-  const firstPreset = meta.presets[0];
-  camera.position.set(...firstPreset.pos);
-
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.065;
-  controls.maxDistance = 540;
-  controls.minDistance = 8;
-  controls.maxPolarAngle = Math.PI * 0.58;
-  controls.target.set(...firstPreset.target);
-  controls.update();
-
-  // SparkJS 2.4 renderer with anti-aliased splat kernel regularization (blurAmount: 0.3)
-  const spark = new SparkRenderer({
-    renderer,
-    enableLod: isConstrained,
-    lodSplatCount: isConstrained ? 900_000 : 2_000_000,
-    sortRadial: true,
-    blurAmount: 0.3,
-    preBlurAmount: 0.0,
-    maxStdDev: Math.sqrt(8),
-  });
-  scene.add(spark);
-
-  // Custom sRGB desert sky dome + starfield + lights for 3D overlays
-  const { dome: skyDome, uniforms: skyUniforms } = buildDesertSkyDome();
-  scene.add(skyDome);
-
-  const stars = buildStarfield(4800);
-  scene.add(stars);
-
-  let terrainUniforms = null;
-  let terrainMesh = null;
+  let renderer = null;
+  let canvas = null;
+  let scene = null;
+  let camera = null;
+  let controls = null;
+  let spark = null;
   let activeSplat = null;
+  let terrainMesh = null;
+  let terrainUniforms = null;
+  let raycastMesh = null;
+  let wireMesh = null;
+  let sectionData = null;
+  let sectionObjs = null;
+  let sectionScheduled = false;
+  let locator = null;
+  let measureMid = null;
+  let tourPositions = null;
+  let tourTargets = null;
+  let meta = null;
+  let tf = null;
+  let sceneDefs = null;
+  let u = null;
+  let skyUniforms = null;
+  let stars = null;
+  let sunLight = null;
+  let flightGroup = null;
+  let photoGroup = null;
+  const lineMats = [];
+  const photoPickables = [];
+  const viewButtons = new Map();
+  const measureGroup = new THREE.Group();
+  const pinGeo = new THREE.SphereGeometry(0.45, 16, 16);
+  const pinMat = new THREE.MeshBasicMaterial({ color: 0xffcea5, depthTest: false });
+  const raycaster = new THREE.Raycaster();
+  const pointerNdc = new THREE.Vector2();
+
+  function checkAborted() {
+    if (disposed || signal.aborted) throw abortError();
+  }
+
+  function setProgress(pct, text) {
+    el.loadingBar.style.width = `${clamp(pct, 4, 100)}%`;
+    if (text) el.loadingStatus.textContent = text;
+  }
+
+  // The status line keeps the latest message and any lasting problem with a
+  // layer, so a later message cannot hide a failure.
+  function renderStatus() {
+    const notes = [];
+    if (state.surfaceStatus === "failed") notes.push("The surface model is not available, so measurement and the section are off.");
+    if (state.terrainStatus === "failed") notes.push("The USGS terrain is not available, so the arch shows without the land around it.");
+    el.sceneStatus.textContent = [state.message, ...notes].filter(Boolean).join(" ");
+  }
+
+  function announce(text) {
+    state.message = text;
+    renderStatus();
+  }
+
+  // Terrain and surface controls follow the load state of their layer.
+  function syncLayerControls() {
+    const terrainReady = state.terrainStatus === "ready" && Boolean(terrainMesh);
+    el.toggleTerrain.disabled = !terrainReady;
+    setPressed(el.toggleTerrain, terrainReady && terrainMesh.visible);
+    el.toggleTerrain.textContent = {
+      loading: "USGS 3DEP terrain (loading)",
+      ready: "USGS 3DEP terrain",
+      failed: "USGS 3DEP terrain (not available)",
+      none: "USGS 3DEP terrain (not in this scene)",
+    }[state.terrainStatus];
+    const surfaceReady = state.surfaceStatus === "ready" && Boolean(wireMesh);
+    el.toggleMesh.disabled = !surfaceReady;
+    setPressed(el.toggleMesh, surfaceReady && wireMesh.visible);
+    el.toggleMesh.textContent = {
+      loading: "Surface wireframe (loading)",
+      ready: "Surface wireframe",
+      failed: "Surface wireframe (not available)",
+    }[state.surfaceStatus] || "Surface wireframe";
+  }
+
+  function setHudInert(inert) {
+    for (const part of hudParts) part.inert = inert;
+  }
+
+  // Keeps the panels clear of the top and bottom bars, and puts the center
+  // ring, and the point it marks, in the middle of the open part of the view.
+  function updateLayout() {
+    if (disposed) return;
+    const box = layer.getBoundingClientRect();
+    const clean = layer.classList.contains("is-clean");
+    const topH = el.topBar.getBoundingClientRect().bottom - box.top;
+    const barTop = el.bottomBar.getBoundingClientRect().top - box.top;
+    layer.style.setProperty("--ga-top-h", `${Math.max(0, Math.round(topH))}px`);
+    layer.style.setProperty("--ga-bottom-h", `${Math.max(0, Math.round(box.height - barTop))}px`);
+    // On small screens the bottom bar is hidden while a panel is open. In
+    // clean view the CSS hides every panel, so none of them takes space.
+    const shown = (node) => !node.hidden && getComputedStyle(node).visibility !== "hidden";
+    const panels = [el.drawer, el.sectionPanel].map((panel) => {
+      const r = panel.getBoundingClientRect();
+      return { left: r.left - box.left, top: r.top - box.top, visible: shown(panel) };
+    });
+    const { x, y } = openArea({
+      width: box.width,
+      height: box.height,
+      topBottom: topH,
+      barTop,
+      barHidden: !shown(el.bottomBar),
+      clean,
+      panels,
+    });
+    el.reticle.style.left = `${x}px`;
+    el.reticle.style.top = `${y}px`;
+    reticleNdc.set((x / box.width) * 2 - 1, -((y / box.height) * 2 - 1));
+  }
+
+  function setPressed(button, on) {
+    button.setAttribute("aria-pressed", on ? "true" : "false");
+  }
+
+  function resetUi() {
+    el.overlay.hidden = false;
+    setHudInert(true);
+    setProgress(4, "Starting the 3D view.");
+    state.message = "";
+    el.sceneStatus.textContent = "";
+    el.drawerToggle.setAttribute("aria-expanded", "false");
+    setPressed(el.section, false);
+    el.section.setAttribute("aria-expanded", "false");
+    el.viewpointList.replaceChildren();
+    layer.style.removeProperty("--ga-top-h");
+    layer.style.removeProperty("--ga-bottom-h");
+    el.drawer.hidden = true;
+    el.drawerToggle.setAttribute("aria-expanded", "false");
+    el.measureStrip.hidden = true;
+    setPressed(el.measure, false);
+    el.measure.disabled = true;
+    setPressed(el.section, false);
+    el.section.disabled = true;
+    el.sectionPanel.hidden = true;
+    el.reticle.hidden = true;
+    el.hoverTip.hidden = true;
+    el.measureLabel.hidden = true;
+    el.toggleTerrain.disabled = true;
+    setPressed(el.toggleTerrain, false);
+    el.toggleTerrain.textContent = "USGS 3DEP terrain (loading)";
+    el.toggleMesh.disabled = true;
+    setPressed(el.toggleMesh, false);
+    el.toggleMesh.textContent = "Surface wireframe (loading)";
+    setPressed(el.toggleFlights, false);
+    setPressed(el.togglePhotos, false);
+    setPressed(el.toggleOrbit, false);
+    el.toggleOrbit.disabled = false;
+    setPressed(el.hud, false);
+    el.restoreHud.hidden = true;
+    layer.classList.remove("is-clean", "is-measuring", "has-panel");
+    el.reticle.style.removeProperty("left");
+    el.reticle.style.removeProperty("top");
+    el.studyOn.checked = false;
+    el.slice.value = String(SLICE_MAX);
+    el.sliceVal.textContent = "Full height";
+    el.dof.value = "0";
+    el.dofVal.textContent = "Off";
+    el.loadHero.hidden = true;
+    el.loadHero.disabled = false;
+    el.statQuality.textContent = "Loading";
+    el.statCamAlt.textContent = "--";
+    el.statProbe.textContent = "--";
+    el.captionTitle.textContent = "";
+    el.captionNote.textContent = "";
+    el.modeBadge.textContent = "Mode: Photoreal";
+    el.presetBar.replaceChildren();
+    el.photoStrip.replaceChildren();
+    el.locatorList.replaceChildren();
+    el.locatorSvg.replaceChildren();
+    el.sectionSvg.replaceChildren();
+    el.sectionSummary.textContent = "The section appears when the surface model loads.";
+    for (const b of modeButtons) setPressed(b, b.dataset.mode === "0");
+    for (const b of skyButtons) setPressed(b, b.dataset.sky === "morning");
+  }
 
   function markSplatDirty() {
-    if (activeSplat && typeof activeSplat.updateVersion === "function") {
-      activeSplat.updateVersion();
-    }
+    if (activeSplat && typeof activeSplat.updateVersion === "function") activeSplat.updateVersion();
   }
 
-  const hemiLight = new THREE.HemisphereLight(0xdce8f8, 0x6b5a49, 0.9);
-  scene.add(hemiLight);
-  const sunLight = new THREE.DirectionalLight(0xfff1dc, 1.3);
-  scene.add(sunLight);
-
-  // Live GPU Dyno uniforms for SparkJS worldModifier (uSliceY starts at 600m for full height)
-  const uMode = dyno.dynoInt(0);
-  const uSliceY = dyno.dynoFloat(600.0);
-  const uCamPos = dyno.dynoVec3(new THREE.Vector3());
-  const uSunDir = dyno.dynoVec3(new THREE.Vector3(0.5, 0.4, 0.6));
-  const uTint = dyno.dynoVec3(new THREE.Vector3(1.0, 1.0, 1.0));
-  const uRelightAmt = dyno.dynoFloat(0.0);
-  const uHazeColor = dyno.dynoVec3(new THREE.Vector3(0.80, 0.86, 0.92));
-  const uHazeStrength = dyno.dynoFloat(0.0);
-  const uExposure = dyno.dynoFloat(1.0);
-
-  function createArchModifier() {
-    return dyno.dynoBlock(
-      { gsplat: dyno.Gsplat },
-      { gsplat: dyno.Gsplat },
-      ({ gsplat }) => {
-        const normal = dyno.gsplatNormal(gsplat);
-        const mod = dyno.dyno({
-          inTypes: {
-            gsplat: dyno.Gsplat,
-            normal: "vec3",
-            mode: "int",
-            sliceY: "float",
-            camPos: "vec3",
-            sunDir: "vec3",
-            tint: "vec3",
-            relightAmt: "float",
-            hazeColor: "vec3",
-            hazeStrength: "float",
-            exposure: "float",
-          },
-          outTypes: { gsplat: dyno.Gsplat },
-          inputs: {
-            gsplat,
-            normal,
-            mode: uMode,
-            sliceY: uSliceY,
-            camPos: uCamPos,
-            sunDir: uSunDir,
-            tint: uTint,
-            relightAmt: uRelightAmt,
-            hazeColor: uHazeColor,
-            hazeStrength: uHazeStrength,
-            exposure: uExposure,
-          },
-          statements: ({ inputs, outputs }) => dyno.unindentLines(`
-            ${outputs.gsplat} = ${inputs.gsplat};
-            vec3 p = ${inputs.gsplat}.center;
-            vec3 col = ${inputs.gsplat}.rgba.rgb;
-            float a = ${inputs.gsplat}.rgba.a;
-
-            if (p.y > ${inputs.sliceY}) {
-              a = 0.0;
-            } else if (p.y > ${inputs.sliceY} - 0.35 && ${inputs.sliceY} < 74.0) {
-              col = mix(col, vec3(1.0, 0.78, 0.48), 0.84);
-            }
-
-            float rHoriz = length(p.xz);
-            float edgeFade = 1.0 - smoothstep(188.0, 238.0, rHoriz);
-            a *= edgeFade;
-
-            if (${inputs.mode} == 0) {
-              vec3 n = normalize(${inputs.normal} + vec3(1e-4));
-              float ndl = clamp(dot(n, normalize(${inputs.sunDir})) * 0.5 + 0.5, 0.0, 1.0);
-              float shade = mix(1.0, mix(0.76, 1.18, ndl), ${inputs.relightAmt});
-              col = col * ${inputs.tint} * shade * ${inputs.exposure};
-              if (${inputs.hazeStrength} > 0.00001) {
-                float dCam = max(0.0, length(p - ${inputs.camPos}) - 45.0);
-                float fog = 1.0 - exp(-pow(dCam * ${inputs.hazeStrength}, 1.25));
-                col = mix(col, ${inputs.hazeColor}, clamp(fog, 0.0, 0.65));
-              }
-            } else if (${inputs.mode} == 1) {
-              float hNorm = clamp((p.y + 40.0) / 220.0, 0.0, 1.0);
-              vec3 c0 = vec3(0.16, 0.24, 0.34);
-              vec3 c1 = vec3(0.36, 0.50, 0.43);
-              vec3 c2 = vec3(0.77, 0.63, 0.39);
-              vec3 c3 = vec3(0.87, 0.45, 0.25);
-              vec3 c4 = vec3(0.98, 0.91, 0.79);
-              vec3 ramp = hNorm < 0.25 ? mix(c0, c1, hNorm * 4.0)
-                        : hNorm < 0.50 ? mix(c1, c2, (hNorm - 0.25) * 4.0)
-                        : hNorm < 0.75 ? mix(c2, c3, (hNorm - 0.50) * 4.0)
-                        : mix(c3, c4, (hNorm - 0.75) * 4.0);
-              float luma = dot(col, vec3(0.299, 0.587, 0.114));
-              vec3 shaded = ramp * mix(0.58, 1.24, luma);
-              float minorBand = abs(fract(p.y * 0.5) - 0.5) * 2.0;
-              float majorBand = abs(fract(p.y * 0.1) - 0.5) * 2.0;
-              float minorLine = 1.0 - smoothstep(0.0, 0.085, minorBand);
-              float majorLine = 1.0 - smoothstep(0.0, 0.048, majorBand);
-              col = mix(shaded, vec3(0.11, 0.09, 0.08), minorLine * 0.38);
-              col = mix(col, vec3(0.98, 0.92, 0.78), majorLine * 0.85);
-            } else if (${inputs.mode} == 2) {
-              float dCam = length(p - ${inputs.camPos});
-              float t = clamp((dCam - 12.0) / 165.0, 0.0, 1.0);
-              vec3 nearC = vec3(1.00, 0.85, 0.54);
-              vec3 midC = vec3(0.84, 0.33, 0.36);
-              vec3 farC = vec3(0.14, 0.20, 0.44);
-              col = t < 0.45 ? mix(nearC, midC, t / 0.45) : mix(midC, farC, (t - 0.45) / 0.55);
-            } else if (${inputs.mode} == 3) {
-              vec3 n = normalize(${inputs.normal} + vec3(1e-4));
-              col = n * 0.5 + 0.5;
-            }
-            ${outputs.gsplat}.rgba = vec4(col, a);
-          `),
-        });
-        return { gsplat: mod.outputs.gsplat };
-      }
-    );
+  function setCaption(title, note) {
+    el.captionTitle.textContent = title || "";
+    el.captionNote.textContent = note || "";
   }
 
-  function applySkyPreset(key) {
-    const p = SKY_PRESETS[key] || SKY_PRESETS.morning;
-    // Compass azimuth clockwise from True North (-Z): +X = East, +Y = Up, -Z = North
+  function elevation(localY) {
+    return formatElevation(localY, tf.floor_asl_m, state.units);
+  }
+
+  // --- Sun and sky: one owner at a time, a preset or the solar study ---
+  function presetSun(p) {
     const elRad = THREE.MathUtils.degToRad(p.elevation);
     const azRad = THREE.MathUtils.degToRad(p.azimuth);
-    const cosEl = Math.cos(elRad);
-    const sunVec = new THREE.Vector3(
-      cosEl * Math.sin(azRad),
-      Math.sin(elRad),
-      -cosEl * Math.cos(azRad)
-    ).normalize();
+    const c = Math.cos(elRad);
+    return new THREE.Vector3(c * Math.sin(azRad), Math.sin(elRad), -c * Math.cos(azRad)).normalize();
+  }
+
+  function applySky(key, sunVec) {
+    const p = SKY_PRESETS[key] || SKY_PRESETS.morning;
+    const vec = sunVec || presetSun(p);
     skyUniforms.uZenith.value.copy(p.zenith);
     skyUniforms.uMidSky.value.copy(p.midSky);
     skyUniforms.uHorizon.value.copy(p.horizon);
     skyUniforms.uGround.value.copy(p.ground);
-    skyUniforms.uSunDir.value.copy(sunVec);
+    skyUniforms.uSunDir.value.copy(vec);
     skyUniforms.uSunColor.value.copy(p.sunColor);
     skyUniforms.uCloudAlpha.value = p.cloudAlpha;
-
-    sunLight.position.copy(sunVec).multiplyScalar(300);
-    uSunDir.value.copy(sunVec);
-    uTint.value.copy(p.tint);
-    uRelightAmt.value = p.relightAmt;
-    uHazeColor.value.copy(p.hazeColor);
-    uHazeStrength.value = p.hazeStrength;
-    uExposure.value = p.exposure;
+    sunLight.position.copy(vec).multiplyScalar(300);
+    u.sunDir.value.copy(vec);
+    u.tint.value.copy(p.tint);
+    u.relightAmt.value = p.relightAmt;
+    u.hazeColor.value.copy(p.hazeColor);
+    u.hazeStrength.value = p.hazeStrength;
+    u.exposure.value = p.exposure;
     stars.material.opacity = p.starsOpacity;
     stars.visible = p.starsOpacity > 0.01;
-
     if (terrainUniforms) {
-      terrainUniforms.uSunDir.value.copy(sunVec);
+      terrainUniforms.uSunDir.value.copy(vec);
       terrainUniforms.uTint.value.copy(p.tint);
       terrainUniforms.uRelightAmt.value = p.relightAmt;
       terrainUniforms.uExposure.value = p.exposure;
@@ -638,656 +494,1385 @@ async function init() {
     markSplatDirty();
   }
 
-  applySkyPreset("morning");
+  function setSkyPreset(key) {
+    state.sun = { source: "preset", key };
+    state.lastSky = key;
+    el.studyOn.checked = false;
+    applySky(key, null);
+    for (const b of skyButtons) setPressed(b, b.dataset.sky === key);
+    el.studyReadout.textContent = `The solar study is off. The ${SKY_NAMES[key] || "Morning"} sky preset controls the sun.`;
+  }
 
-  const resolveUrl = (relOrAbs) =>
-    /^https?:\/\//i.test(relOrAbs) ? relOrAbs : `./${relOrAbs}`;
+  function applyStudy() {
+    const day = STUDY_DAYS.find((d) => d.id === el.studyDay.value) || STUDY_DAYS[0];
+    const hour = Number(el.studyHour.value);
+    el.studyHourVal.textContent = formatClock(hour);
+    if (!el.studyOn.checked) return;
+    const pos = solarPosition({ dayOfYear: day.dayOfYear, solarHour: hour, latitudeDeg: tf.lat0 });
+    const key = skyForAltitude(pos.altitudeDeg);
+    state.sun = { source: "study", key };
+    applySky(key, new THREE.Vector3(...sunVector(pos.altitudeDeg, pos.azimuthDeg)));
+    for (const b of skyButtons) setPressed(b, false);
+    const clock = formatClock(clockHourFromSolar(hour, day.dayOfYear, tf.lon0, day.utcOffsetHours));
+    const direction = `Sun direction ${Math.round(pos.azimuthDeg)}° (${compassLabel(pos.azimuthDeg)}).`;
+    const height = pos.belowHorizon
+      ? `The sun is ${Math.abs(pos.altitudeDeg).toFixed(1)}° below the horizon. No direct sun reaches the terrain.`
+      : `Altitude ${pos.altitudeDeg.toFixed(1)}° above the horizon.`;
+    el.studyReadout.textContent = `${direction} ${height} This solar time is about ${clock} ${day.zone} on a clock.`;
+  }
 
-  // Load metric surface mesh and 8km USGS 3DEP surrounding terrain skirt in parallel
-  setProgress(24, "Loading aligned photogrammetry mesh and USGS 3DEP terrain...");
-  const [surfaceGeo, terrain3dep] = await Promise.all([
-    loadSurfaceMesh(resolveUrl(meta.surface_mesh || "assets/arch-surface.bin")),
-    meta.terrain_3dep
-      ? loadTerrain3dep(resolveUrl(meta.terrain_3dep.mesh), resolveUrl(meta.terrain_3dep.texture))
-      : Promise.resolve(null),
-  ]);
-  const raycastMesh = new THREE.Mesh(
-    surfaceGeo,
-    new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
-  );
-  scene.add(raycastMesh);
+  function reapplySun() {
+    if (state.sun.source === "study") applyStudy();
+    else applySky(state.sun.key, null);
+  }
 
-  const pickTargets = [raycastMesh];
-  if (terrain3dep) {
-    terrainMesh = terrain3dep.mesh;
-    terrainUniforms = terrain3dep.uniforms;
-    if (typeof meta.terrain_3dep?.terrain_inner_cut_m === "number") {
-      terrainUniforms.uInnerCut.value = meta.terrain_3dep.terrain_inner_cut_m;
+  // --- Mode, slice, units ---
+  function sliceUniform(v) {
+    return v >= SLICE_MAX ? 600.0 : v;
+  }
+
+  function setMode(m) {
+    state.mode = m;
+    u.mode.value = m;
+    if (terrainUniforms) terrainUniforms.uMode.value = m;
+    markSplatDirty();
+    for (const b of modeButtons) setPressed(b, Number(b.dataset.mode) === m);
+    el.modeBadge.textContent = `Mode: ${MODE_NAMES[m]}`;
+  }
+
+  function setSlice(v) {
+    state.slice = clamp(v, 2, SLICE_MAX);
+    el.slice.value = String(state.slice);
+    u.sliceY.value = sliceUniform(state.slice);
+    if (terrainUniforms) terrainUniforms.uSliceY.value = sliceUniform(state.slice);
+    markSplatDirty();
+    el.sliceVal.textContent = isSliced(state.slice) ? elevation(state.slice) : "Full height";
+    // A slice suspends measurement, so shared points still waiting are dropped.
+    if (isSliced(state.slice)) cancelRestore();
+    if (isSliced(state.slice) && (state.measuring || state.points.length > 0)) {
+      stopMeasure();
+      announce("Measurement is off while the slice hides rock. The points are cleared.");
     }
-    scene.add(terrainMesh);
-    pickTargets.push(terrainMesh);
-    applySkyPreset("morning");
+    updateGates();
   }
 
-  const wireMesh = new THREE.Mesh(
-    surfaceGeo,
-    new THREE.MeshBasicMaterial({
-      color: 0xffc79a,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    })
-  );
-  wireMesh.visible = false;
-  scene.add(wireMesh);
-
-  // Build toggleable 3D drone flight ribbons
-  const flightGroup = new THREE.Group();
-  flightGroup.visible = false;
-  const lineMats = [];
-  for (const [, fl] of Object.entries(meta.flights)) {
-    const flat = [];
-    for (const pt of fl.points) flat.push(pt[0], pt[1], pt[2]);
-    const g = new LineGeometry();
-    g.setPositions(flat);
-    const m = new LineMaterial({
-      color: new THREE.Color(fl.color).getHex(),
-      linewidth: 2.2,
-      transparent: true,
-      opacity: 0.88,
-      resolution: new THREE.Vector2(window.innerWidth, window.innerHeight),
-    });
-    lineMats.push(m);
-    flightGroup.add(new Line2(g, m));
-  }
-  scene.add(flightGroup);
-
-  // Build clickable 3D raw-still camera markers
-  const photoGroup = new THREE.Group();
-  photoGroup.visible = false;
-  const photoPickables = [];
-  const frustumGeo = new THREE.ConeGeometry(1.6, 3.0, 4);
-  frustumGeo.rotateX(Math.PI / 2);
-  const photoMatDefault = new THREE.MeshStandardMaterial({
-    color: 0xffc79a,
-    emissive: 0x5c3618,
-    roughness: 0.35,
-    metalness: 0.2,
-  });
-
-  for (const ph of meta.photos) {
-    const marker = new THREE.Mesh(frustumGeo, photoMatDefault.clone());
-    marker.position.set(...ph.pos);
-    marker.lookAt(...ph.target);
-    marker.userData = { photo: ph };
-    photoGroup.add(marker);
-    photoPickables.push(marker);
-  }
-  scene.add(photoGroup);
-
-  // Load Preview Splat first, then seamlessly upgrade to full Hero splat
-  setProgress(48, "Loading 3D Gaussian splat preview...");
-
-  function mountSplat(fileBytes, labelText, useLod) {
-    const next = new SplatMesh({
-      fileBytes,
-      fileType: "spz",
-      lod: useLod,
-      raycastable: false,
-    });
-    next.rotation.x = -Math.PI / 2;
-    next.worldModifier = createArchModifier();
-    next.updateGenerator();
-    return next.initialized.then(() => {
-      if (activeSplat) {
-        scene.remove(activeSplat);
-        activeSplat.dispose();
-      }
-      activeSplat = next;
-      scene.add(activeSplat);
-      $("stat-quality").textContent = labelText;
-    });
+  function setUnits(units) {
+    state.units = units === "m" ? "m" : "ft";
+    const label = state.units === "m" ? "Units: meters" : "Units: feet";
+    el.toggleUnits.textContent = label;
+    setPressed(el.toggleUnits, state.units === "m");
+    el.measureUnits.textContent = state.units === "m" ? "Units: m" : "Units: ft";
+    el.measureUnits.setAttribute("aria-label", label);
+    if (tf) el.sliceVal.textContent = isSliced(state.slice) ? elevation(state.slice) : "Full height";
+    if (tf) renderMeasure();
+    if (state.section.open) scheduleSection();
   }
 
-  const prevBytes = await fetchChunks(manifest.preview.chunks);
-  setProgress(78, "Initializing WebGL2 Gaussian splat renderer...");
-  await mountSplat(
-    prevBytes,
-    `${manifest.preview.splats.toLocaleString("en-US")} splats (preview)`,
-    false
-  );
-  setProgress(100, "Ready");
-  const overlay = $("loading-overlay");
-  if (overlay) {
-    overlay.classList.add("done");
-    window.setTimeout(() => { overlay.hidden = true; }, 500);
+  function updateGates() {
+    const surface = state.previewReady && state.surfaceStatus === "ready";
+    el.measure.disabled = !surface || isSliced(state.slice);
+    el.section.disabled = !surface || !sectionData || !(sectionData.ranges.ew || sectionData.ranges.ns);
   }
 
-  // Load full hero splat automatically on desktop, or on user request on mobile/cellular
-  const heroMb = Math.round(manifest.hero.totalBytes / 1e6);
-  const btnLoadHero = $("btn-load-hero");
-  async function loadHeroSplat() {
-    if (btnLoadHero) btnLoadHero.hidden = true;
-    try {
-      $("stat-quality").textContent = "Streaming full detail...";
-      const heroBytes = await fetchChunks(manifest.hero.chunks, (done, total) => {
-        $("stat-quality").textContent = `Streaming full detail (${done}/${total})...`;
-      });
-      await mountSplat(
-        heroBytes,
-        `${manifest.hero.splats.toLocaleString("en-US")} splats (SH${manifest.hero.maxSh})`,
-        isConstrained
-      );
-    } catch (err) {
-      console.error("Hero upgrade failed:", err);
-      $("stat-quality").textContent = `${manifest.preview.splats.toLocaleString("en-US")} splats`;
-      if (btnLoadHero) btnLoadHero.hidden = false;
+  // --- Camera movement ---
+  function stopOrbit() {
+    if (!state.orbit) return;
+    state.orbit = false;
+    setPressed(el.toggleOrbit, false);
+  }
+
+  function flyTo(pos, target, fov, title, note) {
+    stopOrbit();
+    if (reduceMotion.matches) {
+      state.flyAnim = null;
+      camera.position.set(...pos);
+      controls.target.set(...target);
+      state.baseFov = fov;
+      controls.update();
+    } else {
+      state.flyAnim = {
+        t0: performance.now(),
+        duration: 1450,
+        p0: camera.position.clone(),
+        p1: new THREE.Vector3(...pos),
+        q0: controls.target.clone(),
+        q1: new THREE.Vector3(...target),
+        f0: state.baseFov,
+        f1: fov,
+      };
     }
-  }
-
-  if (isConstrained) {
-    if (btnLoadHero) {
-      btnLoadHero.textContent = `Load full detail (${heroMb} MB)`;
-      btnLoadHero.hidden = false;
-      btnLoadHero.addEventListener("click", loadHeroSplat, { once: true });
-    }
-  } else {
-    loadHeroSplat();
-  }
-
-  // State and unit formatting (rounded to match underlying mesh resolution)
-  const state = {
-    useMeters: false,
-    measureMode: false,
-    measurePoints: [],
-    tourActive: false,
-    tourTime: 0,
-    flyAnim: null,
-    activePresetId: meta.presets[0].id,
-    dofStrength: 0,
-    keysDown: new Set(),
-  };
-
-  function fmtLen(meters) {
-    if (state.useMeters) return `${(Math.round(meters * 2) / 2).toFixed(1)} m`;
-    return `${Math.round(meters * M_TO_FT).toLocaleString("en-US")} ft`;
-  }
-
-  function fmtAsl(localY) {
-    const aslM = tf.floor_asl_m + localY;
-    if (state.useMeters) return `${Math.round(aslM).toLocaleString("en-US")} m ASL`;
-    return `${Math.round(aslM * M_TO_FT).toLocaleString("en-US")} ft ASL`;
-  }
-
-  function setCaption(title, note) {
-    $("caption-title").textContent = title;
-    $("caption-note").textContent = note;
-  }
-
-  function flyTo(posArr, tgtArr, fov = 46, title = "", note = "", duration = 1.45) {
-    state.tourActive = false;
-    $("btn-tour").setAttribute("aria-pressed", "false");
-    state.flyAnim = {
-      t0: performance.now(),
-      duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 10 : duration * 1000,
-      p0: camera.position.clone(),
-      p1: new THREE.Vector3(...posArr),
-      t0v: controls.target.clone(),
-      t1v: new THREE.Vector3(...tgtArr),
-      f0: camera.fov,
-      f1: fov,
-    };
     if (title) setCaption(title, note);
   }
 
-  // Populate preset buttons & photo thumbnails
-  const presetBar = $("preset-bar");
-  const presetButtons = new Map();
-  for (const pr of meta.presets) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "preset-btn";
-    btn.setAttribute("aria-pressed", pr.id === state.activePresetId ? "true" : "false");
-    const k = document.createElement("span");
-    k.className = "preset-key";
-    k.textContent = pr.key;
-    btn.appendChild(k);
-    btn.appendChild(document.createTextNode(pr.label));
-    btn.addEventListener("click", () => {
-      state.activePresetId = pr.id;
-      for (const [id, b] of presetButtons) b.setAttribute("aria-pressed", id === pr.id ? "true" : "false");
-      flyTo(pr.pos, pr.target, pr.fov, pr.title, pr.note);
-    });
-    presetBar.appendChild(btn);
-    presetButtons.set(pr.id, btn);
-  }
-  setCaption(firstPreset.title, firstPreset.note);
-
-  const photoStrip = $("photo-strip");
-  for (const ph of meta.photos) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "photo-chip";
-    btn.title = `${ph.title} (${fmtAsl(ph.pos[1])})`;
-    btn.setAttribute("aria-label", `Jump to raw still: ${ph.title}`);
-    const img = document.createElement("img");
-    img.src = ph.thumb;
-    img.alt = ph.title;
-    img.loading = "lazy";
-    btn.appendChild(img);
-    btn.addEventListener("click", () => {
-      flyTo(ph.pos, ph.target, 50, ph.title, ph.desc, 1.5);
-    });
-    photoStrip.appendChild(btn);
+  function setActiveView(id) {
+    for (const [key, button] of viewButtons) setPressed(button, key === id);
   }
 
-  // Guided tour spline through curated viewpoints
-  const tourPositions = new THREE.CatmullRomCurve3(
-    meta.presets.map((p) => new THREE.Vector3(...p.pos)),
-    true,
-    "centripetal"
-  );
-  const tourTargets = new THREE.CatmullRomCurve3(
-    meta.presets.map((p) => new THREE.Vector3(...p.target)),
-    true,
-    "centripetal"
-  );
-  const TOUR_DURATION_SEC = 42;
-
-  // 3D Tape-Measure visuals
-  const measureGroup = new THREE.Group();
-  scene.add(measureGroup);
-  const pinGeo = new THREE.SphereGeometry(0.45, 16, 16);
-  const pinMat = new THREE.MeshBasicMaterial({ color: 0xffc79a, depthTest: false });
-  let measureMidWorld = null;
-
-  function clearMeasure() {
-    state.measurePoints = [];
-    measureMidWorld = null;
-    while (measureGroup.children.length) {
-      const c = measureGroup.children.pop();
-      if (c.geometry && c.geometry !== pinGeo) c.geometry.dispose();
-    }
-    $("measure-text").textContent = "Click two points on the arch to measure.";
-    $("measure-label").hidden = true;
+  function goToStop(s) {
+    const v = resolveStopView(sceneDefs, s);
+    if (!v) return;
+    state.stop = v.stop;
+    setActiveView(`stop-${v.stop}`);
+    flyTo(v.pos, v.target, v.fov, v.title, v.note);
   }
 
-  function updateMeasureVisuals() {
-    while (measureGroup.children.length) {
-      const c = measureGroup.children.pop();
-      if (c.geometry && c.geometry !== pinGeo) c.geometry.dispose();
-    }
-    for (const pt of state.measurePoints) {
-      const m = new THREE.Mesh(pinGeo, pinMat);
-      m.position.copy(pt);
-      m.renderOrder = 10;
-      measureGroup.add(m);
-    }
-    if (state.measurePoints.length === 1) {
-      $("measure-text").textContent = `Point A at ${fmtAsl(state.measurePoints[0].y)}. Click point B.`;
-      $("measure-label").hidden = true;
-      measureMidWorld = null;
-      return;
-    }
-    if (state.measurePoints.length === 2) {
-      const [a, b] = state.measurePoints;
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const dz = b.z - a.z;
-      const slope = Math.hypot(dx, dy, dz);
-      const horiz = Math.hypot(dx, dz);
-      const vert = Math.abs(dy);
-
-      const directGeo = new THREE.BufferGeometry().setFromPoints([a, b]);
-      const directLine = new THREE.Line(
-        directGeo,
-        new THREE.LineBasicMaterial({ color: 0xffc79a, depthTest: false })
-      );
-      directLine.renderOrder = 9;
-      measureGroup.add(directLine);
-
-      const corner = new THREE.Vector3(b.x, a.y, b.z);
-      const legGeo = new THREE.BufferGeometry().setFromPoints([a, corner, b]);
-      const legLine = new THREE.Line(
-        legGeo,
-        new THREE.LineBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.78, depthTest: false })
-      );
-      legLine.renderOrder = 8;
-      measureGroup.add(legLine);
-
-      measureMidWorld = a.clone().add(b).multiplyScalar(0.5);
-      $("measure-text").textContent = `3D span: ${fmtLen(slope)} | Horiz: ${fmtLen(horiz)} | Rise: ${fmtLen(vert)}`;
-      const lbl = $("measure-label");
-      lbl.textContent = `${fmtLen(slope)} (ΔZ ${fmtLen(vert)})`;
-      lbl.hidden = false;
-    }
+  function goToPreset(preset) {
+    setActiveView(`preset-${preset.id}`);
+    flyTo(preset.pos, preset.target, preset.fov, preset.title, preset.note);
   }
 
-  // UI Event Wiring
-  document.querySelectorAll("[data-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const m = Number(btn.dataset.mode);
-      uMode.value = m;
-      if (terrainUniforms) terrainUniforms.uMode.value = m;
-      markSplatDirty();
-      document.querySelectorAll("[data-mode]").forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-    });
-  });
-
-  document.querySelectorAll("[data-sky]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      applySkyPreset(btn.dataset.sky);
-      document.querySelectorAll("[data-sky]").forEach((b) => {
-        const on = b === btn;
-        b.classList.toggle("on", on);
-        b.setAttribute("aria-pressed", on ? "true" : "false");
-      });
-    });
-  });
-
-  $("slice-range").addEventListener("input", (e) => {
-    const v = Number(e.target.value);
-    const sliceVal = v >= 74.5 ? 600.0 : v;
-    uSliceY.value = sliceVal;
-    if (terrainUniforms) terrainUniforms.uSliceY.value = sliceVal;
-    markSplatDirty();
-    $("slice-val").textContent = v >= 74.5 ? "Full height" : fmtAsl(v);
-  });
-
-  $("dof-range").addEventListener("input", (e) => {
-    const pct = Number(e.target.value);
-    state.dofStrength = pct / 100;
-    spark.apertureAngle = state.dofStrength * 0.018;
-    $("dof-val").textContent = pct === 0 ? "Off" : `${pct}%`;
-  });
-
-  $("toggle-terrain").addEventListener("click", (e) => {
-    if (!terrainMesh) return;
-    terrainMesh.visible = !terrainMesh.visible;
-    e.currentTarget.setAttribute("aria-pressed", terrainMesh.visible ? "true" : "false");
-  });
-
-  $("toggle-flights").addEventListener("click", (e) => {
-    flightGroup.visible = !flightGroup.visible;
-    e.currentTarget.setAttribute("aria-pressed", flightGroup.visible ? "true" : "false");
-  });
-
-  $("toggle-photos").addEventListener("click", (e) => {
-    photoGroup.visible = !photoGroup.visible;
-    e.currentTarget.setAttribute("aria-pressed", photoGroup.visible ? "true" : "false");
-  });
-
-  $("toggle-mesh").addEventListener("click", (e) => {
-    wireMesh.visible = !wireMesh.visible;
-    e.currentTarget.setAttribute("aria-pressed", wireMesh.visible ? "true" : "false");
-  });
-
-  $("toggle-units").addEventListener("click", (e) => {
-    state.useMeters = !state.useMeters;
-    e.currentTarget.setAttribute("aria-pressed", state.useMeters ? "true" : "false");
-    e.currentTarget.textContent = state.useMeters ? "Units: Meters (m)" : "Units: Feet (ft)";
-    if (state.measurePoints.length > 0) updateMeasureVisuals();
-  });
-
-  $("btn-tour").addEventListener("click", (e) => {
-    state.tourActive = !state.tourActive;
-    state.flyAnim = null;
-    e.currentTarget.setAttribute("aria-pressed", state.tourActive ? "true" : "false");
-    if (state.tourActive) {
-      setCaption("Guided orbit tour", "Drag anywhere to pause the tour and explore freely.");
-    }
-  });
-
-  $("btn-measure").addEventListener("click", (e) => {
-    state.measureMode = !state.measureMode;
-    e.currentTarget.setAttribute("aria-pressed", state.measureMode ? "true" : "false");
-    container.classList.toggle("measure-mode", state.measureMode);
-    $("measure-readout").hidden = !state.measureMode;
-    if (!state.measureMode) clearMeasure();
-  });
-
-  $("btn-measure-clear").addEventListener("click", clearMeasure);
-
-  function setCleanView(on) {
-    document.body.classList.toggle("clean-view", on);
-    $("btn-hud").setAttribute("aria-pressed", on ? "true" : "false");
-    $("btn-restore-hud").hidden = !on;
+  function goToPhoto(photo) {
+    setActiveView(null);
+    flyTo(photo.pos, photo.target, PHOTO_FOV, photo.title, photo.desc);
   }
 
-  $("btn-hud").addEventListener("click", () => setCleanView(!document.body.classList.contains("clean-view")));
-  $("btn-restore-hud").addEventListener("click", () => setCleanView(false));
+  // --- Resize ---
+  function resize() {
+    if (!renderer || disposed) return;
+    const w = Math.max(1, layer.clientWidth);
+    const h = Math.max(1, layer.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w <= 900 ? 1.5 : 2));
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.fov = fovForAspect(state.baseFov, camera.aspect);
+    camera.updateProjectionMatrix();
+    for (const m of lineMats) m.resolution.set(w, h);
+    updateLayout();
+    // The profile is drawn at the panel's real width, so it is redrawn here.
+    if (state.section.open && !el.sectionPanel.hidden) scheduleSection();
+  }
 
-  $("btn-drawer").addEventListener("click", (e) => {
-    const drawer = $("controls-drawer");
-    drawer.hidden = !drawer.hidden;
-    e.currentTarget.setAttribute("aria-expanded", drawer.hidden ? "false" : "true");
-  });
-
-  controls.addEventListener("start", () => {
-    if (state.tourActive) {
-      state.tourActive = false;
-      $("btn-tour").setAttribute("aria-pressed", "false");
-    }
-    state.flyAnim = null;
-  });
-
-  // Pointer hover raycasting
-  const raycaster = new THREE.Raycaster();
-  const pointerNdc = new THREE.Vector2();
-  let pointerDownPos = null;
-
-  function setNdc(ev) {
-    const rect = renderer.domElement.getBoundingClientRect();
+  // --- Picking ---
+  function setNdcFromEvent(ev) {
+    const rect = canvas.getBoundingClientRect();
     pointerNdc.x = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
     pointerNdc.y = -((ev.clientY - rect.top) / rect.height) * 2 + 1;
   }
 
+  // Ignores surfaces that the slice hides and terrain inside the inner cut.
   function pickSurface() {
-    const activeTargets = terrainMesh && terrainMesh.visible ? pickTargets : [raycastMesh];
-    const hits = raycaster.intersectObjects(activeTargets, false);
+    const targets = [];
+    if (raycastMesh) targets.push(raycastMesh);
+    if (terrainMesh && terrainMesh.visible) targets.push(terrainMesh);
+    if (targets.length === 0) return null;
+    const hits = raycaster.intersectObjects(targets, false);
     const cut = terrainUniforms ? terrainUniforms.uInnerCut.value : 212.0;
+    const top = isSliced(state.slice) ? state.slice : Infinity;
     for (const h of hits) {
+      if (h.point.y > top) continue;
       if (h.object === terrainMesh && Math.hypot(h.point.x, h.point.z) < cut) continue;
-      return h;
+      return { hit: h, surface: h.object === terrainMesh ? "terrain" : "arch" };
     }
     return null;
   }
 
-  renderer.domElement.addEventListener("pointermove", (ev) => {
-    setNdc(ev);
-    raycaster.setFromCamera(pointerNdc, camera);
-    const tip = $("hover-tip");
-
-    if (photoGroup.visible) {
-      const pHits = raycaster.intersectObjects(photoPickables, false);
-      if (pHits.length > 0) {
-        const ph = pHits[0].object.userData.photo;
-        tip.textContent = `${ph.title} (click to view)`;
-        tip.style.left = `${ev.clientX + 14}px`;
-        tip.style.top = `${ev.clientY - 12}px`;
-        tip.hidden = false;
-        return;
-      }
+  // --- Measurement ---
+  function clearMeasureObjects() {
+    while (measureGroup.children.length) {
+      const c = measureGroup.children.pop();
+      if (c.geometry && c.geometry !== pinGeo) c.geometry.dispose();
+      if (c.material && c.material !== pinMat) c.material.dispose();
     }
-    tip.hidden = true;
+  }
 
-    const hit = pickSurface();
-    if (hit) {
-      const pt = hit.point;
-      const lat = tf.lat0 - pt.z / tf.m_per_deg_lat;
-      const lon = tf.lon0 + pt.x / tf.m_per_deg_lon;
-      $("stat-probe").textContent = `${fmtAsl(pt.y)} · ${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
-    } else {
-      $("stat-probe").textContent = "Sky";
+  function renderMeasure() {
+    clearMeasureObjects();
+    measureMid = null;
+    el.measureLabel.hidden = true;
+    for (const pt of state.points) {
+      const m = new THREE.Mesh(pinGeo, pinMat);
+      m.position.copy(pt.p);
+      m.renderOrder = 10;
+      measureGroup.add(m);
     }
-  });
-
-  renderer.domElement.addEventListener("pointerdown", (ev) => {
-    pointerDownPos = { x: ev.clientX, y: ev.clientY };
-  });
-
-  renderer.domElement.addEventListener("pointerup", (ev) => {
-    if (!pointerDownPos) return;
-    const moved = Math.hypot(ev.clientX - pointerDownPos.x, ev.clientY - pointerDownPos.y);
-    pointerDownPos = null;
-    if (moved > 5) return;
-
-    setNdc(ev);
-    raycaster.setFromCamera(pointerNdc, camera);
-
-    if (photoGroup.visible) {
-      const pHits = raycaster.intersectObjects(photoPickables, false);
-      if (pHits.length > 0) {
-        const ph = pHits[0].object.userData.photo;
-        flyTo(ph.pos, ph.target, 50, ph.title, ph.desc, 1.4);
-        return;
-      }
+    let text = "Tap two points, or aim the ring and select Mark (Enter in the 3D view).";
+    if (state.points.length === 1) {
+      const a = state.points[0];
+      text = `Point A is on the ${SURFACE_LABELS[a.surface]} at ${elevation(a.p.y)}. Mark point B.`;
+    } else if (state.points.length === 2) {
+      const [a, b] = state.points;
+      const direct = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([a.p, b.p]),
+        new THREE.LineBasicMaterial({ color: 0xffcea5, depthTest: false })
+      );
+      direct.renderOrder = 9;
+      measureGroup.add(direct);
+      const corner = new THREE.Vector3(b.p.x, a.p.y, b.p.z);
+      const legs = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([a.p, corner, b.p]),
+        new THREE.LineBasicMaterial({ color: 0x7fd4ff, transparent: true, opacity: 0.78, depthTest: false })
+      );
+      legs.renderOrder = 8;
+      measureGroup.add(legs);
+      const surfaces = [SURFACE_LABELS[a.surface], SURFACE_LABELS[b.surface]];
+      const d = describeMeasurement(a.p.toArray(), b.p.toArray(), state.units, surfaces);
+      text = d.text;
+      measureMid = a.p.clone().add(b.p).multiplyScalar(0.5);
+      el.measureLabel.textContent = `${formatLength(d.direct, state.units)} (rise ${formatLength(d.rise, state.units)})`;
     }
+    el.measureText.textContent = text;
+    el.measureUndo.disabled = state.points.length === 0;
+    el.measureClear.disabled = state.points.length === 0;
+  }
 
-    const hit = pickSurface();
-    if (!hit) return;
-
-    if (ev.shiftKey) {
-      spark.focalDistance = hit.distance;
-      if (state.dofStrength === 0) {
-        state.dofStrength = 0.45;
-        spark.apertureAngle = state.dofStrength * 0.018;
-        $("dof-range").value = "45";
-        $("dof-val").textContent = "45%";
-      }
-      setCaption("Focus locked", `Lens focused at ${fmtLen(hit.distance)} (${fmtAsl(hit.point.y)}).`);
+  function addPoint(point, surface) {
+    if (!inSceneBox(point)) {
+      el.measureText.textContent = "That point is too far from the arch. Select a point closer to the arch.";
       return;
     }
+    cancelRestore();
+    if (state.points.length >= 2) state.points = [];
+    state.points.push({ p: point.clone(), surface });
+    renderMeasure();
+  }
 
-    if (state.measureMode) {
-      if (state.measurePoints.length >= 2) state.measurePoints = [];
-      state.measurePoints.push(hit.point.clone());
-      updateMeasureVisuals();
+  // Only the restore of a shared link passes restoring: true. Every other
+  // start comes from the reader and cancels a restore that is still waiting.
+  function startMeasure({ restoring = false } = {}) {
+    if (el.measure.disabled) return;
+    if (!restoring) cancelRestore();
+    state.measuring = true;
+    stopOrbit();
+    el.toggleOrbit.disabled = true;
+    setPressed(el.measure, true);
+    el.measureStrip.hidden = false;
+    el.reticle.hidden = false;
+    layer.classList.add("is-measuring");
+    renderMeasure();
+    updateLayout();
+  }
+
+  function stopMeasure() {
+    cancelRestore();
+    state.measuring = false;
+    state.points = [];
+    setPressed(el.measure, false);
+    el.measureStrip.hidden = true;
+    el.reticle.hidden = true;
+    layer.classList.remove("is-measuring");
+    el.toggleOrbit.disabled = false;
+    if (tf) renderMeasure();
+    updateLayout();
+  }
+
+  // Picks the surface under the visible ring, which sits in the middle of the
+  // open part of the view.
+  function markCenter() {
+    if (!state.measuring) return;
+    updateLayout();
+    raycaster.setFromCamera(reticleNdc, camera);
+    const pick = pickSurface();
+    if (!pick) {
+      el.measureText.textContent = "No surface is under the center ring. Move the view and try again.";
+      return;
     }
-  });
+    addPoint(pick.hit.point, pick.surface);
+  }
 
-  // Keyboard shortcuts
-  window.addEventListener("keydown", (ev) => {
-    if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
-    const k = ev.key.toLowerCase();
-    state.keysDown.add(k);
-    if (k >= "1" && k <= "6") {
-      const pr = meta.presets[Number(k) - 1];
-      if (pr) {
-        state.activePresetId = pr.id;
-        for (const [id, b] of presetButtons) b.setAttribute("aria-pressed", id === pr.id ? "true" : "false");
-        flyTo(pr.pos, pr.target, pr.fov, pr.title, pr.note);
+  // --- Vertical section ---
+  function sectionRangeFor(axis) {
+    return sectionData?.ranges[axis] || null;
+  }
+
+  // The section has two parts: the cut in the 3D view (state.section.open)
+  // and the panel. Hiding the panel keeps the cut, so the reader can see it
+  // with the whole model. The Section button is pressed while a cut exists and
+  // expanded while its panel is shown.
+  function syncPanels() {
+    layer.classList.toggle("has-panel", !el.drawer.hidden || !el.sectionPanel.hidden);
+    el.section.setAttribute("aria-expanded", el.sectionPanel.hidden ? "false" : "true");
+    setPressed(el.section, state.section.open);
+  }
+
+  function hideSectionPanel({ focus = false } = {}) {
+    el.sectionPanel.hidden = true;
+    syncPanels();
+    updateLayout();
+    if (focus) el.section.focus();
+  }
+
+  // The settings drawer and the section panel can overlap, so only one is
+  // open at a time. focus moves to the panel that opens.
+  function openSection(axis = state.section.axis, offset = state.section.offset, { focus = false } = {}) {
+    if (!sectionData) return;
+    let useAxis = axis;
+    if (!sectionRangeFor(useAxis)) useAxis = useAxis === "ew" ? "ns" : "ew";
+    const range = sectionRangeFor(useAxis);
+    if (!range) return;
+    if (!el.drawer.hidden) setDrawer(false);
+    state.section.open = true;
+    state.section.axis = useAxis;
+    state.section.offset = clampOffset(range, offset);
+    for (const r of axisInputs) r.checked = r.value === useAxis;
+    el.sectionOffset.min = range.min.toFixed(2);
+    el.sectionOffset.max = range.max.toFixed(2);
+    el.sectionOffset.value = String(state.section.offset);
+    el.sectionPanel.hidden = false;
+    syncPanels();
+    if (!sectionObjs) {
+      const plane = new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1),
+        new THREE.MeshBasicMaterial({ color: 0xffcea5, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false })
+      );
+      plane.renderOrder = 998;
+      // The cut is drawn last and over everything, as a dark outline under a
+      // bright line, so it stays visible over the splat, sky and terrain.
+      const geometry = new LineSegmentsGeometry();
+      const w = Math.max(1, layer.clientWidth);
+      const h = Math.max(1, layer.clientHeight);
+      const outlineMat = new LineMaterial({ color: 0x0b1622, linewidth: 5, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, resolution: new THREE.Vector2(w, h) });
+      const lineMat = new LineMaterial({ color: 0xffcea5, linewidth: 2.5, transparent: true, depthTest: false, depthWrite: false, resolution: new THREE.Vector2(w, h) });
+      const outline = new LineSegments2(geometry, outlineMat);
+      const lines = new LineSegments2(geometry, lineMat);
+      outline.renderOrder = 999;
+      lines.renderOrder = 1000;
+      outline.visible = false;
+      lines.visible = false;
+      lineMats.push(outlineMat, lineMat);
+      scene.add(plane, outline, lines);
+      sectionObjs = { plane, outline, lines, geometry };
+    }
+    updateLayout();
+    if (focus) el.sectionClose.focus();
+    scheduleSection();
+  }
+
+  // Removes the cut from the 3D view and hides the panel.
+  function closeSection({ focus = false } = {}) {
+    state.section.open = false;
+    el.sectionPanel.hidden = true;
+    syncPanels();
+    if (sectionObjs) {
+      scene.remove(sectionObjs.plane, sectionObjs.outline, sectionObjs.lines);
+      sectionObjs.plane.geometry.dispose();
+      sectionObjs.plane.material.dispose();
+      sectionObjs.geometry.dispose();
+      for (const m of [sectionObjs.outline.material, sectionObjs.lines.material]) {
+        const i = lineMats.indexOf(m);
+        if (i >= 0) lineMats.splice(i, 1);
+        m.dispose();
       }
-    } else if (k === "t") {
-      $("btn-tour").click();
-    } else if (k === "m") {
-      $("btn-measure").click();
-    } else if (k === "f") {
-      $("toggle-flights").click();
-    } else if (k === "u") {
-      $("toggle-units").click();
-    } else if (k === "h") {
-      setCleanView(!document.body.classList.contains("clean-view"));
-    } else if (k === "r") {
-      flyTo(firstPreset.pos, firstPreset.target, firstPreset.fov, firstPreset.title, firstPreset.note);
-    } else if (k === "escape" && state.measureMode) {
-      $("btn-measure").click();
+      sectionObjs = null;
     }
-  });
+    updateLayout();
+    if (focus) el.section.focus();
+  }
 
-  window.addEventListener("keyup", (ev) => {
-    state.keysDown.delete(ev.key.toLowerCase());
-  });
+  function scheduleSection() {
+    if (sectionScheduled) return;
+    sectionScheduled = true;
+    requestAnimationFrame(() => {
+      sectionScheduled = false;
+      if (!disposed && state.section.open && sectionObjs) updateSection();
+    });
+  }
 
-  window.addEventListener("resize", () => {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    renderer.setSize(w, h);
-    for (const lm of lineMats) lm.resolution.set(w, h);
-  });
+  function describeOffset(axis, offset) {
+    const center = axis === "ns" ? tf.arch_span_three[0] : tf.arch_span_three[2];
+    const d = offset - center;
+    if (Math.abs(d) < 0.25) return "through the span center";
+    const dir = axis === "ns" ? (d > 0 ? "east" : "west") : (d > 0 ? "south" : "north");
+    return `${formatLength(Math.abs(d), state.units)} ${dir} of the span center`;
+  }
 
-  // Main render loop
+  function updateSection() {
+    const { axis, offset } = state.section;
+    const { positions, indices, bounds } = sectionData;
+    const segs = sectionSegments(positions, indices, axis, offset);
+    // A new geometry for each update. The replaced one is disposed.
+    const geo = new LineSegmentsGeometry();
+    if (segs.length > 0) {
+      const arr = new Float32Array(segs.length * 6);
+      segs.forEach((s, i) => arr.set([s[4], s[1], s[5], s[6], s[3], s[7]], i * 6));
+      geo.setPositions(arr);
+    }
+    sectionObjs.geometry.dispose();
+    sectionObjs.geometry = geo;
+    sectionObjs.outline.geometry = geo;
+    sectionObjs.lines.geometry = geo;
+    sectionObjs.outline.visible = segs.length > 0;
+    sectionObjs.lines.visible = segs.length > 0;
+    const plane = sectionObjs.plane;
+    const width = axis === "ns" ? bounds.maxZ - bounds.minZ : bounds.maxX - bounds.minX;
+    const height = bounds.maxY - bounds.minY;
+    plane.scale.set(width + 4, height + 4, 1);
+    plane.rotation.set(0, axis === "ns" ? Math.PI / 2 : 0, 0);
+    plane.position.set(
+      axis === "ns" ? offset : (bounds.minX + bounds.maxX) / 2,
+      (bounds.minY + bounds.maxY) / 2,
+      axis === "ns" ? (bounds.minZ + bounds.maxZ) / 2 : offset
+    );
+    el.sectionOffsetVal.textContent = describeOffset(axis, offset);
+    drawProfile(segs, axis);
+  }
+
+  // The SVG uses its rendered width as its coordinate width, so text and
+  // lines draw at their true pixel size in a narrow panel. The plot keeps one
+  // scale for both axes, inside gutters for the tick labels and the titles.
+  function drawProfile(segs, axis) {
+    const svg = el.sectionSvg;
+    const rendered = Math.round(svg.getBoundingClientRect().width);
+    const W = rendered >= 200 ? rendered : 480;
+    const H = Math.round(clamp(W * 0.55, 180, 270));
+    const padL = 62;
+    const padR = 12;
+    const padT = 12;
+    const padB = 46;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.replaceChildren(svgNode("rect", { x: 0, y: 0, width: W, height: H, rx: 6, fill: "#0d1b2c" }));
+    const planeName = axis === "ns" ? "North to south plane" : "East to west plane";
+    const where = describeOffset(axis, state.section.offset);
+    const fit = profileLayout(segs, plotW, plotH, 0);
+    if (!fit) {
+      const t = svgNode("text", { x: W / 2, y: H / 2, "text-anchor": "middle", fill: "#faf9f5", "font-size": 13 });
+      t.textContent = "No surface on the plane here.";
+      svg.append(t);
+      el.sectionSummary.textContent = `${planeName}, ${where}. The plane misses the surface model at this position.`;
+      return;
+    }
+    const sx = (u) => padL + fit.sx(u);
+    const sy = (y) => padT + fit.sy(y);
+    const k = state.units === "m" ? 1 : M_TO_FT;
+    const unit = state.units === "m" ? "m" : "ft";
+    const uCenter = axis === "ns" ? -tf.arch_span_three[2] : tf.arch_span_three[0];
+    const { extent } = fit;
+    const signed = (v) => String(Math.round(v)).replace(/^-/, "−");
+    const grid = { stroke: "#faf9f5", "stroke-opacity": 0.16, "stroke-width": 1 };
+    const label = { fill: "#faf9f5", "fill-opacity": 0.9, "font-size": 12 };
+    const yStep = tickStep((extent.yMax - extent.yMin) * k, Math.max(2, Math.floor(plotH / 40)));
+    for (let v = Math.ceil((extent.yMin * k) / yStep) * yStep; v <= extent.yMax * k + 1e-9; v += yStep) {
+      const y = sy(v / k);
+      svg.append(svgNode("line", { x1: padL - 4, x2: W - padR, y1: y, y2: y, ...grid }));
+      const t = svgNode("text", { x: padL - 8, y: y + 4, "text-anchor": "end", ...label });
+      t.textContent = signed(v);
+      svg.append(t);
+    }
+    if (extent.yMin < 0 && extent.yMax > 0) {
+      svg.append(svgNode("line", { x1: padL - 4, x2: W - padR, y1: sy(0), y2: sy(0), stroke: "#faf9f5", "stroke-opacity": 0.5, "stroke-width": 1, "stroke-dasharray": "3 3" }));
+    }
+    const uMinRel = (extent.uMin - uCenter) * k;
+    const uMaxRel = (extent.uMax - uCenter) * k;
+    const uStep = tickStep(uMaxRel - uMinRel, Math.max(2, Math.floor(plotW / 72)));
+    for (let v = Math.ceil(uMinRel / uStep) * uStep; v <= uMaxRel + 1e-9; v += uStep) {
+      const x = sx(v / k + uCenter);
+      svg.append(svgNode("line", { x1: x, x2: x, y1: padT, y2: H - padB + 4, ...grid }));
+      const t = svgNode("text", { x, y: H - padB + 18, "text-anchor": "middle", ...label });
+      t.textContent = signed(v);
+      svg.append(t);
+    }
+    const path = { d: fit.path, fill: "none", "stroke-linecap": "round", transform: `translate(${padL} ${padT})` };
+    svg.append(svgNode("path", { ...path, stroke: "#0b1622", "stroke-width": 4 }));
+    svg.append(svgNode("path", { ...path, stroke: "#ffcea5", "stroke-width": 1.8 }));
+    const xTitle = svgNode("text", { x: padL + plotW / 2, y: H - 7, "text-anchor": "middle", ...label });
+    xTitle.textContent = `${axis === "ns" ? "South − / north +" : "West − / east +"} of span center (${unit})`;
+    svg.append(xTitle);
+    const yMid = padT + plotH / 2;
+    const yTitle = svgNode("text", { x: 14, y: yMid, "text-anchor": "middle", transform: `rotate(-90 14 ${yMid})`, ...label });
+    yTitle.textContent = `Height (${unit})`;
+    svg.append(yTitle);
+    const along = (v) => {
+      const d = (v - uCenter) * k;
+      const dir = axis === "ns" ? (d >= 0 ? "north" : "south") : (d >= 0 ? "east" : "west");
+      return `${Math.abs(Math.round(d)).toLocaleString("en-US")} ${unit} ${dir}`;
+    };
+    el.sectionSummary.textContent =
+      `${planeName}, ${where}. It cuts ${segs.length.toLocaleString("en-US")} surface triangles, ` +
+      `from ${along(extent.uMin)} to ${along(extent.uMax)} of the span center. ` +
+      `Heights run from ${signedLength(extent.yMin, state.units)} to ${signedLength(extent.yMax, state.units)} from the model’s zero height. ` +
+      "Both axes use one scale.";
+  }
+
+  // --- Locator ---
+  function buildLocator(photos) {
+    const flights = Object.values(meta.flights);
+    const all = [...flights.flatMap((f) => f.points), ...photos.map((p) => p.pos), tf.arch_span_three];
+    const project = planProjector(all, 280, 280, 18);
+    const svg = el.locatorSvg;
+    svg.append(svgNode("rect", { x: 0, y: 0, width: 280, height: 280, rx: 8, fill: "#0d1b2c" }));
+    for (const f of flights) {
+      const pts = thin(f.points, 2).map((p) => project(p).map((v) => v.toFixed(1)).join(",")).join(" ");
+      svg.append(svgNode("polyline", { points: pts, fill: "none", stroke: f.color, "stroke-width": 1.5, "stroke-opacity": 0.85 }));
+    }
+    const [ax, ay] = project(tf.arch_span_three);
+    svg.append(svgNode("rect", { x: ax - 4, y: ay - 4, width: 8, height: 8, fill: "#ffcea5" }));
+    for (const ph of photos) {
+      const [x, y] = project(ph.pos);
+      svg.append(svgNode("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 3.5, fill: "#faf9f5", stroke: "#142a42", "stroke-width": 1 }));
+    }
+    svg.append(svgNode("path", { d: "M262 30 L268 14 L274 30 Z", fill: "#faf9f5" }));
+    const n = svgNode("text", { x: 268, y: 44, "text-anchor": "middle", fill: "#faf9f5", "font-size": 11 });
+    n.textContent = "N";
+    svg.append(n);
+    const wedge = svgNode("path", { d: "", fill: "#974421", "fill-opacity": 0.6, stroke: "#ffcea5", "stroke-width": 1 });
+    const dot = svgNode("circle", { cx: 0, cy: 0, r: 4, fill: "#ffcea5" });
+    svg.append(wedge, dot);
+    locator = { project, wedge, dot };
+
+    const addStopButton = (label, handler) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      on(b, "click", handler);
+      el.locatorList.append(b);
+    };
+    for (const s of STORY_STOPS) addStopButton(`Story stop: ${STOP_VIEWS[s].label}`, () => goToStop(s));
+    for (const ph of photos) addStopButton(`Raw still: ${ph.title}`, () => goToPhoto(ph));
+  }
+
+  const lookDir = new THREE.Vector3();
+  function updateLocator() {
+    if (!locator) return;
+    const [rx, ry] = locator.project([camera.position.x, camera.position.y, camera.position.z]);
+    const x = clamp(rx, 6, 274);
+    const y = clamp(ry, 6, 274);
+    camera.getWorldDirection(lookDir);
+    const h = THREE.MathUtils.degToRad(headingDegrees([lookDir.x, lookDir.y, lookDir.z]));
+    const len = 36;
+    const spread = THREE.MathUtils.degToRad(22);
+    const p1 = [x + len * Math.sin(h - spread), y - len * Math.cos(h - spread)];
+    const p2 = [x + len * Math.sin(h + spread), y - len * Math.cos(h + spread)];
+    locator.wedge.setAttribute("d", `M${x.toFixed(1)} ${y.toFixed(1)}L${p1[0].toFixed(1)} ${p1[1].toFixed(1)}L${p2[0].toFixed(1)} ${p2[1].toFixed(1)}Z`);
+    locator.dot.setAttribute("cx", x.toFixed(1));
+    locator.dot.setAttribute("cy", y.toFixed(1));
+  }
+
+  // --- Drawer and clean view ---
+  function setDrawer(open, { focus = false } = {}) {
+    if (open && !el.sectionPanel.hidden) hideSectionPanel();
+    el.drawer.hidden = !open;
+    el.drawerToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    syncPanels();
+    updateLayout();
+    if (focus) (open ? el.drawerClose : el.drawerToggle).focus();
+  }
+
+  const isShown = (node) => Boolean(node && node.isConnected && !node.closest("[hidden]") && node.getClientRects().length > 0);
+
+  // Clean view hides the controls. Focus goes to the restore button, and
+  // back to the control that was in use, or to the 3D view, on return.
+  function setCleanView(onState) {
+    if (onState === layer.classList.contains("is-clean")) return;
+    if (onState) {
+      const active = document.activeElement;
+      state.cleanReturn = active && layer.contains(active) && active !== el.restoreHud ? active : canvas;
+    }
+    layer.classList.toggle("is-clean", onState);
+    setPressed(el.hud, onState);
+    el.restoreHud.hidden = !onState;
+    updateLayout();
+    if (onState) {
+      el.restoreHud.focus();
+    } else {
+      const back = isShown(state.cleanReturn) ? state.cleanReturn : canvas;
+      state.cleanReturn = null;
+      back?.focus({ preventScroll: true });
+    }
+  }
+
+  // --- Share ---
+  function currentViewState() {
+    const r = (v) => Math.round(v * 100) / 100;
+    const s = {
+      camera: { pos: camera.position.toArray().map(r), target: controls.target.toArray().map(r) },
+      fov: clamp(Math.round(state.baseFov * 10) / 10, CAMERA_LIMITS.minFov, CAMERA_LIMITS.maxFov),
+      mode: state.mode,
+      slice: state.slice,
+      units: state.units,
+    };
+    if (state.section.open && Number.isFinite(state.section.offset)) {
+      s.section = { axis: state.section.axis, offset: r(state.section.offset) };
+    }
+    if (state.points.length > 0 && !isSliced(state.slice)) {
+      s.points = state.points.map((pt) => ({ surface: pt.surface, pos: pt.p.toArray().map(r) }));
+    }
+    return s;
+  }
+
+  async function shareView() {
+    const url = buildUrl(window.location.href, { stop: state.stop, view: currentViewState() });
+    window.history.replaceState(window.history.state, "", url);
+    try {
+      await navigator.clipboard.writeText(url);
+      announce("The link to this view is copied.");
+    } catch {
+      announce("The link to this view is now in the address bar. Copy it from there.");
+    }
+  }
+
+  // --- Shared view: elevation first, then section and points ---
+  function meshFor(name) {
+    if (name === "arch") {
+      return state.surfaceStatus === "ready" && sectionData ? { positions: sectionData.positions, indices: sectionData.indices } : null;
+    }
+    if (state.terrainStatus !== "ready" || !terrainMesh || !terrainMesh.visible) return null;
+    const g = terrainMesh.geometry;
+    return { positions: g.attributes.position.array, indices: g.index.array, innerCut: terrainUniforms.uInnerCut.value };
+  }
+
+  function restorePending() {
+    if (!state.previewReady) return;
+    if (pending.section && state.surfaceStatus === "ready") {
+      const s = pending.section;
+      pending.section = null;
+      openSection(s.axis, s.offset);
+    }
+    // Points wait for the preview, the arch mesh that measurement needs, and
+    // the surface each point names (lib/restore.mjs).
+    const decision = pointRestoreDecision(pointRestore, {
+      previewReady: state.previewReady,
+      surfaceStatus: state.surfaceStatus,
+      terrainStatus: state.terrainStatus,
+      sliced: isSliced(state.slice),
+    });
+    if (decision === "none" || decision === "wait") return;
+    const pts = pointRestore.points;
+    cancelRestore();
+    if (decision === "discard") return;
+    const { kept, dropped } = verifyEndpoints(pts, { arch: meshFor("arch"), terrain: meshFor("terrain") });
+    if (kept.length > 0 && !el.measure.disabled) {
+      startMeasure({ restoring: true });
+      state.points = kept.map((p) => ({ p: new THREE.Vector3(...p.pos), surface: p.surface }));
+      renderMeasure();
+    }
+    if (dropped.length > 0) {
+      const unavailable = dropped.some((d) => d.reason === "unavailable");
+      const one = dropped.length === 1;
+      const what = one ? "One shared measurement point is removed." : "Both shared measurement points are removed.";
+      const why = unavailable
+        ? `The surface for ${one ? "it" : "them"} is not available, so the viewer cannot check ${one ? "it" : "them"}.`
+        : `The loaded surface does not hold ${one ? "it" : "them"}. The link may be changed or out of date.`;
+      announce(`${what} ${why}`);
+    } else if (kept.length > 0 && el.measure.disabled) {
+      announce("The shared measurement points need the surface model, which is not available.");
+    }
+  }
+
+  // --- Surface and terrain arrive on their own ---
+  function onSurface(geo) {
+    if (disposed) {
+      geo.dispose();
+      return;
+    }
+    raycastMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide }));
+    scene.add(raycastMesh);
+    wireMesh = new THREE.Mesh(
+      geo,
+      new THREE.MeshBasicMaterial({ color: 0xffc79a, wireframe: true, transparent: true, opacity: 0.24, depthWrite: false })
+    );
+    wireMesh.visible = false;
+    scene.add(wireMesh);
+    const positions = geo.attributes.position.array;
+    const bounds = meshBounds(positions);
+    sectionData = {
+      positions,
+      indices: geo.index.array,
+      bounds,
+      ranges: {
+        ew: sectionRange(bounds, "ew", tf.arch_span_three, 60),
+        ns: sectionRange(bounds, "ns", tf.arch_span_three, 60),
+      },
+    };
+    state.surfaceStatus = "ready";
+    syncLayerControls();
+    updateGates();
+    if (state.previewReady) announce("The surface model is ready. You can measure and draw a section.");
+    restorePending();
+  }
+
+  function onSurfaceFailed(error) {
+    if (disposed || error?.name === "AbortError") return;
+    console.error(error);
+    state.surfaceStatus = "failed";
+    syncLayerControls();
+    updateGates();
+    if (pending.section) {
+      pending.section = null;
+      announce("The shared section needs the surface model, so it is not shown.");
+    } else {
+      renderStatus();
+    }
+    restorePending();
+  }
+
+  function onTerrain(t) {
+    if (!t) {
+      if (disposed) return;
+      state.terrainStatus = "none";
+      syncLayerControls();
+      restorePending();
+      return;
+    }
+    if (disposed) {
+      t.mesh.geometry.dispose();
+      t.uniforms.uMap.value.dispose();
+      t.mesh.material.dispose();
+      return;
+    }
+    terrainMesh = t.mesh;
+    terrainUniforms = t.uniforms;
+    if (typeof meta.terrain_3dep?.terrain_inner_cut_m === "number") {
+      terrainUniforms.uInnerCut.value = meta.terrain_3dep.terrain_inner_cut_m;
+    }
+    terrainUniforms.uMode.value = state.mode;
+    terrainUniforms.uSliceY.value = sliceUniform(state.slice);
+    scene.add(terrainMesh);
+    reapplySun();
+    state.terrainStatus = "ready";
+    syncLayerControls();
+    restorePending();
+  }
+
+  // The failure stays in the status line through later messages.
+  function onTerrainFailed(error) {
+    if (disposed || error?.name === "AbortError") return;
+    console.error(error);
+    state.terrainStatus = "failed";
+    syncLayerControls();
+    renderStatus();
+    restorePending();
+  }
+
+  async function mountSplat(fileBytes, labelText, useLod) {
+    const next = new SplatMesh({ fileBytes, fileType: "spz", lod: useLod, raycastable: false });
+    next.rotation.x = -Math.PI / 2;
+    next.worldModifier = createArchModifier(u);
+    next.updateGenerator();
+    await next.initialized;
+    if (disposed) {
+      next.dispose();
+      throw abortError();
+    }
+    if (activeSplat) {
+      scene.remove(activeSplat);
+      activeSplat.dispose();
+    }
+    activeSplat = next;
+    scene.add(activeSplat);
+    el.statQuality.textContent = labelText;
+  }
+
+  // --- Frame loop ---
   const fwd = new THREE.Vector3();
   const right = new THREE.Vector3();
+  const move = new THREE.Vector3();
   const projVec = new THREE.Vector3();
   let lastTs = performance.now();
+  let frameCount = 0;
 
-  renderer.setAnimationLoop((now) => {
+  function frame(now) {
+    if (disposed) return;
     const dt = Math.min((now - lastTs) / 1000, 0.1);
     lastTs = now;
+    frameCount += 1;
 
     if (state.flyAnim) {
-      const u = clamp((now - state.flyAnim.t0) / state.flyAnim.duration, 0, 1);
-      const e = easeInOut(u);
-      camera.position.lerpVectors(state.flyAnim.p0, state.flyAnim.p1, e);
-      controls.target.lerpVectors(state.flyAnim.t0v, state.flyAnim.t1v, e);
-      camera.fov = THREE.MathUtils.lerp(state.flyAnim.f0, state.flyAnim.f1, e);
-      camera.updateProjectionMatrix();
-      if (u >= 1) state.flyAnim = null;
-    } else if (state.tourActive) {
-      state.tourTime = (state.tourTime + dt / TOUR_DURATION_SEC) % 1;
-      camera.position.copy(tourPositions.getPointAt(state.tourTime));
-      controls.target.copy(tourTargets.getPointAt(state.tourTime));
-    } else if (state.keysDown.size > 0) {
+      const a = state.flyAnim;
+      const t = clamp((now - a.t0) / a.duration, 0, 1);
+      const e = easeInOut(t);
+      camera.position.lerpVectors(a.p0, a.p1, e);
+      controls.target.lerpVectors(a.q0, a.q1, e);
+      state.baseFov = THREE.MathUtils.lerp(a.f0, a.f1, e);
+      if (t >= 1) state.flyAnim = null;
+    } else if (state.orbit && tourPositions) {
+      state.orbitTime = (state.orbitTime + dt / 42) % 1;
+      camera.position.copy(tourPositions.getPointAt(state.orbitTime));
+      controls.target.copy(tourTargets.getPointAt(state.orbitTime));
+    } else if (state.keys.size > 0) {
       const speed = 28 * dt;
       camera.getWorldDirection(fwd);
       right.crossVectors(fwd, camera.up).normalize();
-      const move = new THREE.Vector3();
-      if (state.keysDown.has("w")) move.addScaledVector(fwd, speed);
-      if (state.keysDown.has("s")) move.addScaledVector(fwd, -speed);
-      if (state.keysDown.has("d")) move.addScaledVector(right, speed);
-      if (state.keysDown.has("a")) move.addScaledVector(right, -speed);
-      if (state.keysDown.has("e")) move.y += speed * 0.7;
-      if (state.keysDown.has("q")) move.y -= speed * 0.7;
+      move.set(0, 0, 0);
+      if (state.keys.has("w")) move.addScaledVector(fwd, speed);
+      if (state.keys.has("s")) move.addScaledVector(fwd, -speed);
+      if (state.keys.has("d")) move.addScaledVector(right, speed);
+      if (state.keys.has("a")) move.addScaledVector(right, -speed);
+      if (state.keys.has("e")) move.y += speed * 0.7;
+      if (state.keys.has("q")) move.y -= speed * 0.7;
       if (move.lengthSq() > 0) {
         camera.position.add(move);
         controls.target.add(move);
       }
     }
 
-    if (camera.position.y < 3.5) camera.position.y = 3.5;
+    // Same order as lib/camera.mjs: the floor, then the control limits.
+    if (camera.position.y < CAMERA_LIMITS.floorY) camera.position.y = CAMERA_LIMITS.floorY;
+    controls.target.clamp(TARGET_MIN, TARGET_MAX);
     controls.update();
 
-    uCamPos.value.copy(camera.position);
-    if (terrainUniforms) terrainUniforms.uCamPos.value.copy(camera.position);
-    if (state.dofStrength > 0 && !spark.focalDistance) {
-      spark.focalDistance = camera.position.distanceTo(controls.target);
+    const fov = fovForAspect(state.baseFov, camera.aspect);
+    if (Math.abs(fov - camera.fov) > 1e-4) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
     }
 
-    camera.getWorldDirection(fwd);
-    const headingDeg = (Math.round(THREE.MathUtils.radToDeg(Math.atan2(fwd.x, -fwd.z))) + 360) % 360;
-    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    const card = dirs[Math.round(headingDeg / 45) % 8];
-    const needle = $("compass-needle");
-    if (needle) needle.setAttribute("transform", `rotate(${-headingDeg} 20 20)`);
-    const cDeg = $("compass-deg");
-    if (cDeg) cDeg.textContent = `${card} ${String(headingDeg).padStart(3, "0")}°`;
-    $("stat-cam-alt").textContent = fmtAsl(camera.position.y);
+    u.camPos.value.copy(camera.position);
+    if (terrainUniforms) terrainUniforms.uCamPos.value.copy(camera.position);
+    if (state.dof > 0 && !spark.focalDistance) spark.focalDistance = camera.position.distanceTo(controls.target);
 
-    if (measureMidWorld) {
-      projVec.copy(measureMidWorld).project(camera);
-      const lbl = $("measure-label");
-      if (projVec.z < 1) {
-        lbl.style.left = `${(projVec.x * 0.5 + 0.5) * window.innerWidth + 10}px`;
-        lbl.style.top = `${(-projVec.y * 0.5 + 0.5) * window.innerHeight - 16}px`;
-        lbl.hidden = false;
+    if (frameCount % 4 === 0) {
+      camera.getWorldDirection(fwd);
+      const heading = Math.round(headingDegrees([fwd.x, fwd.y, fwd.z])) % 360;
+      el.compassNeedle.setAttribute("transform", `rotate(${-heading} 20 20)`);
+      el.compassDeg.textContent = `${compassLabel(heading)} ${String(heading).padStart(3, "0")}°`;
+      el.statCamAlt.textContent = elevation(camera.position.y);
+      updateLocator();
+    }
+
+    if (measureMid) {
+      projVec.copy(measureMid).project(camera);
+      if (projVec.z < 1 && Math.abs(projVec.x) <= 1 && Math.abs(projVec.y) <= 1) {
+        el.measureLabel.style.left = `${(projVec.x * 0.5 + 0.5) * layer.clientWidth + 10}px`;
+        el.measureLabel.style.top = `${(-projVec.y * 0.5 + 0.5) * layer.clientHeight - 16}px`;
+        el.measureLabel.hidden = false;
       } else {
-        lbl.hidden = true;
+        el.measureLabel.hidden = true;
       }
     }
 
     renderer.render(scene, camera);
-  });
-}
+  }
 
-init().catch((err) => {
-  console.error(err);
-  setProgress(100, `Could not start 3D scene: ${err.message}`);
-});
+  // --- Events ---
+  function wireEvents(presets, photos) {
+    on(window, "resize", resize);
+    on(window, "orientationchange", resize);
+    on(window, "blur", () => state.keys.clear());
+    on(document, "visibilitychange", () => {
+      if (document.hidden) state.keys.clear();
+    });
+    on(window, "keyup", (ev) => state.keys.delete(ev.key.toLowerCase()));
+
+    on(layer, "keydown", (ev) => {
+      if (!state.previewReady || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+      const target = ev.target;
+      if (target instanceof Element && target.closest("input, select, textarea, [contenteditable]")) return;
+      const k = ev.key.toLowerCase();
+      if (k === "escape") {
+        if (layer.classList.contains("is-clean")) setCleanView(false);
+        else if (!el.drawer.hidden) setDrawer(false, { focus: true });
+        else if (!el.sectionPanel.hidden) hideSectionPanel({ focus: true });
+        else if (state.measuring) {
+          stopMeasure();
+          el.measure.focus();
+        }
+        return;
+      }
+      if (k === "h") {
+        setCleanView(!layer.classList.contains("is-clean"));
+        return;
+      }
+      if (target !== canvas) return;
+      if (k >= "1" && k <= "6") {
+        const pr = presets[Number(k) - 1];
+        if (pr) goToPreset(pr);
+      } else if ("wasdqe".includes(k) && k.length === 1) {
+        state.keys.add(k);
+        state.flyAnim = null;
+        stopOrbit();
+      } else if (k === "enter" && state.measuring) {
+        ev.preventDefault();
+        markCenter();
+      } else if (k === "m") {
+        if (state.measuring) stopMeasure();
+        else startMeasure();
+      } else if (k === "u") {
+        setUnits(state.units === "m" ? "ft" : "m");
+      } else if (k === "f") {
+        el.toggleFlights.click();
+      } else if (k === "t") {
+        if (!state.measuring && !el.toggleOrbit.disabled) el.toggleOrbit.click();
+      } else if (k === "r") {
+        goToStop(state.stop);
+      }
+    });
+    on(canvas, "blur", () => state.keys.clear());
+
+    on(el.drawerToggle, "click", () => setDrawer(el.drawer.hidden, { focus: el.drawer.hidden }));
+    on(el.drawerClose, "click", () => setDrawer(false, { focus: true }));
+    on(el.share, "click", shareView);
+
+    on(el.measure, "click", () => (state.measuring ? stopMeasure() : startMeasure()));
+    on(el.measureCenter, "click", markCenter);
+    on(el.measureUndo, "click", () => {
+      cancelRestore();
+      state.points.pop();
+      renderMeasure();
+    });
+    on(el.measureClear, "click", () => {
+      cancelRestore();
+      state.points = [];
+      renderMeasure();
+    });
+    on(el.measureUnits, "click", () => setUnits(state.units === "m" ? "ft" : "m"));
+    on(el.measureExit, "click", () => {
+      stopMeasure();
+      el.measure.focus();
+    });
+
+    on(el.section, "click", () => {
+      if (!el.sectionPanel.hidden) hideSectionPanel();
+      else openSection(state.section.axis, state.section.offset, { focus: true });
+    });
+    on(el.sectionClose, "click", () => hideSectionPanel({ focus: true }));
+    on(el.sectionRemove, "click", () => closeSection({ focus: true }));
+    for (const r of axisInputs) {
+      on(r, "change", () => {
+        if (r.checked) openSection(r.value, state.section.axis === r.value ? state.section.offset : null);
+      });
+    }
+    on(el.sectionOffset, "input", () => {
+      state.section.offset = Number(el.sectionOffset.value);
+      scheduleSection();
+    });
+    on(el.sectionPhoto, "click", () => goToStop("below"));
+
+    for (const b of modeButtons) on(b, "click", () => setMode(Number(b.dataset.mode)));
+    for (const b of skyButtons) on(b, "click", () => setSkyPreset(b.dataset.sky));
+    on(el.studyOn, "change", () => {
+      if (el.studyOn.checked) applyStudy();
+      else setSkyPreset(state.lastSky || "morning");
+    });
+    on(el.studyDay, "change", applyStudy);
+    on(el.studyHour, "input", applyStudy);
+
+    on(el.slice, "input", () => setSlice(Number(el.slice.value)));
+    on(el.dof, "input", () => {
+      const pct = Number(el.dof.value);
+      state.dof = pct / 100;
+      spark.apertureAngle = state.dof * 0.018;
+      el.dofVal.textContent = pct === 0 ? "Off" : `${pct}%`;
+    });
+
+    on(el.toggleTerrain, "click", () => {
+      if (!terrainMesh) return;
+      terrainMesh.visible = !terrainMesh.visible;
+      syncLayerControls();
+      if (!terrainMesh.visible && state.points.some((pt) => pt.surface === "terrain")) {
+        state.points = state.points.filter((pt) => pt.surface !== "terrain");
+        renderMeasure();
+        announce("Points on the hidden terrain are removed.");
+      }
+    });
+    on(el.toggleFlights, "click", () => {
+      flightGroup.visible = !flightGroup.visible;
+      setPressed(el.toggleFlights, flightGroup.visible);
+    });
+    on(el.togglePhotos, "click", () => {
+      photoGroup.visible = !photoGroup.visible;
+      setPressed(el.togglePhotos, photoGroup.visible);
+    });
+    on(el.toggleMesh, "click", () => {
+      if (!wireMesh) return;
+      wireMesh.visible = !wireMesh.visible;
+      syncLayerControls();
+    });
+    on(el.toggleUnits, "click", () => setUnits(state.units === "m" ? "ft" : "m"));
+    on(el.toggleOrbit, "click", () => {
+      if (state.measuring) return;
+      state.orbit = !state.orbit;
+      state.flyAnim = null;
+      setPressed(el.toggleOrbit, state.orbit);
+      if (state.orbit) setCaption("Slow orbit", "Drag the view to stop the orbit.");
+    });
+    on(el.hud, "click", () => setCleanView(!layer.classList.contains("is-clean")));
+    on(el.restoreHud, "click", () => setCleanView(false));
+
+    on(controls, "start", () => {
+      stopOrbit();
+      state.flyAnim = null;
+    });
+
+    // A tap picks only when one pointer took part in the whole gesture. Once
+    // a second pointer joins (a pinch), nothing in that gesture picks.
+    const activePointers = new Set();
+    let tap = null;
+    on(canvas, "pointermove", (ev) => {
+      if (ev.pointerType !== "mouse") return;
+      setNdcFromEvent(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (photoGroup.visible) {
+        const pHits = raycaster.intersectObjects(photoPickables, false);
+        if (pHits.length > 0) {
+          const ph = pHits[0].object.userData.photo;
+          el.hoverTip.textContent = `${ph.title} (select to go there)`;
+          el.hoverTip.style.left = `${ev.clientX + 14}px`;
+          el.hoverTip.style.top = `${ev.clientY - 12}px`;
+          el.hoverTip.hidden = false;
+          return;
+        }
+      }
+      el.hoverTip.hidden = true;
+      const pick = pickSurface();
+      if (pick) {
+        const pt = pick.hit.point;
+        const lat = tf.lat0 - pt.z / tf.m_per_deg_lat;
+        const lon = tf.lon0 + pt.x / tf.m_per_deg_lon;
+        el.statProbe.textContent = `${elevation(pt.y)}, ${lat.toFixed(4)}°, ${lon.toFixed(4)}°`;
+      } else {
+        el.statProbe.textContent = "Sky";
+      }
+    });
+    on(canvas, "pointerleave", () => {
+      el.hoverTip.hidden = true;
+    });
+    on(canvas, "pointerdown", (ev) => {
+      activePointers.add(ev.pointerId);
+      if (activePointers.size === 1 && ev.isPrimary) {
+        tap = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, multi: false };
+      } else if (tap) {
+        tap.multi = true;
+      }
+    });
+    const endPointer = (ev) => {
+      activePointers.delete(ev.pointerId);
+      if (ev.type === "pointercancel" && tap) tap.multi = true;
+    };
+    on(canvas, "pointercancel", (ev) => {
+      endPointer(ev);
+      if (activePointers.size === 0) tap = null;
+    });
+    on(canvas, "pointerup", (ev) => {
+      endPointer(ev);
+      const gesture = tap;
+      if (activePointers.size === 0) tap = null;
+      if (!gesture || gesture.multi || ev.pointerId !== gesture.id) return;
+      tap = null;
+      const moved = Math.hypot(ev.clientX - gesture.x, ev.clientY - gesture.y);
+      if (moved > 6) return;
+      setNdcFromEvent(ev);
+      raycaster.setFromCamera(pointerNdc, camera);
+      if (photoGroup.visible && !state.measuring) {
+        const pHits = raycaster.intersectObjects(photoPickables, false);
+        if (pHits.length > 0) {
+          goToPhoto(pHits[0].object.userData.photo);
+          return;
+        }
+      }
+      const pick = pickSurface();
+      if (!pick) return;
+      if (ev.shiftKey && !state.measuring) {
+        spark.focalDistance = pick.hit.distance;
+        if (state.dof === 0) {
+          state.dof = 0.45;
+          spark.apertureAngle = state.dof * 0.018;
+          el.dof.value = "45";
+          el.dofVal.textContent = "45%";
+        }
+        setCaption("Lens focus set", `The lens focuses at ${formatLength(pick.hit.distance, state.units)}.`);
+        return;
+      }
+      if (state.measuring) addPoint(pick.hit.point, pick.surface);
+    });
+  }
+
+  // --- Start ---
+  async function run() {
+    resetUi();
+    on(el.cancel, "click", () => onExit());
+    on(el.exit, "click", () => onExit());
+    el.cancel.focus();
+
+    let manifest;
+    try {
+      setProgress(10, "Loading the scene description.");
+      const [metaRes, manifestRes] = await Promise.all([
+        fetch(asset("./assets/scene-meta.json"), { signal }),
+        fetch(asset("./assets/splats/manifest.json"), { signal }),
+      ]);
+      if (!metaRes.ok || !manifestRes.ok) throw new Error(`HTTP ${metaRes.status} and ${manifestRes.status}`);
+      meta = await metaRes.json();
+      manifest = await manifestRes.json();
+    } catch (error) {
+      throw stageError("The scene description did not load.", error);
+    }
+    checkAborted();
+    tf = meta.transform;
+    sceneDefs = applySceneOverrides(meta);
+    const { presets, photos } = sceneDefs;
+    const isConstrained =
+      window.matchMedia("(pointer: coarse)").matches ||
+      layer.clientWidth <= 900 ||
+      Boolean(navigator.connection && navigator.connection.saveData);
+
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, layer.clientWidth <= 900 ? 1.5 : 2));
+      renderer.setSize(Math.max(1, layer.clientWidth), Math.max(1, layer.clientHeight), false);
+      spark = new SparkRenderer({
+        renderer,
+        enableLod: isConstrained,
+        lodSplatCount: isConstrained ? 900_000 : 2_000_000,
+        sortRadial: true,
+        blurAmount: 0.3,
+        preBlurAmount: 0.0,
+        maxStdDev: Math.sqrt(8),
+      });
+    } catch (error) {
+      throw stageError("WebGL did not start in this browser.", error);
+    }
+    canvas = renderer.domElement;
+    canvas.tabIndex = 0;
+    canvas.className = "ga-canvas";
+    canvas.setAttribute("role", "application");
+    canvas.setAttribute("aria-label", "3D view of Grosvenor Arch. Keys 1 to 6 change the viewpoint. W, A, S and D move. Press Escape to leave a tool.");
+    el.viewport.replaceChildren(canvas);
+    on(canvas, "webglcontextlost", (ev) => {
+      ev.preventDefault();
+      announce("The browser stopped the 3D view. Go back to the story and open the model again.");
+    });
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0f1c);
+    scene.add(spark);
+    camera = new THREE.PerspectiveCamera(50, 1, 0.4, 7200);
+    controls = new OrbitControls(camera, canvas);
+    controls.enableDamping = !reduceMotion.matches;
+    controls.dampingFactor = 0.065;
+    controls.minDistance = CAMERA_LIMITS.minDistance;
+    controls.maxDistance = CAMERA_LIMITS.maxDistance;
+    controls.minPolarAngle = CAMERA_LIMITS.minPolar;
+    controls.maxPolarAngle = CAMERA_LIMITS.maxPolar;
+
+    const stopView = resolveStopView(sceneDefs, stop);
+    state.stop = stopView ? stopView.stop : "below";
+    const startCam = view?.camera || stopView || presets[0];
+    state.baseFov = Number.isFinite(view?.fov) ? view.fov : (stopView?.fov ?? presets[0].fov);
+    camera.position.set(...startCam.pos);
+    controls.target.set(...startCam.target);
+    controls.update();
+    if (view?.camera) setCaption("Shared view", "This view comes from a link.");
+    else if (stopView) setCaption(stopView.title, stopView.note);
+
+    const sky = buildDesertSkyDome();
+    skyUniforms = sky.uniforms;
+    scene.add(sky.dome);
+    stars = buildStarfield(4800);
+    scene.add(stars);
+    scene.add(new THREE.HemisphereLight(0xdce8f8, 0x6b5a49, 0.9));
+    sunLight = new THREE.DirectionalLight(0xfff1dc, 1.3);
+    scene.add(sunLight);
+    scene.add(measureGroup);
+
+    u = {
+      mode: dyno.dynoInt(0),
+      sliceY: dyno.dynoFloat(600.0),
+      camPos: dyno.dynoVec3(new THREE.Vector3()),
+      sunDir: dyno.dynoVec3(new THREE.Vector3(0.5, 0.4, 0.6)),
+      tint: dyno.dynoVec3(new THREE.Vector3(1.0, 1.0, 1.0)),
+      relightAmt: dyno.dynoFloat(0.0),
+      hazeColor: dyno.dynoVec3(new THREE.Vector3(0.80, 0.86, 0.92)),
+      hazeStrength: dyno.dynoFloat(0.0),
+      exposure: dyno.dynoFloat(1.0),
+    };
+    setSkyPreset("morning");
+
+    flightGroup = new THREE.Group();
+    flightGroup.visible = false;
+    for (const fl of Object.values(meta.flights)) {
+      const flat = [];
+      for (const pt of fl.points) flat.push(pt[0], pt[1], pt[2]);
+      const g = new LineGeometry();
+      g.setPositions(flat);
+      const m = new LineMaterial({
+        color: new THREE.Color(fl.color).getHex(),
+        linewidth: 2.2,
+        transparent: true,
+        opacity: 0.88,
+        resolution: new THREE.Vector2(layer.clientWidth || 1, layer.clientHeight || 1),
+      });
+      lineMats.push(m);
+      flightGroup.add(new Line2(g, m));
+    }
+    scene.add(flightGroup);
+
+    photoGroup = new THREE.Group();
+    photoGroup.visible = false;
+    const frustumGeo = new THREE.ConeGeometry(1.6, 3.0, 4);
+    frustumGeo.rotateX(Math.PI / 2);
+    for (const ph of photos) {
+      const marker = new THREE.Mesh(
+        frustumGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffc79a, emissive: 0x5c3618, roughness: 0.35, metalness: 0.2 })
+      );
+      marker.position.set(...ph.pos);
+      marker.lookAt(...ph.target);
+      marker.userData = { photo: ph };
+      photoGroup.add(marker);
+      photoPickables.push(marker);
+    }
+    scene.add(photoGroup);
+
+    tourPositions = new THREE.CatmullRomCurve3(presets.map((p) => new THREE.Vector3(...p.pos)), true, "centripetal");
+    tourTargets = new THREE.CatmullRomCurve3(presets.map((p) => new THREE.Vector3(...p.target)), true, "centripetal");
+
+    // The three story stops stay in the bottom bar. The six other viewpoints
+    // are in the settings drawer, and keys 1 to 6 still select them.
+    const addViewButton = (id, label, keyText, handler, parent) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ga-preset";
+      setPressed(btn, false);
+      if (keyText) {
+        const k = document.createElement("span");
+        k.className = "ga-preset-key";
+        k.setAttribute("aria-hidden", "true");
+        k.textContent = keyText;
+        btn.append(k);
+      }
+      btn.append(document.createTextNode(label));
+      on(btn, "click", handler);
+      parent.append(btn);
+      viewButtons.set(id, btn);
+    };
+    for (const s of STORY_STOPS) addViewButton(`stop-${s}`, STOP_VIEWS[s].label, "", () => goToStop(s), el.presetBar);
+    for (const pr of presets) addViewButton(`preset-${pr.id}`, pr.label, pr.key, () => goToPreset(pr), el.viewpointList);
+    if (!view?.camera) setActiveView(`stop-${state.stop}`);
+
+    for (const ph of photos) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ga-photo-chip";
+      const img = document.createElement("img");
+      img.src = resolveUrl(ph.thumb);
+      img.alt = `Go to raw still: ${ph.title}`;
+      img.loading = "lazy";
+      btn.append(img);
+      on(btn, "click", () => goToPhoto(ph));
+      el.photoStrip.append(btn);
+    }
+    buildLocator(photos);
+    wireEvents(presets, photos);
+
+    if (view) {
+      if (Number.isInteger(view.mode)) setMode(view.mode);
+      if (Number.isFinite(view.slice)) setSlice(view.slice);
+    }
+    setUnits(state.units);
+    if (!meta.terrain_3dep) state.terrainStatus = "none";
+    syncLayerControls();
+    if (typeof ResizeObserver === "function") {
+      layoutObserver = new ResizeObserver(() => updateLayout());
+      for (const part of [el.topBar, el.bottomBar, el.drawer, el.sectionPanel]) layoutObserver.observe(part);
+    }
+    resize();
+    renderer.setAnimationLoop(frame);
+
+    const surfacePromise = loadSurfaceMesh(resolveUrl(meta.surface_mesh || "assets/arch-surface.bin"), signal);
+    const terrainPromise = meta.terrain_3dep
+      ? loadTerrain3dep(resolveUrl(meta.terrain_3dep.mesh), resolveUrl(meta.terrain_3dep.texture), signal)
+      : Promise.resolve(null);
+    surfacePromise.then(onSurface, onSurfaceFailed);
+    terrainPromise.then(onTerrain, onTerrainFailed);
+
+    let previewBytes;
+    try {
+      setProgress(30, `Downloading the 3D preview (${Math.round(manifest.preview.totalBytes / 1e6)} MB).`);
+      previewBytes = await fetchChunks(manifest.preview.chunks, null, signal);
+    } catch (error) {
+      throw stageError("The 3D preview did not download. Check the connection.", error);
+    }
+    checkAborted();
+    try {
+      setProgress(78, "Preparing the 3D preview.");
+      await mountSplat(previewBytes, `${manifest.preview.splats.toLocaleString("en-US")} splats (preview)`, false);
+    } catch (error) {
+      throw stageError("The 3D preview could not be drawn in this browser.", error);
+    }
+    checkAborted();
+
+    state.previewReady = true;
+    setProgress(100, "Ready.");
+    el.overlay.hidden = true;
+    setHudInert(false);
+    updateLayout();
+    canvas.focus({ preventScroll: true });
+    updateGates();
+    announce(state.surfaceStatus === "ready"
+      ? "The preview is ready. You can measure and draw a section."
+      : state.surfaceStatus === "failed"
+        ? "The preview is ready."
+        : "The preview is ready. Measurement and the section start when the surface model loads.");
+    restorePending();
+
+    const heroMb = Math.round(manifest.hero.totalBytes / 1e6);
+    let heroRequest = null;
+    let heroDone = false;
+    el.loadHero.textContent = `Load full detail (${heroMb} MB)`;
+    el.loadHero.hidden = false;
+    const loadHero = async () => {
+      el.loadHero.disabled = true;
+      el.statQuality.textContent = "Downloading full detail.";
+      try {
+        const bytes = await fetchChunks(manifest.hero.chunks, (done, total) => {
+          el.statQuality.textContent = `Downloading full detail (${done} of ${total}).`;
+        }, signal);
+        if (disposed) return;
+        await mountSplat(bytes, `${manifest.hero.splats.toLocaleString("en-US")} splats (full detail)`, isConstrained);
+        heroDone = true;
+        el.loadHero.hidden = true;
+        announce("Full detail is ready.");
+      } catch (error) {
+        if (disposed || error?.name === "AbortError") return;
+        console.error(error);
+        el.statQuality.textContent = `${manifest.preview.splats.toLocaleString("en-US")} splats (preview)`;
+        el.loadHero.textContent = `Try full detail again (${heroMb} MB)`;
+        el.loadHero.disabled = false;
+        announce("Full detail did not load. The preview stays in place.");
+      }
+    };
+    on(el.loadHero, "click", () => {
+      if (heroRequest || heroDone) return;
+      heroRequest = loadHero().finally(() => {
+        heroRequest = null;
+      });
+    });
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    ac.abort();
+    layoutObserver?.disconnect();
+    layoutObserver = null;
+    state.keys.clear();
+    try {
+      if (renderer) renderer.setAnimationLoop(null);
+      if (sectionObjs) closeSection();
+      clearMeasureObjects();
+      if (activeSplat) {
+        scene?.remove(activeSplat);
+        activeSplat.dispose();
+        activeSplat = null;
+      }
+      scene?.traverse((obj) => {
+        obj.geometry?.dispose?.();
+        const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+        for (const m of mats) {
+          for (const uniform of Object.values(m.uniforms || {})) {
+            if (uniform?.value?.isTexture) uniform.value.dispose();
+          }
+          m.dispose?.();
+        }
+      });
+      pinGeo.dispose();
+      pinMat.dispose();
+      if (typeof spark?.dispose === "function") spark.dispose();
+      controls?.dispose();
+      renderer?.dispose();
+      renderer?.forceContextLoss?.();
+    } catch (error) {
+      console.warn("The 3D view did not close cleanly.", error);
+    }
+    canvas?.remove();
+    resetUi();
+  }
+
+  const ready = run().catch((error) => {
+    if (disposed || signal.aborted) throw abortError();
+    throw error;
+  });
+  return { ready, dispose, getStop: () => state.stop };
+}
