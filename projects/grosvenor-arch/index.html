@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="An interactive 3D Gaussian splat and metric surface model of Grosvenor Arch in Grand Staircase-Escalante National Monument, built from DJI Mini 4 Pro video and raw stills.">
+    <meta name="theme-color" content="#0b0f1c">
+    <title>Grosvenor Arch in 3D | Brian Busch, GISP</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js",
+          "three/addons/postprocessing/Pass.js": "./vendor/Pass.js",
+          "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/",
+          "@sparkjsdev/spark": "./vendor/spark.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#controls-drawer">Skip to scene controls</a>
+    <main id="viewport" class="viewport" aria-label="Interactive 3D scene of Grosvenor Arch"></main>
+
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <p class="kicker">GRAND STAIRCASE-ESCALANTE · UTAH</p>
+        <p class="loading-title">Grosvenor Arch in 3D</p>
+        <p id="loading-status">Loading metric geometry and 3D Gaussian splat...</p>
+        <div class="progress-track" aria-hidden="true">
+          <div id="loading-bar" class="progress-bar"></div>
+        </div>
+        <p class="loading-meta">339 registered DJI Mini 4 Pro views · 1:1 meter scale · USGS 3DEP NAVD88 datum</p>
+      </div>
+    </div>
+
+    <header id="top-bar" class="hud top-bar">
+      <div class="title-block">
+        <p class="kicker">3D GAUSSIAN SPLAT · METRIC MODEL</p>
+        <h1 class="scene-heading">Grosvenor Arch</h1>
+        <p id="scene-subtitle" class="scene-subtitle">Grand Staircase-Escalante National Monument, Utah</p>
+      </div>
+      <div class="top-actions">
+        <a class="hud-link" href="/projects/">Portfolio</a>
+        <button id="btn-tour" type="button" aria-pressed="false">Guided tour</button>
+        <button id="btn-measure" type="button" aria-pressed="false">Measure</button>
+        <button id="btn-hud" type="button" aria-pressed="false" title="Hide interface (H)">Clean view</button>
+        <button id="btn-drawer" type="button" aria-expanded="true" aria-controls="controls-drawer">Controls</button>
+      </div>
+    </header>
+
+    <nav id="preset-bar" class="hud preset-bar" aria-label="Camera viewpoints"></nav>
+
+    <aside id="controls-drawer" class="hud drawer" aria-label="Scene inspection controls">
+      <section class="drawer-section">
+        <h2>Shading mode</h2>
+        <div class="seg-grid" role="group" aria-label="Splat rendering mode">
+          <button type="button" class="seg-btn on" data-mode="0" aria-pressed="true">Photoreal</button>
+          <button type="button" class="seg-btn" data-mode="1" aria-pressed="false">Contours</button>
+          <button type="button" class="seg-btn" data-mode="2" aria-pressed="false">Depth</button>
+          <button type="button" class="seg-btn" data-mode="3" aria-pressed="false">Normals</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Sky and atmosphere</h2>
+        <div class="seg-grid" role="group" aria-label="Sky mood">
+          <button type="button" class="seg-btn on" data-sky="morning" aria-pressed="true">Morning</button>
+          <button type="button" class="seg-btn" data-sky="golden" aria-pressed="false">Golden</button>
+          <button type="button" class="seg-btn" data-sky="blue" aria-pressed="false">Twilight</button>
+          <button type="button" class="seg-btn" data-sky="night" aria-pressed="false">Starlight</button>
+        </div>
+        <div class="slider-row">
+          <label for="slice-range">Elevation slice <span id="slice-val">Full height</span></label>
+          <input id="slice-range" type="range" min="2" max="75" step="0.5" value="75">
+        </div>
+        <div class="slider-row">
+          <label for="dof-range">Lens depth of field <span id="dof-val">Off</span></label>
+          <input id="dof-range" type="range" min="0" max="100" step="5" value="0">
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Layers and telemetry</h2>
+        <div class="toggle-list">
+          <button id="toggle-terrain" type="button" class="toggle-btn" aria-pressed="true">USGS 3DEP terrain (8 km)</button>
+          <button id="toggle-flights" type="button" class="toggle-btn" aria-pressed="false">Drone flight paths (3)</button>
+          <button id="toggle-photos" type="button" class="toggle-btn" aria-pressed="false">Raw still cameras (8)</button>
+          <button id="toggle-mesh" type="button" class="toggle-btn" aria-pressed="false">Surface wireframe</button>
+          <button id="toggle-units" type="button" class="toggle-btn" aria-pressed="false">Units: Feet (ft)</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Drone still viewpoints</h2>
+        <div id="photo-strip" class="photo-strip"></div>
+      </section>
+
+      <section class="drawer-section stats-section">
+        <div class="stat-row"><span>Model detail</span><span id="stat-quality">Loading...</span></div>
+        <button id="btn-load-hero" type="button" class="toggle-btn hero-load-btn" hidden>Load full detail (35 MB)</button>
+        <div class="stat-row"><span>Camera altitude</span><span id="stat-cam-alt">--</span></div>
+        <div class="stat-row"><span>Cursor surface</span><span id="stat-probe">Hover rock</span></div>
+        <div id="measure-readout" class="measure-readout" hidden>
+          <p id="measure-text">Click two points on the arch to measure.</p>
+          <button id="btn-measure-clear" type="button" class="mini-btn">Clear</button>
+        </div>
+        <p class="key-hint">Drag to orbit. Right-drag to pan. Scroll to zoom. Keys 1 to 6 switch views. W A S D move. Shift-click focuses lens.</p>
+        <p class="credit-note">Capture: DJI Mini 4 Pro (Dec 12, 2026). Terrain: USGS 3DEP (NAVD88). Imagery: USGS NAIP. Renderer: Three.js and Spark (MIT).</p>
+      </section>
+    </aside>
+
+    <div id="caption-card" class="hud caption-card" aria-live="polite">
+      <p id="caption-title" class="caption-title"></p>
+      <p id="caption-note" class="caption-note"></p>
+    </div>
+
+    <div id="compass-badge" class="hud compass-badge">
+      <svg viewBox="0 0 40 40" width="36" height="36" aria-hidden="true">
+        <circle cx="20" cy="20" r="17" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.5"></circle>
+        <g id="compass-needle">
+          <polygon points="20,5 24,20 20,17 16,20" fill="#ffc79a"></polygon>
+          <polygon points="20,35 24,20 20,23 16,20" fill="currentColor" fill-opacity="0.4"></polygon>
+        </g>
+      </svg>
+      <span id="compass-deg">N 000°</span>
+    </div>
+
+    <div id="hover-tip" class="hover-tip" hidden></div>
+    <div id="measure-label" class="measure-label" hidden></div>
+    <button id="btn-restore-hud" type="button" class="hud restore-hud" hidden>Show interface (H)</button>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

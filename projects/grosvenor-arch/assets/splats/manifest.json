@@ -1,0 +1,29 @@
+{
+  "source_ply": "arch_10000.ply",
+  "raw_splats": 1999781,
+  "cleaned_splats": 1620526,
+  "preview_splats": 260000,
+  "hero_splats": 1620526,
+  "preview": {
+    "splats": 260000,
+    "totalBytes": 4725183,
+    "maxSh": 0,
+    "chunks": [
+      {
+        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v1/arch-preview.spz",
+        "bytes": 4725183
+      }
+    ]
+  },
+  "hero": {
+    "splats": 1620526,
+    "totalBytes": 35089424,
+    "maxSh": 2,
+    "chunks": [
+      {
+        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v1/arch-hero.spz",
+        "bytes": 35089424
+      }
+    ]
+  }
+}
