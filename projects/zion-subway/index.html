@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Walk through the Subway in Zion National Park in 3D. This Gaussian splat was built from GoPro and iPhone video of one hike.">
+    <meta name="theme-color" content="#0b0f1c">
+    <title>The Subway in 3D | Brian Busch, GISP</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/projects/zion-subway/">
+    <meta property="og:title" content="The Subway in 3D | Brian Busch, GISP">
+    <meta property="og:description" content="Walk through the Subway in Zion National Park in 3D. This Gaussian splat was built from GoPro and iPhone video of one hike.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/zion-subway-3d-card.jpg">
+    <meta property="og:image:alt" content="A 3D view inside the Subway. Curved sandstone walls lean over a stream with small pools.">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/projects/zion-subway/">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/projects/grosvenor-arch/styles.css">
+    <link rel="stylesheet" href="./styles.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js",
+          "three/addons/postprocessing/Pass.js": "/projects/grosvenor-arch/vendor/Pass.js",
+          "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/",
+          "@sparkjsdev/spark": "/projects/grosvenor-arch/vendor/spark.module.min.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#controls-drawer">Skip to scene controls</a>
+    <main id="viewport" class="viewport" aria-label="Interactive 3D scene of the Subway in Zion National Park"></main>
+
+    <div id="loading-overlay" class="loading-overlay" role="status" aria-live="polite">
+      <div class="loading-card">
+        <p class="kicker">ZION NATIONAL PARK · UTAH</p>
+        <p class="loading-title">The Subway in 3D</p>
+        <p id="loading-status">Loading the 3D scene...</p>
+        <div class="progress-track" aria-hidden="true">
+          <div id="loading-bar" class="progress-bar"></div>
+        </div>
+        <p class="loading-meta">780 video frames · GoPro HERO13 Black and iPhone · one walk upstream</p>
+      </div>
+    </div>
+
+    <header id="top-bar" class="hud top-bar">
+      <div class="title-block">
+        <p class="kicker">3D GAUSSIAN SPLAT</p>
+        <h1 class="scene-heading">The Subway</h1>
+        <p class="scene-subtitle">Left Fork of North Creek, Zion National Park, Utah</p>
+      </div>
+      <div class="top-actions">
+        <a class="hud-link" href="/projects/">Portfolio</a>
+        <button id="btn-tour" type="button" aria-pressed="false">Walk upstream</button>
+        <button id="btn-compare" type="button" aria-pressed="false">Show video frame</button>
+        <button id="btn-hud" type="button" title="Hide the interface (H)">Clean view</button>
+        <button id="btn-drawer" type="button" aria-expanded="true" aria-controls="controls-drawer">Controls</button>
+      </div>
+    </header>
+
+    <nav id="preset-bar" class="hud preset-bar" aria-label="Stops on the walk"></nav>
+
+    <aside id="controls-drawer" class="hud drawer" aria-label="Scene controls">
+      <section class="drawer-section">
+        <h2>Position on the walk</h2>
+        <svg id="route-map" class="route-map" role="img" aria-label="Plan of the walk. A dot shows your position. The plan has no north and no scale."></svg>
+        <div class="slider-row">
+          <label for="walk-range">Upstream <span id="walk-val">0%</span></label>
+          <input id="walk-range" type="range" min="0" max="100" step="0.1" value="0">
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Shading mode</h2>
+        <div class="seg-grid" role="group" aria-label="Splat shading mode">
+          <button type="button" class="seg-btn on" data-mode="0" aria-pressed="true">Photoreal</button>
+          <button type="button" class="seg-btn" data-mode="1" aria-pressed="false">Depth</button>
+          <button type="button" class="seg-btn" data-mode="2" aria-pressed="false">Dots</button>
+        </div>
+      </section>
+
+      <section class="drawer-section">
+        <h2>Video frames</h2>
+        <div id="photo-strip" class="photo-strip"></div>
+      </section>
+
+      <section class="drawer-section stats-section">
+        <div class="stat-row"><span>Model detail</span><span id="stat-quality">Loading...</span></div>
+        <button id="btn-load-hero" type="button" class="toggle-btn hero-load-btn" hidden>Load full detail</button>
+        <p class="key-hint">Drag to look around. Scroll, or use W, S, or the slider, to move along the walk. Keys 1 to 7 go to the stops. T starts the walk. V shows the video frame.</p>
+        <p class="credit-note">The camera stays on the route of the video, because the model has data only from that route. The model has no north and no scale. Read about <a href="/notes/subway-gaussian-splat/">the first version</a>. Video: November 12, 2026. Tools: COLMAP, Brush, SplatTransform, three.js, and Spark.</p>
+      </section>
+    </aside>
+
+    <div id="caption-card" class="hud caption-card" aria-live="polite">
+      <p id="caption-title" class="caption-title"></p>
+      <p id="caption-note" class="caption-note"></p>
+    </div>
+
+    <button id="btn-restore-hud" type="button" class="hud restore-hud" hidden>Show interface (H)</button>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

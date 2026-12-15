@@ -320,4 +320,8 @@
     <changefreq>yearly</changefreq>
     <priority>0.7</priority>
   </url>
+  <url>
+    <loc>https://buschbrian.github.io/projects/zion-subway/</loc>
+    <lastmod>2026-12-14</lastmod>
+  </url>
 </urlset>
