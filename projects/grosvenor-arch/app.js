@@ -661,6 +661,9 @@ async function init() {
   if (terrain3dep) {
     terrainMesh = terrain3dep.mesh;
     terrainUniforms = terrain3dep.uniforms;
+    if (typeof meta.terrain_3dep?.terrain_inner_cut_m === "number") {
+      terrainUniforms.uInnerCut.value = meta.terrain_3dep.terrain_inner_cut_m;
+    }
     scene.add(terrainMesh);
     pickTargets.push(terrainMesh);
     applySkyPreset("morning");

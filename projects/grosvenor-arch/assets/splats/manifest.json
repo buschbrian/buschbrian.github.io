@@ -1,28 +1,28 @@
 {
-  "source_ply": "arch_10000.ply",
-  "raw_splats": 1999781,
-  "cleaned_splats": 1620526,
+  "source_ply": "arch_30000.ply",
+  "raw_splats": 2600000,
+  "cleaned_splats": 2196863,
   "preview_splats": 260000,
-  "hero_splats": 1620526,
+  "hero_splats": 1750000,
   "preview": {
     "splats": 260000,
-    "totalBytes": 4725183,
+    "totalBytes": 4709008,
     "maxSh": 0,
     "chunks": [
       {
-        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v1/arch-preview.spz",
-        "bytes": 4725183
+        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v2/arch-preview.spz",
+        "bytes": 4709008
       }
     ]
   },
   "hero": {
-    "splats": 1620526,
-    "totalBytes": 35089424,
+    "splats": 1750000,
+    "totalBytes": 40454609,
     "maxSh": 2,
     "chunks": [
       {
-        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v1/arch-hero.spz",
-        "bytes": 35089424
+        "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/grosvenor-arch/v2/arch-hero.spz",
+        "bytes": 40454609
       }
     ]
   }
