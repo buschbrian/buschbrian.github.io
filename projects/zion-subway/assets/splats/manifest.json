@@ -1,25 +1,28 @@
 {
-  "source_ply": "export_25000.ply, corridor 2.0 plus 100,000 outer splats (widen.py)",
+  "source_ply": "brush_fix/out/export_25000.ply, all splats, not cropped (build_fix.py)",
   "trained_splats": 2000000,
   "preview": {
     "splats": 250000,
-    "totalBytes": 4123368,
+    "totalBytes": 4123557,
     "maxSh": 0,
     "files": [
-      "./assets/splats/subway-preview.spz"
+      "./assets/splats/subway-preview.spz?v=2"
     ]
   },
   "hero": {
-    "splats": 1291210,
-    "totalBytes": 27370185,
+    "splats": 2000000,
+    "totalBytes": 42191784,
     "maxSh": 3,
     "files": [
-      "./assets/splats/subway-hero.01.bin",
-      "./assets/splats/subway-hero.02.bin",
-      "./assets/splats/subway-hero.03.bin",
-      "./assets/splats/subway-hero.04.bin",
-      "./assets/splats/subway-hero.05.bin",
-      "./assets/splats/subway-hero.06.bin"
+      "./assets/splats/subway-hero.01.bin?v=2",
+      "./assets/splats/subway-hero.02.bin?v=2",
+      "./assets/splats/subway-hero.03.bin?v=2",
+      "./assets/splats/subway-hero.04.bin?v=2",
+      "./assets/splats/subway-hero.05.bin?v=2",
+      "./assets/splats/subway-hero.06.bin?v=2",
+      "./assets/splats/subway-hero.07.bin?v=2",
+      "./assets/splats/subway-hero.08.bin?v=2",
+      "./assets/splats/subway-hero.09.bin?v=2"
     ]
   }
 }
