@@ -291,6 +291,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         sh.uniforms.normMap = { value: normTex }; sh.uniforms.sunDir = { value: sun }; sh.uniforms.boost = { value: boost };
         sh.fragmentShader = 'uniform sampler2D normMap; uniform vec3 sunDir; uniform float boost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
+           ${o.openSea ? 'if (abs(vLandY) < 1e-5) discard;' : ''}
            ${o.sat !== undefined ? `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${o.sat.toFixed(3)});` : ''}
            if (boost > 0.0) {
              vec2 ng = texture2D(normMap, vMapUv).rg * 2.0 - 1.0;
@@ -298,13 +299,19 @@ export async function startExplorer(startDay, { solo = false } = {}) {
              float lit = max(dot(nrm, sunDir), 0.0) / max(sunDir.y, 0.42);
              diffuseColor.rgb *= mix(1.0, clamp(0.52 + 0.48 * lit, 0.48, 1.24), boost);
            }`);
+        // openSea: the sea has no height, so the base plane shows there
+        if (o.openSea) {
+          sh.vertexShader = 'varying float vLandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLandY = position.y;');
+          sh.fragmentShader = 'varying float vLandY;\n' + sh.fragmentShader;
+        }
       };
-      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}`;
+      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}|sea${!!o.openSea}`;
     }
     if (o.geo) scene.add(new THREE.Mesh(o.geo, tmat));
     else for (const g of o.flat ? tilesFlat : tilesReal) scene.add(new THREE.Mesh(g, tmat));
     const skirt = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshBasicMaterial({ color: sky.horizon }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.6;
+    if (o.openSea) { skirt.material.depthWrite = false; skirt.renderOrder = -0.5; }   // land always draws over the plane, also from far away
     scene.add(skirt);
     const u = {}; for (const k of ['horizon', 'low', 'belt', 'high', 'zen']) u[k] = { value: new THREE.Color(sky[k]) };
     u.beltOn = { value: sky.beltOn };
@@ -531,7 +538,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
 
   // ---------------- Day 1: reservoirs as glass tubes, water level = share stored ----------------
   // the dusk relief paints flat lowlands in sky colours, which read as water next to the tubes: warm, near-grey earth here
-  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16 });
+  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16, openSea: true });
   {
     const scene = w01.scene;
     const d01Sun = sunDir(245, 22);
