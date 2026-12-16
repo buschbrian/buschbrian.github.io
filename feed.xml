@@ -12,7 +12,14 @@
     <atom:link href="https://buschbrian.github.io/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Notes on cartography, spatial analysis, and GIS applications by Brian Busch, GISP.</description>
     <language>en-us</language>
-    <lastBuildDate>Mon, 30 Nov 2026 00:00:00 -0600</lastBuildDate>
+    <lastBuildDate>Wed, 16 Dec 2026 00:00:00 -0600</lastBuildDate>
+    <item>
+      <title>The Lines Moved Too</title>
+      <link>https://buschbrian.github.io/notes/the-lines-moved-too/</link>
+      <guid isPermaLink="true">https://buschbrian.github.io/notes/the-lines-moved-too/</guid>
+      <description>Sixty years of growth in Salt Lake County, with 3D and interactive maps. The census lines changed as the county grew, so each finding is tested two ways.</description>
+      <pubDate>Wed, 16 Dec 2026 00:00:00 -0600</pubDate>
+    </item>
     <item>
       <title>Traffic Flow on Salt Lake County's State Highways</title>
       <link>https://buschbrian.github.io/notes/salt-lake-county-traffic-flow/</link>
