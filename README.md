@@ -33,6 +33,7 @@ Each page is an `index.html` file in its own folder.
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
+- The Lines Moved Too: `notes/the-lines-moved-too/`. Its maps load Three.js from the explorer folder. See [Population history pages](#population-history-pages).
 - Challenge reading controls: `assets/js/challenge-reading.mjs`
 - Map animations: `assets/video/`
 - Fixed figure data: `assets/data/map-challenge-2026.json`
@@ -60,6 +61,17 @@ node scripts/publish-atlas.mjs [path-to-archify-out-directory]
 ```
 
 The generated diagram files have their own html-validate exemption in `diagrams/.htmlvalidate.json`. Do not use that exemption for a hand-written page.
+
+## Population history pages
+
+Two Python scripts write the files in `notes/the-lines-moved-too/`. They read the Population History Atlas, which is a private repository. Do not edit the two `index.html` files there by hand. Edit `story.tmpl`, `findings.json` or `build_pages.py` in `scripts/population-history/`, and run the script again.
+
+```sh
+python scripts/population-history/build_data.py --atlas <atlas> --out notes/the-lines-moved-too --cache <folder>
+python scripts/population-history/build_pages.py --paper <folder with paper.html and paper.pdf> --source <atlas>/paper --out notes/the-lines-moved-too
+```
+
+The data files hold public data only. Values from IPUMS NHGIS are shown as images, charts and the tables of the paper.
 
 ## Check a change
 
