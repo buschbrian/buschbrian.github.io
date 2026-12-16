@@ -93,7 +93,8 @@ const POST_FS = `
     #include <colorspace_fragment>
   }`;
 
-export async function startExplorer(startDay) {
+// solo: one day's scene on a page of its own, without the hub, the portals to other days, the tours or the index.
+export async function startExplorer(startDay, { solo = false } = {}) {
   const parts = json(XB + "assets/parts.json");
   const fetchBuffer = async (path) => {
     const response = await fetch(XB + path);
@@ -134,7 +135,7 @@ export async function startExplorer(startDay) {
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.domElement.setAttribute('role', 'img');
-  renderer.domElement.setAttribute('aria-label', 'Interactive 3D map of the 30 Day Map Challenge');
+  renderer.domElement.setAttribute('aria-label', solo ? `Interactive 3D scene: ${days[startDay - 1].title}` : 'Interactive 3D map of the 30 Day Map Challenge');
   $("experience").prepend(renderer.domElement);
   const size = new THREE.Vector2();
   const rtOpts = { type: THREE.HalfFloatType, samples: 4 };
@@ -290,6 +291,7 @@ export async function startExplorer(startDay) {
         sh.uniforms.normMap = { value: normTex }; sh.uniforms.sunDir = { value: sun }; sh.uniforms.boost = { value: boost };
         sh.fragmentShader = 'uniform sampler2D normMap; uniform vec3 sunDir; uniform float boost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
+           ${o.openSea ? 'if (abs(vLandY) < 1e-5) discard;' : ''}
            ${o.sat !== undefined ? `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${o.sat.toFixed(3)});` : ''}
            if (boost > 0.0) {
              vec2 ng = texture2D(normMap, vMapUv).rg * 2.0 - 1.0;
@@ -297,13 +299,19 @@ export async function startExplorer(startDay) {
              float lit = max(dot(nrm, sunDir), 0.0) / max(sunDir.y, 0.42);
              diffuseColor.rgb *= mix(1.0, clamp(0.52 + 0.48 * lit, 0.48, 1.24), boost);
            }`);
+        // openSea: the sea has no height, so the base plane shows there
+        if (o.openSea) {
+          sh.vertexShader = 'varying float vLandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLandY = position.y;');
+          sh.fragmentShader = 'varying float vLandY;\n' + sh.fragmentShader;
+        }
       };
-      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}`;
+      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}|sea${!!o.openSea}`;
     }
     if (o.geo) scene.add(new THREE.Mesh(o.geo, tmat));
     else for (const g of o.flat ? tilesFlat : tilesReal) scene.add(new THREE.Mesh(g, tmat));
     const skirt = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshBasicMaterial({ color: sky.horizon }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.6;
+    if (o.openSea) { skirt.material.depthWrite = false; skirt.renderOrder = -0.5; }   // land always draws over the plane, also from far away
     scene.add(skirt);
     const u = {}; for (const k of ['horizon', 'low', 'belt', 'high', 'zen']) u[k] = { value: new THREE.Color(sky[k]) };
     u.beltOn = { value: sky.beltOn };
@@ -406,7 +414,7 @@ export async function startExplorer(startDay) {
     const lg = new THREE.BufferGeometry().setFromPoints([d.anchor, d.center.clone().addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(cardQuat), -SH / 2)]);
     if (d.scale === 'site' || d.scale === 'region') hub.scene.add(new THREE.Line(lg, new THREE.LineBasicMaterial({ color: '#ffe3c8', transparent: true, opacity: 0.6 })));
     d.mesh = mesh; d.mat = mat; d.SW = SW; d.SH = SH; d.hoverLift = 0;
-    loader.load(XB + `assets/previews/${cardFile(d)}.webp`, (texture) => {
+    if (!solo) loader.load(XB + `assets/previews/${cardFile(d)}.webp`, (texture) => {
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
       mat.uniforms.cardMap.value = texture;
@@ -530,7 +538,7 @@ export async function startExplorer(startDay) {
 
   // ---------------- Day 1: reservoirs as glass tubes, water level = share stored ----------------
   // the dusk relief paints flat lowlands in sky colours, which read as water next to the tubes: warm, near-grey earth here
-  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16 });
+  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16, openSea: true });
   {
     const scene = w01.scene;
     const d01Sun = sunDir(245, 22);
@@ -708,7 +716,7 @@ export async function startExplorer(startDay) {
   // Each day's module code loads now (small); its world, often tens of megabytes, is built only when wanted: hovering its
   // card starts it, and its portal shows the swirl until it is ready.
   const builders = {}, building = {};
-  await Promise.all(MODULE_DAYS.map(async (n) => {
+  await Promise.all(MODULE_DAYS.filter((n) => !solo || n === startDay).map(async (n) => {
     try { builders[n] = (await import(XB + `web/days/day${String(n).padStart(2, '0')}.js`)).default; }
     catch (e) { console.warn(`day ${n} not loaded: ${e.message}`); }
   }));
@@ -742,7 +750,7 @@ export async function startExplorer(startDay) {
   // ---------------- camera, controls, rendering ----------------
   const controls = new OrbitControls(cam, renderer.domElement);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  ctx.openDay = openDay;
+  ctx.openDay = solo ? (n) => location.assign(`${XB}?day=${n}`) : openDay;
   ctx.flyTo = flyTo;
   ctx.showLens = () => { if (!lensOn) toggleLens(); };
   ctx.reducedMotion = reducedMotion;
@@ -1036,7 +1044,7 @@ export async function startExplorer(startDay) {
     const focused = document.activeElement;
     const restoreFocus = nav.contains(focused) || $("panel").contains(focused);
     controls.minDistance = w.minDist ?? 3; controls.maxDistance = w.maxDist ?? 4000;
-    const t = w.title;
+    const t = solo ? { kicker: `30 Day Map Challenge 2026 · Day ${w.day.day}`, name: w.title.name } : w.title;
     $('title').innerHTML = (t.num ? `<div class="num">${t.num}</div>` : '') + `<div class="theme">${t.kicker}</div><div class="name" id="scene-name" role="heading" aria-level="1" tabindex="-1">${t.name}</div>` + (t.note ? `<div class="note">${t.note}</div>` : '');
     renderPanel();
     $('labels').innerHTML = '';
@@ -1045,7 +1053,8 @@ export async function startExplorer(startDay) {
     for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = undefined; }
     nav.innerHTML = '';
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };
-    if (w !== hub) {
+    if (solo) btn('Reset view', () => flyTo(w.view, 1.2));
+    else if (w !== hub) {
       btn('← The West', () => waterReturn(w.day.shot));
       const i = LIVE.indexOf(w.day.day), nx = LIVE[(i + 1) % LIVE.length];
       btn(`Day ${nx} →`, () => openDay(nx));
@@ -1071,6 +1080,7 @@ export async function startExplorer(startDay) {
       lensBtn = nav.lastChild;
       lensPrev.pos.copy(cam.position); lensPrev.vel.set(0, 0, 0);
     }
+    if (solo) return;
     nav.prepend(sel);
     const idx = document.createElement('button');
     idx.id = "index-trigger";
@@ -1085,7 +1095,7 @@ export async function startExplorer(startDay) {
       ts.onchange = () => { const id = ts.value; ts.value = ''; if (id) { if (tours.running()) tours.stop(); tours.start(id); } };
       nav.prepend(ts);
     }
-    $('where').textContent = w === hub ? 'The West, at dusk' : `Inside day ${w.day.day}`;
+    $('where').textContent = solo ? '' : w === hub ? 'The West, at dusk' : `Inside day ${w.day.day}`;
     if (restoreFocus) $("scene-name").focus({ preventScroll: true });
   }
 
@@ -1096,7 +1106,7 @@ export async function startExplorer(startDay) {
     if (e.isTrusted && !document.querySelector("dialog[open]")) inputFns.forEach((f) => f(e));
   });
   let tours = null;
-  try {
+  if (!solo) try {
     const mod = await import('./tour.js');
     const create = mod.createTours ?? mod.default;
     tours = create({
@@ -1109,54 +1119,57 @@ export async function startExplorer(startDay) {
   } catch (e) { if (!/Failed to fetch|Importing a module script failed/.test(e.message)) console.warn('tours not loaded:', e.message); }
 
   // ---------------- the index: all 30 posted maps, each to read full size or to go to ----------------
-  const indexEl = $('index'), lightbox = $('lightbox');
-  $('index-grid').innerHTML = days.map((d) => `<div class="item">
-      <button class="img" data-read="${d.day}" aria-label="Read the Day ${d.day} map full size"><img loading="lazy" src="${XB}assets/previews/${cardFile(d)}.webp" alt=""></button>
-      <button class="meta" data-go="${d.day}">${LIVE.includes(d.day) ? '<span class="live">LIVE</span>' : ''}<span class="d">Day ${d.day} · ${d.theme}</span><br>${d.title}
-        <span class="go">${LIVE.includes(d.day) ? 'Step into it' : 'Fly to the card'}${d.offmap ? ` · ${d.offmap}` : ''}</span></button></div>`).join('');
-  let indexInvoker;
-  function openIndex() {
-    if (flight || indexEl.open) return;
-    indexInvoker = document.activeElement;
-    indexEl.showModal();
+  let openIndex;
+  if (!solo) {
+    const indexEl = $('index'), lightbox = $('lightbox');
+    $('index-grid').innerHTML = days.map((d) => `<div class="item">
+        <button class="img" data-read="${d.day}" aria-label="Read the Day ${d.day} map full size"><img loading="lazy" src="${XB}assets/previews/${cardFile(d)}.webp" alt=""></button>
+        <button class="meta" data-go="${d.day}">${LIVE.includes(d.day) ? '<span class="live">LIVE</span>' : ''}<span class="d">Day ${d.day} · ${d.theme}</span><br>${d.title}
+          <span class="go">${LIVE.includes(d.day) ? 'Step into it' : 'Fly to the card'}${d.offmap ? ` · ${d.offmap}` : ''}</span></button></div>`).join('');
+    let indexInvoker;
+    openIndex = () => {
+      if (flight || indexEl.open) return;
+      indexInvoker = document.activeElement;
+      indexEl.showModal();
+    };
+    $("index-close").onclick = () => indexEl.close();
+    indexEl.addEventListener("close", () => {
+      const invoker = indexInvoker instanceof HTMLElement && indexInvoker !== document.body && indexInvoker.isConnected
+        ? indexInvoker : $("index-trigger");
+      invoker?.focus({ preventScroll: true });
+    });
+    indexEl.addEventListener("click", (e) => {
+      const read = e.target.closest("[data-read]"), goTo = e.target.closest("[data-go]");
+      if (read) {
+        const d = days[Number(read.dataset.read) - 1];
+        const src = XB + `assets/cards/${cardFile(d)}.jpg`;
+        const img = document.createElement("img");
+        img.alt = `Day ${d.day}: ${d.title}`;
+        img.src = src;
+        $("posted-map").replaceChildren(img);
+        $("full-map").href = src;
+        lightbox.showModal();
+        return;
+      }
+      if (!goTo) return;
+      indexEl.close();
+      const n = Number(goTo.dataset.go), d = days[n - 1];
+      if (active.day === d) return;
+      if (LIVE.includes(n)) {
+        if (active === hub) go(hub.portals.find((q) => q.day === d));
+        else openDay(n);
+      } else if (active === hub) flyTo(d.shot, 1.4);
+      else waterReturn(d.shot);
+    });
+    $("lightbox-close").onclick = () => lightbox.close();
+    addEventListener("keydown", (e) => {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input,select,textarea")) return;
+      if (e.key.toLowerCase() === "d" && !indexEl.open) {
+        e.preventDefault();
+        openIndex();
+      }
+    });
   }
-  $("index-close").onclick = () => indexEl.close();
-  indexEl.addEventListener("close", () => {
-    const invoker = indexInvoker instanceof HTMLElement && indexInvoker !== document.body && indexInvoker.isConnected
-      ? indexInvoker : $("index-trigger");
-    invoker?.focus({ preventScroll: true });
-  });
-  indexEl.addEventListener("click", (e) => {
-    const read = e.target.closest("[data-read]"), goTo = e.target.closest("[data-go]");
-    if (read) {
-      const d = days[Number(read.dataset.read) - 1];
-      const src = XB + `assets/cards/${cardFile(d)}.jpg`;
-      const img = document.createElement("img");
-      img.alt = `Day ${d.day}: ${d.title}`;
-      img.src = src;
-      $("posted-map").replaceChildren(img);
-      $("full-map").href = src;
-      lightbox.showModal();
-      return;
-    }
-    if (!goTo) return;
-    indexEl.close();
-    const n = Number(goTo.dataset.go), d = days[n - 1];
-    if (active.day === d) return;
-    if (LIVE.includes(n)) {
-      if (active === hub) go(hub.portals.find((q) => q.day === d));
-      else openDay(n);
-    } else if (active === hub) flyTo(d.shot, 1.4);
-    else waterReturn(d.shot);
-  });
-  $("lightbox-close").onclick = () => lightbox.close();
-  addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || e.target.closest?.("input,select,textarea")) return;
-    if (e.key.toLowerCase() === "d" && !indexEl.open) {
-      e.preventDefault();
-      openIndex();
-    }
-  });
 
   // ---------------- picking ----------------
   const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(9, 9);
@@ -1326,8 +1339,8 @@ export async function startExplorer(startDay) {
 
   // ---------------- loop ----------------
   if (worlds[startDay] || builders[startDay]) {
-    try { active = await ensureWorld(startDay); setPose(active.view); active.enter(); } catch { active = hub; }
-  }
+    try { active = await ensureWorld(startDay); setPose(active.view); active.enter(); } catch (error) { if (solo) throw error; active = hub; }
+  } else if (solo) throw new Error(`day ${startDay} has no scene`);
   showHud(active);
   let tPrev = performance.now(), time = 0;
   const tmp = new THREE.Vector3();

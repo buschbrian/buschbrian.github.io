@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="14">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The Narrows of Zion National Park in 3D, drawn from USGS lidar points. Follow the river from the Temple of Sinawava.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>The Narrows in 108 million points in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/zion-narrows-3d/">
+  <meta property="og:title" content="The Narrows in 108 million points in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="The Narrows of Zion National Park in 3D, drawn from USGS lidar points. Follow the river from the Temple of Sinawava.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/zion-narrows-3d.jpg">
+  <meta property="og:image:alt" content="The Narrows of Zion drawn from lidar points. Color shows height above the river.">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/zion-narrows-3d/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/zion-narrows-3d-480.webp 480w, /assets/images/r/zion-narrows-3d-960.webp 960w, /assets/images/r/zion-narrows-3d-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/zion-narrows-3d.jpg" alt="The Narrows of Zion drawn from lidar points. Color shows height above the river." width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/projects/#map-scenes-3d">3D map scenes</a></p>
+    <h1>The Narrows in 108 million points</h1>
+    <p>Lidar is a laser survey from an aircraft. This survey has 108.8 million points in a block of 1 by 1.9 miles. The scene loads 4.3 million of them. Follow the river from the Temple of Sinawava to Orderville Canyon.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/zion-narrows-lidar/">Read the note</a>
+      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
+    </div>
+    <p class="hint">The scene downloads about 73 MB. The full river walk downloads about 45 MB more. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" hidden>
+  <div id="top" class="hud"><div><a id="back" href="/projects/#map-scenes-3d">&larr; 3D map scenes</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
+  <div id="title" class="hud"></div>
+  <div id="panel" class="hud"></div>
+  <div id="labels" class="hud"></div>
+  <div id="caption" class="hud" role="status" aria-live="polite"></div>
+  <div id="tip"></div>
+</div>
+<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+</body>
+</html>

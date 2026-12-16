@@ -28,6 +28,8 @@ Each page is an `index.html` file in its own folder.
 - Western Water Dashboard system atlas: `projects/western-water-dashboard-atlas/`
 - Grosvenor Arch 3D scene: `projects/grosvenor-arch/` (large binary splat and terrain files load from Cloudflare R2)
 - The Subway 3D scene: `projects/zion-subway/` (uses the Spark copy in `projects/grosvenor-arch/`; the full model is in nine parts)
+- 30 Day Map Challenge explorer: `projects/30-day-map-challenge-explorer/`
+- 3D map scenes: ten folders in `projects/`, one for each scene. Each page loads the explorer code and data, and `data-day` selects the scene. The page styles are in `explorer.css` in the explorer folder.
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
