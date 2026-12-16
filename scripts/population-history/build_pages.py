@@ -209,7 +209,7 @@ def story_blocks(figures, refs):
         f'<label><input type="radio" name="verdict" value="{g}"{" checked" if g == "all" else ""}><span>{name} ({n})</span></label>' for g, name, n in filters)
     blocks["board-cards"] = "".join(
         f'<article class="lm-card" data-verdict="{f["group"]}"><p class="lm-verdict"><i aria-hidden="true">{groups[f["group"]][0]}</i>{f["verdict"]}</p>'
-        f'<h3>{f["number"]}. {f["title"]}</h3><p>{f["text"]}</p><p class="lm-rule">Rule: {f["rule"].lower()}</p><a href="paper/#{f["link"]}">See finding {f["number"]} in the paper</a></article>' for f in findings)
+        f'<h3>{f["number"]}. {f["title"]}</h3><p>{f["text"]}</p><p class="lm-rule">Rule: {f["rule"][0].lower() + f["rule"][1:]}</p><a href="paper/#{f["link"]}">See finding {f["number"]} in the paper</a></article>' for f in findings)
     blocks["refs"] = re.sub(r' id="ref-[^"]+"', "", refs)
     size = " ".join(f".lm-b{y} {{ --size: {figures['population'][y] / top:.4f}; }}" for y in years)
     return {f"block.{k}": v for k, v in blocks.items()}, size
@@ -252,7 +252,8 @@ def paper_body(source, folder, out):
 
     body = re.sub(r'<div id="((?:fig|tbl)-[\w-]+)" class="quarto-float[^"]*">\s*<figure class="[^"]*">(.*?)</figure>\s*</div>', float_block, body, flags=re.S)
     body = re.sub(r' style="[^"]*"', "", body)
-    body = re.sub(r' (?:data-(?!cites)[\w-]+|class="(?:header|odd|even|anchored|unnumbered|quarto-xref|header-section-number|caption-top)")(?:="[^"]*")?', "", body)
+    noise = re.compile(r' (?:data-(?!cites)[\w-]+|class="(?:header|odd|even|anchored|unnumbered|quarto-xref|header-section-number|caption-top)")(?:="[^"]*")?')
+    body = re.sub(r"<[a-z][^>]*>", lambda tag: noise.sub("", tag[0]), body)
     body = body.replace(' role="list"', "").replace(' role="listitem"', "").replace(' role="doc-biblioref"', "")
     body = body.replace(' xmlns="http://www.w3.org/1998/Math/MathML"', "")
     body = re.sub(r"<th>\s*</th>", "<td></td>", body)
@@ -261,6 +262,9 @@ def paper_body(source, folder, out):
     body = "\n".join(line.rstrip() for line in body.splitlines())
     refs = re.search(r'<div id="refs"[^>]*>(.*?)</div>\s*</div>', body, re.S)[1] + "</div>"
     note = re.search(r'<div id="refs".*?</div>\s*</div>\s*(<p><em>Note\.</em> †.*?</p>)', body, re.S)
+    words = lambda markup: html.unescape(re.sub(r"<[^>]+>", " ", markup)).split()
+    if words(body) != words(text[text.index("</nav>", text.index('id="TOC"')) + 6 :]):
+        raise SystemExit("the words of the paper changed")
     counts = {
         "tables": len(re.findall(r'<figure id="tbl-', body)),
         "figures": len(re.findall(r'<figure id="fig-', body)),

@@ -71,7 +71,13 @@ python scripts/population-history/build_data.py --atlas <atlas> --out notes/the-
 python scripts/population-history/build_pages.py --paper <folder with paper.html and paper.pdf> --source <atlas>/paper --out notes/the-lines-moved-too
 ```
 
-The data files hold public data only. Values from IPUMS NHGIS are shown as images, charts and the tables of the paper.
+Decisions of December 16, 2026:
+
+- The paper is the text of October 15, 2026. The page builder stops if a word changes.
+- The data files hold public data only. Values from IPUMS NHGIS are shown as images, charts and the tables of the paper.
+- Both pages have the same short statement about the use of AI. It is in `build_pages.py`.
+
+The poster images and the share card are screenshots of the 3D map. The scripts do not make them.
 
 ## Check a change
 

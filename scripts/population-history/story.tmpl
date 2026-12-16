@@ -21,6 +21,7 @@
               <label><input type="checkbox" name="land">Developed land</label>
               <label><input type="checkbox" name="lines">Tract lines</label>
             </fieldset>
+            <ul class="lm-keys"><li><i class="lm-k1"></i>Developed by 2000</li><li><i class="lm-k2"></i>2000 to 2010</li><li><i class="lm-k3"></i>2010 to 2020</li></ul>
             <p>Drag to turn the map. Scroll or pinch to zoom.</p>
             <button class="lm-button" id="explore-done" type="button">Back to the story</button>
           </div>
@@ -133,7 +134,7 @@
         <section class="lm-section" id="routes">
           <div class="lm-text">
             <h2>Two ways to compare</h2>
-            <p>The paper makes every comparison twice. The two methods, or routes, have different weak points.</p>
+            <p>The paper tests each finding twice. The two methods, or routes, have different weak points.</p>
           </div>
           <div class="lm-routes">
             <div class="lm-route">
@@ -162,7 +163,7 @@
             <h3>Move the slider</h3>
             <p>Give the west side 65 percent of the old count, and its gain becomes a loss. No person moved. Only the estimate changed. The total is always +4,000.</p>
             <h3>The rule</h3>
-            <p>A finding holds only if both routes agree. For some findings, they must agree only on the direction: up or down. The others have more conditions, such as a share above half or a result that stays the same at different cut-offs. The paper gives a verdict for each one, including the ones that fail.</p>
+            <p>A finding holds only if both routes agree. There are three forms of the rule. The direction rule asks for the same direction, up or down. The share rule asks for a county share and a median share of at least half. For a shift between decades, both shares must rise. The direction and stability rule also fails if one of the planned checks reverses the direction. The paper gives a verdict for each one, including the ones that fail.</p>
           </div>
         </section>
 
@@ -207,7 +208,7 @@
             <p class="lm-read" id="rho-read" role="status"></p>
             <div class="lm-chart" id="rho-chart"></div>
             <ul class="lm-legend"><li><i class="is-dot lm-tracts"></i>Fixed 2020 tracts</li><li><i class="is-square lm-zonesc"></i>Common zones</li></ul>
-            <p class="lm-caption">The land cover maps give each cell a confidence score. Removing cells below 50 takes out {{conf.removed-50-min}} to {{conf.removed-50-max}} percent of the land. Removing cells below 70 takes out {{conf.removed-70-min}} to {{conf.removed-70-max}} percent. The zones are different in each decade.</p>
+            <p class="lm-caption">The land cover maps give each cell a confidence score. Removing cells below 50 takes out {{conf.removed-50-min}} to {{conf.removed-50-max}} percent of the land. Removing cells below 70 takes out {{conf.removed-70-min}} to {{conf.removed-70-max}} percent. The zones are different in each decade. The paper gives the verdicts for these cut-offs in Table 11. The scores come from the same approved run.</p>
             <details><summary>Show the numbers</summary><div class="lm-scroll"><table><caption>Rank correlation for each decade, route and set of cells</caption><thead><tr><th scope="col">Comparison and cells</th><th scope="col">Route</th><th scope="col">1990 to 2000</th><th scope="col">2000 to 2010</th><th scope="col">2010 to 2020</th></tr></thead><tbody>{{block.rho-rows}}</tbody></table></div></details>
           </div>
           <div class="lm-text">
@@ -249,7 +250,7 @@
             </div>
             <p class="lm-read" id="share-read" role="status"></p>
             <div class="lm-chart" id="share-chart"></div>
-            <p class="lm-caption">Net change is the later count minus the earlier count. It includes homes that were removed. Both routes use the same 2020 counts and the same land cover, so their agreement here is weak evidence. Split by share divides the change in a block by its developed part.</p>
+            <p class="lm-caption">Net change is the later count minus the earlier count. It includes homes that were removed. Both routes use the same 2020 counts and the same land cover, so their agreement here is weak evidence. Split by share divides the change in a block by its developed part. For 2010 to 2020 with the land cover of 2000, the paper prints the shares at the 50 percent cut-off only. The shares at the other cut-offs come from the same approved run.</p>
             <details><summary>Show the numbers</summary><div class="lm-scroll"><table><caption>Share of net growth on developed blocks</caption><thead><tr><th scope="col">Count and decade</th><th scope="col">Developed by</th><th scope="col">Part of block</th><th scope="col">Fixed 2020 tracts</th><th scope="col">Common zones</th></tr></thead><tbody>{{block.share-rows}}</tbody></table></div></details>
           </div>
           <div class="lm-text">
@@ -356,7 +357,7 @@
             <ul>
               <li><strong>Census counts and lines, 2000 to 2020.</strong> U.S. Census Bureau: <a href="https://www.census.gov/data/datasets/2000/dec/summary-file-1.html">2000 Summary File 1</a>, <a href="https://www.census.gov/data/datasets/2010/dec/summary-file-1.html">2010 Summary File 1</a>, <a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html">2020 redistricting data</a> and <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line</a>.</li>
               <li><strong>Census counts and lines, 1960 to 1990, and the crosswalks.</strong> IPUMS NHGIS, University of Minnesota, <a href="https://www.nhgis.org">www.nhgis.org</a>. The terms limit how others can share the data, so this page shows these values as map images, charts and tables only.</li>
-              <li><strong>Survey data and the age of homes, in the paper.</strong> U.S. Census Bureau: <a href="https://www.census.gov/programs-surveys/acs">American Community Survey</a> and the census tables for the year a home was built. Table 1 of the paper gives each version.</li>
+              <li><strong>Survey data and the age of homes, in the paper.</strong> U.S. Census Bureau: <a href="https://www.census.gov/programs-surveys/acs">American Community Survey</a> and the census tables for the year a home was built, through IPUMS NHGIS. Table 1 of the paper gives each version.</li>
               <li><strong>Land cover, 1985 to 2025.</strong> <a href="https://www.usgs.gov/centers/eros/science/annual-national-land-cover-database">Annual NLCD</a>, Collection 1, version 1.2, U.S. Geological Survey.</li>
               <li><strong>2020 blocks and tracts, county and city lines, and highways.</strong> <a href="https://gis.utah.gov/">Utah Geospatial Resource Center</a>, State of Utah, SGID.</li>
               <li><strong>Terrain.</strong> <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program</a>, U.S. Geological Survey.</li>
