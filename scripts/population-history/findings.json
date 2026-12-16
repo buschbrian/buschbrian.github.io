@@ -1,0 +1,128 @@
+[
+  {
+    "number": 1,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "Growth and new land go together",
+    "text": "Areas with more new developed or hard surface also gained more people or homes, in every decade. The rule came after this result.",
+    "link": "sec-results-landcover",
+    "rule": "Direction"
+  },
+  {
+    "number": 2,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "The link was weakest after 2010",
+    "text": "The scores for 2010 to 2020 are lower than in both earlier decades. The rule came after this result. The order changes when cells with low map confidence are removed. For hard surface and people, the drop is uncertain.",
+    "link": "sec-results-landcover",
+    "rule": "Direction"
+  },
+  {
+    "number": 3,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "Most net new homes were on developed blocks, 2010 to 2020",
+    "text": "The share is {{int.maj-hu-2010-05-tract}} percent on fixed tracts and {{int.maj-hu-2010-05-zone}} on zones. It is only just over half when the land cover is from 2000.",
+    "link": "sec-results-intensification",
+    "rule": "Share: county and median at least half"
+  },
+  {
+    "number": 4,
+    "group": "depends",
+    "verdict": "Depends on the cut-off",
+    "title": "The same was true from 2000 to 2010",
+    "text": "It holds for homes at the 50 percent cut-off. It fails at 75 percent, and it changes with map confidence. It does not hold for people at 50 percent.",
+    "link": "sec-results-intensification",
+    "rule": "Share: county and median at least half"
+  },
+  {
+    "number": 5,
+    "group": "no",
+    "verdict": "Does not hold",
+    "title": "Growth shifted inward between the two decades",
+    "text": "The median area was at 100 percent in both decades, so it could not rise. The test does not settle the question.",
+    "link": "sec-results-intensification",
+    "rule": "Share: county and median both rise"
+  },
+  {
+    "number": 6,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "Areas with a larger developed share added fewer homes",
+    "text": "This covers 2000 to 2020. The rule came after this result. The link was closer to zero after 2010. In that decade, it disappears when the size of the area is taken into account. This was not tested for map confidence.",
+    "link": "sec-results-intensification",
+    "rule": "Direction"
+  },
+  {
+    "number": 7,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "Recent survey changes lean the same way on both routes",
+    "text": "This is true for {{acsz.holds-n}} counts and shares. But {{acsz.nested}} of {{acsz.zones}} zones are one tract, so agreement is expected. This way to read the tests was confirmed after the results.",
+    "link": "sec-results-acs",
+    "rule": "Direction of the tally of tests"
+  },
+  {
+    "number": 8,
+    "group": "no",
+    "verdict": "Rejected as stated",
+    "title": "Growth is faster where a larger share of land is developed",
+    "text": "The opposite is true. Areas with a larger developed share grew more slowly in every decade, on both routes. This was not tested for map confidence. No planned stability check applied to this finding.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  },
+  {
+    "number": 9,
+    "group": "holds",
+    "verdict": "Holds",
+    "title": "Growth is faster where developed land gained hard surface",
+    "text": "This is true in every decade, for people and homes, on both routes. The scores go from {{loss.s4b-min}} to {{loss.s4b-max}}. This was not tested for map confidence. No planned stability check applied to this finding.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  },
+  {
+    "number": 10,
+    "group": "limit",
+    "verdict": "Holds for homes only",
+    "title": "A larger share of homes is in slow-growth areas",
+    "text": "The share rose from the 1990s to the 2010s. Slow growth includes small declines. For people, the result depends on the definition of slow growth.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  },
+  {
+    "number": 11,
+    "group": "depends",
+    "verdict": "Depends on the cut-off",
+    "title": "A larger share of people is in areas of loss",
+    "text": "The direction for people changes with the size of change that counts as a loss. For homes, the two routes disagree.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  },
+  {
+    "number": 12,
+    "group": "limit",
+    "verdict": "Direction only",
+    "title": "Areas that lose people lose them again",
+    "text": "Both routes point the same way for people, but the uncertainty includes zero. It does not hold for homes.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  },
+  {
+    "number": 13,
+    "group": "open",
+    "verdict": "Exploratory",
+    "title": "Growth rates cluster in space",
+    "text": "Nearby areas have similar growth rates. The study planned this as an exploration, so the paper does not count it as a finding that holds.",
+    "link": "sec-loss",
+    "rule": "Direction and stability (exploratory, not counted as a finding)"
+  },
+  {
+    "number": 14,
+    "group": "limit",
+    "verdict": "Holds, with a limit",
+    "title": "Slow areas had older homes",
+    "text": "This is true in every decade for areas grouped by change in homes. For change in people, the first decade is uncertain.",
+    "link": "sec-loss",
+    "rule": "Direction and stability"
+  }
+]

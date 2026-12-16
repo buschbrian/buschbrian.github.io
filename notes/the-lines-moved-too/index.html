@@ -1,0 +1,622 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Sixty years of growth in Salt Lake County, with 3D and interactive maps. The census lines changed as the county grew, so each finding is tested two ways.">
+    <meta name="theme-color" content="#ffffff">
+    <title>The Lines Moved Too | Brian Busch, GISP</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/notes/the-lines-moved-too/">
+    <meta property="og:title" content="The Lines Moved Too | Brian Busch, GISP">
+    <meta property="og:description" content="Sixty years of growth in Salt Lake County, with 3D and interactive maps. The census lines changed as the county grew, so each finding is tested two ways.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/the-lines-moved-too-card.jpg">
+    <meta property="og:image:alt" content="Salt Lake County in 3D, seen from the southwest. Blue-white columns on dark terrain show the number of people in each 400 m cell in 2020.">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="article:author" content="Brian Busch">
+    <meta property="article:published_time" content="2026-12-16T12:00:00-07:00">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/notes/the-lines-moved-too/">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/site.css">
+    <link rel="stylesheet" href="/notes/the-lines-moved-too/story.css">
+    <style>
+      .lm-space { margin-top: 28px; }
+      .lm-k1 { background: #803c21; } .lm-k2 { background: #ed7d2b; } .lm-k3 { background: #ffdb80; }
+      .lm-k4 { background: #ccdefa; } .lm-k5 { background: #ff8f4d; }
+      .lm-c0 { background: #fff6cc; } .lm-c1 { background: #eff3ff; } .lm-c2 { background: #c6dbef; } .lm-c3 { background: #9ecae1; }
+      .lm-c4 { background: #6baed6; } .lm-c5 { background: #3182bd; } .lm-c6 { background: #08519c; }
+      .lm-z1 { background: #eaeff7; } .lm-z2 { background: #9db4e6; } .lm-z3 { background: #f2a25c; }
+      .lm-l1 { background: #6e2f1a; } .lm-l2 { background: #944220; } .lm-l3 { background: #c05c26; }
+      .lm-l4 { background: #e47f33; } .lm-l5 { background: #f5ab54; } .lm-l6 { background: #ffd680; }
+      .lm-p1 { background: #762a83; } .lm-p2 { background: #c2a5cf; } .lm-p3 { background: #f7f7f7; } .lm-p4 { background: #5aae61; } .lm-p5 { background: #9a9a9a; }
+      .lm-tracts { background: #c4561a; } .lm-zonesc { background: #2b4bb8; }
+      .lm-d1 { fill: #e3e9f8; stroke: #2b4bb8; stroke-width: 2; } .lm-d2 { stroke: #2b4bb8; stroke-width: 2; stroke-dasharray: 4 5; opacity: .45; }
+      .lm-d3 { paint-order: stroke; stroke: #e3e9f8; stroke-width: 8; }
+      .lm-b1960 { --size: 0.3232; } .lm-b1970 { --size: 0.3869; } .lm-b1980 { --size: 0.5223; } .lm-b1990 { --size: 0.6125; } .lm-b2000 { --size: 0.7580; } .lm-b2010 { --size: 0.8687; } .lm-b2020 { --size: 1.0000; } .lm-m1 { --size: 100.0%; } .lm-m2 { --size: 12.8%; } .lm-m3 { --size: 1.7%; }
+    </style>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "The Lines Moved Too",
+  "description": "Sixty years of growth in Salt Lake County, with 3D and interactive maps. The census lines changed as the county grew, so each finding is tested two ways.",
+  "image": "https://buschbrian.github.io/assets/images/the-lines-moved-too-card.jpg",
+  "datePublished": "2026-12-16",
+  "dateModified": "2026-12-16",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://buschbrian.github.io/notes/the-lines-moved-too/"
+  },
+  "author": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "publisher": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "@id": "https://buschbrian.github.io/notes/",
+    "name": "Notes"
+  }
+}
+    </script>
+    <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+    <script type="module" src="story.mjs"></script>
+  </head>
+  <body class="lm-story-page">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/atlas/">Atlas</a><a aria-current="page" href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+    </header>
+
+    <main id="main" class="lm">
+      <div class="lm-scene" id="scene-story">
+        <div class="lm-stage" id="stage" data-view="intro">
+          <picture class="lm-poster"><source type="image/webp" srcset="images/scene-960.webp 960w, images/scene-1600.webp 1600w" sizes="100vw"><img src="images/scene.jpg" alt="Salt Lake County in 3D, seen from the southwest. Blue-white columns stand on dark terrain and show the number of people in each 400 m cell. The columns fill the valley between the Oquirrh and Wasatch mountains." width="1600" height="1000" fetchpriority="high"></picture>
+          <canvas id="scene" aria-hidden="true"></canvas>
+          <div class="lm-labels" id="scene-labels" aria-hidden="true"></div>
+          <p class="lm-status" id="scene-status" role="status"></p>
+          <div class="lm-stage-buttons">
+            <button class="lm-button" id="load-scene" type="button" hidden>Load the 3D map (about 3 MB)</button>
+            <button class="lm-button" id="explore" type="button" hidden>Explore the map</button>
+          </div>
+          <div role="group" class="lm-tools" id="scene-tools" hidden>
+            <p id="tool-total" data-y2000="2000: 898,387 people" data-y2010="2010: 1,029,655 people" data-y2020="2020: 1,185,238 people"></p>
+            <fieldset><legend>Census</legend>
+              <label><input type="radio" name="year" value="2000">2000</label>
+              <label><input type="radio" name="year" value="2010">2010</label>
+              <label><input type="radio" name="year" value="2020" checked>2020</label>
+            </fieldset>
+            <fieldset><legend>Show</legend>
+              <label><input type="checkbox" name="people" checked>People</label>
+              <label><input type="checkbox" name="land">Developed land</label>
+              <label><input type="checkbox" name="lines">Tract lines</label>
+            </fieldset>
+            <ul class="lm-keys"><li><i class="lm-k1"></i>Developed by 2000</li><li><i class="lm-k2"></i>2000 to 2010</li><li><i class="lm-k3"></i>2010 to 2020</li></ul>
+            <p>Drag to turn the map. Scroll or pinch to zoom.</p>
+            <button class="lm-button" id="explore-done" type="button">Back to the story</button>
+          </div>
+        </div>
+        <div class="lm-steps">
+          <section class="lm-step" data-view="intro"><div>
+            <p class="eyebrow">Population history atlas | Salt Lake County</p>
+            <h1>The Lines Moved Too</h1>
+            <p class="lm-deck">Salt Lake County grew from 383,035 people in 1960 to 1,185,238 in 2020. The areas used to count them changed at every census. Which stories about that growth are still true when you account for the lines?</p>
+            <p class="lm-hint">Scroll to start, or <a href="paper/">read the full paper</a>.</p>
+          </div></section>
+          <section class="lm-step" data-view="y2000"><div>
+            <p class="eyebrow">2000</p>
+            <h2>898,387</h2>
+            <p>The 2000 census counted this many people in the county. Each column is a cell 400 m (about a quarter mile) across. A taller column has more people.</p>
+            <small>Each census block goes whole to the cell that holds its inside point. The cells are for this picture only. Do not read change from one cell. The tallest column is at the <a href="https://en.wikipedia.org/wiki/Utah_State_Prison">former state prison</a> in Draper.</small>
+          </div></section>
+          <section class="lm-step" data-view="y2010"><div>
+            <p class="eyebrow">2010</p>
+            <h2>1,029,655</h2>
+            <p>Ten years later, the county had 131,268 more people. That is a gain of 14.6 percent.</p>
+          </div></section>
+          <section class="lm-step" data-view="y2020"><div>
+            <p class="eyebrow">2020</p>
+            <h2>1,185,238</h2>
+            <p>The next decade added 155,583 people, or 15.1 percent. Look at the southwest of the valley, where new columns stand.</p>
+          </div></section>
+          <section class="lm-step" data-view="land"><div>
+            <p class="eyebrow">The ground</p>
+            <h2>New land was built on</h2>
+            <ul class="lm-keys">
+              <li><i class="lm-k1"></i>Developed by 2000</li>
+              <li><i class="lm-k2"></i>Developed from 2000 to 2010</li>
+              <li><i class="lm-k3"></i>Developed from 2010 to 2020</li>
+            </ul>
+            <p>Satellite land cover shows 624.6 km² of developed land in 2000 and 752.0 km² in 2020.</p>
+          </div></section>
+          <section class="lm-step" data-view="lines"><div>
+            <p class="eyebrow">The lines</p>
+            <h2>And the lines moved</h2>
+            <ul class="lm-keys">
+              <li><i class="is-line lm-k4"></i>Tract lines in 2010</li>
+              <li><i class="is-line lm-k5"></i>New lines in 2020</li>
+            </ul>
+            <p>The census counts people in areas named tracts. The county had 193 tracts in 2000, 212 in 2010 and 251 in 2020.</p>
+            <p>When a tract grows, the Census Bureau often splits it. So a tract number does not always mean the same place.</p>
+          </div></section>
+        </div>
+      </div>
+
+      <div class="lm-body">
+        <section class="lm-section" id="seven-maps">
+          <div class="lm-text">
+            <h2>Sixty years in seven maps</h2>
+            <p>The county had 88 tracts in 1960. It had 251 in 2020. Select a year to see its tracts and their counts.</p>
+            <p>Each map is correct for its own year. But you cannot subtract one map from the next. The shapes are different.</p>
+          </div>
+          <figure class="lm-figure" id="decades">
+            <div class="lm-decades">
+              <div class="lm-maps"><picture><source type="image/webp" srcset="images/tracts-1960.webp"><img class="is-on" data-map="1960" src="images/tracts-1960.jpg" alt="Census tracts of Salt Lake County in 1960: 88 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-1970.webp"><img data-map="1970" src="images/tracts-1970.jpg" alt="Census tracts of Salt Lake County in 1970: 92 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-1980.webp"><img data-map="1980" src="images/tracts-1980.jpg" alt="Census tracts of Salt Lake County in 1980: 116 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-1990.webp"><img data-map="1990" src="images/tracts-1990.jpg" alt="Census tracts of Salt Lake County in 1990: 156 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-2000.webp"><img data-map="2000" src="images/tracts-2000.jpg" alt="Census tracts of Salt Lake County in 2000: 193 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-2010.webp"><img data-map="2010" src="images/tracts-2010.jpg" alt="Census tracts of Salt Lake County in 2010: 212 tracts colored by population." width="1423" height="1353" loading="lazy"></picture><picture><source type="image/webp" srcset="images/tracts-2020.webp"><img data-map="2020" src="images/tracts-2020.jpg" alt="Census tracts of Salt Lake County in 2020: 251 tracts colored by population." width="1423" height="1353" loading="lazy"></picture></div>
+              <div>
+                <p class="lm-title">Population of Salt Lake County</p>
+                <p class="lm-sub">Select a bar to change the map</p>
+                <div class="lm-bars" role="group" aria-label="Census year"><button type="button" data-year="1960" data-people="383,035" data-tracts="88" aria-pressed="true"><b>383K</b><i class="lm-b1960"></i>1960</button><button type="button" data-year="1970" data-people="458,607" data-tracts="92" aria-pressed="false"><b>459K</b><i class="lm-b1970"></i>1970</button><button type="button" data-year="1980" data-people="619,066" data-tracts="116" aria-pressed="false"><b>619K</b><i class="lm-b1980"></i>1980</button><button type="button" data-year="1990" data-people="725,956" data-tracts="156" aria-pressed="false"><b>726K</b><i class="lm-b1990"></i>1990</button><button type="button" data-year="2000" data-people="898,387" data-tracts="193" aria-pressed="false"><b>898K</b><i class="lm-b2000"></i>2000</button><button type="button" data-year="2010" data-people="1,029,655" data-tracts="212" aria-pressed="false"><b>1,030K</b><i class="lm-b2010"></i>2010</button><button type="button" data-year="2020" data-people="1,185,238" data-tracts="251" aria-pressed="false"><b>1,185K</b><i class="lm-b2020"></i>2020</button></div>
+                <p class="lm-read" id="decade-read" role="status">1960: 383,035 people in 88 tracts</p>
+                <button class="lm-button is-plain" id="decade-play" type="button">Play</button>
+                <p class="lm-sub lm-space">People in each tract</p>
+                <ul class="lm-legend"><li><i class="lm-c1"></i>Over 0 to 1,000</li><li><i class="lm-c2"></i>Over 1,000 to 2,500</li><li><i class="lm-c3"></i>Over 2,500 to 5,000</li><li><i class="lm-c4"></i>Over 5,000 to 7,500</li><li><i class="lm-c5"></i>Over 7,500 to 10,000</li><li><i class="lm-c6"></i>Over 10,000</li><li><i class="lm-c0"></i>0</li></ul>
+              </div>
+            </div>
+            <figcaption>Published census counts on the tracts of each census. The colors show people in a tract, not people for each square mile. Large tracts in the mountains and by the lake are mostly empty. Counts and lines for 1960 to 1990 come from IPUMS NHGIS.</figcaption>
+          </figure>
+        </section>
+
+        <section class="lm-section" id="zones">
+          <div class="lm-text">
+            <h2>A split can look like a loss</h2>
+            <p>Here is one real example from South Jordan. In 2010, one tract had 5,973 people. By 2020 it was two tracts, with 5,388 and 5,320 people.</p>
+            <p>Compare either new tract with the old one, and you see a loss. But the same ground had 4,735 more people. The county has 14 areas like this one in this decade.</p>
+            <p>The correction is to compare the same ground. Join whole tracts until the outside lines match at both censuses. The paper calls the result a common zone.</p>
+          </div>
+          <div class="lm-figure">
+            <p class="lm-title">Common zones: the same ground at two censuses</p>
+            <p class="lm-sub">Select an area on the map or in the list</p>
+            <div role="group" class="lm-controls" id="zone-form" data-first="135">
+              <fieldset><legend>Censuses</legend><div class="lm-options">
+                <label><input type="radio" name="censuses" value="2000-2010"><span>2000 and 2010</span></label>
+                <label><input type="radio" name="censuses" value="2010-2020" checked><span>2010 and 2020</span></label>
+              </div></fieldset>
+              <label class="lm-field"><span>Area</span><select id="zone-select" name="zone"><option value="">Loading</option></select></label>
+            </div>
+            <div class="lm-zones">
+              <div>
+                <svg id="zone-map" viewBox="0 0 12940 12300" role="img" aria-label="Map of the common zones. Use the list to select an area with the keyboard."><g></g></svg>
+                <ul class="lm-legend"><li><i class="lm-z1"></i>Same tract at both censuses</li><li><i class="lm-z2"></i>The lines changed</li><li><i class="lm-z3"></i>Selected</li></ul>
+              </div>
+              <div aria-live="polite">
+                <div class="lm-sides">
+                  <div class="lm-side" id="zone-before"><svg viewBox="0 0 1 1" role="img" aria-label="The area at the first census"></svg><p><span data-label>2010</span><strong data-total>0</strong><span data-count>1 tract</span></p></div>
+                  <div class="lm-side" id="zone-after"><svg viewBox="0 0 1 1" role="img" aria-label="The area at the second census"></svg><p><span data-label>2020</span><strong data-total>0</strong><span data-count>2 tracts</span></p></div>
+                </div>
+                <p class="lm-total">Exact change for the area<strong id="zone-change">0 people</strong></p>
+                <p id="zone-note"></p>
+              </div>
+            </div>
+            <p class="lm-caption">Published counts from the 2000, 2010 and 2020 censuses. Very thin strips between old and new lines, under 50 m wide, do not join two tracts. The area names are the cities that hold the center of each zone. These values describe places. They are not findings of the paper.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="routes">
+          <div class="lm-text">
+            <h2>Two ways to compare</h2>
+            <p>The paper tests each finding twice. The two methods, or routes, have different weak points.</p>
+          </div>
+          <div class="lm-routes">
+            <div class="lm-route">
+              <h3><i aria-hidden="true"></i>Route 1: common zones</h3>
+              <p>Join whole tracts and add their published counts. No estimate is necessary. But you lose detail, and each pair of censuses needs its own zones.</p>
+              <svg viewBox="0 0 400 130" role="img" aria-label="One old area with 4,000 people. The joined new areas have 8,000 people."><rect x="4" y="30" width="170" height="90" rx="6" class="lm-d1"/><text x="89" y="80" text-anchor="middle">4,000</text><text x="4" y="18">Before</text><text x="200" y="82" text-anchor="middle">→</text><rect x="226" y="30" width="170" height="90" rx="6" class="lm-d1"/><line x1="322" y1="30" x2="322" y2="120" class="lm-d2"/><text x="311" y="80" text-anchor="middle" class="lm-d3">8,000</text><text x="226" y="18">After</text></svg>
+              <p><strong>Change: +4,000 people.</strong> This total is exact. It does not say which side grew.</p>
+            </div>
+            <div class="lm-route is-tracts">
+              <h3><i aria-hidden="true"></i>Route 2: fixed 2020 tracts</h3>
+              <p>Keep the new lines. Estimate how many of the old count lived on each side. Published tables give these shares. They are called crosswalks.</p>
+              <label for="weight">Share of the old count on the west side</label>
+              <input id="weight" type="range" min="0" max="100" step="5" value="50" data-old="4000" data-west="2500" data-east="5500">
+              <p id="weight-read" role="status">50 percent west, 50 percent east</p>
+              <table>
+                <caption>An example with invented numbers</caption>
+                <thead><tr><th scope="col">Side</th><th scope="col">Before, estimated</th><th scope="col">After, counted</th><th scope="col">Change</th></tr></thead>
+                <tbody>
+                  <tr><th scope="row">West</th><td id="west-start">2,000</td><td>2,500</td><td id="west-change">+500</td></tr>
+                  <tr><th scope="row">East</th><td id="east-start">2,000</td><td>5,500</td><td id="east-change">+3,500</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="lm-text">
+            <h3>Move the slider</h3>
+            <p>Give the west side 65 percent of the old count, and its gain becomes a loss. No person moved. Only the estimate changed. The total is always +4,000.</p>
+            <h3>The rule</h3>
+            <p>A finding holds only if both routes agree. There are three forms of the rule. The direction rule asks for the same direction, up or down. The share rule asks for a county share and a median share of at least half. For a shift between decades, both shares must rise. The direction and stability rule also fails if one of the planned checks reverses the direction. The paper gives a verdict for each one, including the ones that fail.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="land">
+          <div class="lm-text">
+            <h2>Forty years of developed land</h2>
+            <p>People are one half of the story. The other half is the ground. Satellite land cover starts in 1985 and gives one map for each year.</p>
+            <p>From 1985 to 2025, developed land grew from 512.0 to 778.4 km², or 52 percent. Roofs, roads and other hard surfaces grew from 223.6 to 400.4 km², or 79 percent.</p>
+          </div>
+          <figure class="lm-figure">
+            <p class="lm-title">Land by the first mapped year that it was developed</p>
+            <p class="lm-read" id="land-read" role="status">2025: 778.4 km² developed, 400.4 km² impervious</p>
+            <label for="land-year">Year: 1985, 1990, 2000, 2010, 2020 or 2025</label>
+            <input id="land-year" type="range" min="0" max="5" step="1" value="5" aria-valuetext="2025">
+            <div class="lm-land"><img src="images/relief.webp" alt="" width="1080" height="1027" loading="lazy"><canvas id="land-map" role="img" aria-label="Map of developed land. The oldest developed land fills the north and east of the valley. The newest is in the southwest and along the west edge."></canvas></div>
+            <ul class="lm-legend" id="land-legend"><li><i class="lm-l1"></i>1985</li><li><i class="lm-l2"></i>1990</li><li><i class="lm-l3"></i>2000</li><li><i class="lm-l4"></i>2010</li><li><i class="lm-l5"></i>2020</li><li><i class="lm-l6"></i>2025</li></ul>
+            <details><summary>Show the numbers</summary><div class="lm-scroll"><table id="land-table"><caption>Developed and impervious land, in km²</caption><thead><tr><th scope="col">Year</th><th scope="col">Developed</th><th scope="col">Impervious</th></tr></thead><tbody><tr><th scope="row">1985</th><td>512.0</td><td>223.6</td></tr><tr><th scope="row">1990</th><td>539.3</td><td>236.0</td></tr><tr><th scope="row">2000</th><td>624.6</td><td>288.2</td></tr><tr><th scope="row">2010</th><td>700.7</td><td>349.8</td></tr><tr><th scope="row">2020</th><td>752.0</td><td>384.1</td></tr><tr><th scope="row">2025</th><td>778.4</td><td>400.4</td></tr></tbody></table></div></details>
+            <figcaption>Annual National Land Cover Database (NLCD), classes 21 to 24, in 30 m cells. Developed land includes parks, golf courses and large lots. These are map counts, not corrected areas. The county trends change when cells with low map confidence are removed, so the paper does not call them findings that pass every test.</figcaption>
+          </figure>
+        </section>
+
+        <section class="lm-section" id="rho">
+          <div class="lm-text">
+            <h2>Did new land and new homes move apart?</h2>
+            <p>Do the areas with the most new developed land also add the most homes? Rank the areas both ways and compare the two lists. A score of 1 means that the lists match. A score of 0 means no relation.</p>
+            <p>The score is above zero in every decade, on both routes. But in the last decade it drops. For developed land and homes, it goes from 0.64 to 0.31 on fixed tracts. On common zones, it goes from 0.61 to 0.29.</p>
+          </div>
+          <div class="lm-figure">
+            <p class="lm-title">How closely growth matches new land, by decade</p>
+            <p class="lm-sub">Spearman rank correlation</p>
+            <div role="group" class="lm-controls" id="rho-form">
+              <fieldset><legend>Compare</legend><div class="lm-options">
+                <label><input type="radio" name="pair" value="developed_km2" checked><span>Developed land and homes</span></label>
+                <label><input type="radio" name="pair" value="impervious_km2"><span>Hard surface and people</span></label>
+              </div></fieldset>
+              <fieldset><legend>Land cover cells</legend><div class="lm-options">
+                <label><input type="radio" name="cells" value="baseline" checked><span>All</span></label>
+                <label><input type="radio" name="cells" value="exclude_below_50"><span>Confidence 50 or more</span></label>
+                <label><input type="radio" name="cells" value="exclude_below_70"><span>Confidence 70 or more</span></label>
+              </div></fieldset>
+            </div>
+            <p class="lm-read" id="rho-read" role="status"></p>
+            <div class="lm-chart" id="rho-chart"></div>
+            <ul class="lm-legend"><li><i class="is-dot lm-tracts"></i>Fixed 2020 tracts</li><li><i class="is-square lm-zonesc"></i>Common zones</li></ul>
+            <p class="lm-caption">The land cover maps give each cell a confidence score. Removing cells below 50 takes out 39.2 to 59.2 percent of the land. Removing cells below 70 takes out 80.0 to 89.6 percent. The zones are different in each decade. The paper gives the verdicts for these cut-offs in Table 11. The scores come from the same approved run.</p>
+            <details><summary>Show the numbers</summary><div class="lm-scroll"><table><caption>Rank correlation for each decade, route and set of cells</caption><thead><tr><th scope="col">Comparison and cells</th><th scope="col">Route</th><th scope="col">1990 to 2000</th><th scope="col">2000 to 2010</th><th scope="col">2010 to 2020</th></tr></thead><tbody><tr><th scope="row">Developed land and homes, all cells</th><td>Fixed 2020 tracts</td><td>0.54</td><td>0.64</td><td>0.31</td></tr><tr><th scope="row">Developed land and homes, all cells</th><td>Common zones</td><td>0.60</td><td>0.61</td><td>0.29</td></tr><tr><th scope="row">Developed land and homes, confidence 50 or more</th><td>Fixed 2020 tracts</td><td>0.49</td><td>0.64</td><td>0.37</td></tr><tr><th scope="row">Developed land and homes, confidence 50 or more</th><td>Common zones</td><td>0.50</td><td>0.59</td><td>0.34</td></tr><tr><th scope="row">Developed land and homes, confidence 70 or more</th><td>Fixed 2020 tracts</td><td>0.29</td><td>0.50</td><td>0.35</td></tr><tr><th scope="row">Developed land and homes, confidence 70 or more</th><td>Common zones</td><td>0.36</td><td>0.43</td><td>0.32</td></tr><tr><th scope="row">Hard surface and people, all cells</th><td>Fixed 2020 tracts</td><td>0.62</td><td>0.63</td><td>0.47</td></tr><tr><th scope="row">Hard surface and people, all cells</th><td>Common zones</td><td>0.62</td><td>0.52</td><td>0.44</td></tr><tr><th scope="row">Hard surface and people, confidence 50 or more</th><td>Fixed 2020 tracts</td><td>0.46</td><td>0.54</td><td>0.44</td></tr><tr><th scope="row">Hard surface and people, confidence 50 or more</th><td>Common zones</td><td>0.46</td><td>0.44</td><td>0.46</td></tr><tr><th scope="row">Hard surface and people, confidence 70 or more</th><td>Fixed 2020 tracts</td><td>0.33</td><td>0.31</td><td>0.32</td></tr><tr><th scope="row">Hard surface and people, confidence 70 or more</th><td>Common zones</td><td>0.27</td><td>0.35</td><td>0.45</td></tr></tbody></table></div></details>
+          </div>
+          <div class="lm-text">
+            <h3>A drop that depends on the map</h3>
+            <p>Select a higher confidence. The scores stay above zero. But the last decade is not always the lowest. So the drop passes the test for moving lines and fails the test for map confidence. The paper reports both results.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="share">
+          <div class="lm-text">
+            <h2>The headline that did not hold</h2>
+            <p>This headline is easy to write: after 2010, Salt Lake County stopped growing out and started to grow in.</p>
+            <p>The first numbers support it. From 2010 to 2020, 72.4 percent of net new homes were on blocks that were at least half developed in 2010. In the decade before, the share was 53.5 percent. Both values are from fixed tracts.</p>
+            <p>The test for a shift was set before the analysis. The county share and the share in the middle (median) area both had to rise, on both routes. The county share rose. The median could not. It was already 100 percent in both decades.</p>
+            <p>So the test failed. It does not show that growth turned inward. It also does not show that growth did not.</p>
+          </div>
+          <div class="lm-figure">
+            <p class="lm-title">Share of net growth on blocks that were already developed</p>
+            <p class="lm-sub">Change the definitions and see if the share stays above half</p>
+            <div role="group" class="lm-controls" id="share-form">
+              <fieldset><legend>Count</legend><div class="lm-options">
+                <label><input type="radio" name="count" value="housing_units" checked><span>Homes</span></label>
+                <label><input type="radio" name="count" value="population"><span>People</span></label>
+              </div></fieldset>
+              <fieldset><legend>Decade</legend><div class="lm-options">
+                <label><input type="radio" name="decade" value="2000-2010"><span>2000 to 2010</span></label>
+                <label><input type="radio" name="decade" value="2010-2020" checked><span>2010 to 2020</span></label>
+              </div></fieldset>
+              <fieldset><legend>Developed by (2010 to 2020 only)</legend><div class="lm-options">
+                <label><input type="radio" name="cover" value="start" checked><span>2010</span></label>
+                <label><input type="radio" name="cover" value="2000"><span>2000</span></label>
+              </div></fieldset>
+              <fieldset><legend>Developed part of the block</legend><div class="lm-options">
+                <label><input type="radio" name="cut" value="0.25"><span>25%</span></label>
+                <label><input type="radio" name="cut" value="0.5" checked><span>50%</span></label>
+                <label><input type="radio" name="cut" value="0.75"><span>75%</span></label>
+                <label><input type="radio" name="cut" value="proportional"><span>Split by share</span></label>
+              </div></fieldset>
+            </div>
+            <p class="lm-read" id="share-read" role="status"></p>
+            <div class="lm-chart" id="share-chart"></div>
+            <p class="lm-caption">Net change is the later count minus the earlier count. It includes homes that were removed. Both routes use the same 2020 counts and the same land cover, so their agreement here is weak evidence. Split by share divides the change in a block by its developed part. For 2010 to 2020 with the land cover of 2000, the paper prints the shares at the 50 percent cut-off only. The shares at the other cut-offs come from the same approved run.</p>
+            <details><summary>Show the numbers</summary><div class="lm-scroll"><table><caption>Share of net growth on developed blocks</caption><thead><tr><th scope="col">Count and decade</th><th scope="col">Developed by</th><th scope="col">Part of block</th><th scope="col">Fixed 2020 tracts</th><th scope="col">Common zones</th></tr></thead><tbody><tr><th scope="row">Homes, 2000 to 2010</th><td>2000</td><td>25%</td><td>64.7%</td><td>64.6%</td></tr><tr><th scope="row">Homes, 2000 to 2010</th><td>2000</td><td>50%</td><td>53.5%</td><td>52.0%</td></tr><tr><th scope="row">Homes, 2000 to 2010</th><td>2000</td><td>75%</td><td>43.8%</td><td>40.8%</td></tr><tr><th scope="row">Homes, 2000 to 2010</th><td>2000</td><td>Split by share</td><td>54.8%</td><td>54.7%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2010</td><td>25%</td><td>78.9%</td><td>79.5%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2010</td><td>50%</td><td>72.4%</td><td>72.5%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2010</td><td>75%</td><td>66.9%</td><td>68.0%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2010</td><td>Split by share</td><td>72.9%</td><td>73.1%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2000</td><td>25%</td><td>61.2%</td><td>60.7%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2000</td><td>50%</td><td>54.0%</td><td>55.1%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2000</td><td>75%</td><td>49.6%</td><td>50.6%</td></tr><tr><th scope="row">Homes, 2010 to 2020</th><td>2000</td><td>Split by share</td><td>56.5%</td><td>56.5%</td></tr><tr><th scope="row">People, 2000 to 2010</th><td>2000</td><td>25%</td><td>55.4%</td><td>55.1%</td></tr><tr><th scope="row">People, 2000 to 2010</th><td>2000</td><td>50%</td><td>41.9%</td><td>38.3%</td></tr><tr><th scope="row">People, 2000 to 2010</th><td>2000</td><td>75%</td><td>27.8%</td><td>23.0%</td></tr><tr><th scope="row">People, 2000 to 2010</th><td>2000</td><td>Split by share</td><td>42.7%</td><td>41.5%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2010</td><td>25%</td><td>73.5%</td><td>74.2%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2010</td><td>50%</td><td>65.4%</td><td>64.6%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2010</td><td>75%</td><td>60.1%</td><td>61.5%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2010</td><td>Split by share</td><td>66.5%</td><td>67.0%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2000</td><td>25%</td><td>48.3%</td><td>47.8%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2000</td><td>50%</td><td>38.7%</td><td>39.7%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2000</td><td>75%</td><td>34.9%</td><td>35.5%</td></tr><tr><th scope="row">People, 2010 to 2020</th><td>2000</td><td>Split by share</td><td>42.8%</td><td>42.9%</td></tr></tbody></table></div></details>
+          </div>
+          <div class="lm-text">
+            <h3>Test it yourself</h3>
+            <p>Keep the decade at 2010 to 2020 and set “Developed by” to 2000. The share of homes falls to 54.0 percent on tracts and 55.1 percent on zones. The share of people falls below half.</p>
+            <p>On fixed tracts, about 18 percent of the net new homes were on blocks that became developed between 2000 and 2010. Some of this may be land that was prepared before 2010 and built on later. The paper does not test that with building records.</p>
+            <p>One more number gives scale. On fixed tracts, developed blocks held 98.0 percent of the homes in 2010, but they received 72.4 percent of the net new homes.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="loss">
+          <div class="lm-text">
+            <h2>Places that lost people but gained homes</h2>
+            <p>A growing county can have areas that shrink. From 2010 to 2020, 37 of 186 common zones had a clear loss of people. So did 40 of 251 fixed tracts. Small declines are not in these counts.</p>
+            <p>Many of these areas did not lose homes. Of 36 loss zones with a housing class, 22 gained homes.</p>
+            <p>The decade before shows how this can occur. In the fixed tracts with loss from 2000 to 2010, the change in homes accounts for +4,737 people. The change in people for each home accounts for −23,452. This is arithmetic, not a cause.</p>
+          </div>
+          <figure class="lm-figure">
+            <p class="lm-title">Population change by area, 2010 to 2020</p>
+            <p class="lm-sub">Move the slider to compare the two routes</p>
+            <div class="lm-swipe" id="swipe">
+              <div class="lm-swipe-names"><span>Left: common zones</span><span>Right: fixed 2020 tracts</span></div>
+              <div class="lm-swipe-maps">
+                <picture><source type="image/webp" srcset="images/change-2010-2020-tracts.webp"><img src="images/change-2010-2020-tracts.jpg" alt="Map of population change on fixed 2020 tracts. Loss and slow growth are in parts of Salt Lake City, West Valley City, Kearns, Taylorsville and the east side. Most of the south and west gained people." width="1423" height="1353" loading="lazy"></picture>
+                <picture><source type="image/webp" srcset="images/change-2010-2020-zones.webp"><img class="is-top" src="images/change-2010-2020-zones.jpg" alt="The same map on common zones. The pattern is similar, with larger areas in the places where the lines changed." width="1423" height="1353" loading="lazy"></picture>
+              </div>
+              <label for="swipe-range">Position of the line between the two maps</label>
+              <input id="swipe-range" type="range" min="0" max="100" value="50">
+            </div>
+            <ul class="lm-legend"><li><i class="lm-p1"></i>Loss</li><li><i class="lm-p2"></i>Very slow growth or a small decline</li><li><i class="lm-p3"></i>Stable</li><li><i class="lm-p4"></i>Gain</li><li><i class="lm-p5"></i>No class</li></ul>
+            <figcaption>Loss is a fall of at least 25 people and 1 percent on zones, or 25 people and 2 percent on tracts. Very slow growth is less than 0.25 percent a year. Compare the patterns, not single areas. No single area on this map is a finding.</figcaption>
+          </figure>
+          <div class="lm-text">
+            <h3>Older homes, slower growth</h3>
+            <p>Areas with loss or slow growth had older homes at the start of each decade. For areas grouped by change in homes, the gap was 8.0 to 18.2 years. For areas grouped by change in people, the first decade is uncertain. This does not show that the age of the homes caused the slow growth.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="test">
+          <div class="lm-text">
+            <h2>How hard was the test?</h2>
+            <p>A test is useful only if a claim can fail it. So the paper tests the test. The answer is mixed.</p>
+            <p>The two routes are close relatives. In the last decade, 154 of 186 common zones are one tract. The paper calls the rule a check of consistency, not a hard test.</p>
+          </div>
+          <figure class="lm-figure">
+            <p class="lm-title">How often the two land cover findings pass in computer trials</p>
+            <p class="lm-sub">The bar shows the highest value of each range</p>
+            <ul class="lm-meters">
+              <li><span>Real data, random zones: the findings stay the same<strong>99.5 to 100%</strong></span><div class="lm-m1"><i></i></div></li>
+              <li><span>Land change mixed at random: “the last decade is lowest” still passes<strong>10.5 to 12.8%</strong></span><div class="lm-m2"><i></i></div></li>
+              <li><span>Land change mixed at random: “above zero in every decade” still passes<strong>1.5 to 1.7%</strong></span><div class="lm-m3"><i></i></div></li>
+            </ul>
+            <figcaption>For the first bar, the data are real and only the zones are random. The choice of zones almost never changes the result. For the other bars, the land change values go to areas at random, so the pattern is false. A claim that passes often with a false pattern has weak support from the rule.</figcaption>
+          </figure>
+        </section>
+
+        <section class="lm-section" id="findings">
+          <div class="lm-text">
+            <h2>Fourteen findings and what happened to each</h2>
+            <p>Only one finding has no limit in its verdict, and the discussion in the paper adds limits to that one too. Each card gives the verdict and the rule that the finding had to pass.</p>
+          </div>
+          <div role="group" class="lm-controls lm-space" id="board-form">
+            <fieldset><legend>Show</legend><div class="lm-options"><label><input type="radio" name="verdict" value="all" checked><span>All (14)</span></label><label><input type="radio" name="verdict" value="holds"><span>Holds (1)</span></label><label><input type="radio" name="verdict" value="limit"><span>With a limit (8)</span></label><label><input type="radio" name="verdict" value="depends"><span>Depends (2)</span></label><label><input type="radio" name="verdict" value="no"><span>Does not hold (2)</span></label><label><input type="radio" name="verdict" value="open"><span>Exploratory (1)</span></label></div></fieldset>
+          </div>
+          <p class="lm-read" id="board-read" role="status">14 findings</p>
+          <div class="lm-board" id="board"><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>1. Growth and new land go together</h3><p>Areas with more new developed or hard surface also gained more people or homes, in every decade. The rule came after this result.</p><p class="lm-rule">Rule: direction</p><a href="paper/#sec-results-landcover">See finding 1 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>2. The link was weakest after 2010</h3><p>The scores for 2010 to 2020 are lower than in both earlier decades. The rule came after this result. The order changes when cells with low map confidence are removed. For hard surface and people, the drop is uncertain.</p><p class="lm-rule">Rule: direction</p><a href="paper/#sec-results-landcover">See finding 2 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>3. Most net new homes were on developed blocks, 2010 to 2020</h3><p>The share is 72.4 percent on fixed tracts and 72.5 on zones. It is only just over half when the land cover is from 2000.</p><p class="lm-rule">Rule: share: county and median at least half</p><a href="paper/#sec-results-intensification">See finding 3 in the paper</a></article><article class="lm-card" data-verdict="depends"><p class="lm-verdict"><i aria-hidden="true">?</i>Depends on the cut-off</p><h3>4. The same was true from 2000 to 2010</h3><p>It holds for homes at the 50 percent cut-off. It fails at 75 percent, and it changes with map confidence. It does not hold for people at 50 percent.</p><p class="lm-rule">Rule: share: county and median at least half</p><a href="paper/#sec-results-intensification">See finding 4 in the paper</a></article><article class="lm-card" data-verdict="no"><p class="lm-verdict"><i aria-hidden="true">✕</i>Does not hold</p><h3>5. Growth shifted inward between the two decades</h3><p>The median area was at 100 percent in both decades, so it could not rise. The test does not settle the question.</p><p class="lm-rule">Rule: share: county and median both rise</p><a href="paper/#sec-results-intensification">See finding 5 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>6. Areas with a larger developed share added fewer homes</h3><p>This covers 2000 to 2020. The rule came after this result. The link was closer to zero after 2010. In that decade, it disappears when the size of the area is taken into account. This was not tested for map confidence.</p><p class="lm-rule">Rule: direction</p><a href="paper/#sec-results-intensification">See finding 6 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>7. Recent survey changes lean the same way on both routes</h3><p>This is true for 10 counts and shares. But 154 of 186 zones are one tract, so agreement is expected. This way to read the tests was confirmed after the results.</p><p class="lm-rule">Rule: direction of the tally of tests</p><a href="paper/#sec-results-acs">See finding 7 in the paper</a></article><article class="lm-card" data-verdict="no"><p class="lm-verdict"><i aria-hidden="true">✕</i>Rejected as stated</p><h3>8. Growth is faster where a larger share of land is developed</h3><p>The opposite is true. Areas with a larger developed share grew more slowly in every decade, on both routes. This was not tested for map confidence. No planned stability check applied to this finding.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 8 in the paper</a></article><article class="lm-card" data-verdict="holds"><p class="lm-verdict"><i aria-hidden="true">✓</i>Holds</p><h3>9. Growth is faster where developed land gained hard surface</h3><p>This is true in every decade, for people and homes, on both routes. The scores go from 0.40 to 0.74. This was not tested for map confidence. No planned stability check applied to this finding.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 9 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds for homes only</p><h3>10. A larger share of homes is in slow-growth areas</h3><p>The share rose from the 1990s to the 2010s. Slow growth includes small declines. For people, the result depends on the definition of slow growth.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 10 in the paper</a></article><article class="lm-card" data-verdict="depends"><p class="lm-verdict"><i aria-hidden="true">?</i>Depends on the cut-off</p><h3>11. A larger share of people is in areas of loss</h3><p>The direction for people changes with the size of change that counts as a loss. For homes, the two routes disagree.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 11 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Direction only</p><h3>12. Areas that lose people lose them again</h3><p>Both routes point the same way for people, but the uncertainty includes zero. It does not hold for homes.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 12 in the paper</a></article><article class="lm-card" data-verdict="open"><p class="lm-verdict"><i aria-hidden="true">○</i>Exploratory</p><h3>13. Growth rates cluster in space</h3><p>Nearby areas have similar growth rates. The study planned this as an exploration, so the paper does not count it as a finding that holds.</p><p class="lm-rule">Rule: direction and stability (exploratory, not counted as a finding)</p><a href="paper/#sec-loss">See finding 13 in the paper</a></article><article class="lm-card" data-verdict="limit"><p class="lm-verdict"><i aria-hidden="true">~</i>Holds, with a limit</p><h3>14. Slow areas had older homes</h3><p>This is true in every decade for areas grouped by change in homes. For change in people, the first decade is uncertain.</p><p class="lm-rule">Rule: direction and stability</p><a href="paper/#sec-loss">See finding 14 in the paper</a></article></div>
+          <p class="lm-caption">The five groups are a short form for this page. The paper gives the exact verdict and conditions for each finding.</p>
+        </section>
+
+        <section class="lm-section" id="limits">
+          <div class="lm-text">
+            <h2>What this does not show</h2>
+            <ul>
+              <li><strong>Causes.</strong> The scores and shares describe areas. They do not say why people moved or why homes were built.</li>
+              <li><strong>Perfect counts.</strong> Both routes use the same census counts and the same land cover. If a source is wrong, both routes are wrong together. The 2020 census also added noise to small-area population counts to protect privacy.</li>
+              <li><strong>Types of building.</strong> The data cannot separate a new house on an empty lot from a new apartment building on an old parking lot.</li>
+              <li><strong>Local change before 1990.</strong> The maps for 1960 to 1980 are context. A pilot for 1980 blocks failed the limits that were set before it ran.</li>
+              <li><strong>Other counties.</strong> This is one county.</li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="lm-section lm-paper" id="paper">
+          <h2>Read the full paper</h2>
+          <p>The paper has the complete methods, 16 tables, 6 figures, 55 references and the failed tests. It is a working paper. It is not peer reviewed.</p>
+          <p><em>Comparing population and housing change across changing census boundaries: Salt Lake County, 1990–2020</em></p>
+          <div class="lm-buttons"><a class="lm-button" href="paper/">Read it on this site</a><a class="lm-button is-plain" href="paper/the-lines-moved-too-paper.pdf">Open the PDF (3 MB)</a></div>
+        </section>
+
+        <section class="lm-section" id="made">
+          <div class="lm-text">
+            <h2>How it was made</h2>
+            <p>The atlas uses ArcGIS Pro and Python. Each result comes from a fixed run with a recorded fingerprint of its inputs, code and outputs. Scripts copy the numbers on this page from the same files as the paper.</p>
+            <p>The 3D map uses Three.js. Its terrain is drawn 1.6 times its real height. The other maps and charts are plain SVG and canvas.</p>
+            <h3>The part of AI</h3>
+            <p>AI agents helped write the code, the analysis and the text, under written rules. Separate AI agents then used their own code to compute the reported numbers again. I made the decisions and approved each run. No outside reviewer has checked the paper.</p>
+          </div>
+        </section>
+
+        <section class="lm-section" id="sources">
+          <div class="lm-text">
+            <h2>Sources</h2>
+            <h3>Data</h3>
+            <ul>
+              <li><strong>Census counts and lines, 2000 to 2020.</strong> U.S. Census Bureau: <a href="https://www.census.gov/data/datasets/2000/dec/summary-file-1.html">2000 Summary File 1</a>, <a href="https://www.census.gov/data/datasets/2010/dec/summary-file-1.html">2010 Summary File 1</a>, <a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html">2020 redistricting data</a> and <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">TIGER/Line</a>.</li>
+              <li><strong>Census counts and lines, 1960 to 1990, and the crosswalks.</strong> IPUMS NHGIS, University of Minnesota, <a href="https://www.nhgis.org">www.nhgis.org</a>. The terms limit how others can share the data, so this page shows these values as map images, charts and tables only.</li>
+              <li><strong>Survey data and the age of homes, in the paper.</strong> U.S. Census Bureau: <a href="https://www.census.gov/programs-surveys/acs">American Community Survey</a> and the census tables for the year a home was built, through IPUMS NHGIS. Table 1 of the paper gives each version.</li>
+              <li><strong>Land cover, 1985 to 2025.</strong> <a href="https://www.usgs.gov/centers/eros/science/annual-national-land-cover-database">Annual NLCD</a>, Collection 1, version 1.2, U.S. Geological Survey.</li>
+              <li><strong>2020 blocks and tracts, county and city lines, and highways.</strong> <a href="https://gis.utah.gov/">Utah Geospatial Resource Center</a>, State of Utah, SGID.</li>
+              <li><strong>Terrain.</strong> <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program</a>, U.S. Geological Survey.</li>
+              <li><strong>Map colors.</strong> <a href="https://colorbrewer2.org/">ColorBrewer</a>, by Cynthia Brewer and Mark Harrower.</li>
+              <li><strong>Base map and income layer in the figures of the paper.</strong> Esri. The credits are on each figure.</li>
+            </ul>
+          </div>
+          <details class="lm-details"><summary>All 55 references from the paper</summary><div class="lm-refs">
+<div class="csl-entry">
+Abowd, J., Ashmead, R., Cumings-Menon, R., Garfinkel, S., Heineck, M., Heiss, C., Johns, R., Kifer, D., Leclerc, P., Machanavajjhala, A., Moran, B., Sexton, W., Spence, M., &amp; Zhuravlev, P. (2022). The 2020 Census disclosure avoidance system TopDown algorithm. <em>Harvard Data Science Review</em>, (Special Issue 2). <a href="https://doi.org/10.1162/99608f92.529e3cb9">https://doi.org/10.1162/99608f92.529e3cb9</a>
+</div>
+<div class="csl-entry">
+Anselin, L. (1995). Local indicators of spatial association—LISA. <em>Geographical Analysis</em>, <em>27</em>(2), 93–115. <a href="https://doi.org/10.1111/j.1538-4632.1995.tb00338.x">https://doi.org/10.1111/j.1538-4632.1995.tb00338.x</a>
+</div>
+<div class="csl-entry">
+Benjamini, Y., &amp; Yekutieli, D. (2001). The control of the false discovery rate in multiple testing under dependency. <em>The Annals of Statistics</em>, <em>29</em>(4), 1165–1188. <a href="https://doi.org/10.1214/aos/1013699998">https://doi.org/10.1214/aos/1013699998</a>
+</div>
+<div class="csl-entry">
+Burchell, R. W., &amp; Mukherji, S. (2003). Conventional development versus managed growth: The costs of sprawl. <em>American Journal of Public Health</em>, <em>93</em>(9), 1534–1540. <a href="https://doi.org/10.2105/ajph.93.9.1534">https://doi.org/10.2105/ajph.93.9.1534</a>
+</div>
+<div class="csl-entry">
+Carruthers, J. I., &amp; Ulfarsson, G. F. (2003). Urban sprawl and the cost of public services. <em>Environment and Planning B: Planning and Design</em>, <em>30</em>(4), 503–522. <a href="https://doi.org/10.1068/b12847">https://doi.org/10.1068/b12847</a>
+</div>
+<div class="csl-entry">
+Eicher, C. L., &amp; Brewer, C. A. (2001). Dasymetric mapping and areal interpolation: Implementation and evaluation. <em>Cartography and Geographic Information Science</em>, <em>28</em>(2), 125–138. <a href="https://doi.org/10.1559/152304001782173727">https://doi.org/10.1559/152304001782173727</a>
+</div>
+<div class="csl-entry">
+Esri. (2026a). <em>ACS Population and Housing Basics (Latest)</em> [Data set]. <a href="https://www.arcgis.com/home/item.html?id=e6a8c068ebf248b185b221ebb350b1b4">https://www.arcgis.com/home/item.html?id=e6a8c068ebf248b185b221ebb350b1b4</a>
+</div>
+<div class="csl-entry">
+Esri. (2026b). <em>ArcGIS Pro</em> (Version 3.7) [Computer software]. <a href="https://www.esri.com/en-us/arcgis/products/arcgis-pro/overview">https://www.esri.com/en-us/arcgis/products/arcgis-pro/overview</a>
+</div>
+<div class="csl-entry">
+Esri. (2026c). <em>Human Geography Map</em> [Web map]. <a href="https://www.arcgis.com/home/item.html?id=3582b744bba84668b52a16b0b6942544">https://www.arcgis.com/home/item.html?id=3582b744bba84668b52a16b0b6942544</a>
+</div>
+<div class="csl-entry">
+Farris, J. T. (2001). The barriers to using urban infill development to achieve smart growth. <em>Housing Policy Debate</em>, <em>12</em>(1), 1–30. <a href="https://doi.org/10.1080/10511482.2001.9521395">https://doi.org/10.1080/10511482.2001.9521395</a>
+</div>
+<div class="csl-entry">
+Folch, D. C., Arribas-Bel, D., Koschinsky, J., &amp; Spielman, S. E. (2016). Spatial variation in the quality of American Community Survey estimates. <em>Demography</em>, <em>53</em>(5), 1535–1554. <a href="https://doi.org/10.1007/s13524-016-0499-1">https://doi.org/10.1007/s13524-016-0499-1</a>
+</div>
+<div class="csl-entry">
+Gehlke, C. E., &amp; Biehl, K. (1934). Certain effects of grouping upon the size of the correlation coefficient in census tract material. <em>Journal of the American Statistical Association</em>, <em>29</em>(185A), 169–170. <a href="https://doi.org/10.1080/01621459.1934.10506247">https://doi.org/10.1080/01621459.1934.10506247</a>
+</div>
+<div class="csl-entry">
+Goodchild, M. F., &amp; Lam, N. S.-N. (1980). Areal interpolation: A variant of the traditional spatial problem. <em>Geo-Processing</em>, <em>1</em>, 297–312.&nbsp;†
+</div>
+<div class="csl-entry">
+Gotway, C. A., &amp; Young, L. J. (2002). Combining incompatible spatial data. <em>Journal of the American Statistical Association</em>, <em>97</em>(458), 632–648. <a href="https://doi.org/10.1198/016214502760047140">https://doi.org/10.1198/016214502760047140</a>
+</div>
+<div class="csl-entry">
+Harris, C. R., Millman, K. J., van der Walt, S. J., Gommers, R., Virtanen, P., Cournapeau, D., Wieser, E., Taylor, J., Berg, S., Smith, N. J., Kern, R., Picus, M., Hoyer, S., van Kerkwijk, M. H., Brett, M., Haldane, A., del Río, J. F., Wiebe, M., Peterson, P., … Oliphant, T. E. (2020). Array programming with NumPy. <em>Nature</em>, <em>585</em>(7825), 357–362. <a href="https://doi.org/10.1038/s41586-020-2649-2">https://doi.org/10.1038/s41586-020-2649-2</a>
+</div>
+<div class="csl-entry">
+IPUMS NHGIS. (n.d.-a). <em>1990 block data standardized to 2010 geography</em>. Retrieved October 10, 2026, from <a href="https://www.nhgis.org/1990-block-data-standardized-2010-geography">https://www.nhgis.org/1990-block-data-standardized-2010-geography</a>&nbsp;†
+</div>
+<div class="csl-entry">
+IPUMS NHGIS. (n.d.-b). <em>Geographic crosswalks</em>. Retrieved October 10, 2026, from <a href="https://www.nhgis.org/geographic-crosswalks">https://www.nhgis.org/geographic-crosswalks</a>&nbsp;†
+</div>
+<div class="csl-entry">
+Leyk, S., &amp; Uhl, J. H. (2018). HISDAC-US, historical settlement data compilation for the conterminous United States over 200 years. <em>Scientific Data</em>, <em>5</em>(1). <a href="https://doi.org/10.1038/sdata.2018.175">https://doi.org/10.1038/sdata.2018.175</a>
+</div>
+<div class="csl-entry">
+Logan, J. R., Stults, B. J., &amp; Xu, Z. (2016). Validating population estimates for harmonized census tract data, 2000–2010. <em>Annals of the American Association of Geographers</em>, <em>106</em>(5), 1013–1029. <a href="https://doi.org/10.1080/24694452.2016.1187060">https://doi.org/10.1080/24694452.2016.1187060</a>
+</div>
+<div class="csl-entry">
+Logan, J. R., Xu, Z., &amp; Stults, B. J. (2014). Interpolating U.S. decennial census tract data from as early as 1970 to 2010: A longitudinal tract database. <em>The Professional Geographer</em>, <em>66</em>(3), 412–420. <a href="https://doi.org/10.1080/00330124.2014.905156">https://doi.org/10.1080/00330124.2014.905156</a>
+</div>
+<div class="csl-entry">
+Lowry, J. H., &amp; Lowry, M. B. (2014). Comparing spatial metrics that quantify urban form. <em>Computers, Environment and Urban Systems</em>, <em>44</em>, 59–67. <a href="https://doi.org/10.1016/j.compenvurbsys.2013.11.005">https://doi.org/10.1016/j.compenvurbsys.2013.11.005</a>
+</div>
+<div class="csl-entry">
+Martin, D. (2003). Extending the automated zoning procedure to reconcile incompatible zoning systems. <em>International Journal of Geographical Information Science</em>, <em>17</em>(2), 181–196. <a href="https://doi.org/10.1080/713811750">https://doi.org/10.1080/713811750</a>
+</div>
+<div class="csl-entry">
+Mennis, J. (2003). Generating surface models of population using dasymetric mapping. <em>The Professional Geographer</em>, <em>55</em>(1), 31–42. <a href="https://doi.org/10.1111/0033-0124.10042">https://doi.org/10.1111/0033-0124.10042</a>
+</div>
+<div class="csl-entry">
+Moran, P. A. P. (1950). Notes on continuous stochastic phenomena. <em>Biometrika</em>, <em>37</em>(1-2), 17–23. <a href="https://doi.org/10.1093/biomet/37.1-2.17">https://doi.org/10.1093/biomet/37.1-2.17</a>
+</div>
+<div class="csl-entry">
+Norman, P., Rees, P., &amp; Boyle, P. (2003). Achieving data compatibility over space and time: Creating consistent geographical zones. <em>International Journal of Population Geography</em>, <em>9</em>(5), 365–386. <a href="https://doi.org/10.1002/ijpg.294">https://doi.org/10.1002/ijpg.294</a>
+</div>
+<div class="csl-entry">
+Openshaw, S. (1984). <em>The modifiable areal unit problem</em> (Concepts and Techniques in Modern Geography No. 38). Geo Books.&nbsp;†
+</div>
+<div class="csl-entry">
+Openshaw, S., &amp; Taylor, P. J. (1979). A million or so correlation coefficients: Three experiments on the modifiable areal unit problem. In N. Wrigley (Ed.), <em>Statistical applications in the spatial sciences</em> (pp. 127–144). Pion.&nbsp;†
+</div>
+<div class="csl-entry">
+Ord, J. K., &amp; Getis, A. (1995). Local spatial autocorrelation statistics: Distributional issues and an application. <em>Geographical Analysis</em>, <em>27</em>(4), 286–306. <a href="https://doi.org/10.1111/j.1538-4632.1995.tb00912.x">https://doi.org/10.1111/j.1538-4632.1995.tb00912.x</a>
+</div>
+<div class="csl-entry">
+Paulsen, K. (2013). Geography, policy or market? New evidence on the measurement and causes of sprawl (and infill) in US metropolitan regions. <em>Urban Studies</em>, <em>51</em>(12), 2629–2645. <a href="https://doi.org/10.1177/0042098013512874">https://doi.org/10.1177/0042098013512874</a>
+</div>
+<div class="csl-entry">
+Python Software Foundation. (2026). <em>Python</em> (Version 3.13.13) [Computer software]. <a href="https://www.python.org/downloads/release/python-31313/">https://www.python.org/downloads/release/python-31313/</a>
+</div>
+<div class="csl-entry">
+Schroeder, J. P. (2007). Target‐density weighting interpolation and uncertainty evaluation for temporal analysis of census data. <em>Geographical Analysis</em>, <em>39</em>(3), 311–335. <a href="https://doi.org/10.1111/j.1538-4632.2007.00706.x">https://doi.org/10.1111/j.1538-4632.2007.00706.x</a>
+</div>
+<div class="csl-entry">
+Schroeder, J. P. (2017). Hybrid areal interpolation of census counts from 2000 blocks to 2010 geographies. <em>Computers, Environment and Urban Systems</em>, <em>62</em>, 53–63. <a href="https://doi.org/10.1016/j.compenvurbsys.2016.10.001">https://doi.org/10.1016/j.compenvurbsys.2016.10.001</a>
+</div>
+<div class="csl-entry">
+Schroeder, J. P., Van Riper, D., Manson, S., Cooper, G., Krause, Z., Kugler, T., Zhu, T., &amp; Ruggles, S. (2026). <em>National Historical Geographic Information System: Version 21.0</em> [Data set]. IPUMS. <a href="https://doi.org/10.18128/D050.V21.0">https://doi.org/10.18128/D050.V21.0</a>
+</div>
+<div class="csl-entry">
+Spearman, C. (1904). The proof and measurement of association between two things. <em>The American Journal of Psychology</em>, <em>15</em>(1), 72–101. <a href="https://doi.org/10.2307/1412159">https://doi.org/10.2307/1412159</a>
+</div>
+<div class="csl-entry">
+Spielman, S. E., Folch, D., &amp; Nagle, N. (2014). Patterns and causes of uncertainty in the American Community Survey. <em>Applied Geography</em>, <em>46</em>, 147–157. <a href="https://doi.org/10.1016/j.apgeog.2013.11.002">https://doi.org/10.1016/j.apgeog.2013.11.002</a>
+</div>
+<div class="csl-entry">
+Tarjan, R. E. (1975). Efficiency of a good but not linear set union algorithm. <em>Journal of the ACM</em>, <em>22</em>(2), 215–225. <a href="https://doi.org/10.1145/321879.321884">https://doi.org/10.1145/321879.321884</a>
+</div>
+<div class="csl-entry">
+Tobler, W. R. (1979). Smooth pycnophylactic interpolation for geographical regions. <em>Journal of the American Statistical Association</em>, <em>74</em>(367), 519–530. <a href="https://doi.org/10.1080/01621459.1979.10481647">https://doi.org/10.1080/01621459.1979.10481647</a>
+</div>
+<div class="csl-entry">
+U.S. Bureau of Labor Statistics. (2026). <em>Consumer Price Index research retroactive series (R-CPI-U-RS): All items, 1977-2025</em> [Data set]. <a href="https://www.bls.gov/cpi/research-series/r-cpi-u-rs-home.htm">https://www.bls.gov/cpi/research-series/r-cpi-u-rs-home.htm</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (n.d.). <em>Documentation for the 2020-2024 variance replicate estimates tables</em>. Retrieved October 9, 2026, from <a href="https://www2.census.gov/programs-surveys/acs/replicate_estimates/2024/documentation/5-year/2020-2024_Variance_Replicate_Table_Documentation.pdf">https://www2.census.gov/programs-surveys/acs/replicate_estimates/2024/documentation/5-year/2020-2024_Variance_Replicate_Table_Documentation.pdf</a>&nbsp;†
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2001). <em>Census 2000: Summary file 1</em> [Data set]. <a href="https://www.census.gov/data/datasets/2000/dec/summary-file-1.html">https://www.census.gov/data/datasets/2000/dec/summary-file-1.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2010). <em>TIGER/Line shapefiles: 2010</em> [Data set]. <a href="https://www.census.gov/geographies/mapping-files/2010/geo/tiger-line-file.html">https://www.census.gov/geographies/mapping-files/2010/geo/tiger-line-file.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2011a). <em>2010 Census redistricting file (Public Law 94-171)</em> [Data set]. <a href="https://www.census.gov/data/datasets/2010/dec/redistricting-file-pl-94-171.html">https://www.census.gov/data/datasets/2010/dec/redistricting-file-pl-94-171.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2011b). <em>2010 Census summary file 1</em> [Data set]. <a href="https://www.census.gov/data/datasets/2010/dec/summary-file-1.html">https://www.census.gov/data/datasets/2010/dec/summary-file-1.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2020a). <em>TIGER/Line shapefiles: 2020</em> [Data set]. <a href="https://www.census.gov/geographies/mapping-files/2020/geo/tiger-line-file.html">https://www.census.gov/geographies/mapping-files/2020/geo/tiger-line-file.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2020b). <em>Understanding and using American Community Survey data: What all data users need to know</em>. U.S. Government Publishing Office. <a href="https://www.census.gov/programs-surveys/acs/library/handbooks/general.html">https://www.census.gov/programs-surveys/acs/library/handbooks/general.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2021). <em>P.L. 94-171 redistricting data summary files: 2020 Census</em> [Data set]. <a href="https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html">https://www.census.gov/programs-surveys/decennial-census/about/rdo/summary-files.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2026a). <em>American Community Survey 5-year data (2009-2024)</em> [Data set]. <a href="https://www.census.gov/data/developers/data-sets/acs-5year.html">https://www.census.gov/data/developers/data-sets/acs-5year.html</a>
+</div>
+<div class="csl-entry">
+U.S. Census Bureau. (2026b, February 5). <em>Comparing 2024 American Community Survey data</em>. <a href="https://www.census.gov/programs-surveys/acs/guidance/comparing-acs-data/2024.html">https://www.census.gov/programs-surveys/acs/guidance/comparing-acs-data/2024.html</a>
+</div>
+<div class="csl-entry">
+U.S. Geological Survey. (2024). <em>Annual National Land Cover Database (NLCD) Collection 1 products</em> (Version 1.2) [Data set]. <a href="https://doi.org/10.5066/p94uxnts">https://doi.org/10.5066/p94uxnts</a>
+</div>
+<div class="csl-entry">
+U.S. Geological Survey. (2025). <em>Annual National Land Cover Database (NLCD) Collection 1.0 validation tables</em> [Data set]. <a href="https://doi.org/10.5066/p1kjxxga">https://doi.org/10.5066/p1kjxxga</a>
+</div>
+<div class="csl-entry">
+Utah Geospatial Resource Center. (2021a). <em>Utah census blocks 2020</em> [Data set]. <a href="https://gis.utah.gov/products/sgid/demographic/census-2020-blocks/">https://gis.utah.gov/products/sgid/demographic/census-2020-blocks/</a>
+</div>
+<div class="csl-entry">
+Utah Geospatial Resource Center. (2021b). <em>Utah census tracts 2020</em> [Data set]. <a href="https://gis.utah.gov/products/sgid/demographic/census-2020-tracts/">https://gis.utah.gov/products/sgid/demographic/census-2020-tracts/</a>
+</div>
+<div class="csl-entry">
+Utah Geospatial Resource Center. (2025). <em>Utah municipal boundaries</em> [Data set]. <a href="https://gis.utah.gov/products/sgid/boundaries/municipal/">https://gis.utah.gov/products/sgid/boundaries/municipal/</a>
+</div>
+<div class="csl-entry">
+Utah Geospatial Resource Center. (2026). <em>Utah county boundaries</em> [Data set]. <a href="https://gis.utah.gov/products/sgid/boundaries/county/">https://gis.utah.gov/products/sgid/boundaries/county/</a>
+</div>
+<div class="csl-entry">
+Wright, J. K. (1936). A method of mapping densities of population: With Cape Cod as an example. <em>Geographical Review</em>, <em>26</em>(1), 103–110. <a href="https://doi.org/10.2307/209467">https://doi.org/10.2307/209467</a>
+</div><p><em>Note.</em> † No metadata service or official page confirmed this entry’s title, author and date; the reason is listed in the project’s reference verification ledger.</p></div></details>
+        </section>
+      </div>
+    </main>
+
+    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; GIS Applications</p><div class="footer-right"><nav class="social-links" aria-label="Social links"><a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer" aria-label="Dust and Starlight photography"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.4 3h5.2l1.3 2.4H20A2 2 0 0 1 22 7.4V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h4.1zM12 8.4a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2zm0 2.1a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></a><a href="https://www.linkedin.com/in/brian-busch1/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.5c0-1.3-.02-3-1.9-3-1.9 0-2.2 1.4-2.2 2.9V21H9z"/></svg></a><a href="https://github.com/buschbrian" target="_blank" rel="noreferrer" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a href="https://x.com/brianjbusch" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://www.instagram.com/brianbusch1/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a></nav><a href="/notes/">Back to notes</a></div></footer>
+    <script src="/assets/js/site.js"></script>
+  </body>
+</html>
