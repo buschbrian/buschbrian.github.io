@@ -1,6 +1,7 @@
 [
  {
   "day": 1,
+  "note": "/notes/western-reservoir-storage/",
   "cardAspect": 1.0,
   "theme": "Points",
   "title": "Western reservoir storage",
@@ -12,6 +13,7 @@
  },
  {
   "day": 2,
+  "note": "/notes/two-lakes-two-river-systems/",
   "cardAspect": 1.0,
   "theme": "Lines",
   "title": "Lake Mead and Lake Powell",
@@ -23,6 +25,7 @@
  },
  {
   "day": 3,
+  "note": "/notes/drought-in-western-basins/",
   "cardAspect": 1.0,
   "theme": "Polygons",
   "title": "Drought is drawn by hand",
@@ -34,6 +37,7 @@
  },
  {
   "day": 4,
+  "note": "/notes/utah-wildfire-starts-by-cause/",
   "cardAspect": 1.0,
   "theme": "Clusters",
   "title": "Utah wildfire starts by cause",
@@ -45,6 +49,7 @@
  },
  {
   "day": 5,
+  "note": "/notes/canyon-overlook-trail-viewshed/",
   "cardAspect": 0.8,
   "theme": "Sight",
   "title": "Canyon Overlook viewshed",
@@ -56,6 +61,7 @@
  },
  {
   "day": 6,
+  "note": "/notes/holmes-zion-panorama/",
   "cardAspect": 0.8,
   "theme": "Vintage",
   "title": "Holmes's Zion, redrawn from 3DEP",
@@ -67,6 +73,7 @@
  },
  {
   "day": 7,
+  "note": "/notes/wasatch-front-walk-to-transit/",
   "cardAspect": 0.8,
   "theme": "10-minute map",
   "title": "A 10-minute walk to transit",
@@ -78,6 +85,7 @@
  },
  {
   "day": 8,
+  "note": "/notes/great-salt-lake-at-4198-feet/",
   "cardAspect": 0.8,
   "theme": "Utopia",
   "title": "If the lake came back",
@@ -89,6 +97,7 @@
  },
  {
   "day": 9,
+  "note": "/notes/utah-urban-and-rural/",
   "cardAspect": 0.8,
   "theme": "Urban / rural",
   "title": "Nine in ten Utahns, 1% of the land",
@@ -100,6 +109,8 @@
  },
  {
   "day": 10,
+  "note": "/notes/beneath-japan-one-prompt/",
+  "followUp": "/notes/beneath-japan-seven-more-maps/",
   "cardAspect": 0.8,
   "theme": "Prompting only",
   "title": "Beneath Japan, by six AI models",
@@ -112,6 +123,7 @@
  },
  {
   "day": 11,
+  "note": "/notes/the-mighty-five-by-decibel/",
   "cardAspect": 0.8,
   "theme": "Sound",
   "title": "The Mighty Five, by decibel",
@@ -123,6 +135,7 @@
  },
  {
   "day": 12,
+  "note": "/notes/a-field-guide-to-the-megawatt/",
   "cardAspect": 0.8,
   "theme": "Power",
   "title": "A field guide to the megawatt",
@@ -134,6 +147,7 @@
  },
  {
   "day": 13,
+  "note": "/notes/utah-park-drive-times/",
   "cardAspect": 1.0,
   "theme": "Interactions",
   "title": "Drive times to five parks",
@@ -145,6 +159,7 @@
  },
  {
   "day": 14,
+  "note": "/notes/zion-narrows-lidar/",
   "cardAspect": 0.8,
   "theme": "Borgesian",
   "title": "The Narrows in 108 million points",
@@ -156,6 +171,7 @@
  },
  {
   "day": 15,
+  "note": "/notes/western-reservoir-sources/",
   "cardAspect": 0.8,
   "theme": "Inside out",
   "title": "Who measures the West's reservoirs",
@@ -167,6 +183,7 @@
  },
  {
   "day": 16,
+  "note": "/notes/two-years-of-utah/",
   "cardAspect": 1.0,
   "theme": "Collaborative",
   "title": "Dust & Starlight photo places",
@@ -178,6 +195,7 @@
  },
  {
   "day": 17,
+  "note": "/notes/left-fork-light-and-dark/",
   "cardAspect": 0.8,
   "theme": "Light & dark",
   "title": "Dark in, light out: the Subway",
@@ -189,6 +207,7 @@
  },
  {
   "day": 18,
+  "note": "/notes/western-reservoir-absences/",
   "cardAspect": 0.8,
   "theme": "NULL",
   "title": "151 of 497 off the map",
@@ -200,6 +219,7 @@
  },
  {
   "day": 19,
+  "note": "/notes/grand-staircase-scent-strata/",
   "cardAspect": 0.8,
   "theme": "Smell",
   "title": "Scent Strata",
@@ -211,6 +231,7 @@
  },
  {
   "day": 20,
+  "note": "/notes/forty-years-of-ground/",
   "cardAspect": 0.8,
   "theme": "Hexagons",
   "title": "Forty years of ground",
@@ -222,6 +243,7 @@
  },
  {
   "day": 21,
+  "note": "/notes/utah-ski-runs-rated-and-measured/",
   "cardAspect": 0.8,
   "theme": "OpenStreetMap",
   "title": "Utah ski runs, rated and measured",
@@ -233,6 +255,7 @@
  },
  {
   "day": 22,
+  "note": "/notes/79-ways-to-flatten-utah/",
   "cardAspect": 0.8,
   "theme": "Projections",
   "title": "79 ways to flatten Utah",
@@ -244,6 +267,7 @@
  },
  {
   "day": 23,
+  "note": "/notes/utah-fruit-belts/",
   "cardAspect": 0.8,
   "theme": "Taste",
   "title": "Utah's fruit belts",
@@ -255,6 +279,7 @@
  },
  {
   "day": 24,
+  "note": "/notes/where-utah-raindrops-end-up/",
   "cardAspect": 0.8,
   "theme": "Network",
   "title": "Where a raindrop in Utah ends up",
@@ -266,6 +291,7 @@
  },
  {
   "day": 25,
+  "note": "/notes/subway-gaussian-splat/",
   "cardAspect": 0.8,
   "theme": "Is this a map?",
   "title": "The Subway as a Gaussian splat",
@@ -277,6 +303,7 @@
  },
  {
   "day": 26,
+  "note": "/notes/four-rivers-in-relative-elevation/",
   "cardAspect": 0.8,
   "theme": "Water",
   "title": "The Sevier past Lynndyl",
@@ -288,6 +315,7 @@
  },
  {
   "day": 27,
+  "note": "/notes/shading-the-san-rafael-swell/",
   "cardAspect": 0.8,
   "theme": "New tool",
   "title": "San Rafael Swell, shaded by Eduard",
@@ -299,6 +327,7 @@
  },
  {
   "day": 28,
+  "note": "/notes/exposure-around-moab/",
   "cardAspect": 0.8,
   "theme": "Feeling",
   "title": "Exposure above Moab",
@@ -310,6 +339,7 @@
  },
  {
   "day": 29,
+  "note": "/notes/utah-five-parks-one-brief/#day-29",
   "cardAspect": 0.8,
   "theme": "Raster",
   "title": "Utah, six ways",
@@ -321,6 +351,7 @@
  },
  {
   "day": 30,
+  "note": "/notes/utah-five-parks-one-brief/",
   "cardAspect": 1.39534884,
   "theme": "Pen & paper",
   "title": "Five parks, drawn by AI models",

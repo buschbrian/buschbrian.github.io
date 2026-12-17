@@ -118,12 +118,22 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
+#top > div:first-child { flex-shrink: 0; }
+#index .meta { flex: 1; }
+#index .day-note { color: var(--warm); padding: 10px; font-size: 13px; text-underline-offset: 3px; }
+#lightbox .dialog-header { flex-wrap: wrap; gap: 8px 16px; }
+#lightbox #map-note { color: var(--warm); }
+@media (max-width: 760px) {
+  [data-day] #top > div:first-child { display: grid; gap: 4px; }
+  [data-day] #nav { max-width: none; }
+}
+
 /* one-scene pages */
 #intro .kicker a { color: var(--paper); text-underline-offset: 4px; }
-[data-day] #back { display: inline-flex; white-space: nowrap; align-items: center; min-height: 32px; padding: 0 12px; font-size: 13px; color: var(--paper); text-shadow: none;
+:is(#back, .scene-note) { display: inline-flex; white-space: nowrap; align-items: center; min-height: 32px; padding: 0 12px; font-size: 13px; color: var(--paper); text-shadow: none;
   text-decoration: none; background: var(--glass); border: 1px solid rgba(244,239,230,.28); border-radius: 6px; pointer-events: auto; }
-[data-day] #back:hover { border-color: var(--warm); color: var(--warm); }
-[data-day] #back:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
+:is(#back, .scene-note):hover { border-color: var(--warm); color: var(--warm); }
+:is(#back, .scene-note):focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
 [data-day] #experience #title { padding: 12px 16px; color: var(--paper); text-shadow: none; background: var(--glass); border: 1px solid var(--rule); border-radius: 10px; }
 [data-day] #experience #title .theme { color: var(--warm); }
 [data-day] #scene-name:focus { outline: none; }
