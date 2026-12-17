@@ -1040,6 +1040,16 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     active.bind?.();
     if (focusId) $(focusId)?.focus({ preventScroll: true });
   }
+  function showNote(day) {
+    const note = document.querySelector(".scene-note");
+    note.href = day ? day.note : "/projects/#challenge-maps";
+    note.textContent = day ? "Read the note" : "Map notes";
+    const url = new URL(location.href);
+    if (day) url.searchParams.set("day", day.day);
+    else url.searchParams.delete("day");
+    if (url.href !== location.href) history.replaceState(history.state, "", url);
+  }
+
   function showHud(w) {
     const focused = document.activeElement;
     const restoreFocus = nav.contains(focused) || $("panel").contains(focused);
@@ -1060,7 +1070,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       btn(`Day ${nx} →`, () => openDay(nx));
       btn('Reset view', () => flyTo(w.view, 1.2));
     } else {
-      btn('Overview', () => flyTo(hub.view, 1.6));
+      btn("Overview", () => {
+        if (flight) return;
+        showNote(null);
+        flyTo(hub.view, 1.6);
+      });
     }
     const sel = document.createElement('select');
     sel.title = 'Portal edge (after Adam Chernick, Codevember 2026)';
@@ -1081,6 +1095,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       lensPrev.pos.copy(cam.position); lensPrev.vel.set(0, 0, 0);
     }
     if (solo) return;
+    showNote(w.day);
     nav.prepend(sel);
     const idx = document.createElement('button');
     idx.id = "index-trigger";
@@ -1125,7 +1140,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     $('index-grid').innerHTML = days.map((d) => `<div class="item">
         <button class="img" data-read="${d.day}" aria-label="Read the Day ${d.day} map full size"><img loading="lazy" src="${XB}assets/previews/${cardFile(d)}.webp" alt=""></button>
         <button class="meta" data-go="${d.day}">${LIVE.includes(d.day) ? '<span class="live">LIVE</span>' : ''}<span class="d">Day ${d.day} · ${d.theme}</span><br>${d.title}
-          <span class="go">${LIVE.includes(d.day) ? 'Step into it' : 'Fly to the card'}${d.offmap ? ` · ${d.offmap}` : ''}</span></button></div>`).join('');
+          <span class="go">${LIVE.includes(d.day) ? 'Step into it' : 'Fly to the card'}${d.offmap ? ` · ${d.offmap}` : ''}</span></button>
+        <a class="day-note" href="${d.note}">Read the Day ${d.day} note</a>
+        ${d.followUp ? `<a class="day-note" href="${d.followUp}">Read part two</a>` : ""}</div>`).join('');
     let indexInvoker;
     openIndex = () => {
       if (flight || indexEl.open) return;
@@ -1147,6 +1164,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         img.alt = `Day ${d.day}: ${d.title}`;
         img.src = src;
         $("posted-map").replaceChildren(img);
+        $("map-note").href = d.note;
         $("full-map").href = src;
         lightbox.showModal();
         return;
@@ -1158,8 +1176,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       if (LIVE.includes(n)) {
         if (active === hub) go(hub.portals.find((q) => q.day === d));
         else openDay(n);
-      } else if (active === hub) flyTo(d.shot, 1.4);
-      else waterReturn(d.shot);
+      } else {
+        if (active === hub) flyTo(d.shot, 1.4);
+        else waterReturn(d.shot);
+        showNote(d);
+      }
     });
     $("lightbox-close").onclick = () => lightbox.close();
     addEventListener("keydown", (e) => {
@@ -1242,7 +1263,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const d = ray.intersectObjects(hub.cards, false)[0]?.object.userData.day;
     if (!d) return;
     const p = hub.portals.find((q) => q.day === d);
-    if (p) go(p); else flyTo(d.shot, 1.4);
+    if (p) go(p);
+    else {
+      flyTo(d.shot, 1.4);
+      showNote(d);
+    }
   });
 
   // ---------------- the lens: a portal carried in front of you (Adam's "carried" state), onto a world laid over this one,
@@ -1342,6 +1367,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     try { active = await ensureWorld(startDay); setPose(active.view); active.enter(); } catch (error) { if (solo) throw error; active = hub; }
   } else if (solo) throw new Error(`day ${startDay} has no scene`);
   showHud(active);
+  if (active === hub && days[startDay - 1]) {
+    const day = days[startDay - 1];
+    setPose(day.shot);
+    showNote(day);
+  }
   let tPrev = performance.now(), time = 0;
   const tmp = new THREE.Vector3();
   if (new URLSearchParams(location.search).has('debug')) window.__explore = { cam, controls, worlds, hub, go, openIris, renderer, postMat, allPortals, get active() { return active; }, get flight() { return flight; } };

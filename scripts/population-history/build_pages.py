@@ -115,7 +115,6 @@ def page(title, description, url, body, css, kind, image_alt, published, extra="
     }
     source = (HERE.parents[1] / "notes/forty-years-of-ground/index.html").read_text(encoding="utf-8")
     header = re.search(r"    <header class=\"site-header\">.*?</header>", source, re.S)[0]
-    header = header.replace('<a href="/projects/">Projects</a>', '<a href="/projects/">Projects</a><a href="/atlas/">Atlas</a>')
     footer = re.search(r"    <footer class=\"site-footer\">.*?</footer>", source, re.S)[0]
     footer = footer.replace('<a href="/projects/#map-challenge-2026">Back to projects</a>', '<a href="/notes/">Back to notes</a>')
     short = html.escape(title if len(title) < 60 else "Working paper: " + TITLE)

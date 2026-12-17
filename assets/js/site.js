@@ -30,6 +30,30 @@ if (navToggle && navMenu) {
   });
 }
 
+const workFilters = document.querySelector(".work-filters");
+if (workFilters) {
+  const links = [...workFilters.querySelectorAll("a")];
+  const cards = document.querySelectorAll(".work-card");
+  const showWork = () => {
+    const selected = links.find(link => link.hash === location.hash) || links[0];
+    for (const link of links) {
+      if (link === selected) link.setAttribute("aria-current", "true");
+      else link.removeAttribute("aria-current");
+    }
+    const group = selected.hash.slice(1);
+    let count = 0;
+    for (const card of cards) {
+      card.hidden = !card.dataset.groups.split(" ").includes(group);
+      if (!card.hidden) count++;
+    }
+    document.getElementById("work-count").textContent = `${selected.textContent}, ${count} results`;
+    if (location.hash === selected.hash) document.getElementById("work").scrollIntoView();
+  };
+  workFilters.hidden = false;
+  showWork();
+  window.addEventListener("hashchange", showWork);
+}
+
 // Collections. Long archives (details[data-archive-for]) are open in the HTML,
 // so they work without this script. The script closes them, except the one
 // that a link points into. A link to an item, or to the heading named in
