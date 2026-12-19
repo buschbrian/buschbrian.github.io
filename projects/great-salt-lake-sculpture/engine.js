@@ -436,7 +436,8 @@ export function createEngine(canvas, data, opts = {}) {
   // the year axis: a line, tick marks and labels at the south-west corner; the solid hides them when in front
   const axis = new THREE.Group();
   const axisMat = new THREE.LineBasicMaterial({ color: 0x8a7f70 });
-  axis.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, H, 0)]), axisMat));
+  const axisLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, H, 0)]), axisMat);
+  axis.add(axisLine);
   const tAt = (yr) => ((yr - months[0][0]) / (months[nM - 1][0] - months[0][0])) * H;
   const ticks = [];
   function labelSprite(text, y) {
@@ -510,6 +511,7 @@ export function createEngine(canvas, data, opts = {}) {
     if (state.cutAxis === "ns") uniforms.boxMax.value.x = Math.max(W * state.cutAt, 1e-3);
     axis.position.set(0, 0, uniforms.boxMax.value.z);
     for (const t of ticks) t.below = t.y <= top + 1e-6;
+    axisLine.scale.y = Math.max(top, 1e-3) / H;
     state.moving = performance.now();
     invalidate();
   }
@@ -548,6 +550,8 @@ export function createEngine(canvas, data, opts = {}) {
     for (const rt of [rtNew, ...rtAcc]) rt.setSize(fw, fh);
     rtLow.setSize(Math.max(1, Math.round(fw * state.lowScale)), Math.max(1, Math.round(fh * state.lowScale)));
     scaleLabels();
+    // until the reader turns the solid, keep it fitted to the canvas
+    if (!userMoved && !tween && camera.position.lengthSq() > 0) setView(viewName, false);
   }
 
   // labels about 15 CSS pixels tall at any canvas size and lens
@@ -569,19 +573,22 @@ export function createEngine(canvas, data, opts = {}) {
   const viewDir = { oblique: new THREE.Vector3(0.62, 0.42, 0.66), top: new THREE.Vector3(0, 1, 0.002), south: new THREE.Vector3(0.05, 0.12, 1) };
   function viewPose(name) {
     const dir = viewDir[name].clone().normalize();
-    // the angled view sits a little east of center so the year axis at the south-west corner fits
-    const target = new THREE.Vector3(W / 2, name === "top" ? 0 : H * 0.45, D / 2);
+    const target = new THREE.Vector3(W / 2, name === "top" ? 0 : fitTop * 0.45, D / 2);
     const tanV = Math.tan(THREE.MathUtils.degToRad(FOV[name] / 2)) / 1.06, tanU = tanV * camera.aspect;
     // move back until every corner of the solid, and the year labels on its west side, is in view
     const up0 = Math.abs(dir.y) > 0.99 ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
     const right = new THREE.Vector3().crossVectors(up0, dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
     // the year labels sit left of the axis at a fixed size in pixels, so the axis needs that much room on screen
     const labelPx = name === "top" ? 0 : Math.max(...labelSet().map((sp) => 15 * (48 / 34) * sp.userData.aspect)) + 16;
-    const cssW = Math.max(1, canvas.clientWidth), m = Math.min(0.6, (2 * labelPx) / cssW) * tanU;
-    // keep the top clear of the view buttons
-    const mTop = Math.min(0.4, (2 * 56) / Math.max(1, canvas.clientHeight)) * tanV;
+    // the page's panels cover the edges of the canvas, so fit the solid into the open area between them
+    const cssW = Math.max(1, canvas.clientWidth), cssH = Math.max(1, canvas.clientHeight);
+    // keep at least a fifth of the canvas open in each direction, then measure each side from the center
+    const shrink = (a, b, size) => { const s = Math.min(1, (0.8 * size) / Math.max(1, a + b)); return [a * s, b * s]; };
+    const [iL, iR] = shrink(insets.left + labelPx, insets.right, cssW), [iT, iB] = shrink(insets.top, insets.bottom, cssH);
+    const k = (px, size) => 1 - (2 * px) / size;
+    const kAxis = k(iL, cssW), kL = k(Math.max(0, iL - labelPx), cssW), kR = k(iR, cssW), kT = k(iT, cssH), kB = k(iB, cssH);
     const pts = [];
-    for (const x of [0, W]) for (const y of [0, H]) for (const z of [0, D]) {
+    for (const x of [0, W]) for (const y of [0, fitTop]) for (const z of [0, D]) {
       const o = new THREE.Vector3(x, y, z).sub(target);
       pts.push({ u: o.dot(right), v: o.dot(up), w: o.dot(dir), axis: x === 0 && z === D && name !== "top" });
     }
@@ -591,10 +598,10 @@ export function createEngine(canvas, data, opts = {}) {
       for (const p of pts) {
         const r = d - p.w;
         if (r <= 0) return null;
-        lo = Math.max(lo, p.u - tanU * r);
-        hi = Math.min(hi, p.u + (p.axis ? tanU - m : tanU) * r);
-        vlo = Math.max(vlo, p.v - (tanV - mTop) * r);
-        vhi = Math.min(vhi, p.v + tanV * r);
+        lo = Math.max(lo, p.u - kR * tanU * r);
+        hi = Math.min(hi, p.u + (p.axis ? kAxis : kL) * tanU * r);
+        vlo = Math.max(vlo, p.v - kT * tanV * r);
+        vhi = Math.min(vhi, p.v + kB * tanV * r);
       }
       return lo <= hi && vlo <= vhi ? [(lo + hi) / 2, (vlo + vhi) / 2] : null;
     };
@@ -604,8 +611,12 @@ export function createEngine(canvas, data, opts = {}) {
     target.addScaledVector(right, su).addScaledVector(up, sv);
     return { target, position: target.clone().addScaledVector(dir, b) };
   }
-  let tween = null;
-  function setView(name, animate = true) {
+  let tween = null, insets = { top: 56, right: 0, bottom: 0, left: 0 }, viewName = "oblique", userMoved = false, fitTop = H;
+  // a view fits the solid up to a month, so a low month fills the screen instead of sitting small at the bottom
+  function setView(name, animate = true, month) {
+    if (month !== undefined) fitTop = Math.max(0.15 * H, (Math.min(nM - 1, Math.max(0, month)) / (nM - 1)) * H);
+    viewName = name;
+    userMoved = false;
     const to = viewPose(name);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (!animate || reduce) { setFov(FOV[name]); camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); invalidate(); return; }
@@ -690,7 +701,7 @@ export function createEngine(canvas, data, opts = {}) {
   new ResizeObserver(size).observe(canvas);
   size();
   setView("oblique", false);
-  controls.addEventListener("start", () => { tween = null; });
+  controls.addEventListener("start", () => { tween = null; userMoved = true; });
   applyBox();
   requestAnimationFrame(frame);
 
@@ -750,6 +761,13 @@ export function createEngine(canvas, data, opts = {}) {
     setCut(axisName, at) { state.cutAxis = axisName; if (at !== undefined) state.cutAt = at; applyBox(); },
     setView, invalidate, pick, hitBuffer, fieldCPU,
     setPlaying(on) { state.playing = on; invalidate(); },
+    setInsets(o) {
+      insets = { ...insets, ...o };
+      // a camera move in progress heads for the refitted pose instead
+      if (tween) tween.to = viewPose(viewName);
+      else if (!userMoved) setView(viewName, false);
+    },
+    get view() { return viewName; },
     // which arm is water at a point, and whether that month's level is an estimate
     infoAt(x, y, z) {
       const m = Math.min(nM - 1, Math.max(0, Math.round((y / H) * (nM - 1)))), r = months[m];

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Great Salt Lake from 1847 to 2025 as one 3D solid. Each layer is the lake in one month.">
-  <meta name="theme-color" content="#efe9df">
+  <meta name="theme-color" content="#0b0f1c">
   <title>178 years of Great Salt Lake shorelines in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
@@ -17,92 +17,98 @@
   <meta property="og:description" content="Great Salt Lake from 1847 to 2025 as one 3D solid. Each layer is the lake in one month.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/great-salt-lake-sculpture.jpg">
   <meta property="og:image:alt" content="A blue 3D solid of Great Salt Lake shorelines from 1847 to 2025, with a pink North Arm at the top and a year axis on the left">
-  <meta property="og:image:width" content="1200">
-  <meta property="og:image:height" content="630">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/great-salt-lake-sculpture/">
-  <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
   <link rel="stylesheet" href="/projects/great-salt-lake-sculpture/sculpture.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
-  <script type="module" src="/projects/great-salt-lake-sculpture/sculpture.js"></script>
 </head>
 <body>
-  <header class="bar">
-    <a href="/projects/#map-scenes-3d">&larr; 3D map scenes</a>
-    <a href="/notes/great-salt-lake-at-4198-feet/">Read the Day 8 note</a>
-  </header>
-  <main class="layout">
-    <div id="stage">
-      <canvas id="view" role="img" aria-label="A 3D solid of Great Salt Lake. The base is the lake in October 1847 and the top is the lake in June 2025. The solid is wide where the lake was high and narrow where it was low."></canvas>
-      <div class="views" role="group" aria-label="Camera view">
-        <button type="button" data-view="oblique" disabled>Angled</button>
-        <button type="button" data-view="top" disabled>From above</button>
-        <button type="button" data-view="south" disabled>From the south</button>
-      </div>
-      <div id="tip" hidden></div>
-      <div id="loading">
-        <p id="status" role="status">Loading the lake data, about 7.5 MB</p>
-        <div class="meter"><span id="progress"></span></div>
-      </div>
-      <p class="hint">Drag to turn. Scroll or pinch to zoom. Click a layer to see the lake in that month.</p>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/great-salt-lake-sculpture-480.webp 480w, /assets/images/r/great-salt-lake-sculpture-960.webp 960w, /assets/images/r/great-salt-lake-sculpture-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/great-salt-lake-sculpture.jpg" alt="A blue 3D solid of Great Salt Lake shorelines from 1847 to 2025, with a pink North Arm at the top" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/projects/#map-scenes-3d">3D map scenes</a></p>
+    <h1>178 years of Great Salt Lake</h1>
+    <p>Each layer of this solid is Great Salt Lake in one month, from October 1847 at the base to June 2025 at the top. The solid is wide where the lake was high and narrow where it was low. Step through seven key moments, or play all 178 years.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/great-salt-lake-at-4198-feet/">Read the Day 8 note</a>
     </div>
-    <section id="panel" aria-labelledby="page-title">
-      <p class="kicker">Great Salt Lake, 1847 to 2025</p>
-      <h1 id="page-title">178 years of shorelines</h1>
-      <p class="lede">Each layer of this solid is Great Salt Lake in one month, from October 1847 at the base to June 2025 at the top. The solid is wide where the lake was high and narrow where it was low.</p>
-      <div class="readout" aria-live="polite">
-        <strong id="when">June 2025</strong>
-        <span id="levels"></span>
-        <span id="estimate"></span>
+    <p class="hint">The scene downloads about 7.5 MB. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="sculpture" hidden>
+  <canvas id="view" role="img" aria-label="A 3D solid of Great Salt Lake. The base is the lake in October 1847 and the top is the lake in the month you choose. The solid is wide where the lake was high and narrow where it was low."></canvas>
+  <div id="top" class="hud">
+    <div><a id="back" href="/projects/#map-scenes-3d">&larr; <span class="long">All </span>scenes</a> <a class="scene-note" href="/notes/great-salt-lake-at-4198-feet/">Read the Day 8 note</a></div>
+    <div id="nav" role="group" aria-label="Camera view">
+      <button type="button" data-view="oblique">Angled</button>
+      <button type="button" data-view="top"><span class="long">From </span>above</button>
+      <button type="button" data-view="south"><span class="long">From the </span>south</button>
+    </div>
+  </div>
+  <div id="title" class="hud" aria-live="polite">
+    <div class="num" id="when-year">2025</div>
+    <div class="theme" id="when-month">June</div>
+    <div class="name" id="levels"></div>
+    <div class="note" id="estimate"></div>
+  </div>
+  <section id="panel" class="hud" aria-labelledby="moments-title">
+    <h2 id="moments-title" class="panel-h">Key moments</h2>
+    <div id="moment">
+      <p class="moment-step" id="moment-step"></p>
+      <p class="moment-name" id="moment-name"></p>
+      <p class="moment-text" id="moment-text"></p>
+      <div class="row moment-nav">
+        <button type="button" id="prev">Previous</button>
+        <button type="button" id="next">Next</button>
       </div>
-      <figure class="chart">
-        <svg id="chart" aria-hidden="true" focusable="false"></svg>
-        <figcaption>Lake level in feet: South Arm in blue, North Arm in rose. Gray bands are estimated months. Click or drag on the chart to choose a month.</figcaption>
-      </figure>
-      <div class="control">
-        <label for="year">Month at the top of the solid</label>
-        <input id="year" type="range" min="0" max="2132" step="1" value="2132" disabled>
-        <button id="play" type="button" aria-pressed="false" disabled>Play 1847 to 2025</button>
+    </div>
+    <ol id="moment-list"></ol>
+    <details id="more" open>
+      <summary>Cut, key and data</summary>
+      <h3 class="panel-h">Cut the solid open</h3>
+      <div class="row cut-choice" role="group" aria-label="Cut direction">
+        <button type="button" data-cut="none" aria-pressed="true">No cut</button>
+        <button type="button" data-cut="ew" aria-pressed="false">East to west</button>
+        <button type="button" data-cut="ns" aria-pressed="false">North to south</button>
       </div>
-      <fieldset class="control">
-        <legend>Cut the solid open</legend>
-        <div class="choices">
-          <label><input type="radio" name="cut-axis" value="none" checked disabled> No cut</label>
-          <label><input type="radio" name="cut-axis" value="ew" disabled> East to west</label>
-          <label><input type="radio" name="cut-axis" value="ns" disabled> North to south</label>
-        </div>
-        <label for="cut">Position of the cut</label>
-        <input id="cut" type="range" min="0" max="1000" step="1" value="500" disabled>
-      </fieldset>
-      <ul class="key">
-        <li><span class="swatch blue"></span>The whole lake before the 1959 railroad causeway, then the South Arm</li>
-        <li><span class="swatch rose"></span>The North Arm, which salt-loving microbes turn pink</li>
-        <li><span class="swatch pale"></span>Months with an estimated level for that arm</li>
+      <label class="cut-label" for="cut">Position of the cut</label>
+      <input id="cut" type="range" min="0" max="1000" step="1" value="500" disabled>
+      <h3 class="panel-h">Key</h3>
+      <div class="row"><span class="sw sw-blue"></span><span>The whole lake before the 1959 railroad causeway, then the South Arm</span></div>
+      <div class="row"><span class="sw sw-rose"></span><span>The North Arm, which salt-loving microbes turn pink</span></div>
+      <div class="row"><span class="sw sw-pale"></span><span>Months with an estimated level for that arm</span></div>
+      <h3 class="panel-h">About the data</h3>
+      <ul class="about">
+        <li>Height is time. The 178 years stand about as tall as the lake is wide. Thin rings mark each decade.</li>
+        <li>Lake levels are monthly means from two U.S. Geological Survey (USGS) gauges: 10010000 at Saltair for the South Arm, and 10010100 near Saline for the North Arm.</li>
+        <li>The North Arm gauge starts in 1966. From 1959 to 1966, the North Arm level is an estimate from the South Arm.</li>
+        <li>The shorelines come from the USGS topobathymetric model. This model joins land elevation and lake-bottom depth in one surface.</li>
+        <li>Before 1959, the water fills a lake bottom with today's causeways, dikes and ponds filled in from the ground around them. From 1959, today's causeways and dikes hold the water back, and the diked ponds stay dry. Part of the change at 1959 comes from this switch.</li>
+        <li>At each half foot of lake level, the shoreline is the same as in the 1847 to 2025 film. Between those levels, it follows the lake bottom.</li>
+        <li>Some low ground stays dry behind a ridge until the lake rises over the ridge. At 4,200 feet, this ground is about 80 square kilometers, or 2% of the lake.</li>
+        <li>Above about 4,205 feet, the water reaches the edge of the lake model. The widest layers of the 1870s and the 1980s can stop at that edge.</li>
+        <li>Each cell of the solid is 80 m across.</li>
       </ul>
-      <details>
-        <summary>How to read it</summary>
-        <ul>
-          <li>Height is time. The 178 years stand about as tall as the lake is wide.</li>
-          <li>The month slider removes the layers above a month. The top face is then the lake in that month. It is lighter where the water is shallow.</li>
-          <li>A cut opens the solid along one line across the lake, so you can follow that line through time.</li>
-          <li>Thin rings mark each decade.</li>
-        </ul>
-      </details>
-      <details>
-        <summary>Data and limits</summary>
-        <ul>
-          <li>Lake levels are monthly means from two U.S. Geological Survey (USGS) gauges: 10010000 at Saltair for the South Arm, and 10010100 near Saline for the North Arm.</li>
-          <li>The North Arm gauge starts in 1966. From 1959 to 1966, the North Arm level is an estimate from the South Arm.</li>
-          <li>The shorelines come from the USGS topobathymetric model. This model joins land elevation and lake-bottom depth in one surface.</li>
-          <li>Before 1959, the water fills a lake bottom with today's causeways, dikes and ponds filled in from the ground around them. From 1959, today's causeways and dikes hold the water back, and the diked ponds stay dry. Part of the change at 1959 comes from this switch.</li>
-          <li>At each half foot of lake level, the shoreline is the same as in the 1847 to 2025 film. Between those levels, it follows the lake bottom.</li>
-          <li>Some low ground stays dry behind a ridge until the lake rises over the ridge. At 4,200 feet, this ground is about 80 square kilometers, or 2% of the lake.</li>
-          <li>Above about 4,205 feet, the water reaches the edge of the lake model. The widest layers of the 1870s and the 1980s can stop at that edge.</li>
-          <li>Each cell of the solid is 80 m across.</li>
-          <li>Sources: USGS lake levels and topobathymetric model. Causeway, dike and pond outlines &copy; OpenStreetMap contributors.</li>
-        </ul>
-      </details>
-    </section>
-  </main>
+      <p class="credit">Sources: USGS lake levels and topobathymetric model. Causeway, dike and pond outlines &copy; OpenStreetMap contributors.</p>
+    </details>
+    <p class="hint">Drag to turn. Scroll or pinch to zoom. Click a layer to see the lake in that month.</p>
+  </section>
+  <div id="timeline" class="hud">
+    <button type="button" id="play" aria-pressed="false">Play</button>
+    <div id="track" role="slider" tabindex="0" aria-label="Month at the top of the solid" aria-valuemin="0" aria-valuemax="2132" aria-valuenow="2132">
+      <svg id="chart" aria-hidden="true" focusable="false"></svg>
+    </div>
+  </div>
+  <div id="tip"></div>
+</div>
+<script type="module" src="/projects/great-salt-lake-sculpture/sculpture.js"></script>
 </body>
 </html>
