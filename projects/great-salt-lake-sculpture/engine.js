@@ -278,6 +278,8 @@ const SOLID_FRAG = COMMON + /* glsl */ `
     }
     return clamp(1.0 - 0.3 * occ, 0.45, 1.0);
   }
+  // a sample on the top face stays on the top plane; a step below it would read the month before
+  vec3 onCap(vec3 q, vec3 nE) { if (nE.y > 0.5) q.y = boxMax.y; return q; }
   void main() {
     // perspective rays start at the camera; parallel rays (tests) start well behind the far face
     vec3 rd = isOrtho > 0.5 ? orthoDir : normalize(vW - cameraPosition);
@@ -286,7 +288,7 @@ const SOLID_FRAG = COMMON + /* glsl */ `
     vec3 nE, n;
     if (!boxHit(ro, rd, tn, tf, nE)) discard;
     bool cap = false;
-    if (tn > 0.0 && fieldOnly(ro + rd * (tn + 1e-3)) >= 0.0) { th = tn; cap = true; n = nE; }
+    if (tn > 0.0 && fieldOnly(onCap(ro + rd * (tn + 1e-3), nE)) >= 0.0) { th = tn; cap = true; n = nE; }
     else {
       if (!march(ro, rd, max(tn, 0.0), tf, 2600, th)) discard;
       n = normalAt(ro + rd * th, rd);
@@ -299,7 +301,7 @@ const SOLID_FRAG = COMMON + /* glsl */ `
     return;
   #endif
     float arm, est, dep;
-    field(p - (cap ? nE * 1e-3 : vec3(0.0)), arm, est, dep);
+    field(cap ? onCap(p - nE * 1e-3, nE) : p, arm, est, dep);
     vec3 base = arm > 1.5 ? colRose : colBlue;
     if (est > 0.5) base = mix(base, vec3(0.86, 0.88, 0.88), 0.45);
     float sh = 1.0, occ = 1.0;
@@ -777,16 +779,17 @@ export function createEngine(canvas, data, opts = {}) {
     get view() { return viewName; },
     // which arm is water at a point, and whether that month's level is an estimate
     infoAt(x, y, z) {
-      const m = Math.min(nM - 1, Math.max(0, Math.round((y / H) * (nM - 1)))), r = months[m];
-      // the same test as the shader's field(): North Arm where its blended depth at this point is not negative
+      // the name and level come from the nearest month; the arm and estimate flags use the same month and test as field()
+      const mf = Math.min(Math.max(y / H, 0), 1) * (nM - 1);
+      const m = Math.min(nM - 1, Math.max(0, Math.round(mf))), r = months[m];
+      const fl = Math.min(Math.floor(mf + 1e-3), nM - 1), a = months[fl];
       let north = false;
-      if (r[3]) {
+      if (a[3]) {
         const px = x / cellKm - 0.5, pz = z / cellKm - 0.5, i = Math.floor(px), j = Math.floor(pz);
-        const mf = Math.min(Math.max(y / H, 0), 1) * (nM - 1), fl = Math.min(Math.floor(mf + 1e-3), nM - 1);
-        const a = months[fl], b = months[Math.min(fl + 1, nM - 1)], f = Math.min(Math.max(mf - fl, 0), 1);
-        north = enc(a[2] + (b[2] - a[2]) * f) - thrCPU(1, i, j, px - i, pz - j) >= -1;
+        const b = months[Math.min(fl + 1, nM - 1)], f = Math.min(Math.max(mf - fl, 0), 1);
+        north = enc(a[2] + (b[2] - a[2]) * f) - thrCPU(1, i, j, px - i, pz - j) >= 0;
       }
-      return { month: m, arm: r[3] ? (north ? "North Arm" : "South Arm") : "Whole lake", level: north ? r[2] : r[1], estimated: north ? !!r[5] : !!r[4] };
+      return { month: m, arm: a[3] ? (north ? "North Arm" : "South Arm") : "Whole lake", level: north ? r[2] : r[1], estimated: north ? !!a[5] : !!a[4] };
     },
     onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); },
   };
