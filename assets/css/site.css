@@ -975,7 +975,7 @@ body.lightbox-open { overflow: hidden; }
 .fa-atlas-head { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: clamp(20px, 4vw, 48px); align-items: start; margin-bottom: 32px; }
 .fa-atlas-head h1 { margin: 8px 0 14px; font-size: clamp(2.4rem, 6vw, 4rem); line-height: 1.02; font-weight: 400; letter-spacing: var(--track-display); }
 .fa-atlas-head p { max-width: 52ch; font-size: 17px; }
-.fa-locator { margin: 0; }
+.fa-locator { margin: 0 auto; width: 100%; max-width: 340px; }
 .fa-locator svg { display: block; width: 100%; height: auto; }
 .fa-locator figcaption { margin-top: 8px; font-size: 13px; color: var(--muted); }
 .fa-locator a:focus-visible circle, .fa-locator a:focus-visible ellipse { stroke: var(--fa-rust); stroke-width: 4; }
