@@ -234,6 +234,11 @@ const FS = `
     float rho = length(q), theta = atan(q.y, q.x);
     float size = sqrt(max(ext, 0.02));
     float dm = outlineDistance(q, size);
+    #ifdef DEPTH_ONLY
+      if (dm > 0.0) discard;
+      gl_FragColor = vec4(0.0);
+      return;
+    #endif
     if (hasCard < 0.5 && rho > REACH * 0.98) discard;
     // Beyond the reach of this edge's flames, halo or lip there is only the card (or nothing): skip the noise.
     float outerCut = (edge < 1.5 ? 1.2 : edge < 3.5 ? 0.7 : 0.95) * max(energy, 1.0) + 0.1;
@@ -396,6 +401,14 @@ export function portalMaterial({ rimTex, row, card }) {
   });
   if (!card) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
   return m;
+}
+// Depth for the hole alone, under a portal drawn without depth, so depth of field reads it where it is solid and not
+// across its glow. It shares the portal's uniforms, so it follows the portal's shape as it breathes.
+export function portalDepthMaterial(mat) {
+  return new THREE.ShaderMaterial({
+    uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader,
+    defines: { DEPTH_ONLY: 1 }, side: mat.side, colorWrite: false,
+  });
 }
 export function writeBlobs(mat, p) {
   const b = mat.uniforms.blobs.value;
