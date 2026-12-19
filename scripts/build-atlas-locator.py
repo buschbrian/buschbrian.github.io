@@ -120,8 +120,8 @@ STOPS = {
     # Canyon Overlook: the rounded position in the map challenge explorer (assets/days.json, Day 5).
     "canyon-overlook": (37.213, -112.941),
 }
-# White Rim Road loops below the Island in the Sky mesa; the locator marks that region, not the camp.
-WHITE_RIM = ((38.37, -109.93), 15000, 19000)
+# Candlestick Camp on the White Rim Road: the rounded position in the trip's photo records (dust-and-starlight-site).
+WHITE_RIM = (38.37, -109.97)
 TOWNS = {"Salt Lake City": (40.7608, -111.891), "Moab": (38.5733, -109.5498), "St. George": (37.0965, -113.5684)}
 RIVERS = ("Colorado River", "Green River", "San Juan River")
 LAKES = ("Great Salt Lake", "North Bay", "South Bay", "Utah Lake", "Lake Powell", "Flaming Gorge Reservoir", "Bear Lake")
@@ -138,7 +138,7 @@ def svg():
         return px(*albers(*latlon))
 
     g, c = at(STOPS["grosvenor-arch"]), at(STOPS["canyon-overlook"])
-    (wx, wy), rx, ry = at(WHITE_RIM[0]), WHITE_RIM[1] * S, WHITE_RIM[2] * S
+    wx, wy = at(WHITE_RIM)
     slc, moab, stg = (at(TOWNS[k]) for k in ("Salt Lake City", "Moab", "St. George"))
     bar = 100000 * S
     utah_label = at((39.75, -113.35))
@@ -174,10 +174,10 @@ def svg():
               <circle cx="{f(g[0])}" cy="{f(g[1])}" r="12" fill="#974421" stroke="#faf9f5" stroke-width="3"></circle>
               <text x="{f(g[0])}" y="{f(round(g[1] - 22, 1))}" text-anchor="middle" fill="#142a42" font-size="22" font-weight="600" paint-order="stroke" stroke="#f3efe6" stroke-width="5">Grosvenor Arch</text>
             </a>
-            <a href="#white-rim" aria-label="White Rim Road, Canyonlands, approximate region" data-stop-marker="white-rim">
-              <ellipse cx="{f(wx)}" cy="{f(wy)}" rx="{rx:.1f}" ry="{ry:.1f}" fill="#974421" fill-opacity="0.22" stroke="#974421" stroke-width="3" stroke-dasharray="7 5"></ellipse>
-              <text x="{f(round(wx - rx - 10, 1))}" y="{f(round(wy - 4, 1))}" text-anchor="end" fill="#142a42" font-size="22" font-weight="600" paint-order="stroke" stroke="#f3efe6" stroke-width="5">White Rim Road</text>
-              <text x="{f(round(wx - rx - 10, 1))}" y="{f(round(wy + 18, 1))}" text-anchor="end" fill="#4a5868" font-size="17" paint-order="stroke" stroke="#f3efe6" stroke-width="4">approximate region</text>
+            <a href="#white-rim" aria-label="Candlestick Camp, White Rim Road, Canyonlands" data-stop-marker="white-rim">
+              <circle cx="{f(wx)}" cy="{f(wy)}" r="12" fill="#974421" stroke="#faf9f5" stroke-width="3"></circle>
+              <text x="{f(round(wx - 20, 1))}" y="{f(round(wy - 4, 1))}" text-anchor="end" fill="#142a42" font-size="22" font-weight="600" paint-order="stroke" stroke="#f3efe6" stroke-width="5">Candlestick Camp</text>
+              <text x="{f(round(wx - 20, 1))}" y="{f(round(wy + 18, 1))}" text-anchor="end" fill="#4a5868" font-size="17" paint-order="stroke" stroke="#f3efe6" stroke-width="4">White Rim Road</text>
             </a>
             <a href="#canyon-overlook" aria-label="Canyon Overlook Trail, Zion" data-stop-marker="canyon-overlook">
               <circle cx="{f(c[0])}" cy="{f(c[1])}" r="12" fill="#974421" stroke="#faf9f5" stroke-width="3"></circle>
