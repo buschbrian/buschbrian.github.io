@@ -1113,8 +1113,10 @@ body.lightbox-open { overflow: hidden; }
 .threed .page-heading { margin-bottom: 32px; }
 .threed-hero { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: end; min-height: clamp(360px, 46vw, 520px); background: var(--fa-deep); color: white; }
 .threed-hero img, .threed-hero::after { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
-.threed-hero img { transition: transform .8s ease; }
-.threed-hero:hover img, .threed-hero:focus-visible img { transform: scale(1.03); }
+@media (prefers-reduced-motion: no-preference) {
+  .threed-hero img { transition: transform .8s ease; }
+  .threed-hero:hover img, .threed-hero:focus-visible img { transform: scale(1.03); }
+}
 .threed-hero::after { content: ""; background: linear-gradient(0deg, #091726fa, #091726e0 38%, #09172633 78%); z-index: -1; }
 .threed-hero div { padding: clamp(24px, 3vw, 44px); max-width: 640px; }
 .threed-hero .home-label { color: var(--fa-peach); }
@@ -1130,4 +1132,3 @@ body.lightbox-open { overflow: hidden; }
 .threed-grid .work-card > a:hover h3 { color: var(--fa-rust); }
 @media (max-width: 1024px) { .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .threed-grid { grid-template-columns: minmax(0, 1fr); } }
-@media (prefers-reduced-motion: reduce) { .threed-hero img { transition: none; } }

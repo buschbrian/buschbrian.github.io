@@ -7,7 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { CARRY_SCALE, EDGES, HALF, MAX_PORTALS, REACH, extent, makePortal, makeRimTexture, oblique, portalMaterial, resetShape, setEdge, splat,
+import { CARRY_SCALE, EDGES, HALF, MAX_PORTALS, REACH, extent, makePortal, makeRimTexture, oblique, portalDepthMaterial, portalMaterial, resetShape, setEdge, splat,
   stepPortal, writeBlobs, writeRim } from './portal.js';
 
 const EX = 3;
@@ -1336,7 +1336,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (remember) try { localStorage.setItem('xb-dof', on ? '1' : '0'); } catch { /* storage blocked */ }
   }
   addEventListener('keydown', (e) => {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,textarea,dialog')) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,textarea,dialog')) return;
     if (e.key.toLowerCase() === 'f' && active.dof !== false) setDof(!dofOn);
   });
   function renderDof(dt) {
@@ -1422,11 +1422,13 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     w._gates = (w.gates ?? []).filter((g) => (builders[g.to] || worlds[g.to]) && nextGateRow < LENS_ROW).map((g) => {
       const row = nextGateRow++;
       const mat = portalMaterial({ rimTex, row });
-      mat.depthWrite = true;   // depth of field reads the gate's own distance, not the ground or sky behind it
       mat.uniforms.view.value = dummy; mat.uniforms.soft.value = 0.5;
       setEdge(mat, edgeIndex, 1, 0.08);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.position.copy(g.pos); mesh.renderOrder = 10; mesh.frustumCulled = false;
+      const hole = new THREE.Mesh(mesh.geometry, portalDepthMaterial(mat));
+      hole.frustumCulled = false; hole.raycast = () => {};
+      mesh.add(hole);
       w.scene.add(mesh);
       const p = { mesh, mat, world: w, gate: g, to: g.to, U: g.size / (2 * HALF.y), jelly: makePortal(row), turn: 0.08 };
       p.fit = fitDist(g.size * 0.75, g.size) * 1.1;
