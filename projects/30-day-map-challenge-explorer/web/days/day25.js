@@ -164,6 +164,7 @@ export default async function build(ctx) {
   const world = {
     id: 25, scene, sky, lineMats: [], labels,
     near: 0.005, far: 120, minDist: 0.05, maxDist: 40,
+    dof: false,   // splats write no depth, so depth of field would blur the whole model
     view: { pos: toThree(walk.bird.position), look: toThree(walk.bird.target) },
     update(dt) {
       st.dtAvg += (dt - st.dtAvg) * 0.1;

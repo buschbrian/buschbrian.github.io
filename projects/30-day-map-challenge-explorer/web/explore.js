@@ -53,11 +53,41 @@ const BLOOM_BLUR_FS = `
     gl_FragColor = vec4(c, 1.0);
   }`;
 
+// Depth of field, at half resolution: a scatter-as-gather bokeh on a golden-angle spiral (after Dennis Gustafsson's
+// single-pass bokeh), with a six-bladed aperture and the focus band set as in kajukabla/three-cinematic-dof (MIT).
+// The circle of confusion grows with |1 - focus / distance|, so the look holds from a canyon wall to the whole West.
+// Alpha carries how much of the blur the post pass shows: the pixel's own blur, or a nearer blurred edge spilling over it.
+const DOF_FS = `
+  #include <packing>
+  uniform sampler2D tex, depthTex; uniform float near, far, focus, aperture, maxCoc, blades, bladeTurn; uniform vec2 texel;
+  varying vec2 vUv;
+  float dist(vec2 uv) { return -perspectiveDepthToViewZ(texture2D(depthTex, uv).x, near, far); }
+  float coc(float z) { return clamp((abs(1.0 - focus / z) - 0.04) * aperture, 0.0, 1.0) * maxCoc; }
+  void main() {
+    float cz = dist(vUv), cs = coc(cz);
+    vec3 col = texture2D(tex, vUv).rgb;
+    float tot = 1.0, fg = 0.0, r = 0.75, ang = 0.0;
+    float seg = 6.2831853 / blades, edge = cos(seg * 0.5);
+    for (int i = 0; i < 96; i++) {
+      if (r >= maxCoc) break;
+      float rr = r * edge / cos(mod(ang + bladeTurn, seg) - seg * 0.5);
+      vec2 uv = vUv + vec2(cos(ang), sin(ang)) * texel * rr;
+      vec3 sc = texture2D(tex, uv).rgb;
+      float sz = dist(uv), ss = coc(sz);
+      if (sz > cz) ss = min(ss, cs * 2.0);   // a sharp pixel is not covered by blur from behind it
+      float m = smoothstep(r - 0.5, r + 0.5, ss);
+      col += mix(col / tot, sc, m); tot += 1.0;
+      if (sz < cz) fg += m;
+      ang += 2.39996323; r += 0.75 / r;
+    }
+    gl_FragColor = vec4(col / tot, max(smoothstep(0.4, 1.6, cs), clamp(fg / tot * 3.0, 0.0, 1.0)));
+  }`;
+
 // The pass that puts the frame on screen; during a portal crossing it pulls the image toward the centre. On the way back
 // to the West, the day's last frame is held over the hub and goes to water, rippling out from its middle, then stills
 // and fades (after Adam Chernick's hub return in codevember-2026, shared/hub/portal.ts, MIT).
 const POST_FS = `
-  uniform sampler2D tex, held, bloomTex; uniform float warp, stir, fade, holding, time, bloomStrength; uniform vec2 cen, size;
+  uniform sampler2D tex, held, bloomTex, dofTex; uniform float warp, stir, fade, holding, time, bloomStrength, dofMix; uniform vec2 cen, size;
   varying vec2 vUv;
   vec3 water() {
     vec2 aspect = vec2(size.x / size.y, 1.0);
@@ -82,7 +112,10 @@ const POST_FS = `
         acc += vec3(texture2D(tex, u + d * warp * 0.012).r, texture2D(tex, u).g, texture2D(tex, u - d * warp * 0.012).b);
       }
       c = acc / 12.0 + vec3(1.0, 0.62, 0.35) * warp * warp * 0.35 * smoothstep(0.2, 0.9, r);
-    } else c = texture2D(tex, vUv).rgb;
+    } else {
+      c = texture2D(tex, vUv).rgb;
+      if (dofMix > 0.001) { vec4 b = texture2D(dofTex, vUv); c = mix(c, b.rgb, b.a * dofMix); }
+    }
     if (bloomStrength > 0.001) c += texture2D(bloomTex, vUv).rgb * bloomStrength;
     // Soft highlight rolloff above 0.92 so HDR bloom preserves warm/cool hues without hard clipping
     float hi = max(c.r, max(c.g, c.b));
@@ -138,8 +171,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   renderer.domElement.setAttribute('aria-label', solo ? `Interactive 3D scene: ${days[startDay - 1].title}` : 'Interactive 3D map of the 30 Day Map Challenge');
   $("experience").prepend(renderer.domElement);
   const size = new THREE.Vector2();
-  const rtOpts = { type: THREE.HalfFloatType, samples: 4 };
+  const rtOpts = { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1) };
   const rtMain = new THREE.WebGLRenderTarget(1, 1, rtOpts);
+  const rtDof = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const rtPortal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
   const rtBloomA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const rtBloomB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
@@ -770,8 +804,14 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   const bloomBlurMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS, fragmentShader: BLOOM_BLUR_FS,
     uniforms: { tex: { value: rtBloomA.texture }, dir: { value: new THREE.Vector2(1, 0) } }, depthTest: false, depthWrite: false });
   const bloomBlurScene = new THREE.Scene(); { const m = new THREE.Mesh(fullQuad, bloomBlurMat); m.frustumCulled = false; bloomBlurScene.add(m); }
+  const dofMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS, fragmentShader: DOF_FS,
+    uniforms: { tex: { value: rtMain.texture }, depthTex: { value: rtMain.depthTexture }, near: { value: 0.3 }, far: { value: 30000 },
+      focus: { value: 100 }, aperture: { value: 1.5 }, maxCoc: { value: 8 }, blades: { value: 6 }, bladeTurn: { value: 0.26 },
+      texel: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false });
+  const dofScene = new THREE.Scene(); { const m = new THREE.Mesh(fullQuad, dofMat); m.frustumCulled = false; dofScene.add(m); }
   const postMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS,
     fragmentShader: POST_FS, uniforms: { tex: { value: rtMain.texture }, held: { value: dummy }, bloomTex: { value: rtBloomA.texture },
+      dofTex: { value: rtDof.texture }, dofMix: { value: 0 },
       bloomStrength: { value: 0.34 }, warp: { value: 0 }, stir: { value: 0 }, fade: { value: 0 },
       holding: { value: 0 }, time: { value: 0 }, cen: { value: new THREE.Vector2(0.5, 0.5) }, size: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false });
   const post = new THREE.Mesh(fullQuad, postMat); post.frustumCulled = false;
@@ -787,6 +827,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     rtPortal.setSize(Math.ceil(size.x * 0.7), Math.ceil(size.y * 0.7));
     const bw = Math.max(1, Math.ceil(size.x * 0.25)), bh = Math.max(1, Math.ceil(size.y * 0.25));
     rtBloomA.setSize(bw, bh); rtBloomB.setSize(bw, bh);
+    const dw = Math.max(1, Math.ceil(size.x / 2)), dh = Math.max(1, Math.ceil(size.y / 2));
+    rtDof.setSize(dw, dh);
+    dofMat.uniforms.texel.value.set(1 / dw, 1 / dh);
+    // the widest blur, in half-resolution pixels: about 1.2% of the view height
+    dofMat.uniforms.maxCoc.value = THREE.MathUtils.clamp(dh * 0.012, 3, 12);
     moteMat.uniforms.pr.value = renderer.getPixelRatio();
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   }
@@ -1080,6 +1125,13 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     sel.title = 'Portal edge (after Adam Chernick, Codevember 2026)';
     sel.innerHTML = EDGES.map((e) => `<option value="${e.index}"${e.index === edgeIndex ? ' selected' : ''}>Edge: ${e.label}</option>`).join('');
     sel.onchange = () => { edgeIndex = +sel.value; for (const p of allPortals) if (!p.lens) setEdge(p.mat, edgeIndex, p.iris ? 1 : 0, p.turn ?? 0); };
+    dofBtn = null;
+    if (w.dof !== false) {
+      btn('Depth of field (F)', () => setDof(!dofOn));
+      dofBtn = nav.lastChild;
+      dofBtn.title = 'Blur what is nearer or farther than the point the camera looks at';
+      showDof();
+    }
     lensBtn = null;
     if (w.lens) {
       if (w.lensDefault && !w.lensSeen) { lensOn = true; w.lensSeen = true; }
@@ -1270,6 +1322,47 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     }
   });
 
+  // ---------------- depth of field: focus follows the orbit target and eases to it; F or the button turns it off ----------------
+  let dofOn = true, dofBtn = null, dofMix = 0, dofFocus = 0, dofSlow = 0;
+  try { dofOn = localStorage.getItem('xb-dof') !== '0'; } catch { /* storage blocked: keep the default */ }
+  function showDof() {
+    if (!dofBtn) return;
+    dofBtn.setAttribute('aria-pressed', String(dofOn));
+    dofBtn.classList.toggle('on', dofOn);
+  }
+  function setDof(on, remember = true) {
+    dofOn = on; dofSlow = 0;
+    showDof();
+    if (remember) try { localStorage.setItem('xb-dof', on ? '1' : '0'); } catch { /* storage blocked */ }
+  }
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input,select,textarea,dialog')) return;
+    if (e.key.toLowerCase() === 'f' && active.dof !== false) setDof(!dofOn);
+  });
+  function renderDof(dt) {
+    // off while crossing a portal or returning over water, which have their own blur; camera moves keep it
+    const goal = dofOn && active.dof !== false && !(flight && !flight.simple) ? 1 : 0;
+    dofMix += (goal - dofMix) * (1 - Math.exp(-dt * 6));
+    if (goal === 0 && dofMix < 0.002) dofMix = 0;
+    postMat.uniforms.dofMix.value = dofMix;
+    if (dofMix === 0) return;
+    // a frame rate that stays low turns the blur off, for this visit only
+    dofSlow = dt > 1 / 28 ? dofSlow + dt : Math.max(0, dofSlow - dt * 0.5);
+    if (dofSlow > 4) {
+      setDof(false, false);
+      $('where').textContent = 'Depth of field is off, to keep the frame rate';
+    }
+    // over the West, a card under the pointer pulls focus to itself
+    const card = active === hub && !flight ? (hover ?? panelHoverDay) : null;
+    const look = flight?.simple ? flight.view.look : card?.mesh ? card.mesh.position : controls.target;
+    const want = Math.max(cam.position.distanceTo(look), cam.near * 4);
+    dofFocus = dofFocus > 0 ? dofFocus * Math.pow(want / dofFocus, 1 - Math.exp(-dt * 5)) : want;
+    const u = dofMat.uniforms;
+    u.focus.value = dofFocus; u.near.value = cam.near; u.far.value = cam.far;
+    renderer.setRenderTarget(rtDof);
+    renderer.render(dofScene, postCam);
+  }
+
   // ---------------- the lens: a portal carried in front of you (Adam's "carried" state), onto a world laid over this one,
   // so it shows the same ground from the same eye in another way. It hangs a little below the view and sloshes as you move.
   let lensOn = false, lensBtn = null;
@@ -1374,7 +1467,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
   let tPrev = performance.now(), time = 0;
   const tmp = new THREE.Vector3();
-  if (new URLSearchParams(location.search).has('debug')) window.__explore = { cam, controls, worlds, hub, go, openIris, renderer, postMat, allPortals, get active() { return active; }, get flight() { return flight; } };
+  if (new URLSearchParams(location.search).has('debug')) window.__explore = { cam, controls, worlds, hub, go, openIris, renderer, postMat, dofMat, rtDof, allPortals, get active() { return active; }, get flight() { return flight; } };
   function loop() {
     const now = performance.now(), dt = Math.min((now - tPrev) / 1000, 0.05);
     tPrev = now; time += dt;
@@ -1427,6 +1520,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (open[0]?.target) renderPortalView(open[0]);   // a portal whose world is still building shows its swirl
     postMat.uniforms.time.value = time; postMat.uniforms.size.value.set(size.x, size.y);
     renderWorld(active, cam, rtMain, size.x, size.y);
+    renderDof(dt);
     const bloomStrength = active.bloomStrength ?? 0.28;
     postMat.uniforms.bloomStrength.value = bloomStrength;
     if (bloomStrength > 0.001) {
