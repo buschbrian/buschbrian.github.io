@@ -125,20 +125,18 @@ if (browse) {
   applyFilters();
 }
 
-// The sun marker moves to the selected model milestone. The two fixed rings
-// stay as the labeled positions.
-const sun = document.querySelector("[data-sun]");
-const moveSun = value => {
-  const point = document.querySelector(`[data-sun-point="${value}"]`);
-  if (!sun || !point) return;
-  sun.style.transform = `translate(${point.dataset.x}px, ${point.dataset.y}px)`;
-  for (const label of document.querySelectorAll("[data-sun-label]")) {
-    label.setAttribute("font-weight", label.dataset.sunLabel === value ? "700" : "400");
+// The map marks the bearing of the selected model milestone.
+const mapMarks = document.querySelector("[data-map-marks]");
+const markBearing = value => {
+  if (!mapMarks) return;
+  mapMarks.removeAttribute("hidden");
+  for (const mark of mapMarks.querySelectorAll("[data-map-mark]")) {
+    mark.classList.toggle("is-active", mark.dataset.mapMark === value);
   }
 };
 
 wireSwitch("[data-tabs]", "data-view", "data-view-figure");
-wireSwitch("[data-milestones]", "data-milestone", "data-milestone-text", moveSun);
+wireSwitch("[data-milestones]", "data-milestone", "data-milestone-text", markBearing);
 wireSwitch("[data-walk]", "data-walk-step", "data-walk-text");
 
 if (stopIds.has(window.location.hash.slice(1))) followHash();

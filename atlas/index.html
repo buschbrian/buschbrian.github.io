@@ -47,7 +47,7 @@
     <header class="site-header">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
       <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
-      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/#work">Work</a><a href="/projects/">Projects</a><a aria-current="page" href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/#work">Work</a><a href="/projects/">Projects</a><a href="/3d/">3D maps</a><a aria-current="page" href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
     </header>
 
     <main id="main" class="fa-atlas">
@@ -86,7 +86,7 @@
               <text x="96" y="430" text-anchor="middle" fill="#142a42" font-size="12">Canyon Overlook</text>
             </a>
           </svg>
-          <figcaption id="locator-caption">A schematic outline of Utah, north up. Grosvenor Arch uses the position in the scene file of the 3D model. Canyon Overlook uses the rounded position from the map challenge explorer. White Rim Road is a dashed region, because this atlas does not show the camp.</figcaption>
+          <figcaption id="locator-caption">A schematic outline of Utah, north up. Grosvenor Arch uses the position in the scene file of the 3D model. Canyon Overlook uses the rounded position from the map challenge explorer. White Rim Road is a dashed region, because the locator does not mark the camp.</figcaption>
         </figure>
       </div>
 
@@ -155,52 +155,39 @@
         <p class="fa-question">When does direct sun clear the near rim at a White Rim camp?</p>
         <div class="fa-stop-body">
           <div>
-            <figure>
-              <picture><source type="image/webp" srcset="/assets/images/r/white-rim-sunrise-skyline-chart-480.webp 480w, /assets/images/r/white-rim-sunrise-skyline-chart-960.webp 960w, /assets/images/r/white-rim-sunrise-skyline-chart-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 60vw"><img src="/assets/images/white-rim-sunrise-skyline-chart.jpg" alt="Chart of the sun&rsquo;s path against the near rim, for bearings from 79.5 to 90 degrees from true north. The rim stands about 5.5 degrees above level at the left and falls to about 3.8 degrees at the right. A dashed line for the distant La Sal terrain stays between 1.3 and 2 degrees, below the rim. The sun&rsquo;s path rises from about 81 degrees at 6:54 a.m. and crosses the rim at 85.2 degrees and 4.6 degrees above level at 7:19 a.m." width="2160" height="1248" loading="lazy"></picture>
-              <figcaption>The published chart from the note. The sun&rsquo;s upper edge crosses the rim at 7:19 a.m., at a bearing of 85.2&deg;.</figcaption>
-            </figure>
             <div class="fa-milestones" role="group" aria-label="Model milestones" data-milestones hidden>
               <button type="button" data-milestone="flat" aria-pressed="true">6:54 a.m.</button>
               <button type="button" data-milestone="rim" aria-pressed="false">7:19 a.m.</button>
             </div>
-            <svg class="fa-sun-chart" viewBox="0 0 480 220" role="img" aria-labelledby="sun-diagram-title">
-              <title id="sun-diagram-title">Diagram of two model milestones. At 6:54 a.m. the sun is at a bearing of about 81 degrees, at the level of a flat horizon. At 7:19 a.m. it clears the rim at 85.2 degrees, 4.6 degrees above level.</title>
-              <line x1="50" y1="180" x2="460" y2="180" stroke="#142a42" stroke-width="1"></line>
-              <line x1="50" y1="20" x2="50" y2="180" stroke="#142a42" stroke-width="1"></line>
-              <text x="255" y="210" text-anchor="middle" fill="#4a5868" font-size="11">True bearing, degrees (79.5 to 90)</text>
-              <text x="14" y="100" text-anchor="middle" fill="#4a5868" font-size="11" transform="rotate(-90 14 100)">Degrees above level</text>
-              <text x="44" y="184" text-anchor="end" fill="#4a5868" font-size="10">0</text>
-              <text x="44" y="57" text-anchor="end" fill="#4a5868" font-size="10">5</text>
-              <line x1="50" y1="54" x2="460" y2="54" stroke="#142a42" stroke-opacity="0.15"></line>
-              <line x1="108.6" y1="180" x2="272.6" y2="64.1" stroke="#974421" stroke-width="1.5" stroke-dasharray="5 4"></line>
-              <circle cx="108.6" cy="180" r="5" fill="#faf9f5" stroke="#142a42" stroke-width="1.5" data-sun-point="flat" data-x="108.6" data-y="180"></circle>
-              <circle cx="272.6" cy="64.1" r="5" fill="#faf9f5" stroke="#142a42" stroke-width="1.5" data-sun-point="rim" data-x="272.6" data-y="64.1"></circle>
-              <g class="fa-sun" data-sun transform="translate(108.6 180)">
-                <g stroke="#974421" stroke-width="2.5" stroke-linecap="round">
-                  <line x1="0" y1="-20" x2="0" y2="-15"></line>
-                  <line x1="0" y1="15" x2="0" y2="20"></line>
-                  <line x1="-20" y1="0" x2="-15" y2="0"></line>
-                  <line x1="15" y1="0" x2="20" y2="0"></line>
-                  <line x1="-14" y1="-14" x2="-10.5" y2="-10.5"></line>
-                  <line x1="10.5" y1="10.5" x2="14" y2="14"></line>
-                  <line x1="-14" y1="14" x2="-10.5" y2="10.5"></line>
-                  <line x1="10.5" y1="-10.5" x2="14" y2="-14"></line>
-                </g>
-                <circle r="10" fill="#ffcea5" stroke="#974421" stroke-width="3"></circle>
-              </g>
-              <text x="134" y="174" fill="#142a42" font-size="11" data-sun-label="flat">6:54 flat horizon (about 81&deg;)</text>
-              <text x="298" y="68" fill="#142a42" font-size="11" data-sun-label="rim">7:19 clears the rim (85.2&deg;, 4.6&deg;)</text>
-            </svg>
+            <figure>
+              <div class="fa-map-frame">
+                <picture><source type="image/webp" srcset="/assets/images/r/white-rim-sunrise-skyline-hillshade-480.webp 480w, /assets/images/r/white-rim-sunrise-skyline-hillshade-960.webp 960w, /assets/images/r/white-rim-sunrise-skyline-hillshade-1440.webp 1440w, /assets/images/r/white-rim-sunrise-skyline-hillshade-2160.webp 2160w" sizes="(max-width: 900px) 100vw, 60vw"><img src="/assets/images/white-rim-sunrise-skyline-hillshade.jpg" alt="Hillshade map of the terrain east of the camp. Dots mark the ground cells that set the horizon. A dashed line runs from the camp toward the horizon along the flat-horizon sunrise bearing. A solid line runs to the horizon point where the sun clears the rim at 7:19 a.m. Candlestick Tower stands north of both lines. A scale bar shows 1 mile." width="2160" height="674" loading="lazy"></picture>
+                <svg class="fa-map-marks" viewBox="0 0 2160 674" aria-hidden="true" data-map-marks hidden>
+                  <g data-map-mark="flat">
+                    <line x1="132" y1="439" x2="1455" y2="215"></line>
+                    <circle cx="1455" cy="215" r="34"></circle>
+                  </g>
+                  <g data-map-mark="rim">
+                    <line x1="132" y1="439" x2="1552" y2="301"></line>
+                    <circle cx="1552" cy="301" r="34"></circle>
+                  </g>
+                </svg>
+              </div>
+              <figcaption>The horizon traced from the camp over a hillshade of the 10 m DEM. The dashed line is the flat-horizon sunrise bearing. The solid line ends where the sun clears the rim. Map from the note.</figcaption>
+            </figure>
             <p class="fa-readout" data-milestone-text="flat"><strong>6:54 a.m., flat-horizon model.</strong> A flat horizon would put sunrise here, at a true bearing of about 81&deg;. The near rim still hides the sun. Observed that morning: sky glow lit the clouds, and the ground was in shade.</p>
             <p class="fa-readout" data-milestone-text="rim"><strong>7:19 a.m., terrain model.</strong> The sun&rsquo;s upper edge clears the rim at a true bearing of 85.2&deg;, where the rim is 4.6&deg; above level. Not observed: cloud covered the sky, and no photograph tests this time.</p>
-            <p>The dashed line only joins the two milestones. It is not the computed path of the sun, and the diagram does not draw the rim.</p>
+            <figure class="fa-second-figure">
+              <picture><source type="image/webp" srcset="/assets/images/r/white-rim-sunrise-skyline-chart-480.webp 480w, /assets/images/r/white-rim-sunrise-skyline-chart-960.webp 960w, /assets/images/r/white-rim-sunrise-skyline-chart-1440.webp 1440w" sizes="(max-width: 900px) 100vw, 60vw"><img src="/assets/images/white-rim-sunrise-skyline-chart.jpg" alt="Chart of the sun&rsquo;s path against the near rim, for bearings from 79.5 to 90 degrees from true north. The rim stands about 5.5 degrees above level at the left and falls to about 3.8 degrees at the right. A dashed line for the distant La Sal terrain stays between 1.3 and 2 degrees, below the rim. The sun&rsquo;s path rises from about 81 degrees at 6:54 a.m. and crosses the rim at 85.2 degrees and 4.6 degrees above level at 7:19 a.m." width="2160" height="1248" loading="lazy"></picture>
+              <figcaption>The same morning as a chart. The sun&rsquo;s upper edge crosses the rim at 7:19 a.m., at a bearing of 85.2&deg;.</figcaption>
+            </figure>
           </div>
           <div class="fa-evidence">
             <dl>
               <div><dt>Evidence</dt><dd>A USGS 3DEP 10 m digital elevation model (DEM), a raster grid of ground height. The ArcGIS Pro Skyline tool traced the horizon from the camp. A check against Candlestick Tower agreed within 0.36&deg; of bearing and 0.22&deg; of height.</dd></div>
               <div><dt>Try this</dt><dd>Switch between the two milestones. In the model, the rim delays first direct light by about 26 minutes.</dd></div>
               <div><dt>Source</dt><dd>Elevation from the USGS 3D Elevation Program. Sun positions from the NOAA solar-position equations.</dd></div>
-              <div><dt>Limit</dt><dd>One morning and one model. Cloud hid the 7:19 a.m. moment, so no photograph tests it. The atlas shows a region, not the camp.</dd></div>
+              <div><dt>Limit</dt><dd>One morning and one model. Cloud hid the 7:19 a.m. moment, so no photograph tests it. The locator shows a region, not the camp.</dd></div>
               <div><dt>Original work</dt><dd><a href="/notes/white-rim-sunrise-skyline/">Reading First Light Off a DEM</a></dd></div>
             </dl>
             <p><a href="#white-rim">Link to this stop</a></p>
