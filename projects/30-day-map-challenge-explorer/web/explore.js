@@ -1323,7 +1323,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   });
 
   // ---------------- depth of field: focus follows the orbit target and eases to it; F or the button turns it off ----------------
-  let dofOn = true, dofBtn = null, dofMix = 0, dofFocus = 0, dofSlow = 0;
+  let dofOn = true, dofBtn = null, dofMix = 0, dofFocus = 0, dofSlow = 0, dofWorld = null;
   try { dofOn = localStorage.getItem('xb-dof') !== '0'; } catch { /* storage blocked: keep the default */ }
   function showDof() {
     if (!dofBtn) return;
@@ -1356,6 +1356,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const card = active === hub && !flight ? (hover ?? panelHoverDay) : null;
     const look = flight?.simple ? flight.view.look : card?.mesh ? card.mesh.position : controls.target;
     const want = Math.max(cam.position.distanceTo(look), cam.near * 4);
+    if (dofWorld !== active) { dofWorld = active; dofFocus = 0; }   // worlds differ in scale by thousands: start each in focus
     dofFocus = dofFocus > 0 ? dofFocus * Math.pow(want / dofFocus, 1 - Math.exp(-dt * 5)) : want;
     const u = dofMat.uniforms;
     u.focus.value = dofFocus; u.near.value = cam.near; u.far.value = cam.far;
@@ -1421,6 +1422,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     w._gates = (w.gates ?? []).filter((g) => (builders[g.to] || worlds[g.to]) && nextGateRow < LENS_ROW).map((g) => {
       const row = nextGateRow++;
       const mat = portalMaterial({ rimTex, row });
+      mat.depthWrite = true;   // depth of field reads the gate's own distance, not the ground or sky behind it
       mat.uniforms.view.value = dummy; mat.uniforms.soft.value = 0.5;
       setEdge(mat, edgeIndex, 1, 0.08);
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
