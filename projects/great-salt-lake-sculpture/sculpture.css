@@ -98,7 +98,8 @@ h3.panel-h { margin-top: 14px; }
   .sculpture #title .num { font-size: 24px; line-height: 1; }
   .sculpture #title .theme { font-size: 11px; margin: 0; }
   .sculpture #title .name { font-size: 12px; margin: 0; white-space: normal; flex-basis: 100%; }
-  .sculpture #title .note { font-size: 11px; padding-top: 2px; flex-basis: 100%; }
+  .sculpture #title .note { display: block; font-size: 11px; padding-top: 2px; flex-basis: 100%; }
+  .sculpture #title .note:empty { display: none; }
   .sculpture #panel { top: auto; left: var(--gap); right: var(--gap); width: auto; bottom: calc(var(--tl) + 20px); max-height: 34vh; padding: 8px 12px; }
   .sculpture #panel > .panel-h, #moment-list, .sculpture #panel .hint { display: none; }
   .moment-step { font-size: 10.5px; }

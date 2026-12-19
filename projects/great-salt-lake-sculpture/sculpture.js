@@ -5,9 +5,9 @@ const MOMENTS = [
   { y: 1847, m: 10, view: "oblique", name: "Where the record starts", text: "The record starts in October 1847, with the lake at about 4,200 feet. The USGS levels before 1875 are estimates." },
   { y: 1872, m: 6, view: "oblique", name: "The highest month in the record", text: "In June 1872, the lake reaches 4,211.6 feet. This is the highest monthly level from 1847 to 2025. It is also an estimate." },
   { y: 1959, m: 8, view: "oblique", name: "The causeway splits the lake", text: "In 1959, a solid-fill railroad causeway is complete across the lake. The rivers flow into the South Arm, so the North Arm is usually lower and saltier. From this month on, the North Arm is pink." },
-  { y: 1963, m: 11, view: "top", name: "The low of the 1960s", text: "In November 1963, the South Arm falls to 4,191.4 feet. This is the lowest level of the 1900s. From above, the top face is the lake in that month." },
+  { y: 1963, m: 11, view: "top", name: "The low of the 1960s", text: "In November 1963, the South Arm falls to 4,191.4 feet, its lowest level of the 1900s. From above, the top face is the lake in that month." },
   { y: 1987, m: 4, view: "south", name: "The floods of the 1980s", text: "Very wet years from 1982 to 1987 raise the South Arm almost 12 feet. In April 1987, it reaches 4,211.5 feet, close to the 1872 high. From the south, compare the width of the top with the 1870s." },
-  { y: 2022, m: 11, view: "top", name: "The record low", text: "In November 2022, the South Arm falls to 4,188.7 feet, the lowest level in the record. The USGS marks this month as an estimate." },
+  { y: 2022, m: 11, view: "top", name: "The record low", text: "In November 2022, the South Arm falls to 4,188.7 feet, its lowest level in the record. The USGS marks this month as an estimate." },
   { y: 2025, m: 6, view: "oblique", name: "The lake today", text: "In June 2025, the South Arm is at 4,193.0 feet. That is about 4 feet above the 2022 low and about 18 feet below the 1987 high." },
 ];
 
@@ -48,14 +48,13 @@ async function start() {
     return;
   }
   $("intro").hidden = true;
-  $("experience").hidden = false;
-  let eng;
+  $("experience").hidden = false;  let eng;
   try {
     eng = createEngine($("view"), data);
   } catch (err) {
     $("experience").hidden = true;
     $("intro").hidden = false;
-    status.textContent = "This scene needs WebGL 2, which this browser does not provide.";
+    status.textContent = /graphics card/.test(err.message) ? err.message : "This scene needs WebGL 2, which this browser does not provide.";
     console.error(err);
     return;
   }
@@ -91,6 +90,7 @@ function run(eng) {
   const Y = (v) => P.t + ((hi - v) / (hi - lo)) * (h - P.t - P.b);
   function draw() {
     w = Math.max(1, track.clientWidth); h = Math.max(1, track.clientHeight);
+    P.l = w > 400 ? 44 : 38;
     svg.setAttribute("viewBox", "0 0 " + w + " " + h);
     svg.replaceChildren();
     let run0 = null;
@@ -107,7 +107,6 @@ function run(eng) {
       el("text", { x: P.l - 6, y: Y(v) + 3.5, "text-anchor": "end" }, svg).textContent = v.toLocaleString("en-US");
     }
     const step = w > 560 ? 25 : 50;
-    P.l = w > 400 ? 44 : 38;
     for (let yr = 1850; yr <= 2025; yr += step) el("text", { x: X(yr), y: h - 3, "text-anchor": "middle" }, svg).textContent = String(yr);
     const path = (rows, col) => "M" + rows.map((r) => X(r[0]).toFixed(1) + "," + Y(r[col]).toFixed(1)).join("L");
     el("path", { d: path(months, 1), class: "south" }, svg);

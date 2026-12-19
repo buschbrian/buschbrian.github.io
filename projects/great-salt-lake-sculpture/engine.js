@@ -212,7 +212,8 @@ const COMMON = /* glsl */ `
     float dtH = cellKm / max(length(rd.xz), 1e-5);
     float t = ts;
     ivec2 last = ivec2(-1000000);
-    for (int i = 0; i < 1600; i++) {
+    // the grid is 1,652 cells long, and block edges add steps, so leave room for a ray across all of it
+    for (int i = 0; i < 2600; i++) {
       if (i >= maxIt || t >= tf) break;
       vec3 p = ro + rd * (t + 1e-4);
       ivec2 bc = ivec2(floor(p.xz / blockKm));
@@ -287,7 +288,7 @@ const SOLID_FRAG = COMMON + /* glsl */ `
     bool cap = false;
     if (tn > 0.0 && fieldOnly(ro + rd * (tn + 1e-3)) >= 0.0) { th = tn; cap = true; n = nE; }
     else {
-      if (!march(ro, rd, max(tn, 0.0), tf, 1600, th)) discard;
+      if (!march(ro, rd, max(tn, 0.0), tf, 2600, th)) discard;
       n = normalAt(ro + rd * th, rd);
     }
     vec3 p = ro + rd * th;
@@ -397,6 +398,11 @@ export function createEngine(canvas, data, opts = {}) {
   }
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+  // the level textures are one month per texel, wider than the 2,048 that WebGL 2 guarantees
+  if (renderer.capabilities.maxTextureSize < nM) {
+    renderer.dispose();
+    throw new Error("This graphics card cannot hold the " + nM + " months of lake levels in one texture.");
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.autoClear = true;
 
@@ -481,7 +487,8 @@ export function createEngine(canvas, data, opts = {}) {
 
   const camera = new THREE.PerspectiveCamera(32, 1, 1, 20000);
   const controls = new OrbitControls(camera, canvas);
-  controls.enableDamping = true;
+  // with reduced motion, the camera stops where the reader lets go
+  controls.enableDamping = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   controls.minDistance = 30;
   controls.maxDistance = 6000;
   controls.maxPolarAngle = Math.PI * 0.495;
@@ -771,9 +778,14 @@ export function createEngine(canvas, data, opts = {}) {
     // which arm is water at a point, and whether that month's level is an estimate
     infoAt(x, y, z) {
       const m = Math.min(nM - 1, Math.max(0, Math.round((y / H) * (nM - 1)))), r = months[m];
-      const px = Math.min(nx - 1, Math.max(0, Math.floor(x / cellKm))), pz = Math.min(ny - 1, Math.max(0, Math.floor(z / cellKm)));
-      const o = (pz * nx + px) * 4;
-      const north = r[3] && enc(r[2]) >= Math.min(cells[o + 1], CAPV) - 400;
+      // the same test as the shader's field(): North Arm where its blended depth at this point is not negative
+      let north = false;
+      if (r[3]) {
+        const px = x / cellKm - 0.5, pz = z / cellKm - 0.5, i = Math.floor(px), j = Math.floor(pz);
+        const mf = Math.min(Math.max(y / H, 0), 1) * (nM - 1), fl = Math.min(Math.floor(mf + 1e-3), nM - 1);
+        const a = months[fl], b = months[Math.min(fl + 1, nM - 1)], f = Math.min(Math.max(mf - fl, 0), 1);
+        north = enc(a[2] + (b[2] - a[2]) * f) - thrCPU(1, i, j, px - i, pz - j) >= -1;
+      }
       return { month: m, arm: r[3] ? (north ? "North Arm" : "South Arm") : "Whole lake", level: north ? r[2] : r[1], estimated: north ? !!r[5] : !!r[4] };
     },
     onFrame(fn) { listeners.add(fn); return () => listeners.delete(fn); },
