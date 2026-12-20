@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Scent Strata | Brian Busch</title>
+  <link rel="stylesheet" href="strata.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+  <script type="module" src="strata.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← &nbsp; 3D maps</a>
+    <span>Grand Staircase &nbsp; / &nbsp; Arizona to Utah</span>
+    <button type="button" id="info">Field notes ↗</button>
+  </header>
+  <main>
+    <section>
+      <div class="title">
+        <div>
+          <h1>Scent Strata</h1>
+          <p>Follow the plants from south of Kanab to the high country around Bryce Canyon.</p>
+        </div>
+        <button type="button" id="reset">↺ &nbsp; Reset view</button>
+      </div>
+      <div id="stage">
+        <canvas id="terrain" tabindex="0" aria-label="Grand Staircase terrain. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select a color to identify the community."></canvas>
+        <div role="status" id="message">Loading the Grand Staircase…</div>
+        <span class="hint">Drag to rotate · Select a patch to identify it</span>
+      </div>
+      <div class="cut">
+        <label for="depth">Cross-section</label>
+        <output for="depth" id="distance"></output>
+      </div>
+      <input id="depth" type="range" min="0" max="249" value="32" aria-label="Distance from the southeast edge">
+      <canvas id="profile" role="img" aria-label="Elevation in feet along the exposed edge. Colors show plant communities."></canvas>
+      <div class="ends"><span>Southwest</span><span>95.5 km</span><span>Northeast</span></div>
+    </section>
+    <aside>
+      <div class="row">
+        <button type="button" id="prev" aria-label="Previous specimen">←</button>
+        <span id="number"></span>
+        <button type="button" id="next" aria-label="Next specimen">→</button>
+      </div>
+      <img id="plate" src="plates/ponderosa.webp" alt="Ponderosa pine needles, cone and bark">
+      <div id="specimen" aria-live="polite">
+        <h2>Ponderosa pine</h2>
+        <p id="scent"></p>
+        <p id="range"></p>
+      </div>
+      <button type="button" id="focus" aria-pressed="false">Highlight on terrain</button>
+      <label for="community">Plant community</label>
+      <select id="community"></select>
+      <div id="swatches" role="group" aria-label="Select a map color"></div>
+    </aside>
+  </main>
+  <footer><span>USGS 3DEP &nbsp; / &nbsp; LANDFIRE 2025</span><a href="/notes/grand-staircase-scent-strata/">Original poster and scent sources →</a></footer>
+  <dialog>
+    <form method="dialog"><button type="submit">Close ×</button></form>
+    <h2>Field notes</h2>
+    <p>Move the slider to cut into the block from the southeast. The profile follows the exposed edge. Select a patch to see its plant group.</p>
+    <p>The map covers about 96 by 30 km. The model samples USGS 3DEP terrain every 120 m and exaggerates elevation four times. Horizontal lines mark 1,000 feet of elevation.</p>
+    <p>Each 40 m cell shows the most common vegetation group in a 600 m square. The groups come from LANDFIRE 2025. A plant name represents a group of related cover types.</p>
+    <p>Each range covers the middle 80% of terrain samples for that group on this block. The original poster reports ranges across five national parks.</p>
+    <p>The scent descriptions come from published accounts. They describe selected plants and conditions. The map does not measure scent.</p>
+    <p>Codex image generation made the original botanical illustrations. The profile and terrain use the archived map data.</p>
+    <a href="/notes/grand-staircase-scent-strata/">See the original study and sources →</a>
+  </dialog>
+</body>
+</html>
