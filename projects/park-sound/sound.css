@@ -28,7 +28,7 @@ p{line-height:1.5;color:var(--muted);margin:10px 0 18px}
 #parks button{width:100%;display:grid;grid-template-columns:100px 1fr 53px;align-items:center;font-size:13px;text-align:left;gap:10px;padding:10px 7px;border-radius:4px}
 #parks button[aria-pressed=true]{color:var(--mint);background:#173334}
 #parks span{text-align:right;font-variant-numeric:tabular-nums}
-#parks i{height:6px;background:linear-gradient(to right,var(--mint) var(--share),var(--line) var(--share))}
+#parks i{height:6px;background:linear-gradient(to right,#ffd15e var(--share),var(--line) var(--share))}
 #caption{font-size:13px;margin:10px 0 0;min-height:40px}
 #stage{position:relative;background:radial-gradient(ellipse closest-side,#16303a,transparent)}
 canvas{width:100%;height:calc(100% - 180px);position:absolute;top:65px;touch-action:none;cursor:grab}
@@ -42,7 +42,7 @@ canvas:active{cursor:grabbing}
 .key{width:min(410px,100%);left:50%;transform:translateX(-50%);bottom:15px}
 .modes{padding:3px}
 .modes button{flex:1;border-radius:6px}
-.modes [aria-pressed=true],#meters[aria-pressed=true]{background:var(--mint);color:#082721}
+.modes [aria-pressed=true],.tools [aria-pressed=true]{background:var(--mint);color:#082721}
 #legend{margin:12px 0 7px;gap:4px;font-size:12px;text-align:center}
 #legend span{flex:1;border-top:5px solid;padding-top:6px}
 #detail{text-align:center;font-size:12px;color:var(--muted)}
@@ -74,4 +74,18 @@ form{float:right}
   footer{flex-wrap:wrap;gap:4px;height:auto;padding:16px 0}
   svg{width:48px}
   #parks button{padding:12px 7px}
+}
+#legend[hidden]{display:none}
+#detail{margin-top:7px}
+.tools button{font-size:12px;padding:9px 10px}
+@media(max-width:1150px){
+  #location{top:5px;left:0}
+  .tools{top:26px;right:auto;left:0}
+}
+@media(max-width:500px){
+  .tools{gap:4px;flex-wrap:wrap}
+  .tools button{font-size:11px;padding:8px 6px}
+  .hint{top:99px}
+  canvas{top:100px;height:calc(100% - 223px)}
+  #stage{height:455px}
 }
