@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>Bristlecone pines | Field Atlas Explorer | Brian Busch, GISP</title>
+    <meta name="description" content="Explore bristlecone pine records across six states. Compare forest plots with observations, visit five groves and identify three pines.">
+    <meta name="theme-color" content="#faf9f5">
+    <meta property="og:title" content="Bristlecone pines | Field Atlas Explorer">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/bristlecone-pines.jpg">
+    <meta property="og:image:alt" content="Bristlecone pine records follow the grain of a twisted root.">
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/site.css">
+    <link rel="stylesheet" href="/projects/bristlecone-pines/atlas.css">
+    <script defer src="/assets/js/site.js"></script>
+    <script defer src="/projects/bristlecone-pines/atlas.js"></script>
+  </head>
+  <body class="field-atlas">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/#work">Work</a><a aria-current="page" href="/projects/">Projects</a><a href="/3d/">3D maps</a><a href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+    </header>
+    <main id="main" class="pines">
+      <header class="atlas-bar">
+        <h1><span class="visually-hidden">Bristlecone pines · </span>Field Atlas Explorer</h1>
+        <nav aria-label="Bristlecone pines">
+          <a href="#map">Map</a>
+          <a href="#groves">Groves</a>
+          <a href="#states">States</a>
+          <a href="#pine-id">Pine ID</a>
+        </nav>
+        <a class="print" href="/projects/bristlecone-pines/field-atlas.pdf" download>PDF ↓</a>
+      </header>
+
+      <section id="map" aria-label="Bristlecone pine map">
+        <div class="stage">
+          <div class="viewport" tabindex="0" role="group" aria-label="Bristlecone map. Use arrow keys to move between hexagons. Use plus or minus to zoom and Escape to reset.">
+            <div class="poster">
+              <picture>
+                <source type="image/webp" srcset="/assets/images/r/bristlecone-pines-960.webp 960w, /assets/images/r/bristlecone-pines-1440.webp 1440w, /assets/images/r/bristlecone-pines-2400.webp 2400w" sizes="(max-width: 900px) 100vw, 75vw">
+                <img src="/assets/images/bristlecone-pines.jpg" width="1440" height="1080" alt="Bristlecone pines across the American West. Great Basin records run from California to Utah. Rocky Mountain records extend from Colorado to New Mexico and Arizona.">
+              </picture>
+              <svg viewBox="0 0 1440 1080" aria-hidden="true">
+                <g id="target" visibility="hidden">
+                  <circle r="9" stroke="#fff5dd" stroke-width="4" fill="none"></circle>
+                  <circle r="9" stroke="#152a30" stroke-width="1.8" fill="none"></circle>
+                </g>
+              </svg>
+            </div>
+          </div>
+          <div class="zoom" hidden>
+            <button type="button" id="minus" aria-label="Zoom out">−</button>
+            <button type="button" id="fit">Fit</button>
+            <button type="button" id="plus" aria-label="Zoom in">+</button>
+          </div>
+        </div>
+        <div class="rail">
+          <div id="readout" role="status" aria-atomic="true"></div>
+          <div class="places" hidden>
+            <h2>Public groves</h2>
+            <button type="button" data-place="252,482"><span>01</span>White Mountains<small>CA</small></button>
+            <button type="button" data-place="565,397"><span>02</span>Wheeler Peak<small>NV</small></button>
+            <button type="button" data-place="647,548"><span>03</span>Cedar Breaks<small>UT</small></button>
+            <button type="button" data-place="695,573"><span>04</span>Bryce Canyon<small>UT</small></button>
+            <button type="button" data-place="1205,430"><span>05</span>Mount Goliath<small>CO</small></button>
+          </div>
+          <div class="legend">
+            <h2>Getis–Ord Gi* <span>10 km</span></h2>
+            <div class="key"><i class="obs"></i>Observation hotspot</div>
+            <div class="key"><i class="plot"></i>Plot hotspot</div>
+            <div class="key"><i></i>Present without a hotspot</div>
+            <div class="key"><i class="empty"></i>No valid test</div>
+            <div class="key"><i class="dot"></i>iNaturalist record</div>
+            <button type="button" id="next" hidden>Explore 5 hotspots →</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="groves" aria-labelledby="groves-title">
+        <h2 id="groves-title">Five places to see bristlecones</h2>
+        <div class="visits">
+          <article>
+            <div>
+              <span class="kicker">01 &nbsp; CA</span>
+              <h3>Schulman Grove</h3>
+              <a href="https://sierraforever.org/ancient-bristlecone-pine-forest/">Discovery Trail</a>
+            </div>
+            <div><b>Over 4,000 years</b><span>Reported age</span></div>
+            <div><b>1,310</b><span>iNaturalist records</span></div>
+            <div><b>3 of 22</b><span>Plots with bristlecones</span></div>
+            <details><summary>Other trees in these plots</summary><p>Plots that include each species: limber pine (2)</p></details>
+          </article>
+          <article>
+            <div>
+              <span class="kicker">02 &nbsp; NV</span>
+              <h3>Wheeler Peak</h3>
+              <a href="https://home.nps.gov/places/bristlecone-grove.htm">Bristlecone Grove Trail</a>
+            </div>
+            <div><b>About 4,000 years</b><span>Reported age</span></div>
+            <div><b>531</b><span>iNaturalist records</span></div>
+            <div><b>1 of 52</b><span>Plots with bristlecones</span></div>
+            <details><summary>Other trees in these plots</summary><p>Plots that include each species: limber pine (1)</p></details>
+          </article>
+          <article>
+            <div>
+              <span class="kicker">03 &nbsp; UT</span>
+              <h3>Cedar Breaks</h3>
+              <a href="https://www.nps.gov/places/spectra-point.htm">Spectra Point</a>
+            </div>
+            <div><b>Over 1,600 years</b><span>Reported age</span></div>
+            <div><b>264</b><span>iNaturalist records</span></div>
+            <div><b>3 of 106</b><span>Plots with bristlecones</span></div>
+            <details><summary>Other trees in these plots</summary><p>Plots that include each species: limber pine (3), ponderosa pine (1), Engelmann spruce (3), subalpine fir (1), Douglas-fir (3)</p></details>
+          </article>
+          <article>
+            <div>
+              <span class="kicker">04 &nbsp; UT</span>
+              <h3>Bryce Canyon</h3>
+              <a href="https://www.nps.gov/thingstodo/bristlecone-loop-trail.htm">Bristlecone Loop</a>
+            </div>
+            <div><b>Up to 1,800 years</b><span>Reported age</span></div>
+            <div><b>450</b><span>iNaturalist records</span></div>
+            <div><b>2 of 91</b><span>Plots with bristlecones</span></div>
+            <details><summary>Other trees in these plots</summary><p>Plots that include each species: ponderosa pine (2), subalpine fir (1), Douglas-fir (1)</p></details>
+          </article>
+          <article>
+            <div>
+              <span class="kicker">05 &nbsp; CO</span>
+              <h3>Mount Goliath</h3>
+              <a href="https://www.botanicgardens.org/blog/mount-goliath-natures-weathered-beauty">M. Walter Pesman Trail</a>
+            </div>
+            <div><b>Over 1,500 years</b><span>Reported age</span></div>
+            <div><b>215</b><span>iNaturalist records</span></div>
+            <div><b>3 of 76</b><span>Plots with bristlecones</span></div>
+            <details><summary>Other trees in these plots</summary><p>Plots that include each species: limber pine (1), Engelmann spruce (2), subalpine fir (1)</p></details>
+          </article>
+        </div>
+        <p>Counts cover 19 hexagons around each grove. Reported ages refer to trees in the area.</p>
+        <details>
+          <summary>Forest inventory ages</summary>
+          <p>At 4.5 feet above ground, median ages were 241 years for Great Basin bristlecones and 106 for Rocky Mountain bristlecones. The samples included 118 and 359 trees. For comparison, 33 foxtail pines had a median age of 291 years.</p>
+        </details>
+      </section>
+
+      <section id="states" aria-labelledby="states-title">
+        <h2 id="states-title">Six bristlecone states</h2>
+        <div class="keys">
+          <span class="key"><i></i>Bristlecone</span>
+          <span class="key"><i class="hatch"></i>Limber pine</span>
+          <span class="key"><i class="forest"></i>Forest plot</span>
+          <span class="key"><i class="outline"></i>Last Chance Range</span>
+        </div>
+        <div class="plates">
+          <article>
+            <span class="kicker">Great Basin</span>
+            <h3>California</h3>
+            <div class="state-map" role="img" aria-label="Map of California. Bristlecone records in the White, Inyo, Last Chance and Panamint ranges."></div>
+            <p>White, Inyo, Last Chance and Panamint ranges</p>
+            <p><b>1,429</b> iNaturalist · 1,539 total records</p>
+          </article>
+          <article>
+            <span class="kicker">Great Basin</span>
+            <h3>Nevada</h3>
+            <div class="state-map" role="img" aria-label="Map of Nevada. Bristlecone records in the Snake, Ruby and Spring mountains."></div>
+            <p>Snake, Ruby and Spring mountains</p>
+            <p><b>1,238</b> iNaturalist · 1,334 total records</p>
+          </article>
+          <article>
+            <span class="kicker">Great Basin</span>
+            <h3>Utah</h3>
+            <div class="state-map" role="img" aria-label="Map of Utah. Bristlecone records in the Cedar Breaks and Bryce Canyon."></div>
+            <p>Cedar Breaks and Bryce Canyon</p>
+            <p><b>1,007</b> iNaturalist · 1,057 total records</p>
+          </article>
+          <article>
+            <span class="kicker">Rocky Mountain</span>
+            <h3>Colorado</h3>
+            <div class="state-map" role="img" aria-label="Map of Colorado. Bristlecone records in the Mount Goliath and the Mosquito Range."></div>
+            <p>Mount Goliath and the Mosquito Range</p>
+            <p><b>675</b> iNaturalist · 782 total records</p>
+          </article>
+          <article>
+            <span class="kicker">Rocky Mountain</span>
+            <h3>Arizona</h3>
+            <div class="state-map" role="img" aria-label="Map of Arizona. Bristlecone records in the San Francisco Peaks near Flagstaff."></div>
+            <p>San Francisco Peaks near Flagstaff</p>
+            <p><b>113</b> iNaturalist · 134 total records</p>
+          </article>
+          <article>
+            <span class="kicker">Rocky Mountain</span>
+            <h3>New Mexico</h3>
+            <div class="state-map" role="img" aria-label="Map of New Mexico. Bristlecone records in the Sangre de Cristo and Pecos Wilderness."></div>
+            <p>Sangre de Cristo and Pecos Wilderness</p>
+            <p><b>74</b> iNaturalist · 131 total records</p>
+          </article>
+        </div>
+        <details>
+          <summary>California range notes</summary>
+          <p>The Last Chance Range falls outside the study’s test area. The San Bernardino Mountains have limber pine records. The study found no verified native bristlecone stand there.</p>
+        </details>
+      </section>
+
+      <section id="pine-id" aria-labelledby="pines-title">
+        <h2 id="pines-title">Three pines, side by side</h2>
+        <div class="plates">
+          <article>
+            <div class="twig" role="img" aria-label="Short needles cover a bristlecone twig like a bottle brush."></div>
+            <h3>Bristlecone pine</h3>
+            <em>Pinus longaeva · P. aristata</em>
+            <b>5 needles per bundle</b>
+            <p>Short needles wrap the twig. They measure about an inch on Great Basin trees and 1–2 inches on Rocky Mountain trees.</p>
+            <p>A fine bristle extends from each cone scale.</p>
+          </article>
+          <article>
+            <div class="twig" role="img" aria-label="Limber pine needles form open tufts near the tip of the branch."></div>
+            <h3>Limber pine</h3>
+            <em>Pinus flexilis</em>
+            <b>5 needles per bundle</b>
+            <p>Needles measure 1½–3 inches. They cluster near the branch tips and leave more bare twig behind them.</p>
+            <p>The cone scales lack long bristles.</p>
+          </article>
+          <article>
+            <div class="twig" role="img" aria-label="Long ponderosa pine needles fan out from the branch."></div>
+            <h3>Ponderosa pine</h3>
+            <em>Pinus ponderosa</em>
+            <b>2 or 3 needles per bundle</b>
+            <p>Long needles often measure 5–10 inches. Older trees have broad orange plates of bark.</p>
+            <p>The cone scales have short, sharp prickles.</p>
+          </article>
+        </div>
+      </section>
+      <details class="sources">
+        <summary>Sources and methods</summary>
+        <p>Noncommercial review draft. The study retained 4,977 bristlecone records, including 4,536 from <a href="https://doi.org/10.15468/ab3s5x">iNaturalist through GBIF</a>. The record search includes CC BY-NC data and has no download DOI.</p>
+        <p>Getis–Ord Gi* tests where high values cluster across nearby hexagons. One test uses occupied <a href="https://research.fs.usda.gov/programs/fia">Forest Inventory and Analysis plots</a>. Another adjusts observation counts for sampling effort. Each test uses 9,999 permutations. The adjusted probability (q) threshold is 0.05. Four observation hotspots and one plot hotspot passed. A hotspot can include a cell with few records.</p>
+        <p>Hexagons show areas, not individual trees. Blank areas can fall outside the study. Companion observations have partial coverage along the western and eastern study edges.</p>
+        <p>Field references include the National Park Service guides to <a href="https://www.nps.gov/grba/planyourvisit/identifying-bristlecone-pines.htm">bristlecone and limber pines</a> and <a href="https://www.nps.gov/articles/000/ponderosa-pine.htm">ponderosa pine</a>, the <a href="https://research.fs.usda.gov/feis/species-reviews/pinari">Forest Service</a> and the <a href="https://rareplants.cnps.org/Plants/Details?taxon=Pinus+longaeva">California Native Plant Society</a>.</p>
+        <p>The root artwork uses an AI interpretation of a Dust &amp; Starlight photograph. The AI illustrations show identifying features at different scales.</p>
+      </details>
+    </main>
+  </body>
+</html>
