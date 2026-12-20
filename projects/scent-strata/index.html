@@ -19,17 +19,26 @@
       <div class="title">
         <div>
           <h1>Scent Strata</h1>
-          <p>Follow the plants from south of Kanab to the high country around Bryce Canyon.</p>
+          <p>Climb from sagebrush to fir. Which plants share the same elevation?</p>
         </div>
         <button type="button" id="reset">↺ &nbsp; Reset view</button>
       </div>
       <div id="stage">
         <canvas id="terrain" tabindex="0" aria-label="Grand Staircase terrain. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select a color to identify the community."></canvas>
         <div role="status" id="message">Loading the Grand Staircase…</div>
+        <div id="labels" aria-hidden="true"></div>
+        <div id="north" role="img" aria-label="Grid north"><span>N</span>↑</div>
         <span class="hint">Drag to rotate · Select a patch to identify it</span>
       </div>
+      <div class="climb">
+        <button type="button" id="play">▶ Climb</button>
+        <label for="level" id="band">Elevation</label>
+        <button type="button" id="all">All elevations</button>
+      </div>
+      <input id="level" type="range" min="4700" max="9500" value="8000" step="100" aria-label="Center of the 200-foot elevation band">
+      <div id="mix"></div>
       <div class="cut">
-        <label for="depth">Cross-section</label>
+        <label for="depth">Cut into block</label>
         <output for="depth" id="distance"></output>
       </div>
       <input id="depth" type="range" min="0" max="249" value="32" aria-label="Distance from the southeast edge">
@@ -38,9 +47,9 @@
     </section>
     <aside>
       <div class="row">
-        <button type="button" id="prev" aria-label="Previous specimen">←</button>
+
         <span id="number"></span>
-        <button type="button" id="next" aria-label="Next specimen">→</button>
+
       </div>
       <img id="plate" src="plates/ponderosa.webp" alt="Ponderosa pine needles, cone and bark">
       <div id="specimen" aria-live="polite">
@@ -48,7 +57,7 @@
         <p id="scent"></p>
         <p id="range"></p>
       </div>
-      <button type="button" id="focus" aria-pressed="false">Highlight on terrain</button>
+      <button type="button" id="focus" aria-pressed="false">Isolate this community</button>
       <label for="community">Plant community</label>
       <select id="community"></select>
       <div id="swatches" role="group" aria-label="Select a map color"></div>
@@ -58,10 +67,12 @@
   <dialog>
     <form method="dialog"><button type="submit">Close ×</button></form>
     <h2>Field notes</h2>
-    <p>Move the slider to cut into the block from the southeast. The profile follows the exposed edge. Select a patch to see its plant group.</p>
+    <p>Drag the elevation slider or play the climb. The colored band spans 200 feet. Shares count 120 m samples on the full block, including terrain behind the cut. Select a name to see its illustration.</p>
+    <p>The white outline marks Bryce Canyon National Park. Grid north follows UTM zone 12. Labels disappear when you cut away their locations.</p>
+    <p>Move the lower slider to cut into the block from the southeast. The profile follows the exposed edge. Select a patch to see its plant group.</p>
     <p>The map covers about 96 by 30 km. The model samples USGS 3DEP terrain every 120 m and exaggerates elevation four times. Horizontal lines mark 1,000 feet of elevation.</p>
     <p>Each 40 m cell shows the most common vegetation group in a 600 m square. The groups come from LANDFIRE 2025. A plant name represents a group of related cover types.</p>
-    <p>Each range covers the middle 80% of terrain samples for that group on this block. The original poster reports ranges across five national parks.</p>
+    <p>Both ranges cover the middle 80%. The poster uses land area across five parks. The block uses samples from the smoothed map. Small patches may disappear. We omit block ranges below 30 samples.</p>
     <p>The scent descriptions come from published accounts. They describe selected plants and conditions. The map does not measure scent.</p>
     <p>Codex image generation made the original botanical illustrations. The profile and terrain use the archived map data.</p>
     <a href="/notes/grand-staircase-scent-strata/">See the original study and sources →</a>

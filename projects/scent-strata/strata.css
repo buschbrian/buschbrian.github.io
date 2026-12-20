@@ -63,3 +63,48 @@ form{float:right}
   h2{font-size:22px}
   .ends{font-size:9px}
 }
+#labels,#north{position:absolute;pointer-events:none}
+#labels{inset:0 0 43px;overflow:hidden}
+#labels span{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:650;white-space:nowrap;text-shadow:0 0 3px white}
+#labels b{background:#fffbeded;padding:3px 6px;border-radius:3px}
+#labels span:after{content:"";display:block;height:23px;width:1px;background:#173f34;margin:3px auto 0;box-shadow:0 0 2px white}
+#north{right:14px;top:18px;font-size:22px;text-align:center}
+#north span{display:block;font-size:10px;font-weight:bold}
+.climb{display:flex;gap:12px;align-items:center;border-top:1px solid var(--line);padding-top:14px}
+#play,#all{font-size:13px;padding:8px 12px;border:1px solid var(--line);border-radius:20px}
+#play{background:var(--ink);color:white;min-width:86px}
+#all{margin-left:auto}
+#band{font-size:18px;font-weight:600;letter-spacing:-.03em}
+#mix{display:flex;gap:8px 18px;flex-wrap:wrap;min-height:34px;margin-bottom:8px;align-items:center;font-size:13px}
+#mix i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;border:1px solid #0002}
+#mix small{color:var(--soft);font-size:12px}
+#mix button{padding:5px 0;text-align:left}
+#mix button:first-child{font-weight:650}
+#range{white-space:pre-line;line-height:1.7}
+#focus[aria-pressed=true]{background:#bcd9c1}
+.row{justify-content:center}
+#stage{min-height:300px}
+#plate{height:clamp(170px,25vh,270px)}
+#specimen{min-height:205px}
+#profile{height:87px}
+#swatches{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+#swatches button{height:26px}
+@media(max-width:850px){
+  #stage{min-height:clamp(222px,52vw,350px)}
+  #labels span{font-size:10px}
+  .climb{gap:5px}
+  #play,#all{font-size:11px;padding:8px;min-width:0}
+  #band{font-size:14px}
+  #mix{font-size:12px;gap:2px 10px}
+  #specimen{min-height:0}
+  #plate{height:145px}
+  #range{font-size:11px}
+  #north{right:7px;top:5px}
+}
+@media(min-width:851px){
+  main{padding:23px 0}
+  #stage{min-height:344px}
+  header,footer{min-height:54px}
+  .cut{padding-top:10px}
+  input{margin:9px 0}
+}
