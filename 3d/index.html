@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="All the 3D scenes and interactive maps by Brian Busch, GISP, on one page: the Thirty days, one West explorer, twelve Three.js map scenes, 3D models of Zion and Grosvenor Arch, and web maps of Utah and the West.">
+    <meta name="description" content="Search 3D maps, applications and videos. Explore earthquakes beneath Japan, sound in Utah’s national parks and plants on the Grand Staircase.">
     <meta name="theme-color" content="#faf9f5">
     <title>3D and interactive maps | Brian Busch, GISP</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -15,7 +15,7 @@
     <meta property="og:site_name" content="Brian Busch">
     <meta property="og:url" content="https://buschbrian.github.io/3d/">
     <meta property="og:title" content="3D and interactive maps | Brian Busch, GISP">
-    <meta property="og:description" content="The Thirty days, one West explorer, twelve Three.js map scenes, 3D models and interactive maps of Utah and the West, on one page.">
+    <meta property="og:description" content="Search 3D maps, applications and videos. Explore earthquakes beneath Japan, sound in Utah’s national parks and plants on the Grand Staircase.">
     <meta property="og:image" content="https://buschbrian.github.io/assets/images/map-challenge-explorer.jpg">
     <meta property="og:image:alt" content="Thirty posted maps stand over shaded 3D terrain of the American West at dusk.">
     <meta property="og:image:width" content="1200">
@@ -32,7 +32,7 @@
       "@id": "https://buschbrian.github.io/3d/",
       "url": "https://buschbrian.github.io/3d/",
       "name": "3D and interactive maps",
-      "description": "The Thirty days, one West explorer, twelve Three.js map scenes, 3D models and interactive maps of Utah and the West.",
+      "description": "Search 3D maps, applications and videos. Explore earthquakes beneath Japan, sound in Utah’s national parks and plants on the Grand Staircase.",
       "isPartOf": {
         "@id": "https://buschbrian.github.io/#site"
       },
@@ -54,8 +54,14 @@
       <section class="page-heading">
         <p class="eyebrow">Explore</p>
         <h1>3D and interactive maps</h1>
-        <p>Every 3D scene and interactive map on this site, in one place. Each one runs in the browser. Each 3D map scene shows its download size next to its link: from 7.5 MB to 73 MB, and the Narrows river walk adds 45 MB.</p>
+        <p>Explore maps in your browser or watch a video tour. Search by place, topic or project name.</p>
       </section>
+
+      <div class="map-search" hidden>
+        <label for="map-query">Search maps and videos</label>
+        <input id="map-query" type="search" placeholder="Try Japan, sound or video">
+        <span role="status"></span>
+      </div>
 
       <a class="threed-hero" href="/projects/30-day-map-challenge-explorer/">
         <picture><source type="image/webp" srcset="/assets/images/r/map-challenge-explorer-480.webp 480w, /assets/images/r/map-challenge-explorer-960.webp 960w, /assets/images/r/map-challenge-explorer-1440.webp 1440w" sizes="(max-width: 1120px) 100vw, 1120px"><img src="/assets/images/map-challenge-explorer.jpg" alt="Thirty posted maps stand over shaded 3D terrain of the American West at dusk." width="1200" height="630" fetchpriority="high"></picture>
@@ -72,8 +78,23 @@
       </nav>
 
       <section class="threed-section" id="scenes" aria-labelledby="scenes-title">
-        <div class="section-heading"><h2 id="scenes-title">3D map scenes</h2><p>Twelve Three.js scenes, each on its own page. Ten come from maps in the 2026 30 Day Map Challenge.</p></div>
+        <div class="section-heading"><h2 id="scenes-title">3D map scenes</h2><p>Rotate the terrain and explore the data in each scene.</p></div>
         <div class="work-grid threed-grid">
+          <article class="work-card">
+            <a href="/projects/beneath-japan/"><picture><source type="image/webp" srcset="/assets/images/r/beneath-japan-card-480.webp 480w, /assets/images/r/beneath-japan-card-960.webp 960w" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"><img src="/assets/images/beneath-japan-card.jpg" alt="Earthquakes form a sloping band below the seafloor near Japan." width="1440" height="904" loading="lazy"></picture><span class="home-label">Earthquakes</span><h3>Beneath Japan</h3></a>
+            <p>Cut through the seafloor to see where earthquakes began along the Pacific plate from 2000 to 2025.</p>
+            <div class="home-links"><a href="/projects/beneath-japan/">Open 3D</a> <a href="/projects/beneath-japan/videos/">Watch videos</a></div>
+          </article>
+          <article class="work-card">
+            <a href="/projects/park-sound/"><picture><source type="image/webp" srcset="/assets/images/r/park-sound-card-480.webp 480w, /assets/images/r/park-sound-card-960.webp 960w" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"><img src="/assets/images/park-sound-card.jpg" alt="Colored bars show where human activity raises sound levels in Zion." width="1440" height="900" loading="lazy"></picture><span class="home-label">Park sound</span><h3>The sound of silence</h3></a>
+            <p>Compare natural sound levels with the noise people add in Utah’s five national parks.</p>
+            <div class="home-links"><a href="/projects/park-sound/">Open 3D</a></div>
+          </article>
+          <article class="work-card">
+            <a href="/projects/scent-strata/"><picture><source type="image/webp" srcset="/assets/images/r/scent-strata-card-480.webp 480w, /assets/images/r/scent-strata-card-960.webp 960w" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"><img src="/assets/images/scent-strata-card.jpg" alt="A band across the Grand Staircase marks the elevation of ponderosa pine." width="1440" height="900" loading="lazy"></picture><span class="home-label">Plant communities</span><h3>Scent Strata</h3></a>
+            <p>Follow the climb from Kanab to Bryce Canyon. See which plants share an elevation on the Grand Staircase.</p>
+            <div class="home-links"><a href="/projects/scent-strata/">Open 3D</a></div>
+          </article>
           <article class="work-card">
             <a href="/projects/utah-raindrops-3d/"><picture><source type="image/webp" srcset="/assets/images/r/utah-raindrops-3d-480.webp 480w, /assets/images/r/utah-raindrops-3d-960.webp 960w" sizes="(max-width: 640px) 92vw, (max-width: 1024px) 45vw, 360px"><img src="/assets/images/utah-raindrops-3d.jpg" alt="Streams of Utah over 3D terrain. Five colors show where the water ends up." width="1440" height="900" loading="lazy"></picture><span class="home-label">Hydrology &middot; Day 24</span><h3>Where a raindrop in Utah ends up</h3></a>
             <p>Pick a stream and trace its path downstream.</p>
@@ -228,6 +249,7 @@
     </main>
 
     <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; Cartography</p><div class="footer-right"><a href="/projects/">Projects</a><a href="/atlas/">Field atlas</a><a href="/">Home</a></div></footer>
+    <script src="/assets/js/map-search.js"></script>
     <script src="/assets/js/site.js"></script>
   </body>
 </html>
