@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The sound of silence | Brian Busch</title>
+  <link rel="stylesheet" href="sound.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+  <script type="module" src="sound.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← &nbsp; 3D maps</a>
+    <button type="button" id="about">Map notes</button>
+  </header>
+  <main>
+    <section>
+      <h1>The sound of silence</h1>
+      <p class="lede">Modeled summer daytime sound in Utah’s five national parks. How much listening area remains when people add sound?</p>
+      <div class="listening">
+        <div id="circle" aria-hidden="true"><i></i></div>
+        <div id="reading" role="status"></div>
+      </div>
+      <div class="steps">
+        <button type="button" id="prev" aria-label="Previous sample">←</button>
+        <button type="button" id="peak">Highest rise</button>
+        <button type="button" id="next" aria-label="Next sample">→</button>
+      </div>
+      <h2>Share of cells with a rise of 6 dB or more</h2>
+      <div id="parks" role="group" aria-label="National parks"></div>
+      <p id="caption"></p>
+    </section>
+    <div id="stage">
+      <canvas tabindex="0" aria-label="Park terrain and modeled sound. Use arrow keys to rotate, plus and minus to zoom, and brackets to inspect cells."></canvas>
+      <div id="status" role="status">Loading park data…</div>
+      <div id="location"></div>
+      <div id="scale"></div>
+      <div class="key">
+        <div class="modes" role="group" aria-label="Sound layer">
+          <button type="button" aria-pressed="true">Rise</button>
+          <button type="button" aria-pressed="false">Existing</button>
+          <button type="button" aria-pressed="false">Natural</button>
+        </div>
+        <div id="legend"></div>
+        <div id="detail"></div>
+      </div>
+      <div class="tools">
+        <button type="button" id="bare" aria-pressed="false">Terrain only</button>
+        <button type="button" id="relief">Relief ×2</button>
+        <button type="button" id="meters" aria-pressed="false">Meters</button>
+        <button type="button" id="top">Map view</button>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+      <div class="hint">Drag to rotate · Zoom for detail · Tap a cell to inspect</div>
+    </div>
+  </main>
+  <footer><span>NPS sound model &nbsp; / &nbsp; USGS terrain</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
+  <dialog>
+    <form method="dialog"><button type="submit">Close ×</button></form>
+    <h2>Reading the layers</h2>
+    <p>The National Park Service modeled a typical summer daytime hour in calm weather. Each park cell measures 270 m on each side.</p>
+    <p>Existing includes human activity. Natural minimizes it. Rise subtracts natural from existing in each cell.</p>
+    <p>The park bars run from 0% to 12%. The outer circle represents natural listening area. The inner disk shows the fraction left at the selected cell. A 3 dB rise roughly halves the area. A 10 dB rise leaves a tenth. This comparison does not predict a hearing distance.</p>
+    <p>Color shows each cell. Each segmented meter marks the largest rise in a group of up to 7 × 7 cells. Each full segment represents 1 dB. Select a meter to inspect its peak.</p>
+    <p>USGS 3DEP elevations form a 90 m mesh with shaded relief at 30 m. Relief starts at twice the vertical scale. Switch to 1× for equal horizontal and vertical scales. The white line follows the NPS boundary. The sound model retains its 270 m cells, so color can cross that line. Map view puts grid north at the top and shows a distance scale.</p>
+    <p>The model estimates the level exceeded half the time (L50). A-weighted decibels (dBA) account for human hearing. Differences use decibels (dB).</p>
+    <p>These estimates have uncertainty. Small differences cannot reliably rank parks. The median describes the middle rise across the park. The 6 dB threshold is not a significance test.</p>
+    <p>Focus the scene. Use arrow keys to rotate, + and − to zoom, and [ or ] to visit local peaks and sample cells from across the range of increases.</p>
+    <a href="/notes/the-mighty-five-by-decibel/">Methods, sources and uncertainty →</a>
+  </dialog>
+</body>
+</html>
