@@ -1,8 +1,9 @@
 import * as THREE from "three";
+import { atmosphere, land } from "./light.js";
 
 // Trace the height of the lake through time against each cell's connection level.
 // x and z are horizontal kilometers. The vertical axis spans 35,076 years.
-const volume = `
+const volume = atmosphere + `
   varying vec3 exitPoint;
   uniform sampler2D history, threshold;
   uniform float timeHeight, cut, level, stride;
@@ -24,11 +25,11 @@ const volume = `
     return plane(u) - d.x;
   }
   vec3 strata(float t) {
-    vec3 c = mix(vec3(.084,.138,.242), vec3(.146,.267,.362), smoothstep(.0,.30,t));
-    c = mix(c,vec3(.31,.39,.43),smoothstep(.3,.48,t));
-    c = mix(c,vec3(.54,.515,.455),smoothstep(.48,.62,t));
+    vec3 c = mix(vec3(.12,.16,.26), vec3(.18,.28,.36), smoothstep(.0,.30,t));
+    c = mix(c,vec3(.32,.40,.42),smoothstep(.3,.48,t));
+    c = mix(c,vec3(.52,.50,.44),smoothstep(.48,.62,t));
     c = mix(c,vec3(.74,.68,.54),smoothstep(.62,.78,t));
-    return mix(c,vec3(.92,.87,.79),smoothstep(.78,1.,t));
+    return mix(c,vec3(.90,.86,.78),smoothstep(.78,1.,t));
   }
   void main() {
     vec3 ray = normalize(exitPoint - cameraPosition);
@@ -77,20 +78,19 @@ const volume = `
       if (abs(fract(age/5000.+.5)-.5)<.008) base *= .81;
     }
     if (abs(age-18200.)<68.) base=vec3(.63,.305,.165);
-    if (cap) base=mix(vec3(.38,.61,.67),vec3(.035,.18,.29),sqrt(clamp((level-d.x)/320.,0.,1.)));
-    vec3 sun=normalize(vec3(-.56,.81,.36));
+    if (cap) base=mix(vec3(.32,.46,.50),vec3(.04,.12,.20),pow(clamp((level-d.x)/320.,0.,1.),.55));
     float shadow=1.;
-    for(int i=1;i<=15;i++) {
-      vec3 test=p+sun*(float(i*i)*.59)+n*.6;
+    for(int i=1;i<=26;i++) {
+      vec3 test=p+sun*(float(i*i)*.75)+n*.6;
       if (test.y>bound.y) break;
-      if ((!section || test.z<slice) && density(test)>.0) {shadow=.35;break;}
+      if ((!section || test.z<slice) && density(test)>.0) {shadow=.52;break;}
     }
-    float light=.30+.16*n.y+.77*max(dot(n,sun),0.)*shadow;
+    float ao=mix(.55,1.,smoothstep(0.,4.86,p.y-d.y));
+    float light=.12+.40*(.5+.5*n.y)*ao+.70*max(dot(n,sun),0.)*shadow;
     float rim=pow(max(0.,1.-abs(dot(ray,n))),3.);
-    vec3 color=base*light+vec3(.12,.14,.16)*rim;
-    if (side) color=base*.88;
-    if (cap) color=base;
-    gl_FragColor=vec4(color,1.);
+    vec3 color=base*light+.18*haze*rim;
+    if (cap) color+=.55*shadow*pow(max(dot(reflect(ray,n),sun),0.),60.);
+    gl_FragColor=vec4(finishLight(aerial(color,ray,t)),1.);
   }
 `;
 
@@ -147,19 +147,22 @@ export function sculpture(data, uniforms) {
   return mesh;
 }
 
-export function westTerrain({ info, west }, uniforms) {
+export function westTerrain({ info, west, westLight }, uniforms) {
   const [cols, rows, x, y, step] = info.region;
   const bytes = new Uint8Array(west.length * 4);
   for (let i = 0; i < west.length; i++) {
     const h = Math.max(0, west[i]);
     bytes[4*i] = h >> 8;
     bytes[4*i+1] = h & 255;
-    const slope = (west[i + 1] - west[i - 1] + west[i + cols] - west[i - cols]) / (2 * step * 1000);
-    bytes[4*i+2] = Math.min(255, Math.max(0, 135 + 335 * slope));
+    bytes[4*i+2] = westLight[i];
     bytes[4*i+3] = Math.min(255, Math.max(0, -west[i] / 20));
   }
+  const terrain = texture(bytes, cols, rows);
+  terrain.generateMipmaps = true;
+  terrain.minFilter = THREE.LinearMipmapLinearFilter;
+  terrain.anisotropy = 4;
   const material = new THREE.ShaderMaterial({
-    uniforms: { ...uniforms, terrain: { value: texture(bytes, cols, rows) } },
+    uniforms: { ...uniforms, terrain: { value: terrain }, extent: { value: [cols * step, rows * step] } },
     vertexShader: `
       varying vec2 st;
       varying vec3 world;
@@ -171,27 +174,25 @@ export function westTerrain({ info, west }, uniforms) {
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }
     `,
-    fragmentShader: `
+    fragmentShader: land + `
       varying vec2 st;
-      varying vec3 world;
       uniform sampler2D terrain;
-      uniform float surround;
+      uniform vec2 extent;
       void main() {
         vec4 d=texture2D(terrain,st);
         float h=dot(d.rg,vec2(65280.,255.));
-        vec3 c=mix(vec3(.84,.79,.70),vec3(.53,.603,.53),smoothstep(1300.,2200.,h));
-        c=mix(c,vec3(.91,.91,.88),smoothstep(2300.,3400.,h));
-        c+=(d.b-.53)*.86;
-        if(h<1.) c=mix(vec3(.49,.61,.66),vec3(.26,.39,.50),d.a);
-        vec2 margin=min(st,1.-st);
-        float haze=smoothstep(280.,1340.,length(world.xz));
-        float strength=surround*smoothstep(0.,.1,min(margin.x,margin.y))*(1.-haze);
-        gl_FragColor=vec4(mix(vec3(.962,.953,.925),c,strength),1.);
+        vec3 ray=normalize(world-cameraPosition);
+        vec3 c=landColor(h)*d.b*1.275*shadeOnLand();
+        if(h<1.) c=mix(vec3(.14,.19,.25),vec3(.06,.09,.14),min(1.,d.a*1.7));
+        vec2 margin=min(st,1.-st)*extent;
+        float fade=smoothstep(0.,189.,min(margin.x,margin.y));
+        c=mix(sky(ray),aerial(c,ray,length(world-cameraPosition)),fade);
+        gl_FragColor=vec4(finishLight(c),1.);
       }
     `,
     depthWrite: false
   });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cols * step, rows * step, 400, 375), material);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(cols * step, rows * step, 752, 705), material);
   mesh.position.set(x + cols * step / 2 - info.west - info.cols * info.cell / 2, 0,
     info.north - info.rows * info.cell / 2 - y + rows * step / 2);
   mesh.frustumCulled = false;

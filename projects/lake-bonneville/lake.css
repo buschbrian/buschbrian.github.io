@@ -47,14 +47,15 @@ canvas { cursor: grab; touch-action: none; }
 canvas:active { cursor: grabbing; }
 canvas:focus-visible { outline-offset: -4px; }
 .labels, .north, .hint { pointer-events: none; }
-.place { position: absolute; font-size: 13px; font-weight: 620; white-space: nowrap; transform: translate(-3px,-50%); text-shadow: 0 0 3px white, 0 0 4px white, 1px 1px 1px white, -1px -1px 1px white; }
+.place { position: absolute; color: white; font-size: 13px; font-weight: 620; white-space: nowrap; transform: translate(-3px,-50%); text-shadow: 0 0 2px #081923, 0 0 4px #081923, 0 1px 2px #081923; }
 .place::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); border: 1.5px solid white; margin-right: 5px; }
 .red_rock_pass::before { background: var(--rust); }
 .west { transform: translate(calc(-100% + 3px),-50%); }
 .west::before { float: right; margin: 5px 0 0 5px; }
 .gsl { font-style: italic; font-weight: 500; }
 .gsl::before { visibility: hidden; }
-.north { position: absolute; top: 24px; left: 8%; text-align: center; font-size: 12px; font-weight: 650; }
+.north { position: absolute; top: 24px; left: 8%; text-align: center; font-size: 12px; font-weight: 650; text-shadow: 0 0 3px white; }
+dialog a { text-decoration: underline; color: var(--sea); }
 .north svg { display: block; width: 18px; }
 .maptools { position: absolute; right: 0; top: 20px; display: flex; background: #fffef8ec; border: 1px solid var(--line); border-radius: 6px; }
 .maptools button { min-width: 40px; min-height: 40px; font-size: 20px; border-left: 1px solid var(--line); }
@@ -151,10 +152,8 @@ select { background: var(--paper); color: var(--ink); border: 1px solid #849997;
 #profile { width: 100%; height: 60px; display: block; margin-top: 10px; }
 #depth { fill: #cee2e3; stroke: var(--sea); stroke-width: 1.5; }
 #cursor { stroke: var(--rust); stroke-width: 2; }
-#pin, #route, #rail, .terrace { position: absolute; pointer-events: none; }
+#pin, #rail, .terrace { position: absolute; pointer-events: none; }
 #pin { width: 14px; height: 14px; border-radius: 50%; background: var(--rust); border: 2px solid white; transform: translate(-50%,-50%); box-shadow: 0 0 0 3px #122f3870; }
-#route { inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--rust); stroke-width: 4px; }
-#route polyline:last-child { stroke: #fffaf1; stroke-width: 2px; stroke-dasharray: 10 10; }
 #rail { right: 16px; top: 17%; height: 66%; border-right: 1px solid var(--ink); }
 #rail::after { content: ""; position: absolute; top: var(--cut); right: -4px; width: 8px; height: 8px; transform: translateY(-50%); border-radius: 50%; background: var(--rust); }
 #rail span, .terrace { font-size: 12px; font-weight: 620; color: var(--ink); text-shadow: 0 0 3px #fff,0 0 3px #fff,0 0 3px #fff; }

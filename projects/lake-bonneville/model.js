@@ -4,15 +4,22 @@ function modelLevel(L) {
   return L + 8.3 - 6.88 * (L - 1445) / 107;
 }
 
-export function basin(info, north, south, mask, mm, shade, connection, west) {
+export function basin(info, north, south, mask, mm, shade, connection, west, westLight) {
   const { cols, rows, nx, ny, cell, levels } = info;
   const n = rows * cols;
   const dem = new Uint16Array(n);
-  if (connection.length !== n || west.length !== info.region[0] * info.region[1] ||
+  if (connection.length !== n || west.length !== info.region[0] * info.region[1] || westLight.length !== west.length ||
       north.length + south.length !== n || mask.length !== n || shade.length !== n ||
       mm.length !== nx * ny * levels.length) throw Error("Incomplete basin grids");
   dem.set(north);
   dem.set(south, north.length);
+  for (let row = 0; row < west.length; row += info.region[0]) {
+    let h = 0;
+    for (let i = row; i < row + info.region[0]; i++) {
+      h += 2 * west[i];
+      west[i] = h;
+    }
+  }
   const uplift = Float32Array.from(mm, value => value / 1000);
   const counts = new Uint32Array(levels.length);
   for (const index of mask) if (index !== 255) counts[index]++;
@@ -140,7 +147,7 @@ export function basin(info, north, south, mask, mm, shade, connection, west) {
     }
     return { x, y, threshold, depth, profile, intervals, years, maximum };
   }
-  return { info, dem, mask, uplift, shade, sample, connection, west, probe, at };
+  return { info, dem, mask, uplift, shade, sample, connection, west, westLight, probe, at };
 }
 
 export async function load() {
@@ -151,9 +158,18 @@ export async function load() {
     const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
     return new Type(await new Response(stream).arrayBuffer());
   }
-  return basin(...await Promise.all([
-    read("lake.json"), read("north.gz", Uint16Array), read("south.gz", Uint16Array),
+  const [info, outlet, planes, ...grids] = await Promise.all([
+    read("lake.json"), read("outlet.json"), read("outlet.gz", Uint8Array),
+    read("north.gz", Uint16Array), read("south.gz", Uint16Array),
     read("threshold.gz", Uint8Array), read("uplift.gz", Int32Array), read("shade.gz", Uint8Array),
-    read("connection.gz", Float32Array), read("west.gz", Int16Array)
-  ]));
+    read("connection.gz", Float32Array), read("west.gz", Int16Array), read("west-light.gz", Uint8Array)
+  ]);
+  const cells = outlet.cols * outlet.rows;
+  if (planes.length !== cells * 4) throw Error("Incomplete outlet relief");
+  const detail = new Uint8Array(planes.length);
+  for (let i = 0; i < cells; i++) {
+    for (let k = 0; k < 4; k++) detail[i * 4 + k] = planes[k * cells + i];
+  }
+  Object.assign(info.sites, outlet.sites);
+  return { ...basin(info, ...grids), outlet, detail };
 }

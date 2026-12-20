@@ -1,13 +1,20 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { sculpture, westTerrain } from "./deep.js";
+import { land, skyline, shadowMap } from "./light.js";
 
 const shared = `
   uniform sampler2D ground, threshold;
   uniform highp sampler3D lift;
   uniform vec3 liftSize;
   uniform vec2 grid;
-  uniform float level, stage, rise;
+  uniform float level, stage;
+  uniform vec4 bounds;
+  uniform sampler2D outlet;
+  float detailAt(vec2 pt) {
+    vec2 margin = min(pt,1.-pt);
+    return smoothstep(0.,.12,min(margin.x,margin.y));
+  }
   varying vec2 st;
 
   vec4 field(vec2 p) {
@@ -26,62 +33,83 @@ const shared = `
 `;
 
 const vertexShader = shared + `
-  uniform float exaggeration;
+  uniform float exaggeration, rise;
+  varying vec3 world;
   void main() {
     st = vec2(uv.x, 1. - uv.y);
     vec4 d = field(st);
     float h = heightM(d);
+    vec2 pt = (vec2(position.x,-position.y)-bounds.xy)/bounds.zw;
+    if (detailAt(pt)>0.) h = mix(h,1150.+2295.*texture2D(outlet,pt).r,detailAt(pt));
     if (rise < .01 && connectionM(st) <= level) h = surface(st);
-    vec3 pos = vec3(position.x, (h - 1278.) * exaggeration / 1000., -position.y);
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.);
+    world = vec3(position.x, (h - 1278.) * exaggeration / 1000., -position.y);
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(world, 1.);
   }
 `;
 
-const fragmentShader = shared + `
-  uniform bool compare, section;
-  uniform float cut, slice;
+const fragmentShader = shared + land + `
+  uniform bool compare;
   uniform vec2 sizeKm;
-  uniform sampler2D history;
+  uniform float spill;
   void main() {
     vec4 d = field(st);
     float h = heightM(d);
     float top = surface(st);
-    float index = d.b * 255.;
     float shore = level - connectionM(st);
-    float relief = smoothstep(1300., 2500., h);
-    vec3 rock = mix(vec3(.886,.84,.741), vec3(.676,.692,.616), relief);
-    rock = mix(rock, vec3(.965,.959,.92), smoothstep(2260., 3100., h));
-    rock += (d.a - .54) * vec3(.89,.89,.84);
-    float depth = max(0.,top - h);
-    vec3 lake = mix(vec3(.33,.76,.77), vec3(.045,.441,.568), smoothstep(0.,85.,depth));
-    lake = mix(lake,vec3(.021,.214,.37), smoothstep(55.,305.,depth));
-    lake += .026 * (top-level) / 80.;
-    float edge = max(.04, fwidth(index));
-    float ramp = max(.01,min(1.2,fwidth(shore)*.28));
+    vec3 ray = normalize(world-cameraPosition);
+    vec2 pt = (world.xz-bounds.xy)/bounds.zw;
+    float weight = detailAt(pt);
+    vec4 patchData = texture2D(outlet,pt);
+    float brightness = mix(d.a,patchData.g,weight)*1.275;
+    vec3 rock = landColor(mix(h,1150.+patchData.r*2295.,weight))*brightness*shadeOnLand();
+    vec3 n = normalize(cross(dFdx(world),dFdy(world)));
+    rock += .06*haze*pow(max(0.,1.-abs(dot(n,ray))),3.);
+    float depth = clamp((top-h)/245.,0.,1.);
+    vec3 deep = level < 1279. ? vec3(.05,.16,.22) : vec3(.03,.09,.16);
+    vec3 lake = mix(vec3(.27,.42,.48),deep,pow(depth,.48)) + .032;
+    float ramp = clamp(fwidth(shore)*.28,.01,1.2);
     float water = smoothstep(-ramp,ramp,shore + .01);
     vec3 color = mix(rock, lake, water * (1.-smoothstep(0.,.05,rise)));
-    if (rise>.01) {
-      float shadow=0.;
-      for(int i=0;i<9;i++){
-        float u=float(i)*.12;
-        if(u>cut) break;
-        vec2 p=st+vec2(-.69,.44)*378.*rise*u/sizeKm;
-        if (section && (p.y-.5)*sizeKm.y>slice) continue;
-        float value=1270.+dot(texture2D(threshold,p).rg,vec2(1305.6,5.1));
-        float H=1270.+dot(texture2D(history,vec2(u,.5)).rg,vec2(1305.6,5.1));
-        if (value<=H) shadow=max(shadow,.25-.12*u);
-      }
-      color*=1.-shadow*smoothstep(.0,.5,rise);
-    }
     if (compare && stage < 71.9 && rise < .01) {
-      float line = 1. - smoothstep(.1, 1.15, abs(index-73.)/max(.01,edge));
-      color = mix(color, vec3(.69,.285,.117),line*.95);
+      float edge = clamp(fwidth(d.b),.01,.8);
+      float line = (1.-smoothstep(.15,.98,abs(d.b-.5)/edge))*smoothstep(0.,.15,min(d.b,1.-d.b));
+      color = mix(color, vec3(.69,.18,.05),line*.95);
     }
-    vec2 border = min(st, 1.-st);
-    float fade = smoothstep(.002,.175,border.x)*smoothstep(.002,.118,border.y);
-    gl_FragColor = vec4(color, fade);
+    if (spill>=0. && weight>0.) {
+      float along = patchData.b;
+      float crest = smoothstep(along-.06,along+.04,spill*1.42);
+      float flow = .5+.5*cos(6.283185*(along*9.-spill*5.));
+      vec3 channel = mix(vec3(.18,.36,.42),vec3(.025,.095,.18),patchData.a);
+      channel += vec3(.02,.16,.18)*crest + vec3(.21,.33,.30)*pow(flow,4.)*crest*patchData.a;
+      float strength = smoothstep(.10,.65,patchData.a);
+      color = mix(color,channel,strength*weight*(.87+.13*crest)*(1.-water));
+    }
+    vec2 border = min(st,1.-st)*sizeKm;
+    float fade = smoothstep(.2,14.,min(border.x,border.y));
+    gl_FragColor = vec4(finishLight(aerial(color,ray,length(world-cameraPosition))),fade);
   }
 `;
+
+// Share vertices at the edge of the outlet so there is no gap between the two resolutions.
+function basinGeometry({ cols, rows, cell }, tile) {
+  function axis(count, start, length) {
+    const ticks = [];
+    for (let i = 0; i < count - 1; i += i >= start && i < start + length ? 1 : 3) ticks.push(i);
+    ticks.push(count - 1);
+    return ticks;
+  }
+  const x = axis(cols, tile.left / 3, tile.cols / 3);
+  const y = axis(rows, tile.top / 3, tile.rows / 3);
+  const geometry = new THREE.PlaneGeometry(1, 1, x.length - 1, y.length - 1);
+  const { position, uv } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const u = x[i % x.length] / (cols - 1);
+    const v = y[Math.floor(i / x.length)] / (rows - 1);
+    uv.setXY(i, u, 1 - v);
+    position.setXY(i, (u - .5) * (cols - 1) * cell, (.5 - v) * (rows - 1) * cell);
+  }
+  return geometry;
+}
 
 export function map(root, data, inspect, interrupt) {
   const { info, dem, shade, mask, uplift } = data;
@@ -92,7 +120,7 @@ export function map(root, data, inspect, interrupt) {
   const camera = new THREE.PerspectiveCamera(THREE.MathUtils.radToDeg(.55), 1, 1, 6000);
   const scene = new THREE.Scene();
   const controls = new OrbitControls(camera, canvas);
-  controls.minDistance = 105;
+  controls.minDistance = 42;
   controls.maxDistance = 2000;
   controls.maxPolarAngle = Math.PI * .445;
   controls.maxTargetRadius = 340;
@@ -103,7 +131,7 @@ export function map(root, data, inspect, interrupt) {
   for (let i = 0; i < dem.length; i++) {
     packed[4 * i] = dem[i] >> 8;
     packed[4 * i + 1] = dem[i] & 255;
-    packed[4 * i + 2] = Math.min(mask[i], 74);
+    packed[4 * i + 2] = mask[i] === 255 ? 0 : 255;
     packed[4 * i + 3] = shade[i];
   }
   const ground = new THREE.DataTexture(packed, cols, rows);
@@ -119,16 +147,31 @@ export function map(root, data, inspect, interrupt) {
     tex.minFilter = tex.magFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
   }
+  // Filter the shoreline mask across whole pixels at basin scale.
+  ground.generateMipmaps = true;
+  ground.minFilter = THREE.LinearMipmapLinearFilter;
+  ground.anisotropy = 4;
+  const { outlet: tile, detail } = data;
+  const outlet = new THREE.DataTexture(detail, tile.cols, tile.rows);
+  outlet.generateMipmaps = true;
+  outlet.minFilter = THREE.LinearMipmapLinearFilter;
+  outlet.magFilter = THREE.LinearFilter;
+  outlet.needsUpdate = true;
+  const step = cell / 3;
   const uniforms = {
+    outlet: { value: outlet }, spill: { value: -1 },
+    bounds: { value: [tile.left * step - cols * cell / 2, tile.top * step - rows * cell / 2,
+      tile.cols * step, tile.rows * step] },
     ground: { value: ground }, lift: { value: lift }, grid: { value: [cols, rows] },
     liftSize: { value: [nx, ny, levels.length] }, level: { value: 1553.42 },
     stage: { value: 72 }, compare: { value: true }, exaggeration: { value: 3 },
-    rise: { value: 0 }, surround: { value: 0 }
+    rise: { value: 0 }, viewport: { value: new THREE.Vector2() }, fogStart: { value: 405 }
   };
   const solid = sculpture(data, uniforms);
+  const updateShadow = shadowMap(renderer, uniforms);
   const west = westTerrain(data, uniforms);
-  scene.add(solid, west);
-  const geometry = new THREE.PlaneGeometry((cols - 1) * cell, (rows - 1) * cell, 493, 839);
+  scene.add(skyline(camera, uniforms), solid, west);
+  const geometry = basinGeometry(info, tile);
   const material = new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader,
     transparent: true, side: THREE.FrontSide });
   solid.material.transparent = true;
@@ -138,7 +181,6 @@ export function map(root, data, inspect, interrupt) {
 
   const labels = root.querySelector(".labels");
   const pin = root.querySelector("#pin");
-  const outlet = root.querySelector("#route");
   const rails = root.querySelector("#rail");
   const points = Object.entries(info.sites).map(([name, [x, y]]) => {
     const element = document.createElement("span");
@@ -159,7 +201,8 @@ export function map(root, data, inspect, interrupt) {
 
   function project(x, y, altitude = 0) {
     const index = (rows - 1 - y) * cols + x;
-    const h = Math.max(dem[index] / 10, uniforms.level.value);
+    const h = data.connection[index] && data.connection[index] <= uniforms.level.value ?
+      uniforms.level.value : dem[index] / 10;
     projection.set((x - originX) * cell, (h - 1278) * .003 + altitude, (originY - y) * cell).project(camera);
     return [(projection.x + 1) * width / 2, (1 - projection.y) * height / 2];
   }
@@ -181,7 +224,7 @@ export function map(root, data, inspect, interrupt) {
   });
   function annotate() {
     const high = uniforms.rise.value > .01;
-    const flowing = age <= 18200 && age >= 18199;
+    const flowing = uniforms.spill.value >= 0;
     const boxes = [];
     labels.hidden = high;
     rails.hidden = !high;
@@ -200,12 +243,6 @@ export function map(root, data, inspect, interrupt) {
       node.style.left = left + "px";
       node.style.top = top + "px";
     }
-    outlet.style.display = high || !flowing ? "none" : "block";
-    if (!high && flowing) {
-      const route = [[954,2144],[905,2255],[832,2357],[710,2320]].map(([x,y]) => project(x,y).join(",")).join(" ");
-      for (const line of outlet.querySelectorAll("polyline")) line.setAttribute("points", route);
-      outlet.lastElementChild.style.strokeDashoffset = -320 * (18200 - age);
-    }
     pin.hidden = !selected || high;
     if (!pin.hidden) {
       const [x,y] = project(selected.x, selected.y);
@@ -217,12 +254,12 @@ export function map(root, data, inspect, interrupt) {
       for (const { x, y, name, element } of points) {
         const [left, top] = project(x,y);
         const w = element.offsetWidth;
-        const flip = left + w > width - 5 || (x < 950 && left > w);
+        const flip = left + w > width - 5 || (x <= 950 && left > w);
         const a = flip ? left - w : left;
         const skip = a < 2 || a + w > width - 2 || top < 12 || top > height - 26 ||
-          (top < 66 && left > width - 225) || (y > 2200 && !flowing && !close) ||
+          (top < 66 && left > width - 225) || (name in tile.sites && !flowing && !close) ||
           (!close && ["Millcreek","Oquirrh Mountains","Antelope Island","Wasatch Range","Utah Lake"].includes(name)) ||
-          boxes.some(b => Math.abs(top - b.top) < 19 && a < b.end && a + w > b.a);
+          boxes.some(b => Math.abs(top - b.top) < 19 && a - 4 < b.end && a + w + 4 > b.a);
         element.style.visibility = skip ? "hidden" : "visible";
         if (!skip) {
           element.classList.toggle("west", flip);
@@ -238,7 +275,7 @@ export function map(root, data, inspect, interrupt) {
     if (!width || updating) return;
     const rise = uniforms.rise.value;
     solid.visible = rise > .01 && uniforms.cut.value > 0;
-    west.visible = uniforms.surround.value > .001;
+    uniforms.fogStart.value = camera.position.distanceTo(controls.target) + 405;
     if (solid.visible) {
       const h = uniforms.timeHeight.value * uniforms.cut.value;
       solid.scale.y = h + 4;
@@ -251,6 +288,8 @@ export function map(root, data, inspect, interrupt) {
       renderer.setSize(Math.floor(width * ratio), Math.floor(height * ratio), false);
     }
     uniforms.stride.value = fast ? 1.65 : .63;
+    renderer.getDrawingBufferSize(uniforms.viewport.value);
+    if (solid.visible) updateShadow(fast);
     renderer.render(scene, camera);
     annotate();
   }
@@ -267,7 +306,7 @@ export function map(root, data, inspect, interrupt) {
     camera.updateProjectionMatrix();
     render();
   }
-  function pose({ yaw, pitch, dist, dx, dy, lift, surround = lift }) {
+  function pose({ yaw, pitch, dist, dx, dy, lift }) {
     const az = (180 - yaw) * Math.PI / 180;
     const angle = pitch * Math.PI / 180;
     const radius = 1134 * dist * Math.max(1, (.78 + lift * .21) / camera.aspect);
@@ -276,7 +315,6 @@ export function map(root, data, inspect, interrupt) {
     camera.position.multiplyScalar(radius).add(controls.target);
     uniforms.rise.value = lift;
     uniforms.timeHeight.value = Math.max(.01, lift * 378);
-    uniforms.surround.value = surround;
     updating = true;
     controls.update();
     updating = false;
@@ -290,7 +328,7 @@ export function map(root, data, inspect, interrupt) {
   function currentPose() {
     return { yaw: 180 - controls.getAzimuthalAngle() * 180 / Math.PI, pitch: 90 - controls.getPolarAngle() * 180 / Math.PI,
       dist: camera.position.distanceTo(controls.target) / 1134 / Math.max(1, (.78 + uniforms.rise.value * .21) / camera.aspect),
-      dx: controls.target.x / cell, dy: -controls.target.z / cell, lift: uniforms.rise.value, surround: uniforms.surround.value };
+      dx: controls.target.x / cell, dy: -controls.target.z / cell, lift: uniforms.rise.value };
   }
   function zoom(by) {
     interrupt();
@@ -367,10 +405,11 @@ export function map(root, data, inspect, interrupt) {
       uniforms.slice.value = (originY - row) * cell;
       render();
     },
-    update(s, years, shot, fast = false) {
+    update(s, years, shot, fast = false, spill = -1) {
       moving = fast;
       age = years;
       if (shot) pose(shot);
+      uniforms.spill.value = uniforms.rise.value <= .01 ? spill : -1;
       uniforms.cut.value = (35000 - years) / 35076;
       uniforms.level.value = s.H;
       uniforms.stage.value = s.lo + s.t;

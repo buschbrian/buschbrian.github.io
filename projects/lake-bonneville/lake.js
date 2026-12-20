@@ -13,7 +13,7 @@ const stories = [
   [180, "Stansbury shoreline", "The lake reaches the Stansbury shoreline. Its surface stands about 94 m above the 2026 level."],
   [240, "The basin fills", "The lake spreads south into the Sevier basin. Mountain ranges become islands."],
   [384, "Bonneville highstand", "At its greatest extent, the lake reached Red Rock Pass in Idaho. Water began to spill north."],
-  [456, "The Bonneville Flood", "The outlet gives way. The lake drops 108 m in one modeled year. Compare the retreating water with the highstand outline."],
+  [456, "The Bonneville Flood", "The lake drops 108 m in one modeled year. Blue traces the approximate flood route through Marsh Creek and the Portneuf to the Snake River."],
   [552, "Provo shoreline", "The lake settles near a lower outlet. The old highstand lies far above the new shore."],
   [648, "The lake retreats", "As the climate warms, the lake shrinks toward the lowest part of the basin."],
   [768, "Gilbert episode", "The lake rises briefly. Its upper limit is about 18 m above the 2026 level."],
@@ -40,14 +40,19 @@ async function start() {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
   let mode = "lake", location = null, transition = 0, tourTime = null, touring = false;
-  let dateAge, dateLabel;
+  let dateAge, dateLabel, followingOutlet = false;
 
   function show(value, stored, shot, exact) {
     frame = value;
     const [age, H, L] = exact ?? steps[frame];
     dateAge = age;
     current = data.sample(stored ?? H);
-    view.update(current, age, shot, Boolean(animation || transition));
+    if (followingOutlet && (frame < 456 || frame >= 552)) {
+      followingOutlet = false;
+      shot ??= presets[mode];
+    }
+    const spill = frame >= 456 && frame < 552 && stored === undefined ? 18200 - age : -1;
+    view.update(current, age, shot, Boolean(animation || transition), spill);
     const [start, title, summary] = stories.findLast(s => s[0] <= frame);
     const point = points.findIndex(p => p.age <= age);
     const illustrative = points[point]?.illustrative ||
@@ -86,16 +91,27 @@ async function start() {
     play.setAttribute("aria-label", tourTime === null ? "Play history" : "Resume tour");
     play.querySelector("path").setAttribute("d", "M6 3 21 12 6 21Z");
   }
-  function run(last) {
+  function outletPose() {
+    const shot = tourShot(51).shot;
+    if (mode === "view") Object.assign(shot, { yaw: 180, pitch: 89.999 });
+    return shot;
+  }
+  function run(last, follow = false) {
     interrupt();
+    if (follow) followingOutlet = true;
     end = last;
     play.setAttribute("aria-label", "Pause history");
     play.querySelector("path").setAttribute("d", "M5 4h5v16H5ZM14 4h5v16h-5Z");
     const first = frame;
+    const from = view.currentPose();
+    const outlet = follow && outletPose();
     const start = performance.now();
     function tick(now) {
       const next = Math.min(end, first + Math.max(0, Math.floor((now - start) * .024)));
-      if (next !== frame) show(next);
+      if (next !== frame) {
+        const shot = follow ? fly(from, outlet, Math.min(1, (next - first) / 36)) : undefined;
+        show(next, undefined, shot);
+      }
       if (next >= end) { stop(); view.finish(); }
       else animation = requestAnimationFrame(tick);
     }
@@ -143,7 +159,8 @@ async function start() {
     if (!name) return clear();
     const [x, y] = data.info.sites[name];
     inspect(x, y, name);
-    move({ ...presets[mode], dx: x - data.info.cols / 2, dy: y - data.info.rows / 2, dist: .48, surround: 1 });
+    const dist = name in data.outlet.sites || name === "Red Rock Pass" ? .11 : .48;
+    move({ ...presets[mode], dx: x - data.info.cols / 2, dy: y - data.info.rows / 2, dist });
   };
   get("clear").onclick = clear;
 
@@ -175,6 +192,7 @@ async function start() {
     } else if (wasTour || moving) view.finish();
   }
   function move(to) {
+    followingOutlet = false;
     const from = view.currentPose();
     const start = performance.now();
     function step(now) {
@@ -214,6 +232,7 @@ async function start() {
     return Math.abs(steps[a][0] - age) < Math.abs(steps[b][0] - age) ? a : b;
   }
   function tourAt(seconds) {
+    followingOutlet = false;
     tourTime = Math.min(90, Math.max(0, seconds));
     const { shot, age } = tourShot(tourTime);
     const next = shot.lift > .01 ? "deep" : "lake";
@@ -222,7 +241,7 @@ async function start() {
     show(frameFor(age), undefined, shot, exact);
     if (tourTime >= 42 && tourTime < 47) {
       get("event").textContent = "Red Rock Pass";
-      get("summary").textContent = "The lake reaches the outlet in Idaho. The line traces the route toward the Snake River.";
+      get("summary").textContent = "Just north of the pass, the lake spilled over a low divide near Zenda. Blue marks the approximate route down Marsh Creek valley.";
     }
     if (tourTime >= 70) get("event").textContent = "35,000 years in one solid";
     if (touring) get("tour").textContent = "Ⅱ  Pause · " + Math.floor(tourTime) + " / 90 s";
@@ -275,10 +294,12 @@ async function start() {
     interrupt();
     initial = false;
     const step = Number(button.dataset.step);
-    if (step === 456 && reduced.matches) show(551);
-    else {
+    if (step === 456 && reduced.matches) {
+      followingOutlet = mode !== "deep";
+      show(551, undefined, followingOutlet ? outletPose() : undefined);
+    } else {
       show(step);
-      if (step === 456) run(551);
+      if (step === 456) run(551, mode !== "deep");
     }
   });
   get("labels").onclick = () => {

@@ -5,9 +5,10 @@ const keys = [
   [18, -76, 195, 48, 1.55, 0, 0, 0],
   [20, 35000, 195, 48, 1.55, 0, 0, 0],
   [35, 18500, 202, 48, 1, 0, 0, -155],
-  [42, 18200, 184, 66, .29, 0, 190, 870],
-  [47, 18200, 184, 66, .29, 0, 190, 870],
-  [52, 18199, 188, 58, .66, 0, 120, 560],
+  [42, 18200, 169, 48, .056, 0, 208, 890],
+  [47, 18200, 179, 54, .083, 0, 200, 920],
+  [50, 18199.25, 184, 64, .185, 0, 121, 990],
+  [52, 18199, 184, 64, .20, 0, 121, 990],
   [60, 15000, 192, 53, 1.04, 0, 0, -130],
   [65, 11600, 192, 53, 1.04, 0, 0, -130],
   [70, -76, 192, 53, 1.04, 0, 0, -130],
@@ -16,9 +17,9 @@ const keys = [
 ];
 
 export const presets = {
-  lake: { yaw: 195, pitch: 49, dist: .80, dx: -48, dy: -75, lift: 0, surround: 0 },
-  view: { yaw: 180, pitch: 89.999, dist: .99, dx: -48, dy: 10, lift: 0, surround: 0 },
-  deep: { yaw: 216, pitch: 22, dist: .99, dx: 0, dy: 0, lift: 1, surround: 1 }
+  lake: { yaw: 195, pitch: 49, dist: .80, dx: -48, dy: -75, lift: 0 },
+  view: { yaw: 180, pitch: 89.999, dist: .99, dx: -48, dy: 10, lift: 0 },
+  deep: { yaw: 216, pitch: 22, dist: .99, dx: 0, dy: 0, lift: 1 }
 };
 
 export function ease(t) {
@@ -41,5 +42,5 @@ export function tourShot(seconds) {
   const a = keys[i - 1], b = keys[i];
   const u = ease((time - a[0]) / (b[0] - a[0]));
   const [, age, yaw, pitch, dist, lift, dx, dy] = a.map((v, j) => v + u * (b[j] - v));
-  return { age, shot: { yaw, pitch, dist, lift, dx, dy, surround: 1 } };
+  return { age, shot: { yaw, pitch, dist, lift, dx, dy } };
 }

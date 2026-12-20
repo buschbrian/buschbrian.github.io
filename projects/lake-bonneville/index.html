@@ -57,7 +57,6 @@
     <section id="map" aria-label="Interactive relief map">
       <canvas tabindex="0" aria-label="Lake Bonneville terrain. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
       <div class="labels" aria-hidden="true"></div>
-      <svg id="route" aria-hidden="true"><polyline></polyline><polyline></polyline></svg>
       <div id="pin" hidden></div>
       <div id="rail" aria-hidden="true" hidden>
         <span>2026</span><span>Gilbert</span><span>Provo</span><span>Flood</span><span>35,000</span>
@@ -111,17 +110,20 @@
   <h3>Explore the basin</h3>
   <p>Select a place or tap the lake or basin to see a 270 m cell. Press Enter on the map to inspect the center. First and last dates can span several wet periods. The total counts only the time under water. Depths are estimates.</p>
   <p>Deep Time stacks the lake from 35,000 years ago at the bottom to 2026 at the top. A layer exists wherever water covered the ground. Drag the timeline to change the top layer. Cutaway removes the southern part of the sculpture.</p>
-  <p>The 90-second tour follows the C++ atlas and slows the flood to five seconds. Dashes mark a schematic route. The tour uses a separate time scale from the chart. A reduced motion setting turns the tour into still views.</p>
+  <p>The 90-second tour follows the C++ atlas, moves in closer at the outlet and slows the flood to five seconds. The tour uses a separate time scale from the chart. A reduced motion setting turns the tour into still views.</p>
   <p>Drag the time control or pick a stage. Play follows a 44-second timeline. The flood takes four seconds. The chart shows the lake level over playback time. Years ago are measured from 1950. Place labels show modern locations.</p>
   <p>Drag to rotate the terrain. Use the right mouse button or two fingers to pan. With the map in focus, use the arrow keys to rotate, Shift and arrows to pan, plus and minus to zoom, and Home to reset.</p>
   <h3>Why the shoreline rises</h3>
   <p>The weight of the lake pushed the ground down. The land rose again as the lake drained. The map shows where each water surface sits on today’s terrain after this rebound. Relief is exaggerated three times.</p>
   <p>Lake level follows the historical curve. The model converts those heights to water planes before it adds local rebound. At the highstand, 1,552 m becomes 1,553.42 m. The historical curve drops 108 m in one modeled year. The model blocks the outlet at Red Rock Pass and does not simulate flow downstream.</p>
+  <h3>The outlet near Zenda</h3>
+  <p>The breach lay near Zenda, north of Red Rock Pass. The blue route follows <a href="https://www.isu.edu/digitalgeologyidaho/bonneville/">Idaho State University’s account of the flood</a> and the <a href="https://digitalcommons.usu.edu/geology_facpub/79/">outlet study by Janecke and Oaks</a>.</p>
+  <p>Modern <a href="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6">USGS stream lines</a> and 90 m relief guide the route. Across today’s American Falls Reservoir, the map follows USGS paths that connect the rivers. Width and motion are illustrative. Cell histories, area and volume exclude downstream flooding.</p>
   <h3>What the numbers mean</h3>
   <p>The map uses 270 m cells. Area and volume come from 73 modeled levels. Between these levels, the map counts connected cells for area and interpolates volume. Smoothing the display can shift the visible shore by about one cell. The orange outline marks the highstand when the lake is lower.</p>
   <p>The rebound model assumes an immediate elastic response. Volumes run 2 to 4% above published estimates. Central shorelines run about 9 m high. Utah Lake and Sevier Lake use water surfaces in place of lake beds. Some parts of the curve are illustrative. Recent changes are tentative.</p>
   <h3>Sources</h3>
-  <p>The sculpture and local histories use the C++ atlas connection grid and water curve. Surrounding terrain uses USGS 3DEP and the NOAA NCEI global elevation mosaic at 2.16 km spacing.</p>
+  <p>The sculpture and local histories use the C++ atlas connection grid and water curve. Surrounding terrain uses USGS 3DEP and the NOAA NCEI global elevation mosaic at 1.08 km spacing. Sunlight comes from the northwest. The terrain casts shadows and blocks part of the sky in valleys.</p>
   <p>Terrain comes from USGS 3DEP and the USGS Great Salt Lake topobathymetric model. Rebound follows Bills, Adams and Oviatt (2018).</p>
   <p>Lake levels follow Currey (1982), Oviatt (2015), Oviatt and Pedone, Miller (2016), and Utah Geological Survey M-298 and MP-14-3. The November 2026 endpoint uses USGS gauge 10010000 at Saltair.</p>
 </dialog>
