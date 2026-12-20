@@ -52,9 +52,11 @@ with tarfile.open(fileobj=sys.stdout.buffer, mode="w|") as archive:
         print(code,w,h,inside.sum(),delta.min(),np.median(delta),delta.max(),
               (delta>=6).sum(),a[inside].min(),b[inside].max(),file=sys.stderr)
         # Each plane follows the north to south row order of the sound grid.
-        values = np.concatenate(([w,h], np.rint(dem).ravel(),
-                                 np.rint(a[inside]*100), np.rint(b[inside]*100)))
-        data = values.astype("<u2").tobytes()+np.packbits(inside).tobytes()
-        info = tarfile.TarInfo(code+".bin")
+        # Keep the original float values so rounding cannot move a cell across a threshold.
+        data = np.array([w, h], dtype="<u2").tobytes()
+        data += np.rint(dem).astype("<u2").tobytes()
+        data += np.stack((a[inside], b[inside])).astype("<f4").tobytes()
+        data += np.packbits(inside).tobytes()
+        info = tarfile.TarInfo(code+"-f32.bin")
         info.size = len(data)
         archive.addfile(info, io.BytesIO(data))
