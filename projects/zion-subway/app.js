@@ -98,7 +98,7 @@ async function init() {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.02, 400);
   scene.add(new SparkRenderer({
     renderer,
-    enableLod: isConstrained,
+    enableLod: isConstrained || Boolean(manifest.stream),
     lodSplatCount: isConstrained ? 900_000 : 2_000_000,
     sortRadial: true,
     maxStdDev: Math.sqrt(8),
@@ -356,9 +356,59 @@ async function init() {
       heroButton.hidden = false;
     }
   }
-  heroButton.textContent = `Load full detail (${Math.round(manifest.hero.totalBytes / 1e6)} MB)`;
-  heroButton.addEventListener("click", loadHero);
+  const heroLabel = () => manifest.stream
+    ? `Load full detail (up to ${Math.round(manifest.stream.totalBytes / 1e6)} MB)`
+    : `Load full detail (${Math.round(manifest.hero.totalBytes / 1e6)} MB)`;
+
+  // A streamed model has a level-of-detail tree in chunks. The browser gets only the chunks that the view needs.
+  // The preview stays on screen until the streamed model has as many splats as the preview.
+  async function mountStream(part, label) {
+    const head = await fetch(part.file, { method: "HEAD" });
+    if (!head.ok) throw new Error(`${part.file} did not load (${head.status})`);
+    const next = new SplatMesh({ url: part.file, paged: true, raycastable: false });
+    next.matrixAutoUpdate = false;
+    next.matrix.set(...meta.splat_matrix);
+    next.worldModifier = createModifier(uMode, uCamPos);
+    next.updateGenerator();
+    await next.initialized;
+    next.opacity = 0;
+    scene.add(next);
+    const start = performance.now();
+    while ((next.paged?.numSplats ?? 0) < manifest.preview.splats) {
+      if (performance.now() - start > 30_000) {
+        scene.remove(next);
+        next.dispose();
+        throw new Error("The streamed model did not load in 30 seconds");
+      }
+      await new Promise((resolve) => { window.setTimeout(resolve, 250); });
+    }
+    next.opacity = 1;
+    if (activeSplat) {
+      scene.remove(activeSplat);
+      activeSplat.dispose();
+    }
+    activeSplat = next;
+    $("stat-quality").textContent = label;
+  }
+
+  // If the streamed model does not load, the button loads the full file instead.
+  async function loadStream() {
+    heroButton.hidden = true;
+    $("stat-quality").textContent = "Loading full detail...";
+    try {
+      await mountStream(manifest.stream, `${count(manifest.stream.splats)} splats, streamed`);
+    } catch (err) {
+      console.error(err);
+      manifest.stream = null;
+      $("stat-quality").textContent = previewLabel;
+      heroButton.textContent = heroLabel();
+      heroButton.hidden = false;
+    }
+  }
+  heroButton.textContent = heroLabel();
+  heroButton.addEventListener("click", () => (manifest.stream ? loadStream() : loadHero()));
   if (isConstrained) heroButton.hidden = false;
+  else if (manifest.stream) loadStream();
   else loadHero();
 
   document.querySelectorAll("[data-mode]").forEach((btn) => {

@@ -9,6 +9,14 @@
       "./assets/splats/subway-preview.spz?v=2"
     ]
   },
+  "stream": {
+    "build": "Spark 2.4.0 build-lod --quality --rad-chunked --csplat --cluster-sh-cpu, from the nine hero parts joined into one SPZ",
+    "splats": 2000000,
+    "lodSplats": 2610737,
+    "totalBytes": 48828320,
+    "maxSh": 3,
+    "file": "https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/zion-subway/v1/subway-hero-lod.rad"
+  },
   "hero": {
     "splats": 2000000,
     "totalBytes": 42191784,
