@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lake Bonneville · 35,000 years of water in the Great Basin</title>
   <meta name="description" content="Explore Lake Bonneville in 3D. Follow the rise of the lake, the flood at Red Rock Pass and the retreat to Great Salt Lake.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/lake-bonneville/">
+  <meta property="og:title" content="Lake Bonneville · 35,000 years of water in the Great Basin">
+  <meta property="og:description" content="Explore Lake Bonneville in 3D. Follow the rise of the lake, the flood at Red Rock Pass and the retreat to Great Salt Lake.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/lake-bonneville-card.jpg">
+  <meta property="og:image:alt" content="Lake Bonneville over 35,000 years as one 3D solid on relief of the Great Basin. A rust band marks the flood at Red Rock Pass.">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/lake-bonneville/">
   <link rel="stylesheet" href="/projects/lake-bonneville/lake.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
   <script type="module" src="/projects/lake-bonneville/lake.js"></script>
@@ -122,9 +133,11 @@
   <h3>What the numbers mean</h3>
   <p>The map uses 270 m cells. Area and volume come from 73 modeled levels. Between these levels, the map counts connected cells for area and interpolates volume. Smoothing the display can shift the visible shore by about one cell. The orange outline marks the highstand when the lake is lower.</p>
   <p>The rebound model assumes an immediate elastic response. Volumes run 2 to 4% above published estimates. Central shorelines run about 9 m high. Utah Lake and Sevier Lake use water surfaces in place of lake beds. Some parts of the curve are illustrative. Recent changes are tentative.</p>
+  <p>At the highstand, the modeled lake closely matches the mapped shoreline. The overlap score is 0.988, where 1 is an exact match. The score divides the shared area by the combined area. The largest difference is about 114 km² in southern Idaho. The model floods that valley only at its two highest levels.</p>
   <h3>Sources</h3>
   <p>The sculpture and local histories use the C++ atlas connection grid and water curve. Surrounding terrain uses USGS 3DEP and the NOAA NCEI global elevation mosaic at 1.08 km spacing. Sunlight comes from the northwest. The terrain casts shadows and blocks part of the sky in valleys.</p>
   <p>Terrain comes from USGS 3DEP and the USGS Great Salt Lake topobathymetric model. Rebound follows Bills, Adams and Oviatt (2018).</p>
+  <p>The mapped highstand shoreline is the <a href="https://www.arcgis.com/home/item.html?id=fb95503ddf904428af3f308eca0eff6e">Utah Historic Lake Bonneville layer</a> from the Utah Geospatial Resource Center. It comes from <a href="https://doi.org/10.1016/j.quascirev.2016.12.019">Chen and Maloof (2017)</a>.</p>
   <p>Lake levels follow Currey (1982), Oviatt (2015), Oviatt and Pedone, Miller (2016), and Utah Geological Survey M-298 and MP-14-3. The November 2026 endpoint uses USGS gauge 10010000 at Saltair.</p>
 </dialog>
 </body>
