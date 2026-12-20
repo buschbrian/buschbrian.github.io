@@ -1,4 +1,5 @@
 import { load } from "./model.js";
+import { presets, fly, tourShot } from "./tour.js";
 
 const get = id => document.getElementById(id);
 const buttons = [...document.querySelectorAll("nav button")];
@@ -26,7 +27,7 @@ get("close").onclick = () => get("details").closest("dialog").close();
 async function start() {
   const [{ map }, data] = await Promise.all([import("./scene.js"), load()]);
   const { levels, steps, points } = data.info;
-  const view = map(get("map"), data);
+  const view = map(get("map"), data, inspect, interrupt);
   const xy = steps.map(([, , L], i) => i + "," + (65 - (L - 1278) * .214).toFixed(2));
   const curve = "M" + xy.join("L");
   get("line").setAttribute("d", curve);
@@ -38,20 +39,25 @@ async function start() {
   let initial = true;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
-  function show(value, stored) {
+  let mode = "lake", location = null, transition = 0, tourTime = null, touring = false;
+  let dateAge, dateLabel;
+
+  function show(value, stored, shot, exact) {
     frame = value;
-    const [age, H, L] = steps[frame];
+    const [age, H, L] = exact ?? steps[frame];
+    dateAge = age;
     current = data.sample(stored ?? H);
-    view.update(current);
+    view.update(current, age, shot, Boolean(animation || transition));
     const [start, title, summary] = stories.findLast(s => s[0] <= frame);
     const point = points.findIndex(p => p.age <= age);
     const illustrative = points[point]?.illustrative ||
       (age !== points[point]?.age && points[point - 1]?.illustrative);
-    const date = age < 0 ? fmt(1950 - age).replace(",", "") + " CE" : fmt(age) + " years ago";
+    const date = dateLabel = formatAge(age);
     const test = stored !== undefined;
     get("age").textContent = test ? "Model plane" : date;
-    get("event").textContent = test ? "Stored lake level" : title;
+    get("event").textContent = test ? "Stored lake level" : mode === "deep" ? "Deep Time" : title;
     get("summary").textContent = test ? "Select a stage to return to the timeline." :
+      mode === "deep" ? "Each layer marks where the lake covered the ground. The rust band marks the flood. Drag the timeline to lower the top layer." :
       summary + (illustrative && !summary.includes("illustrative") ? " This interval is illustrative." : "");
     get("level").textContent = fmt(stored ?? L);
     get("feet").textContent = fmt((stored ?? L) / .3048) + " ft";
@@ -62,6 +68,7 @@ async function start() {
     timeline.value = frame;
     timeline.setAttribute("aria-valuetext", date + ", " + title);
     get("mark").setAttribute("d", "M" + frame + " 0V68");
+    updateLocal();
     buttons.forEach(button => {
       if (!test && (Number(button.dataset.step) === start || (start === 552 && button.dataset.step === "647") ||
         (start === 768 && button.dataset.step === "823"))) button.setAttribute("aria-current", "step");
@@ -72,11 +79,15 @@ async function start() {
   function stop() {
     cancelAnimationFrame(animation);
     animation = 0;
-    play.setAttribute("aria-label", "Play history");
+    cancelAnimationFrame(transition);
+    transition = 0;
+    touring = false;
+    get("tour").textContent = tourTime === null ? "▶  Guided tour · 90 s" : "▶  Resume tour";
+    play.setAttribute("aria-label", tourTime === null ? "Play history" : "Resume tour");
     play.querySelector("path").setAttribute("d", "M6 3 21 12 6 21Z");
   }
   function run(last) {
-    stop();
+    interrupt();
     end = last;
     play.setAttribute("aria-label", "Pause history");
     play.querySelector("path").setAttribute("d", "M5 4h5v16H5ZM14 4h5v16h-5Z");
@@ -85,20 +96,183 @@ async function start() {
     function tick(now) {
       const next = Math.min(end, first + Math.max(0, Math.floor((now - start) * .024)));
       if (next !== frame) show(next);
-      if (next >= end) stop();
+      if (next >= end) { stop(); view.finish(); }
       else animation = requestAnimationFrame(tick);
     }
     animation = requestAnimationFrame(tick);
   }
+  function formatAge(age) {
+    return age <= 0 ? Math.round(1950 - age) + " CE" : fmt(age) + " years ago";
+  }
+  function updateLocal() {
+    if (!location) return;
+    const wet = current.H >= location.threshold;
+    get("now").textContent = dateLabel + " · " + (wet ? fmt(location.depth(current.H)) + " m deep" : "Dry");
+    get("cursor").setAttribute("d", "M" + 350 * (35000 - dateAge) / 35076 + " 0V60");
+  }
+  function clear() {
+    location = null;
+    get("sites").value = "";
+    get("local").hidden = true;
+    get("figures").hidden = get("explain").hidden = false;
+    view.select(null);
+  }
+  function inspect(x, y, name = "") {
+    interrupt();
+    if (mode === "deep") return;
+    location = data.probe(x, y);
+    if (!location) return clear();
+    const { years, maximum, intervals, profile } = location;
+    get("sites").value = name;
+    get("location").textContent = name || "Grid cell " + x + ", " + y;
+    get("local").hidden = false;
+    get("figures").hidden = get("explain").hidden = true;
+    get("duration").textContent = years ? "Underwater for about " + fmt(years) +
+      " years · Up to " + fmt(maximum) + " m deep" : "This ground stays dry throughout the model.";
+    get("dates").textContent = years ? intervals.length + (intervals.length === 1 ? " wet period" : " wet periods") +
+      " · First wet " + formatAge(intervals[0][0]) + " · Last wet " + formatAge(intervals.at(-1)[1]) : "";
+    const line = profile.map(([age, d]) => (350 * (35000 - age) / 35076).toFixed(2) + "," +
+      (58 - 55 * d / Math.max(1, maximum)).toFixed(2)).join("L");
+    get("depth").setAttribute("d", "M0 58L" + line + "L350 58Z");
+    view.select(location);
+    updateLocal();
+  }
+  for (const name of Object.keys(data.info.sites)) get("sites").add(new Option(name, name));
+  get("sites").onchange = () => {
+    const name = get("sites").value;
+    if (!name) return clear();
+    const [x, y] = data.info.sites[name];
+    inspect(x, y, name);
+    move({ ...presets[mode], dx: x - data.info.cols / 2, dy: y - data.info.rows / 2, dist: .48, surround: 1 });
+  };
+  get("clear").onclick = clear;
+
+  function setMode(next) {
+    mode = next;
+    const deep = mode === "deep";
+    for (const id of Object.keys(presets)) get(id).setAttribute("aria-pressed", String(mode === id));
+    view.mode(mode === "view");
+    get("section").hidden = !deep;
+    get("outline").hidden = deep;
+    get("sites").hidden = deep || tourTime !== null;
+    document.querySelector(".hint").textContent = deep ? "Height shows time · Drag to rotate" :
+      (mode === "view" ? "Drag to pan" : "Drag to rotate") + " · Click for water history";
+    if (!deep && get("slice").checked) {
+      get("slice").checked = false;
+      section();
+    }
+    if (deep && location) clear();
+  }
+  function interrupt() {
+    const wasTour = tourTime !== null;
+    const moving = animation || transition;
+    tourTime = null;
+    stop();
+    get("exit").hidden = true;
+    get("sites").hidden = mode === "deep";
+    if (Math.abs(view.currentPose().lift - presets[mode].lift) > .001) {
+      show(frame, undefined, presets[mode]);
+    } else if (wasTour || moving) view.finish();
+  }
+  function move(to) {
+    const from = view.currentPose();
+    const start = performance.now();
+    function step(now) {
+      const t = reduced.matches ? 1 : Math.min(1, Math.max(0, (now - start) / 1350));
+      if (t === 1) transition = 0;
+      show(frame, undefined, fly(from, to, t));
+      if (t < 1) transition = requestAnimationFrame(step);
+    }
+    transition = requestAnimationFrame(step);
+  }
+  function choose(id) {
+    interrupt();
+    if (id === "deep" && mode !== "deep") frame = 1055;
+    initial = false;
+    setMode(id);
+    move(presets[id]);
+  }
+  for (const id of Object.keys(presets)) get(id).onclick = () => choose(id);
+  function section() {
+    const on = get("slice").checked;
+    get("plane").disabled = !on;
+    view.cut(on, Number(get("plane").value));
+  }
+  get("slice").onchange = () => { interrupt(); section(); };
+  get("plane").oninput = section;
+
+  function frameFor(age) {
+    if (age <= -76) return 1055;
+    if (age === 18200) return 456;
+    if (age === 18199) return 552;
+    let a = 0, b = steps.length - 1;
+    while (b > a + 1) {
+      const mid = (a + b) >> 1;
+      if (steps[mid][0] > age) a = mid;
+      else b = mid;
+    }
+    return Math.abs(steps[a][0] - age) < Math.abs(steps[b][0] - age) ? a : b;
+  }
+  function tourAt(seconds) {
+    tourTime = Math.min(90, Math.max(0, seconds));
+    const { shot, age } = tourShot(tourTime);
+    const next = shot.lift > .01 ? "deep" : "lake";
+    if (next !== mode) setMode(next);
+    const exact = data.at(age);
+    show(frameFor(age), undefined, shot, exact);
+    if (tourTime >= 42 && tourTime < 47) {
+      get("event").textContent = "Red Rock Pass";
+      get("summary").textContent = "The lake reaches the outlet in Idaho. The line traces the route toward the Snake River.";
+    }
+    if (tourTime >= 70) get("event").textContent = "35,000 years in one solid";
+    if (touring) get("tour").textContent = "Ⅱ  Pause · " + Math.floor(tourTime) + " / 90 s";
+  }
+  function beginTour() {
+    if (touring) { stop(); view.finish(); return; }
+    stop();
+    if (tourTime === null) {
+      clear();
+      tourTime = 0;
+      setMode("lake");
+      get("exit").hidden = false;
+      get("sites").hidden = true;
+    }
+    const start = performance.now() - tourTime * 1000;
+    touring = true;
+    play.setAttribute("aria-label", "Pause tour");
+    play.querySelector("path").setAttribute("d", "M5 4h5v16H5ZM14 4h5v16h-5Z");
+    let previous = -1;
+    function tick(now) {
+      const t = Math.max(0, (now - start) / 1000);
+      const still = [90,85,70,65,60,52,47,42,35,20,18,10,0].find(s => s <= t);
+      const time = reduced.matches ? still : t;
+      if (time !== previous) {
+        tourAt(time);
+        if (reduced.matches) view.finish();
+      }
+      previous = time;
+      if (t < 90) animation = requestAnimationFrame(tick);
+      else {
+        tourTime = null;
+        stop();
+        get("exit").hidden = true;
+        view.finish();
+      }
+    }
+    animation = requestAnimationFrame(tick);
+  }
+  get("tour").onclick = beginTour;
+  get("exit").onclick = () => choose("lake");
   play.onclick = () => {
-    if (animation) return stop();
+    if (tourTime !== null) return beginTour();
+    if (animation) { stop(); view.finish(); return; }
     if (initial || frame >= 1055) show(0);
     initial = false;
     run(1055);
   };
-  timeline.oninput = () => { stop(); initial = false; show(Number(timeline.value)); };
+  timeline.oninput = () => { interrupt(); initial = false; show(Number(timeline.value)); };
   buttons.forEach(button => button.onclick = () => {
-    stop();
+    interrupt();
     initial = false;
     const step = Number(button.dataset.step);
     if (step === 456 && reduced.matches) show(551);
@@ -107,23 +281,28 @@ async function start() {
       if (step === 456) run(551);
     }
   });
-  const toggle = button => {
-    const on = button.getAttribute("aria-pressed") !== "true";
-    button.setAttribute("aria-pressed", String(on));
-    return on;
+  get("labels").onclick = () => {
+    const off = get("map").classList.toggle("unlabeled");
+    get("labels").setAttribute("aria-pressed", String(!off));
+    view.finish();
   };
-  get("view").onclick = () => {
-    const flat = toggle(get("view"));
-    view.reset(flat);
-    document.querySelector(".hint").textContent = flat ? "North up · Drag to pan" : "Drag to rotate · Scroll to zoom · 5× relief";
-  };
-  get("labels").onclick = () => { document.querySelector(".labels").hidden = !toggle(get("labels")); };
   get("compare").onchange = event => view.compare(event.target.checked);
   get("in").onclick = () => view.zoom(1.3);
-  get("out").onclick = () => view.zoom(1 / 1.3);
-  get("reset").onclick = () => view.reset(get("view").getAttribute("aria-pressed") === "true");
-  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });
+  get("out").onclick = () => view.zoom(.77);
+  get("reset").onclick = () => choose(mode);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && animation) { stop(); view.finish(); } });
   window.bonneville = {
+    probe: data.probe,
+    seekTour(seconds) {
+      if (!Number.isFinite(seconds)) throw RangeError("Invalid tour time");
+      stop();
+      clear();
+      tourTime = 0;
+      setMode("lake");
+      get("exit").hidden = false;
+      get("tour").textContent = "▶  Resume tour";
+      tourAt(seconds);
+    },
     levels: () => [...levels],
     setLevel(i) {
       if (!Number.isInteger(i) || !(i in levels)) throw RangeError("Unknown lake level");
@@ -135,8 +314,10 @@ async function start() {
       return { H, cells, area_km2, volume_km3 };
     }
   };
-  show(frame);
+  setMode("lake");
+  show(frame, undefined, presets.lake);
   get("status").hidden = true;
+  get("tour").disabled = get("sites").disabled = false;
   timeline.disabled = play.disabled = false;
 }
 
@@ -147,5 +328,6 @@ start().catch(error => {
   image.src = "/assets/images/bonneville-highstand.jpg";
   image.alt = "Lake Bonneville at its highstand across western Utah and into Idaho and Nevada";
   get("map").replaceChildren(image);
+  document.querySelector(".actions").hidden = document.querySelector(".views").hidden = true;
   document.querySelector(".timeline").textContent = "Still view of the highstand. The interactive map needs WebGL 2 and the basin data.";
 });

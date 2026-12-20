@@ -7,6 +7,7 @@ import sys
 import numpy as np
 
 source = Path(sys.argv[1])
+native = Path(sys.argv[2])
 target = Path(__file__).with_name("data")
 target.mkdir(exist_ok=True)
 
@@ -53,9 +54,26 @@ for axis, key in ((1, "rows"), (2, "cols")):
   w = w.take(x.astype(int), axis) * (1 - t) + w.take(np.ceil(x).astype(int), axis) * t
 save("uplift", np.rint(w * 1000).astype("<i4"))
 timeline = read("timeline.json")
+# The C++ threshold and the web grids both start at the northwest corner.
+threshold = np.load(native / "out/threshold.npy")
+assert threshold.shape == dem.shape
+save("connection", np.where(threshold > 1e20, 0, threshold).astype("<f4"))
+hydro = np.loadtxt(native / "inputs/hydrograph.csv", delimiter=",", skiprows=1)
+places = {}
+for line in (native / "inputs/places.txt").read_text().splitlines():
+  x, y, name = line.split(" ", 2)
+  places[name] = [int(float(x)), int(float(y))]
+
+# Average four western terrain cells per sample, keeping the same outer bounds.
+west = np.load(native / "inputs/west.npy")
+west = west.reshape(west.shape[0] // 2, 2, west.shape[1] // 2, 2).mean(axis=(1, 3))
+save("west", np.rint(west).astype("<i2"))
+bounds = json.loads((native / "inputs/west.json").read_text())
+region = [west.shape[1], west.shape[0], bounds["x0"] / 1000, bounds["y1"] / 1000, 2 * bounds["res_m"] / 1000]
 info = dict(rows=rows, cols=cols, cell=grid["terrain"]["cell_km"],
             west=grid["terrain"]["x0_km"], north=grid["terrain"]["y1_km"],
-            places=grid["places_km"], nx=r["cols"], ny=r["rows"], levels=read("levels.json")["H"],
+            sites=places, hydro=hydro.tolist(), region=region,
+            nx=r["cols"], ny=r["rows"], levels=read("levels.json")["H"],
             points=timeline["keypoints"], steps=[[s["age"], s["H"], s["L"]] for s in timeline["steps"]])
 (target / "lake.json").write_text(json.dumps(info, separators=(",", ":")) + "\n", encoding="utf-8")
 print(w.min(), w.max())
