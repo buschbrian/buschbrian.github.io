@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Beneath Japan | Brian Busch</title>
+  <meta name="description" content="Explore 515 earthquakes around Japan in 2025. Tilt the map to see their depths or compare earthquakes along a west-to-east section.">
+  <link rel="stylesheet" href="japan.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+  <script type="module" src="japan.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← 3D maps</a>
+    <button type="button" id="notes">Map notes</button>
+  </header>
+  <main>
+    <div class="mast">
+      <div>
+        <h1>Beneath Japan</h1>
+        <p>Earthquakes around Japan in 2025 · Magnitude 4.5 and above</p>
+      </div>
+      <div id="views" role="group" aria-label="View">
+        <button type="button" data-view="section">Plan + section</button>
+        <button type="button" data-view="depth">Tilt</button>
+      </div>
+    </div>
+    <figure>
+      <div id="space">
+        <canvas id="plan" tabindex="0" aria-label="Japan above a west-to-east section. Drag the latitude band or use the latitude slider. Use brackets to browse earthquakes."></canvas>
+        <canvas id="tilt" hidden tabindex="0" aria-label="Drag or use the arrow keys to rotate. Use plus or minus to zoom and brackets to browse earthquakes."></canvas>
+        <div id="labels" aria-hidden="true"></div>
+        <div id="target" hidden></div>
+        <div id="error" role="status">Loading the catalog…</div>
+      </div>
+      <figcaption>
+        <div id="strip">
+          <label for="latitude">36–40° N</label>
+          <input type="range" min="31" max="44" step="0.5" value="38" id="latitude">
+        </div>
+        <span id="hint">Drag the band</span>
+        <button type="button" id="scale" aria-pressed="true">Vertical ×1.6</button>
+        <button type="button" id="reset">Reset</button>
+      </figcaption>
+    </figure>
+    <aside>
+      <h2 id="thesis">Shallow in the east, deep in the west</h2>
+      <p id="lead"></p>
+      <div id="legend">
+        <div class="row"><b>Depth (km)</b><span>2025 events</span></div>
+        <div id="classes"></div>
+        <div id="sizes"><b>Magnitude</b><i></i>4.5<i></i>6<i></i>7.6</div>
+      </div>
+      <div class="stories" role="group" aria-label="Focus the map">
+        <button type="button" data-story="largest">Off Aomori <span>M 7.6</span></button>
+        <button type="button" data-story="deepest">The deepest 14 <span>≥300 km</span></button>
+        <button type="button" data-story="section">Across Honshu <span>36–40° N</span></button>
+      </div>
+      <article aria-live="polite">
+        <div class="row"><time></time><div class="arrows">
+          <button type="button" id="prev" aria-label="Previous earthquake">←</button>
+          <button type="button" id="next" aria-label="Next earthquake">→</button>
+        </div></div>
+        <h2>Selected earthquake</h2>
+        <div id="metrics"></div>
+        <a id="source" href="https://earthquake.usgs.gov/">USGS event record</a>
+      </article>
+    </aside>
+    <div id="timeline">
+      <div class="row">
+        <button type="button" id="play">Play 2025</button>
+        <output id="count" for="day"></output>
+        <button type="button" id="year">Full year</button>
+      </div>
+      <div id="track">
+        <div id="bars" aria-hidden="true"></div>
+        <input type="range" id="day" aria-label="Show earthquakes through this UTC date" min="1" max="365" value="365">
+      </div>
+      <div class="row" id="months" aria-hidden="true"></div>
+    </div>
+  </main>
+  <footer><span>USGS earthquake catalog · Natural Earth</span><a href="/notes/beneath-japan-one-prompt/">Original maps</a></footer>
+  <dialog>
+    <form method="dialog"><button type="submit">Close ×</button></form>
+    <h2>How to read the map</h2>
+    <p>The USGS catalog includes 515 reviewed earthquakes of magnitude 4.5 or higher in 2025. The window covers 29–46° N and 128–147° E. Dates use UTC. The archive dates from November 9, 2026.</p>
+    <p>The map shows the region. The section below it includes only the outlined latitude band. Each point marks where an earthquake began. Color shows depth below the catalog reference surface. Size shows reported magnitude. The catalog mixes mb, Mww and Mwr values. We did not convert them.</p>
+    <p>The map uses a flat latitude and longitude grid with longitude scaled at 37.5° N. The depth control switches between 1× and 1.6× vertical scale. This regional view omits Earth’s curvature.</p>
+    <p>The surface shows Natural Earth land and seafloor depth bands at 1, 3, 5, 7 and 9 km. They give context only. Fine vertical lines connect deep earthquakes to their epicenters.</p>
+    <p>The section projects a four-degree latitude band onto one west-to-east plane. Move the slider to compare bands. The points do not trace a continuous plate surface.</p>
+    <p>Timeline bars count events by week in the current selection. The five depth counts refer to the full catalog. Drag the timeline to stop at a date. The arrows browse visible earthquakes in time order.</p>
+    <a href="/notes/beneath-japan-one-prompt/">Read the original map brief →</a>
+  </dialog>
+</body>
+</html>
