@@ -1,6 +1,10 @@
 import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+
 const plants = [
   ["Tamarisk", "Fragrant flowers.", "tamarisk", "#B76C98"],
   ["Blackbrush", "Aromatic leaves.", "blackbrush", "#C6844F"],
@@ -67,84 +71,143 @@ function locate() {
       }
     }
   }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute("position", new T.Float32BufferAttribute(vertices, 3));
+  const geometry = new LineSegmentsGeometry();
+  geometry.setPositions(vertices);
   boundary = new T.Plane(new T.Vector3(0, 0, -1), z(+depth.value));
-  scene.add(new T.LineSegments(geometry, new T.LineBasicMaterial({ color: 0xffffff, clippingPlanes: [boundary] })));
-  for (const [name, [i,j]] of Object.entries(geo.places)) {
+  for (const [color, linewidth, order] of [[0xffffff,4,1],[0x102f28,1.8,2]]) {
+    const material = new LineMaterial({ color, linewidth, clippingPlanes:[boundary], depthWrite:false });
+    material.clipping = true;
+    const line = new LineSegments2(geometry, material);
+    line.renderOrder = order;
+    scene.add(line);
+  }
+  for (const name of ["Kanab","Bryce Canyon City","Pink Cliffs","Elkheart Cliffs","Rainbow Point","Meeks Cliffs","Sunset Cliffs"]) {
+    const [i,j] = geo.places[name] || geo.cliffs[name];
     const el = document.createElement("span");
-    const text = document.createElement("b");
-    text.textContent = name;
-    el.append(text);
+    el.textContent = name;
+    if (geo.cliffs[name]) el.className = "cliff";
     $("#labels").append(el);
-    labels.push({ el, point: mapPoint(i,j), row: j });
+    const leader = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    $("#leaders").append(leader);
+    labels.push({ el, leader, point:mapPoint(i,j), row:j });
   }
 }
 
 function positionLabels() {
   const used = [];
-  for (const { el, point, row } of labels) {
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  for (const { el, leader, point, row } of labels) {
     const p = point.clone().project(camera);
-    const left = (1 + p.x) * canvas.clientWidth / 2;
-    const top = (1 - p.y) * canvas.clientHeight / 2;
-    el.hidden = row < +depth.value * 3 || top < 40 || top > canvas.clientHeight ||
-      left < 40 || left > canvas.clientWidth - 50 ||
-      used.some(([x,y]) => Math.abs(left-x) < 103 && Math.abs(top-y) < 38);
-    if (!el.hidden) used.push([left, top]);
-    el.style.left = left + "px";
-    el.style.top = top + "px";
+    const x = (1+p.x)*width/2, y = (1-p.y)*height/2;
+    el.hidden = true;
+    leader.setAttribute("d","");
+    if (row < +depth.value*3 || Math.abs(p.x)>1 || Math.abs(p.y)>1) continue;
+    const margin = el.textContent.length * 3.5 + 7;
+    const left = T.MathUtils.clamp(x,margin,width-margin);
+    const sign = el.className === "cliff" ? -1 : 1;
+    for (const delta of [42*sign,-48*sign,75*sign,-80*sign]) {
+      const top = y+delta;
+      if (top < 13 || top > height-12 || (left > width-86 && top<64)) continue;
+      if (used.some(([a,b,m]) => Math.abs(a-left)<m+margin && Math.abs(b-top)<23)) continue;
+      used.push([left,top,margin]);
+      el.hidden = false;
+      el.style.left = left+"px";
+      el.style.top = top+"px";
+      leader.setAttribute("d","M"+left+","+top+" L"+x+","+y+" h2 h-4");
+      break;
+    }
   }
-  const n = new T.Vector3(geo.north[0], 0, -geo.north[1]).transformDirection(camera.matrixWorldInverse);
-  $("#north").style.transform = "rotate(" + Math.atan2(n.x, n.y) + "rad)";
+  const n = new T.Vector3(geo.north[0],0,-geo.north[1]).transformDirection(camera.matrixWorldInverse);
+  $("#north i").style.transform = "rotate(" + Math.atan2(n.x,n.y) + "rad)";
+}
+
+const rows = [];
+const percent = ft => (ft-3700)/60 + "%";
+const order = [];
+const shortNames = ["Tamarisk","Blackbrush","Shadscale & sand sage","Rabbitbrush","Fremont cottonwood","Bare rock","Pinyon & juniper","Sagebrush","Maple & oak","Ponderosa pine","Douglas-fir & white fir","Bristlecone & limber pine","Other cover"];
+
+function buildLadder() {
+  for (const ft of [4000,6000,8000]) {
+    const tick = document.createElement("i");
+    tick.textContent = fmt(ft);
+    tick.style.left = percent(ft);
+    $("#axis div").append(tick);
+  }
+  order.push(...plants.slice(0,12).map((_,i) => i).sort((a,b) => geo.means[keys[b]]-geo.means[keys[a]]),12);
+  for (const i of order) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = "<span></span><span class='track'></span><small></small>";
+    b.firstChild.textContent = shortNames[i];
+    b.onclick = () => select(i);
+    b.title = plants[i][0];
+    if (i === 12) b.className = "other";
+    else {
+      const [lo,hi] = geo.ranges[keys[i]];
+      const mean = Math.round(geo.means[keys[i]]);
+      b.title += " · " + fmt(lo) + "–" + fmt(hi) + " ft · Mean " + fmt(mean) + " ft";
+      const track = b.querySelector(".track");
+      track.style.setProperty("--swatch",plants[i][3]);
+      track.innerHTML = "<i></i><b></b>";
+      track.firstChild.style.left = percent(lo);
+      track.firstChild.style.width = (hi-lo)/60 + "%";
+      track.lastChild.style.left = percent(mean);
+    }
+    rows[i] = b;
+    $("#ladder").append(b);
+  }
 }
 
 function showBand(value) {
-  level.value = value;
+  const active = value > 0;
+  if (active) level.value = value;
   uniforms.band.value = value;
-  focus = false;
-  const low = value - 100, high = value + 100;
-  $("#band").textContent = fmt(low) + "–" + fmt(high) + " ft";
-  level.setAttribute("aria-valuetext", $("#band").textContent);
+  const counts = active ? bins.get(value) : groups.map(g => g.length);
+  const total = counts.reduce((a,b) => a+b,0);
+  const small = total < 30;
+  const ranked = counts.map((n,i) => ({n,i})).filter(r => r.n).sort((a,b) => b.n-a.n);
+  const share = n => small ? String(n) : n === 0 ? "0%" : n*100 < total ? "<1%" : (100*n/total).toFixed(1)+"%";
+  $("#band").textContent = active ? fmt(value-100)+"–"+fmt(value+100)+" ft" : "Full block";
+  $("#all").setAttribute("aria-pressed",String(!active));
+  level.classList.toggle("idle",!active);
+  level.setAttribute("aria-valuetext",$("#band").textContent);
+  $("#ladder").classList.toggle("band",active);
+  $("#ladder").style.setProperty("--low",percent(value-100));
+  $("#column").textContent = small ? "Count" : active ? "Band" : "Block";
+  $("#key").textContent = small ? "Only "+total+" samples in this band. The column shows counts." :
+    active ? "The red line marks the band. The last column shows each group’s share of this band on the block." :
+    "The last column shows each group’s share of the whole block. Select a row to see its plate.";
+  for (const [i,b] of rows.entries()) {
+    b.lastChild.textContent = share(counts[i]);
+    b.setAttribute("aria-label",b.title+" · "+share(counts[i])+(small ? " samples" : " of "+(active ? "band" : "block")));
+  }
   const mix = $("#mix");
   mix.replaceChildren();
-  const counts = bins.get(value);
-  const total = counts.reduce((a,b) => a + b, 0);
-  const ranked = counts.map((n,i) => ({ n, i })).filter(r => r.n).sort((a,b) => b.n - a.n);
-  for (const { n, i } of ranked.slice(0, 3)) {
+  for (const {n,i} of ranked.slice(0,3)) {
     const b = document.createElement("button");
+    b.type = "button";
     const dot = document.createElement("i");
     dot.style.background = plants[i][3];
-    b.append(dot, plants[i][0] + " " + (100 * n / total < 1 ? "<1" : Math.round(100 * n / total)) + "%");
+    b.append(dot,shortNames[i]+" "+share(n)+(small ? " samples" : ""));
     b.onclick = () => select(i);
     mix.append(b);
   }
-  if (ranked.length > 3) {
-    const extra = document.createElement("small");
-    extra.textContent = "+" + (ranked.length - 3) + " more";
-    extra.title = ranked.slice(3).map(r => plants[r.i][0]).join(", ");
-    mix.append(extra);
-  }
-  select(ranked[0].i);
-}
-
-function clearBand() {
-  uniforms.band.value = -1;
-  $("#band").textContent = "All elevations";
-  level.removeAttribute("aria-valuetext");
-  $("#mix").textContent = "Move the slider to compare plants in a 200-foot band.";
+  $("#sample").textContent = fmt(total)+" samples · About "+fmt(Math.round(total*0.0144*10)/10)+" km² · "+(small ? "Too few samples for shares" : active ? "Full band before cutting" : "Full block before cutting");
+  select(focus || !active ? selected : ranked[0].i);
 }
 
 function stop() {
   cancelAnimationFrame(animation);
+  if (climbing) $("#announcement").textContent = $("#band").textContent + " · " + plants[selected][0];
   climbing = false;
-  $("#play").textContent = "▶ Climb";
+  $("#play").textContent = "Play climb";
 }
 
 function climb() {
   if (climbing) return stop();
   climbing = true;
-  $("#play").textContent = "Ⅱ Pause";
-  depth.value = 32;
+  $("#play").textContent = "Pause";
+  depth.value = 0;
   cut();
   const start = performance.now();
   const steps = [5000,6000,7000,8000,9000];
@@ -168,7 +231,7 @@ function draw() {
   camera.updateMatrixWorld();
   const m = camera.matrixWorldInverse.elements;
   const height = 96 * Math.abs(m[1]) + 9 * Math.abs(m[5]) + 30 * Math.abs(m[9]);
-  const scale = Math.max(106 / canvas.clientWidth, (height + 3) / canvas.clientHeight);
+  const scale = Math.max(102 / canvas.clientWidth, (height + 3) / canvas.clientHeight);
   camera.left = -canvas.clientWidth * scale / 2;
   camera.right = -camera.left;
   camera.top = canvas.clientHeight * scale / 2;
@@ -181,22 +244,25 @@ function draw() {
 function select(index) {
   selected = index;
   const [name, description, file] = plants[index];
-  $("#number").textContent = file ? "Plate " + String(index + 1).padStart(2, "0") + " / 12" : "Map key";
+  $("#number").textContent = file ? "Plate " + String(order.indexOf(index) + 1).padStart(2, "0") + " / 12" : "Map key";
   $("#plate").hidden = !file;
-  if (file) {
+  if (file && $("#plate").getAttribute("src") !== "plates/" + file + ".webp") {
     $("#plate").src = "plates/" + file + ".webp";
     $("#plate").alt = "Illustration of " + name;
   }
   $("aside h2").textContent = name;
   $("#scent").textContent = description;
   const samples = groups[index];
-  const limit = p => (Math.round(samples[Math.floor(samples.length * p)] / 100) * 100).toLocaleString("en-US");
+  const limit = p => 100 * Math.floor(samples[Math.ceil(samples.length*p)-1] / 100);
   const region = geo.ranges[keys[index]].map(fmt).join("–");
-  const local = samples.length < 30 ? "Too few samples" : limit(0.1) + "–" + limit(0.9) + " ft";
+  const local = samples.length < 30 ? "Too few samples" : fmt(limit(.1)) + "–" + fmt(limit(.9)+100) + " ft";
   $("#range").textContent = "Middle 80% · Five parks " + region + " ft\nSmoothed block · " + local + " (" + fmt(samples.length) + " samples)";
-  $("#community").value = index;
-  [...$("#swatches").children].forEach((b, i) => b.setAttribute("aria-pressed", i === index));
-  $("#focus").setAttribute("aria-pressed", focus);
+  rows.forEach((b, i) => b.setAttribute("aria-pressed",String(i===index)));
+  const empty = focus && uniforms.band.value > 0 && !bins.get(uniforms.band.value)[index];
+  $("#focus").textContent = focus ? "Show all communities" : "Isolate this community";
+  $("#focus").classList.toggle("active",focus);
+  $("#absence").textContent = empty ? "No samples of this group in this band." : "";
+  if (!climbing) $("#announcement").textContent = name + ". " + description + " " + $("#absence").textContent;
   uniforms.chosen.value = focus ? index : -1;
   profile();
   draw();
@@ -210,23 +276,23 @@ function profile() {
   const ctx = chart.getContext("2d");
   ctx.scale(2, 2);
   const level = ft => (10000 - ft) / 6000 * (height - 12) + 4;
-  const step = (width - 48) / w;
+  const step = (width - 52) / w;
   for (let i = 0; i < w; i++) {
     const k = kind(i, j);
     ctx.fillStyle = (focus && k !== selected) || (uniforms.band.value > 0 && (elevation(i,j) < uniforms.band.value - 100 || elevation(i,j) >= uniforms.band.value + 100)) ? "#dedacb" : plants[k][3];
     const top = level(elevation(i, j));
-    ctx.fillRect(48 + i * step, top, step + 0.4, height - top - 3);
+    ctx.fillRect(52 + i * step, top, step + 0.4, height - top - 3);
   }
   if (uniforms.band.value > 0) {
     ctx.fillStyle = "#b44925";
-    ctx.fillRect(48, level(uniforms.band.value), width, 2);
+    ctx.fillRect(52, level(uniforms.band.value), width, 2);
   }
-  ctx.font = "10px Inter, sans-serif";
+  ctx.font = "12px Inter, sans-serif";
   for (const ft of [5000, 7000, 9000]) {
     ctx.fillStyle = "#455d50";
     ctx.fillText(ft / 1000 + ",000 ft", 0, level(ft) + 3);
     ctx.fillStyle = "#24453833";
-    ctx.fillRect(48, level(ft), width, 1);
+    ctx.fillRect(52, level(ft), width, 1);
   }
 }
 
@@ -335,7 +401,7 @@ function build() {
 }
 
 function reset() {
-  camera.position.set(-33, 69, 124);
+  camera.position.set(canvas.clientWidth < 490 ? -86 : -38, 94, 114);
   camera.zoom = 1;
   camera.updateProjectionMatrix();
   orbit.update();
@@ -350,28 +416,32 @@ function resize() {
 }
 
 function bind() {
-  plants.forEach(([name, , , color], i) => {
-    $("#community").add(new Option(name, i));
-    const b = document.createElement("button");
-    b.type = "button";
-    b.title = name;
-    b.setAttribute("aria-label", name);
-    b.style.backgroundColor = color;
-    b.onclick = () => select(i);
-    $("#swatches").append(b);
-  });
-  $("#community").onchange = e => select(+e.target.value);
-  $("#focus").onclick = () => { clearBand(); focus = !focus; select(selected); };
-  $("#reset").onclick = () => { depth.value = 32; focus = false; reset(); cut(); showBand(8000); };
+  buildLadder();
+  $("#places").onclick = () => {
+    $("#labels").hidden = !$("#labels").hidden;
+    $("#places").setAttribute("aria-pressed",String(!$("#labels").hidden));
+  };
+  $("#focus").onclick = () => { focus = !focus; select(selected); };
+  $("#reset").onclick = () => {
+    depth.value = 0;
+    level.value = 8000;
+    $("#labels").hidden = false;
+    $("#places").setAttribute("aria-pressed","true");
+    focus = false;
+    selected = 9;
+    reset();
+    cut();
+    showBand(-1);
+  };
   $("#play").onclick = climb;
-  $("#all").onclick = () => { clearBand(); focus = false; select(selected); };
+  $("#all").onclick = () => showBand(-1);
   level.oninput = () => showBand(+level.value);
   depth.oninput = cut;
   for (const event of ["pointerdown", "keydown", "wheel"]) {
     document.addEventListener(event, e => { if (e.target !== $("#play")) stop(); }, { capture: true, passive: true });
   }
   chart.onclick = e => {
-    if (e.offsetX >= 48) select(kind(Math.min(w - 1, Math.floor((e.offsetX - 48) / (chart.clientWidth - 48) * w)), +depth.value));
+    if (e.offsetX >= 52) select(kind(Math.min(w - 1, Math.floor((e.offsetX - 52) / (chart.clientWidth - 52) * w)), +depth.value));
   };
   let down;
   canvas.onpointerdown = e => { down = [e.clientX, e.clientY]; };

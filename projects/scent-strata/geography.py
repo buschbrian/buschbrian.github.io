@@ -36,9 +36,21 @@ bands = defaultdict(lambda: defaultdict(float))
 with open("utah5/park-band-profiles.csv") as file:
     for row in csv.DictReader(file):
         bands[row["key"]][int(row["band"])] += float(row["acres"])
+cliffs = {}
+with open("../day27/gnis/Text/DomesticNames_UT.txt", encoding="utf-8-sig") as file:
+    for row in csv.DictReader(file, delimiter="|"):
+        name = row["feature_name"]
+        if row["feature_class"] == "Cliff" and name.endswith(" Cliffs"):
+            lon, lat = float(row["prim_long_dec"]), float(row["prim_lat_dec"])
+            i, j = cell(transform.TransformPoint(lon, lat))
+            if 0 <= i <= 2388 and 0 <= j <= 747:
+                cliffs[name] = [i, j]
+
 ranges = {}
+means = {}
 for key, counts in bands.items():
     total = sum(counts.values())
+    means[key] = round(sum((ft+50)*area for ft, area in counts.items()) / total, 2)
     cumulative = 0
     for ft, area in sorted(counts.items()):
         cumulative += area
@@ -48,4 +60,5 @@ for key, counts in bands.items():
             ranges[key].append(ft + 100)
             break
 print(json.dumps(dict(places={k: places[k] for k in ("Kanab", "Rainbow Point", "Bryce Canyon City")},
-                      rings=rings, ranges=ranges, north=[grid["u"][1], grid["v"][1]])))
+                      cliffs=cliffs, means=means, rings=rings, ranges=ranges,
+                      north=[grid["u"][1], grid["v"][1]])))
