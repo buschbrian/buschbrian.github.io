@@ -507,6 +507,7 @@ dd { margin: 10px 0 0; font-size: var(--fs-heading-sm); line-height: 1.1; font-w
 .post-map-animation.is-reel { max-width: 420px; margin-inline: auto; }
 .post-map-animation.is-reel video { aspect-ratio: 9 / 16; }
 .post-map-animation.is-wide video { aspect-ratio: 16 / 9; }
+.post-map-animation.japan-film video { aspect-ratio: 1440 / 904; }
 .challenge-film { max-width: var(--measure); }
 .post-content table {
   width: 100%; border-collapse: collapse; margin: 0 0 20px;
@@ -1132,3 +1133,6 @@ body.lightbox-open { overflow: hidden; }
 .threed-grid .work-card > a:hover h3 { color: var(--fa-rust); }
 @media (max-width: 1024px) { .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .threed-grid { grid-template-columns: minmax(0, 1fr); } }
+.map-search { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 28px; }
+.map-search label { font-weight: 600; }
+.map-search input { font: inherit; color: inherit; width: min(100%, 360px); padding: 10px 14px; border: 1px solid currentColor; border-radius: 4px; background: transparent; }
