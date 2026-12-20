@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>The sound of silence | Brian Busch</title>
+  <link rel="stylesheet" href="sound.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+  <script type="module" src="sound.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← &nbsp; 3D maps</a>
+    <svg viewBox="0 0 90 30" aria-hidden="true"><path d="M1 15h15m4-3v6m5-10v14m5-11v8m5-16v24m5-17v10m5-19v28m5-20v12m5-14v16m5-11v6m5-8v10m5-7v4m4-2h15"/></svg>
+    <button type="button" id="about">How to read it ↗</button>
+  </header>
+  <main>
+    <section>
+      <div class="kicker">Utah · Five national parks</div>
+      <h1>The sound <br>of silence</h1>
+      <p>How much does human activity raise background sound in Utah’s parks?</p>
+      <label for="park">National park</label>
+      <select id="park">
+        <option value="ZION">Zion</option>
+        <option value="ARCH">Arches</option>
+        <option value="BRCA">Bryce Canyon</option>
+        <option value="CANY">Canyonlands</option>
+        <option value="CARE">Capitol Reef</option>
+      </select>
+      <div class="modes" role="group" aria-label="Sound layer">
+        <button type="button" aria-pressed="true">Difference</button>
+        <button type="button" aria-pressed="false">Existing</button>
+        <button type="button" aria-pressed="false">Natural</button>
+      </div>
+      <div id="summary" aria-live="polite"></div>
+      <div class="scale"></div>
+      <div id="ticks"></div>
+      <p id="caption"></p>
+      <label for="lift">Layer separation</label>
+      <input id="lift" type="range" min="0" max="100" value="46">
+    </section>
+    <div id="stage">
+      <canvas tabindex="0" aria-label="Park terrain and modeled sound. Use arrow keys to rotate, plus and minus to zoom, and brackets to inspect cells."></canvas>
+      <div id="status" role="status">Loading park data…</div>
+      <div id="reading" hidden></div>
+      <div class="tools">
+        <button type="button" id="top">Map view</button>
+        <button type="button" id="reset">Reset view</button>
+      </div>
+      <div class="hint">Drag to rotate · Scroll to zoom · Tap a cell to inspect</div>
+    </div>
+  </main>
+  <footer><span>NPS sound model &nbsp; / &nbsp; USGS terrain</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
+  <dialog>
+    <form method="dialog"><button type="submit">Close ×</button></form>
+    <h2>Reading the layers</h2>
+    <p>The National Park Service modeled a typical summer daytime hour in calm weather. Each dot represents a 270-meter cell inside the park.</p>
+    <p>Existing includes human activity. Natural minimizes it. Difference subtracts natural from existing in each cell.</p>
+    <p>Color and height above a flat reference show sound. The slider moves that reference. The terrain below has exaggerated relief. Map view puts grid north at the top.</p>
+    <p>The model estimates the level exceeded half the time (L50). A-weighted decibels (dBA) account for human hearing. Differences use decibels (dB).</p>
+    <p>These estimates have uncertainty. Small differences cannot reliably rank parks. The median describes the middle cell value across the park.</p>
+    <p>Focus the scene. Use arrow keys to rotate, + and − to zoom, and [ or ] to step through cells.</p>
+    <a href="/notes/the-mighty-five-by-decibel/">Methods, sources and uncertainty →</a>
+  </dialog>
+</body>
+</html>
