@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lake Bonneville · 35,000 years of water in the Great Basin</title>
+  <meta name="description" content="Explore Lake Bonneville in 3D. Follow the rise of the lake, the flood at Red Rock Pass and the retreat to Great Salt Lake.">
+  <link rel="stylesheet" href="/projects/lake-bonneville/lake.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/lake-bonneville/lake.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <a href="/projects/#map-scenes-3d"><span aria-hidden="true">←</span> 3D map scenes</a>
+    <button type="button" id="about">About the data <span aria-hidden="true">ⓘ</span></button>
+  </header>
+  <div class="stage">
+    <section class="intro">
+      <p class="eyebrow">Great Basin &nbsp; / &nbsp; 35,000 years</p>
+      <h1>Lake Bonneville</h1>
+      <div class="story">
+        <p id="age">18,600 years ago</p>
+        <h2 id="event">Bonneville highstand</h2>
+        <p id="summary">At its greatest extent, the lake reached Red Rock Pass in Idaho. Water began to spill north.</p>
+      </div>
+      <dl>
+        <div><dt>Lake level</dt><dd><span id="level">1,552</span> m <small id="feet">5,092 ft</small></dd></div>
+        <div><dt>Area</dt><dd><span id="area">51,645</span> km²</dd></div>
+        <div><dt>Volume</dt><dd><span id="volume">10,763</span> km³</dd></div>
+      </dl>
+      <p class="uplift">As the water receded, the ground rose. <span id="rebound">The model puts that rise at up to 80 m beneath the lake.</span></p>
+    </section>
+    <section id="map" aria-label="Interactive relief map">
+      <canvas tabindex="0" aria-label="Lake Bonneville terrain. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
+      <div class="labels" aria-hidden="true"></div>
+      <div class="north" aria-hidden="true">N<svg viewBox="0 0 20 28"><path d="M10 0 19 28 10 22 1 28Z" fill="currentColor"></path><path d="M10 5 16 24 10 20Z" fill="white"></path></svg></div>
+      <div class="maptools">
+        <button type="button" id="view" aria-pressed="false">Top view</button>
+        <button type="button" id="labels" aria-pressed="true">Labels</button>
+        <button type="button" id="reset" aria-label="Reset view" title="Reset view">↺</button>
+        <button type="button" id="in" aria-label="Zoom in">+</button>
+        <button type="button" id="out" aria-label="Zoom out">−</button>
+      </div>
+      <p class="hint">Drag to rotate · Scroll to zoom · 5× relief</p>
+      <label class="trace"><input id="compare" type="checkbox" checked> Highstand outline</label>
+      <p id="status" role="status">Loading the basin…</p>
+    </section>
+  </div>
+  <section class="timeline" aria-label="Lake history">
+    <button type="button" id="play" aria-label="Play history" disabled>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3 21 12 6 21Z"></path></svg>
+    </button>
+    <div class="track">
+      <svg id="chart" viewBox="0 0 1055 68" preserveAspectRatio="none" aria-hidden="true">
+        <path id="fill"></path><path id="line"></path><path id="mark"></path>
+      </svg>
+      <input type="range" id="time" min="0" max="1055" value="384" aria-label="Lake history" disabled>
+      <div class="ticks"><span>35,000 years ago</span><span>2026</span></div>
+    </div>
+    <nav aria-label="Jump to a stage">
+      <button type="button" data-step="180">Stansbury</button>
+      <button type="button" data-step="384">Highstand</button>
+      <button type="button" data-step="456">Flood</button>
+      <button type="button" data-step="647">Provo</button>
+      <button type="button" data-step="823">Gilbert</button>
+      <button type="button" data-step="984">2026</button>
+    </nav>
+  </section>
+  <noscript><p>Enable JavaScript to explore the lake. This still shows its highstand.</p>
+    <img src="/assets/images/bonneville-highstand.jpg" alt="Lake Bonneville at its highstand across western Utah and into Idaho and Nevada">
+  </noscript>
+</main>
+<dialog aria-labelledby="details">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="details">About the data</h2>
+  <p>Drag the time control or pick a stage. Play follows a 44-second timeline. The flood takes four seconds. The chart shows the lake level over playback time. Years ago are measured from 1950. Place labels show modern locations.</p>
+  <p>Drag to rotate the terrain. Use the right mouse button or two fingers to pan. With the map in focus, use the arrow keys to rotate, Shift and arrows to pan, plus and minus to zoom, and Home to reset.</p>
+  <h3>Why the shoreline rises</h3>
+  <p>The weight of the lake pushed the ground down. The land rose again as the lake drained. The map shows where each water surface sits on today’s terrain after this rebound. Relief is exaggerated five times.</p>
+  <p>Lake level follows the historical curve. The model converts those heights to water planes before it adds local rebound. At the highstand, 1,552 m becomes 1,553.42 m. The historical curve drops 108 m in one modeled year. The model blocks the outlet at Red Rock Pass and does not simulate flow downstream.</p>
+  <h3>What the numbers mean</h3>
+  <p>The map uses 270 m cells. Area and volume come from 73 modeled levels. Between levels, the map blends surface heights and estimates the two totals by linear interpolation. The orange outline marks the highstand when the lake is lower.</p>
+  <p>The rebound model assumes an immediate elastic response. Volumes run 2 to 4% above published estimates. Central shorelines run about 9 m high. Utah Lake and Sevier Lake use water surfaces in place of lake beds. Some parts of the curve are illustrative. Recent changes are tentative.</p>
+  <h3>Sources</h3>
+  <p>Terrain comes from USGS 3DEP and the USGS Great Salt Lake topobathymetric model. Rebound follows Bills, Adams and Oviatt (2018).</p>
+  <p>Lake levels follow Currey (1982), Oviatt (2015), Oviatt and Pedone, Miller (2016), and Utah Geological Survey M-298 and MP-14-3. The November 2026 endpoint uses USGS gauge 10010000 at Saltair.</p>
+</dialog>
+</body>
+</html>
