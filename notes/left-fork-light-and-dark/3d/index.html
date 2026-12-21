@@ -49,6 +49,8 @@ input[type=range]{width:100%;accent-color:var(--orange);height:32px}
 .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .btns button{font:500 14px Inter,sans-serif;color:var(--ink);background:#222b36;border:1px solid #3a4655;border-radius:6px;min-height:40px;padding:0 12px;cursor:pointer}
 .btns button:focus-visible{outline:2px solid var(--orange)}
+#view canvas:focus-visible{outline:2px solid var(--orange);outline-offset:-3px}
+@media (pointer:coarse){.kb{display:none}}
 .note{color:var(--muted);font-size:13px;margin-top:14px}
 #prof{grid-row:2;grid-column:1;position:relative;border-top:1px solid var(--line);background:var(--bg)}
 #prof svg{position:absolute;inset:0;width:100%;height:100%}
@@ -86,7 +88,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:32px}
 <body>
 <div id="app">
  <div id="view">
-  <header><h1>Two ways into the Subway</h1><p>Left Fork of North Creek, Zion. Drag to turn, scroll or pinch to zoom, right-drag to pan. <a href="/notes/left-fork-light-and-dark/#day-17-bonus">Back to the Day 17 note</a> or <a href="/3d/#models">see all 3D maps</a>.</p></header>
+  <header><h1>Two ways into the Subway</h1><p>Left Fork of North Creek, Zion. Drag to turn, scroll or pinch to zoom, right-drag to pan, and double-click to fly in<span class="kb">; W, A, S, D move and R resets</span>. <a href="/notes/left-fork-light-and-dark/#day-17-bonus">Back to the Day 17 note</a> or <a href="/3d/#models">see all 3D maps</a>.</p></header>
   <div id="load">Loading terrain…</div>
   <div id="labels"></div>
   <div id="lbx" hidden role="dialog" aria-label="Photo and video viewer">
@@ -125,7 +127,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:32px}
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 import * as THREE from "three";
-import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {createNavControls} from "/assets/js/nav-controls.mjs";
 import {mergeGeometries} from "three/addons/utils/BufferGeometryUtils.js";
 {
 const FT = 3.28084, MI = 1609.344;
@@ -166,9 +168,23 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1b2430);
 scene.fog = new THREE.Fog(0x1b2430, 14000, 30000);
 const camera = new THREE.PerspectiveCamera(36, 1, 20, 60000);
-const controls = new OrbitControls(camera, renderer.domElement);
 const size = () => { const w = view.clientWidth || 1, h = view.clientHeight || 1; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); };
-controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495; controls.minDistance = 300; controls.maxDistance = 22000;
+let minH = Infinity, maxH = -Infinity; for (const h of H) { if (h < minH) minH = h; if (h > maxH) maxH = h; }
+const bounds = new THREE.Box3(new THREE.Vector3(-W / 2, minH, -D / 2), new THREE.Vector3(W / 2, maxH, D / 2));
+const groundAt = (x, z) => hAt(x + W / 2, z + D / 2) * world.scale.y;
+const pickGround = ray => { const o = ray.ray.origin, d = ray.ray.direction;
+  const gap = t => { const x = o.x + d.x * t, z = o.z + d.z * t; return Math.abs(x) > W / 2 || Math.abs(z) > D / 2 ? 1 : o.y + d.y * t - groundAt(x, z); };
+  if (gap(0) < 0) return null;
+  for (let t = 0; t < 80000;) { const t1 = t + Math.max(S, t * 0.004);
+    if (gap(t1) < 0) { let a = t, b = t1; for (let i = 0; i < 24; i++) { const m = (a + b) / 2; if (gap(m) < 0) b = m; else a = m; } return ray.ray.at(b, new THREE.Vector3()); }
+    t = t1; }
+  return null; };
+const nav = createNavControls(camera, renderer.domElement, {
+  bounds, pick: pickGround, floor: groundAt, clearance: bounds.getSize(new THREE.Vector3()).length() * 0.005,
+  minPolar: Math.PI / 2 - 0.35, keyFilter: () => lbx.hidden,
+  home: () => { const [target, position] = fitView(); return {target, position}; },
+  label: "3D terrain of the Left Fork. Drag to turn, scroll or pinch to zoom, double-click to fly to a spot, W A S D to move, R to reset."});
+const controls = nav.controls;
 
 const world = new THREE.Group(); scene.add(world);
 const pos = new Float32Array(C * R * 3), uv = new Float32Array(C * R * 2);
@@ -234,8 +250,7 @@ const st = data.stats, nps = data.nps;
 $("tdStat").textContent = `${st.top_down_mi.toFixed(1)} mi mapped · NPS ${nps.top_down_mi} mi one way. Mapped: ${Math.round(st.top_down_gl_ft[0] / 10) * 10} ft up, ${Math.round(st.top_down_gl_ft[1] / 10) * 10} ft down; four mapped rappel anchors`;
 $("buStat").textContent = `${(2 * st.bottom_up_mi).toFixed(1)} mi mapped · NPS ${nps.bottom_up_rt_mi.toFixed(1)} mi round trip. Ends with a ${Math.round(st.climb_ft)} ft net rise from the creek to the lot`;
 
-let fly = null;
-const flyTo = (target, eye) => { fly = {t0: performance.now(), a: [controls.target.clone(), camera.position.clone()], b: [target, eye]}; };
+const flyTo = (target, eye) => nav.flyTo(target, eye, 1200);
 const tgtOf = g => g.getWorldPosition(new THREE.Vector3());
 const fitView = () => { const pts = [...data.trailheads, stops.find(s => s.p.kind === "subway").p].map(p => P(p.x, p.y, 0));
   const box = new THREE.Box3().setFromPoints(pts), c = box.getCenter(new THREE.Vector3()), r = box.getSize(new THREE.Vector3()).length() / 2 + 900;
@@ -251,7 +266,6 @@ const views = {
 for (const id in views) $(id).onclick = () => flyTo(...views[id]());
 list.onclick = e => { const b = e.target.closest("button"); if (!b) return; const t = tgtOf(stops[+b.dataset.i].g);
   flyTo(t, t.clone().add(new THREE.Vector3(-800, 1700, 1100))); };
-controls.addEventListener("start", () => { fly = null; });
 size(); { const [t0, e0] = fitView(); controls.target.copy(t0); camera.position.copy(e0); }
 
 for (const id of ["tTD", "tBU", "tGPS"]) $(id).onchange = routeVis;
@@ -366,11 +380,9 @@ svg.onpointermove = e => { const r = svg.getBoundingClientRect(), L = +svg.datas
 svg.onpointerleave = () => { cursor.visible = false; $("pc")?.setAttribute("visibility", "hidden"); $("pt")?.setAttribute("visibility", "hidden"); };
 
 const viewRO = new ResizeObserver(size); viewRO.observe(view);
-const v = new THREE.Vector3(), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const v = new THREE.Vector3();
 renderer.setAnimationLoop(now => {
-  if (fly) { const t = reduce ? 1 : Math.min((now - fly.t0) / 1200, 1), q = t * t * (3 - 2 * t);
-    controls.target.lerpVectors(fly.a[0], fly.b[0], q); camera.position.lerpVectors(fly.a[1], fly.b[1], q); if (t >= 1) fly = null; }
-  controls.update(); renderer.render(scene, camera);
+  nav.update(); renderer.render(scene, camera);
   const w = view.clientWidth, h = view.clientHeight;
   if (labels.style.display !== "none") { const placed = [];
     for (const m of [...marks].sort((a, b) => a.pri - b.pri)) { m.g.getWorldPosition(v); v.y += m.top * world.scale.y; v.project(camera);
