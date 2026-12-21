@@ -97,9 +97,11 @@ test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds"
   const { stats: bstats, buildings } = read("buildings");
   const { lifts, lakes } = read("context");
   const { counts } = read("sources");
-  assert.equal(buildings.length, counts.canyonBuildings);
+  // x marks a roof found in the lidar with no county footprint
+  const county = buildings.filter(b => !b.x);
+  assert.equal(county.length, counts.canyonBuildings);
   assert.equal(bstats.in_path, counts.canyonBuildingsInPaths);
-  assert.equal(buildings.filter(b => b.in === 1).length, bstats.in_path);
+  assert.equal(county.filter(b => b.in === 1).length, bstats.in_path);
   assert.equal(lifts.length, counts.cottonwoodSkiLifts);
   assert.equal(lakes.length, counts.alpineLakes);
   for (const line of [...lifts.flatMap(l => l.lines), ...lakes.flatMap(l => l.rings)]) {
@@ -109,9 +111,27 @@ test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds"
     }
   }
   for (const b of buildings) {
-    assert.ok(b.r.length >= 3 && b.h >= 3 && b.h <= 60);
+    assert.ok(b.r.length >= 3 && b.h >= 2.5 && b.h <= 60);
     for (const [x, y] of b.r) {
       assert.ok(x >= 0 && y >= 0 && x <= meta.spanM && y <= meta.spanM);
     }
   }
+});
+
+test("Wasatch roofs come from a named survey and the notes give the same totals", () => {
+  const { stats: s, buildings } = read("buildings");
+  const page = readFileSync(new URL("../projects/wasatch-avalanches/index.html", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const count = keep => buildings.filter(keep).length;
+  for (const year of [2023, 2020, 2018]) assert.equal(count(b => b.y === year), s[`roofs_${year}`]);
+  assert.equal(count(b => b.x), s.roofs_unmapped);
+  assert.equal(count(b => b.e), s.footprints_bare);
+  assert.equal(count(b => !b.f && !b.e), s.roofs_schematic);
+  for (const b of buildings) {
+    assert.equal(Boolean(b.f), Boolean(b.y));
+    assert.ok(!b.x || b.f);
+    for (const [outer] of b.f ?? []) assert.ok(outer.length >= 3 && outer.every(v => v.length === 3 && v.every(Number.isFinite)));
+  }
+  assert.ok(page.includes(`shaped ${count(b => b.f && !b.x)} of the county buildings`));
+  assert.ok(page.includes(`plus ${s.roofs_unmapped} roofs`));
+  assert.ok(page.includes(`Another ${s.roofs_schematic} buildings`));
 });
