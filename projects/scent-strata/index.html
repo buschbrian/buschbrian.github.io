@@ -20,14 +20,21 @@
       <div class="title">
         <div>
           <h1>Scent Strata</h1>
-          <p>Which plants share an elevation on the way from Kanab to Bryce Canyon?</p>
+          <p>Plant communities along the climb from Kanab to Bryce Canyon</p>
         </div>
         <button type="button" id="reset">Reset view</button>
+      </div>
+      <div class="views" role="group" aria-label="Camera views">
+        <button type="button" id="overview">Overview</button>
+        <button type="button" id="overhead">Overhead</button>
+        <button type="button" id="edge">Cut face</button>
+        <span>4× vertical scale</span>
       </div>
       <div id="stage">
         <canvas id="terrain" tabindex="0" aria-label="Grand Staircase terrain. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select a color to identify the community."></canvas>
         <div role="status" id="message">Loading the Grand Staircase…</div>
         <div id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
+        <span id="pin" hidden></span>
         <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
         <span class="hint">Drag to rotate · Select a patch to identify it</span>
       </div>
@@ -44,11 +51,12 @@
       <div id="mix"></div>
       <div id="sample"></div>
       <div class="cut">
-        <label for="depth">Cut into block</label>
+        <label for="depth">Cross section</label>
         <output for="depth" id="distance"></output>
       </div>
       <input id="depth" type="range" min="0" max="249" value="0" aria-label="Distance from the southeast edge">
-      <canvas id="profile" role="img" aria-label="Elevation in feet along the exposed edge. Colors show plant communities."></canvas>
+      <div id="reading">Trace the profile to find a point on the cut face.</div>
+      <canvas id="profile" role="slider" tabindex="0" aria-label="Position on the exposed edge. Use arrow keys to move and Enter to select the plant group." aria-valuemin="0" aria-valuemax="796" aria-valuenow="398"></canvas>
       <div class="ends"><span>SSW</span><span>95.5 km</span><span>NNE</span></div>
     </section>
     <aside>

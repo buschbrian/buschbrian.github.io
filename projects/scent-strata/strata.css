@@ -10,21 +10,21 @@ header span,#number,footer span{font-size:11px;text-transform:uppercase;letter-s
 button,a{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:none;cursor:pointer}
 button:hover,a:hover{text-decoration:underline;text-underline-offset:4px}
 :focus-visible{outline:3px solid #bc6127;outline-offset:2px}
-main{display:grid;grid-template-columns:minmax(0,1fr) clamp(372px,34vw,532px);gap:2.6vw;padding:26px 0;min-height:calc(100svh - 108px)}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,30vw,475px);gap:2.6vw;padding:26px 0;min-height:calc(100svh - 108px)}
 section{display:flex;flex-direction:column;min-width:0}
 h1,h2,h3,p{margin:0}
 h1{font-size:clamp(44px,4.2vw,72px);font-weight:610;letter-spacing:-.045em;line-height:1.05}
 p{line-height:1.45;color:var(--soft);margin-top:8px}
 #reset{font-size:13px;white-space:nowrap;align-self:flex-start;margin-top:10px;text-decoration:underline;text-underline-offset:4px}
-#stage{position:relative;min-height:345px;flex:1}
-#terrain{position:absolute;width:100%;height:calc(100% - 32px);touch-action:none;cursor:grab}
+#stage{position:relative;min-height:clamp(390px,32vw,555px);flex:1}
+#terrain{position:absolute;width:100%;height:calc(100% - 32px);touch-action:none;cursor:grab;filter:drop-shadow(0 10px 7px #4e281a32)}
 #terrain:active{cursor:grabbing}
 #message,.hint{position:absolute;top:45%;width:100%;text-align:center;pointer-events:none}
 .hint{top:auto;bottom:10px;font-size:12px;color:var(--soft)}
 #labels,#north{position:absolute;pointer-events:none}
 #labels{inset:0 0 32px;overflow:hidden}
-#leaders{width:100%;height:100%;position:absolute;stroke:#16382f;stroke-width:1;fill:none}
-#labels span{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:620;white-space:nowrap;text-shadow:0 0 3px #fff;background:#f7f3e7ed;padding:2px 3px}
+#leaders{width:100%;height:100%;position:absolute;stroke:#173f34;stroke-width:1.4;filter:drop-shadow(0 0 1px white);fill:none}
+#labels span{position:absolute;transform:translate(-50%,-50%);font-size:12px;font-weight:620;white-space:nowrap;text-shadow:0 0 3px #fff;background:#f7f3e7f5;padding:3px 5px}
 #labels .cliff{font-style:italic;color:#713c23}
 #north{right:10px;top:12px;text-align:center;font-weight:bold;font-size:12px}
 #north i{display:block;margin-top:5px;width:22px;height:22px;clip-path:polygon(50% 0,83% 100%,50% 75%,17% 100%);background:var(--ink)}
@@ -79,6 +79,12 @@ dialog{background:#f7f3e7;color:inherit;border:1px solid var(--line);max-width:m
 dialog::backdrop{background:#102f2acf}
 dialog a{display:block;margin-top:16px;text-decoration:underline}
 form{float:right}
+.views{display:flex;align-items:center;margin-top:18px;font-size:13px;gap:4px}
+.views button{border:1px solid var(--line);padding:8px 13px;font-weight:550}
+.views button:hover,.views button[aria-pressed=true]{background:var(--ink);color:white;text-decoration:none}
+.views span{margin-left:auto;color:var(--soft);font-size:12px}
+#pin{position:absolute;border:3px solid white;box-shadow:0 0 0 2px var(--ink);background:var(--rust);border-radius:50%;width:13px;height:13px;transform:translate(-50%,-50%);pointer-events:none}
+#reading{font-size:13px;color:var(--soft);margin:0 0 8px;min-height:18px}
 @media(max-width:940px){
   header span{display:none}
   main{display:block;padding:20px 0}
@@ -86,7 +92,7 @@ form{float:right}
   h1{font-size:clamp(34px,8vw,55px)}
   .title{display:block;position:relative}
   #reset{position:absolute;right:0;top:0;font-size:12px}
-  #stage{min-height:clamp(283px,70vw,415px)}
+  #stage{min-height:clamp(304px,70vw,445px)}
   .hint,#labels span{font-size:11px}
   aside{border-left:0;border-top:1px solid var(--line);margin-top:20px;padding:10px 0 0}
   .specimen{min-height:130px}
@@ -101,7 +107,16 @@ form{float:right}
   #north{right:4px;top:5px}
   .climb{gap:6px}
 }
+@media(max-width:510px){
+  .views{font-size:12px;flex-wrap:wrap}
+  .views button{padding:9px}
+  .views span{font-size:10px}
+  #reading,.hint{font-size:11px;min-height:28px}
+  .hint{bottom:0}
+}
 @media(max-width:410px){
+  .views span{width:100%;margin-top:5px}
+
   :root{--track:102px}
   #ladder button,#axis{grid-template-columns:var(--track) 1fr 41px}
   #axis{font-size:10px}

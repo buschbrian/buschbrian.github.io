@@ -46,6 +46,9 @@ const uniforms = {
 const fmt = v => v.toLocaleString("en-US");
 const level = $("#level");
 const labels = [];
+let probe = 398;
+let inspecting = false;
+const views = document.querySelectorAll(".views button");
 let geo, boundary, climbing = false, animation;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const bins = new Map();
@@ -96,6 +99,14 @@ function locate() {
 function positionLabels() {
   const used = [];
   const width = canvas.clientWidth, height = canvas.clientHeight;
+  const pin = new T.Vector3(x(probe), y(elevation(probe,+depth.value)), z(+depth.value)).project(camera);
+  $("#pin").hidden = !inspecting || Math.abs(pin.x) > 1 || Math.abs(pin.y) > 1;
+  $("#pin").style.left = (1 + pin.x) * width / 2 + "px";
+  $("#pin").style.top = (1 - pin.y) * height / 2 + "px";
+  const outline = [[0,+depth.value],[w-1,+depth.value],[w-1,h-1],[0,h-1]].map(([i,j]) => {
+    const p = new T.Vector3(x(i),0,z(j)).project(camera);
+    return [(1+p.x)*width/2,(1-p.y)*height/2];
+  });
   for (const { el, leader, point, row } of labels) {
     const p = point.clone().project(camera);
     const x = (1+p.x)*width/2, y = (1-p.y)*height/2;
@@ -103,9 +114,22 @@ function positionLabels() {
     leader.setAttribute("d","");
     if (row < +depth.value*3 || Math.abs(p.x)>1 || Math.abs(p.y)>1) continue;
     const margin = el.textContent.length * 3.5 + 7;
-    const left = T.MathUtils.clamp(x,margin,width-margin);
-    const sign = el.className === "cliff" ? -1 : 1;
-    for (const delta of [42*sign,-48*sign,75*sign,-80*sign]) {
+
+    const edges = [];
+    outline.forEach(([a,b],i) => {
+      const [c,d] = outline[(i+1)%4];
+      if (a !== c && (x-a)*(x-c) <= 0) edges.push(b+(d-b)*(x-a)/(c-a));
+    });
+    const above = Math.min(y,...edges)-height*0.085-20;
+    const below = Math.max(y,...edges)+height*0.085+20;
+    const preferTop = el.className === "cliff" && above > 13 && y-above < height*.46;
+    const sign = preferTop || y-above < below-y ? -1 : 1;
+    const outer = sign < 0 ? above : below;
+    const near = used.find(([a,b,m]) => Math.abs(a-x)<m+margin && (b-y)*sign>0);
+    const offset = near && width > 480 ? near[0]+(x >= near[0] ? 1 : -1)*(near[2]+margin)-x : 0;
+    const left = T.MathUtils.clamp(x+offset,margin,width-margin);
+    for (const delta of [outer-y,outer-y+25*sign,48*sign,-48*sign,78*sign]) {
+      if (Math.abs(delta)>height*.46) continue;
       const top = y+delta;
       if (top < 13 || top > height-12 || (left > width-86 && top<64)) continue;
       if (used.some(([a,b,m]) => Math.abs(a-left)<m+margin && Math.abs(b-top)<23)) continue;
@@ -113,7 +137,7 @@ function positionLabels() {
       el.hidden = false;
       el.style.left = left+"px";
       el.style.top = top+"px";
-      leader.setAttribute("d","M"+left+","+top+" L"+x+","+y+" h2 h-4");
+      leader.setAttribute("d","M"+left+","+top+" L"+x+","+y+" m-2,0 a2,2 0 1,0 4,0 a2,2 0 1,0 -4,0");
       break;
     }
   }
@@ -283,6 +307,22 @@ function profile() {
     const top = level(elevation(i, j));
     ctx.fillRect(52 + i * step, top, step + 0.4, height - top - 3);
   }
+  const ft = elevation(probe,j);
+  const reading = (probe*0.12).toFixed(1)+" km · "+fmt(ft)+" ft · "+shortNames[kind(probe,j)];
+  chart.setAttribute("aria-valuenow",probe);
+  chart.setAttribute("aria-valuetext",reading);
+  $("#reading").textContent = inspecting ? reading : "Trace the profile to find a point on the cut face.";
+  if (inspecting) {
+    const px = 52 + probe * (width-52)/(w-1);
+    ctx.fillStyle = "#173f34";
+    ctx.fillRect(px,0,1.5,height);
+    ctx.beginPath();
+    ctx.arc(px,level(ft),4,0,Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
   if (uniforms.band.value > 0) {
     ctx.fillStyle = "#b44925";
     ctx.fillRect(52, level(uniforms.band.value), width, 2);
@@ -338,6 +378,29 @@ function cut() {
   draw();
 }
 
+// Approximate sky exposure from the highest surrounding slopes at several distances.
+function relief() {
+  const shades = new Float32Array(w*h*3);
+  const directions = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      let shade = 0;
+      for (const [a,b] of directions) {
+        let slope = 0;
+        for (let r = 2; r <= 32; r *= 2) {
+          const u = i+a*r, v = j+b*r;
+          if (u<0 || v<0 || u>=w || v>=h) break;
+          slope = Math.max(slope,(elevation(u,v)-elevation(i,j))/r);
+        }
+        shade += Math.atan(slope * .01016 / (a && b ? Math.SQRT2 : 1));
+      }
+      const light = Math.exp(-shade*.15);
+      shades.set([light,light,Math.sqrt(light)],3*(j*w+i));
+    }
+  }
+  return new T.BufferAttribute(shades,3);
+}
+
 function build() {
   const geometry = new T.PlaneGeometry(95.52, 29.88, w - 1, h - 1);
   geometry.rotateX(-Math.PI / 2);
@@ -356,12 +419,13 @@ function build() {
     [index[i], index[i + 1]] = [index[i + 1], index[i]];
   }
   geometry.computeVertexNormals();
+  geometry.setAttribute("color",relief());
   for (let v = 4700; v <= 9500; v += 100) {
     bins.set(v, groups.map(samples => samples.filter(ft => ft >= v - 100 && ft < v + 100).length));
   }
   texture = new T.DataTexture(cover, stride, 750, T.RedFormat);
   texture.needsUpdate = true;
-  const material = new T.MeshLambertMaterial({ map: texture, flatShading: true });
+  const material = new T.MeshLambertMaterial({ map: texture, vertexColors: true });
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = "varying float feet;\n" + shader.vertexShader.replace("#include <begin_vertex>",
@@ -395,16 +459,19 @@ function build() {
   }));
   walls.add(new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })));
   locate();
-  const sun = new T.DirectionalLight(0xfff5dd, 3.2);
-  sun.position.set(-2, 3, 6);
-  scene.add(ground, walls, sun, new T.HemisphereLight(0xfffefa, 0xede0c4, 1.48));
+  const sun = new T.DirectionalLight(0xfff5dd, 4.2);
+  sun.position.set(-6, 4, -4);
+  scene.add(ground, walls, sun, new T.HemisphereLight(0xe4efff, 0xffdec2, 1.22));
 }
 
-function reset() {
-  camera.position.set(canvas.clientWidth < 490 ? -86 : -38, 94, 114);
+function setView(id) {
+  if (id === "edge") camera.position.set(0, 8, 150);
+  else if (id === "overhead") camera.position.set(0, 150, .01);
+  else camera.position.set(canvas.clientWidth < 490 ? -100 : -48, 80, 114);
   camera.zoom = 1;
   camera.updateProjectionMatrix();
   orbit.update();
+  views.forEach(button => button.setAttribute("aria-pressed",button.id === id));
   draw();
 }
 
@@ -417,6 +484,7 @@ function resize() {
 
 function bind() {
   buildLadder();
+  views.forEach(button => button.onclick = () => setView(button.id));
   $("#places").onclick = () => {
     $("#labels").hidden = !$("#labels").hidden;
     $("#places").setAttribute("aria-pressed",String(!$("#labels").hidden));
@@ -429,7 +497,8 @@ function bind() {
     $("#places").setAttribute("aria-pressed","true");
     focus = false;
     selected = 9;
-    reset();
+    inspecting = false;
+    setView("overview");
     cut();
     showBand(-1);
   };
@@ -440,8 +509,40 @@ function bind() {
   for (const event of ["pointerdown", "keydown", "wheel"]) {
     document.addEventListener(event, e => { if (e.target !== $("#play")) stop(); }, { capture: true, passive: true });
   }
+  function inspect(i) {
+    probe = T.MathUtils.clamp(i,0,w-1);
+    inspecting = true;
+    profile();
+    positionLabels();
+  }
+  function trace(e) {
+    inspect(Math.round((e.offsetX-52)/(chart.clientWidth-52)*(w-1)));
+  }
+  chart.onpointermove = trace;
+  chart.onpointerleave = () => {
+    if (document.activeElement !== chart) clearProbe();
+  };
+  function clearProbe() {
+    inspecting = false;
+    profile();
+    positionLabels();
+  }
+  chart.onblur = clearProbe;
+  chart.onfocus = () => inspect(probe);
   chart.onclick = e => {
-    if (e.offsetX >= 52) select(kind(Math.min(w - 1, Math.floor((e.offsetX - 52) / (chart.clientWidth - 52) * w)), +depth.value));
+    trace(e);
+    select(kind(probe,+depth.value));
+  };
+  chart.onkeydown = e => {
+    switch (e.key) {
+      case "ArrowLeft": case "ArrowDown": inspect(probe-1); break;
+      case "ArrowRight": case "ArrowUp": inspect(probe+1); break;
+      case "Home": inspect(0); break;
+      case "End": inspect(w-1); break;
+      case "Enter": case " ": select(kind(probe,+depth.value)); break;
+      default: return;
+    }
+    e.preventDefault();
   };
   let down;
   canvas.onpointerdown = e => { down = [e.clientX, e.clientY]; };
@@ -469,7 +570,10 @@ function bind() {
     orbit.update();
     draw();
   };
-  orbit.addEventListener("change", draw);
+  orbit.addEventListener("change", () => {
+    views.forEach(button => button.setAttribute("aria-pressed","false"));
+    draw();
+  });
   new ResizeObserver(resize).observe(canvas);
 }
 
