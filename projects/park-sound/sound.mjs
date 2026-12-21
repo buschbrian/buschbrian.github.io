@@ -109,7 +109,7 @@ function build(buffer, stats, dem, edge, shade) {
   shade.flipY = false;
   shade.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
   const material = new T.ShaderMaterial({
-    uniforms: { relief:{value:shade}, sound:{value:map}, overlay:{value:true} },
+    uniforms: { relief:{value:shade}, sound:{value:map}, overlay:{value:true}, dim:{value:false} },
     vertexShader: `
       varying vec2 coord;
       void main(){
@@ -118,14 +118,17 @@ function build(buffer, stats, dem, edge, shade) {
       }`,
     fragmentShader: `
       uniform sampler2D relief, sound;
-      uniform bool overlay;
+      uniform bool overlay, dim;
       varying vec2 coord;
       void main(){
         float h = texture2D(relief,coord).r;
         vec4 cell = texture2D(sound,coord);
         vec3 rock = mix(vec3(.014,.027,.037),vec3(.88,.72,.52),pow(h,2.55));
         vec3 pigment = mix(rock,cell.rgb * (.16 + 1.32*h*h),.84);
-        gl_FragColor = vec4(overlay && cell.a > .5 ? pigment : rock,1.);
+        vec3 color = overlay && cell.a > .5 ? pigment : rock;
+        // Mute the ground while meters show, so each meter stands apart from its own cell color.
+        if (dim) color = mix(color, vec3(dot(color, vec3(.2126,.7152,.0722))), .5) * .3;
+        gl_FragColor = vec4(color,1.);
         #include <colorspace_fragment>
       }`
   });
@@ -159,7 +162,21 @@ function build(buffer, stats, dem, edge, shade) {
   group.add(new T.LineSegments(border,new T.LineBasicMaterial({color:0xfffae1})));
   const peaks = [...maxima.values()].sort((a,b) => cells[b].values[0] - cells[a].values[0]);
   const segments = [], transform = new T.Matrix4();
-  const bars = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshBasicMaterial(), peaks.length * 16);
+  const box = new T.BoxGeometry();
+  // Fixed shades for the +x, -x, +y, -y, +z and -z faces, so two sides of a meter never match from any angle.
+  const faceShades = [0.6, 0.72, 1, 0.4, 0.85, 0.5];
+  box.setAttribute("color", new T.Float32BufferAttribute(faceShades.flatMap(s => Array(12).fill(s)), 3));
+  const meterMaterial = new T.MeshBasicMaterial({ vertexColors: true });
+  // Draw a dark line around each face. The line fades out on faces under about 6 pixels across.
+  meterMaterial.onBeforeCompile = shader => {
+    shader.vertexShader = "varying vec2 face;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  face = uv;");
+    shader.fragmentShader = "varying vec2 face;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
+      vec2 pixel = max(fwidth(face), vec2(1e-4));
+      vec2 cover = clamp(clamp(.1 / pixel - .6, 0., 1.2) - min(face, 1. - face) / pixel + .5, 0., 1.);
+      outgoingLight = mix(outgoingLight, vec3(.004, .007, .009), .9 * max(cover.x, cover.y));
+      #include <opaque_fragment>`);
+  };
+  const bars = new T.InstancedMesh(box, meterMaterial, peaks.length * 16);
   for (const k of peaks) {
     const { i, values: [d] } = cells[k];
     for (let level = 0; level < d; level++) {
@@ -236,6 +253,7 @@ function update() {
   bars.boundingSphere = null;
   marker.visible = !reliefOnly;
   bars.visible = meters && !mode && !overhead && !reliefOnly;
+  terrain.material.uniforms.dim.value = bars.visible;
   $("#relief").textContent = "Relief ×" + exaggeration;
   $("#bare").setAttribute("aria-pressed",String(reliefOnly));
   $("#legend").hidden = reliefOnly;
