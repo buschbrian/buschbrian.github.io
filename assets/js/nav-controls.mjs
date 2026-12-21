@@ -25,6 +25,7 @@ export function createNavControls(camera, dom, options = {}) {
     minPolar: 0.01,
     maxPolar: Math.PI - 0.01,
     home: null,
+    flyFilter: null,
     keyTarget: dom,
     keyFilter: null,
     label: "",
@@ -43,9 +44,10 @@ export function createNavControls(camera, dom, options = {}) {
   const size = bounds.getSize(new THREE.Vector3()).length();
   const minAhead = opts.minAhead ?? size * 0.01;
   controls.minDistance = minAhead * 0.1;
-  controls.maxDistance = size * 2;
+  controls.maxDistance = size * 4;
 
   if (!dom.hasAttribute("tabindex")) dom.tabIndex = 0;
+  if (!dom.hasAttribute("role")) dom.setAttribute("role", "application");
   if (opts.label) dom.setAttribute("aria-label", opts.label);
 
   let enabled = true;
@@ -55,6 +57,8 @@ export function createNavControls(camera, dom, options = {}) {
   let lastTime = performance.now();
   let lastTap = null;
   let lastPointerType = "mouse";
+  let press = null;
+  let multiTouch = false;
   const touches = new Map();
   const held = new Map();
   const releasing = new Map();
@@ -92,7 +96,7 @@ export function createNavControls(camera, dom, options = {}) {
   function setDepthAt(clientX, clientY) {
     const { point } = pickAt(clientX, clientY);
     const f = forward(v1);
-    const depth = Math.max(v2.subVectors(point, camera.position).dot(f), minAhead);
+    const depth = THREE.MathUtils.clamp(v2.subVectors(point, camera.position).dot(f), minAhead, controls.maxDistance * 0.95);
     controls.target.copy(camera.position).addScaledVector(f, depth);
   }
 
@@ -131,6 +135,7 @@ export function createNavControls(camera, dom, options = {}) {
   }
 
   function flyToPoint(clientX, clientY) {
+    if (opts.flyFilter && !opts.flyFilter(clientX, clientY)) return;
     const { point } = pickAt(clientX, clientY);
     const dir = v3.subVectors(point, camera.position);
     const distance = dir.length();
@@ -162,13 +167,19 @@ export function createNavControls(camera, dom, options = {}) {
   function onPointerDown(e) {
     if (!enabled) return;
     lastPointerType = e.pointerType;
+    if (e.isPrimary) press = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
     stopMotion();
     controls.zoomSpeed = e.pointerType === "touch" ? 1 : 2;
     if (e.pointerType === "touch") {
       touches.set(e.pointerId, [e.clientX, e.clientY]);
-      if (touches.size === 1) startRotate(e);
-      else {
+      if (touches.size === 1) {
+        multiTouch = false;
+        startRotate(e);
+      } else {
         drag = null;
+        multiTouch = true;
+        // OrbitControls aims a pinch with page coordinates, which are wrong once the page scrolls.
+        controls.zoomToCursor = !(window.scrollX || window.scrollY);
         setDepthAt(...midpoint());
       }
     } else if (e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey) startRotate(e);
@@ -177,6 +188,7 @@ export function createNavControls(camera, dom, options = {}) {
 
   function onPointerMove(e) {
     if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (press && e.isPrimary) press.moved = Math.max(press.moved, Math.hypot(e.clientX - press.x, e.clientY - press.y));
     if (!enabled || !drag || e.pointerId !== drag.id) return;
     const perPixel = (2 * Math.PI) / (dom.clientHeight || 1);
     const yaw = -(e.clientX - drag.x) * perPixel;
@@ -201,9 +213,12 @@ export function createNavControls(camera, dom, options = {}) {
       drag = null;
       controls.dispatchEvent({ type: "end" });
     }
+    const tap = Boolean(press) && e.isPrimary && press.moved < 10 && performance.now() - press.t < 300;
+    if (wasTouch && touches.size === 0) controls.zoomToCursor = true;
     if (wasTouch && e.type === "pointerup" && touches.size === 0) {
       const now = performance.now();
-      if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+      if (!tap || multiTouch) lastTap = null;
+      else if (lastTap && now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
         lastTap = null;
         flyToPoint(e.clientX, e.clientY);
       } else lastTap = { t: now, x: e.clientX, y: e.clientY };
@@ -214,11 +229,12 @@ export function createNavControls(camera, dom, options = {}) {
     if (!enabled) return;
     stopMotion();
     controls.zoomSpeed = 2;
+    controls.zoomToCursor = true;
     setDepthAt(e.clientX, e.clientY);
   }
 
   function onDoubleClick(e) {
-    if (!enabled || lastPointerType === "touch") return;
+    if (!enabled || lastPointerType === "touch" || (press && press.moved >= 6)) return;
     flyToPoint(e.clientX, e.clientY);
   }
 
@@ -268,8 +284,9 @@ export function createNavControls(camera, dom, options = {}) {
   dom.addEventListener("wheel", onWheel, { capture: true, passive: true });
   dom.addEventListener("dblclick", onDoubleClick);
   opts.keyTarget.addEventListener("keydown", onKeyDown);
-  opts.keyTarget.addEventListener("keyup", onKeyUp);
+  window.addEventListener("keyup", onKeyUp);
   window.addEventListener("blur", clearKeys);
+  if (opts.keyTarget !== window) opts.keyTarget.addEventListener("focusout", clearKeys);
 
   function moveWithKeys(dt) {
     const f = forward(v1);
@@ -365,8 +382,9 @@ export function createNavControls(camera, dom, options = {}) {
     dom.removeEventListener("wheel", onWheel, { capture: true });
     dom.removeEventListener("dblclick", onDoubleClick);
     opts.keyTarget.removeEventListener("keydown", onKeyDown);
-    opts.keyTarget.removeEventListener("keyup", onKeyUp);
+    window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", clearKeys);
+    opts.keyTarget.removeEventListener("focusout", clearKeys);
     controls.dispose();
   }
 
