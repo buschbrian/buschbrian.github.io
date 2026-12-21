@@ -192,7 +192,6 @@ const MAP_SHOT = { at: [0, 0, (Z(NORTH_LAT) + Z(SOUTH_LAT)) / 2], turn: 0, tilt:
 function setView(view, fly = true) {
   map.state.view = view;
   for (const b of all("#views button")) press(b, b.dataset.view === view);
-  map.nav.controls.enableRotate = false;
   if (!fly) { map.applyCut(); return; }
   if (view !== "3d") { layers.land = true; press($('[data-layer="land"]'), true); }
   if (view === "map") map.go(MAP_SHOT, { lift: 0, land: 1 });
@@ -560,7 +559,7 @@ async function start() {
   $("#retrieved").textContent = new Date(data.retrieved).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
   const at = d => data.depth.reduce((c, v) => c + (v === d ? 1 : 0), 0);
   $("#fixed").textContent = "The catalog puts " + fmt(at(10)) + " of them at exactly 10 km and " + fmt(at(35)) + " at exactly 35 km. Those are default depths, used when the recordings could not settle one, and they show as flat layers.";
-  map = createScene({ canvas, stage, data, small: small.matches, reduced, onDraw: drawLabels, onMove: () => { touched = true; if (map.state.view === "section") { map.state.view = "3d"; for (const b of all("#views button")) press(b, b.dataset.view === "3d"); } } });
+  map = createScene({ canvas, stage, data, small: small.matches, reduced, onDraw: drawLabels, onMove: () => { touched = true; }, onTurn: () => { for (const b of all("#views button")) press(b, b.dataset.view === "3d"); } });
   map.tick = tick;
   map.setRelief(await texture);
   show(1);

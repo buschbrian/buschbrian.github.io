@@ -13,7 +13,7 @@ const rad = Math.PI / 180;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
 const mix = (a, b, t) => a + (b - a) * t;
 
-export function createScene({ canvas, stage, data, small, reduced, onDraw, onMove }) {
+export function createScene({ canvas, stage, data, small, reduced, onDraw, onMove, onTurn }) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const maxRatio = Math.min(2, devicePixelRatio || 1);
   let ratio = maxRatio;
@@ -365,7 +365,19 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     }
   });
   nav.controls.maxDistance = Infinity;
-  nav.controls.addEventListener("change", () => { dirty = true; });
+  // Section and Map use a very long lens with almost no perspective, so distances can be measured.
+  // That only holds straight on. Once a drag turns the block, change to the normal lens.
+  const facing = p => new T.Vector3(Math.sin(p.tilt) * Math.sin(p.turn), Math.cos(p.tilt), Math.sin(p.tilt) * Math.cos(p.turn));
+  nav.controls.addEventListener("change", () => {
+    dirty = true;
+    if (tween || !goal || camera.fov > 3) return;
+    const p = current();
+    if (facing(p).angleTo(facing(goal)) < 1.5 * rad) return;
+    state.view = "3d";
+    place({ ...p, fov: 30 });
+    applyCut();
+    onTurn();
+  });
   nav.controls.addEventListener("start", () => onMove());
 
   // ---- one tween moves the camera, the lift, the depth scale and the cut together
