@@ -127,7 +127,7 @@ function run(data) {
   // names in the sky
   function nameGlows() {
     labels.querySelectorAll(".glow, .compass").forEach((e) => e.remove());
-    const used = [];
+    const used = [], apart = Math.max(17, 120 * ground.camera.fov / open[3]);
     glows = place.towns.filter((t) => t.length > 2 && t[1] >= 0.025).slice(0, 7).map(([raw, share, km, bearing]) => {
       const el = document.createElement("div"), small = document.createElement("small");
       el.className = "glow";
@@ -135,9 +135,9 @@ function run(data) {
       el.append(townName(raw), small);
       labels.append(el);
       let row = 0;
-      while (used.some((q) => q.row === row && Math.abs(((q.bearing - bearing + 540) % 360) - 180) < 17)) row++;
+      while (used.some((q) => q.row === row && Math.abs(((q.bearing - bearing + 540) % 360) - 180) < apart)) row++;
       used.push({ row, bearing });
-      return { el, bearing, altitude: Math.max(ground.skylineAt(bearing), 0) + 1.2 + row * 5.6 };
+      return { el, bearing, row, altitude: Math.max(ground.skylineAt(bearing), 0) + 1.2 };
     });
     for (let i = 0; i < 8; i++) {
       const el = document.createElement("div");
@@ -148,10 +148,12 @@ function run(data) {
     }
   }
   function placeGlows() {
+    // Names that stand close together go in rows. On a small screen a row is never less than the height of a name.
+    const lift = Math.max(46, 5.6 * open[3] / ground.camera.fov);
     for (const g of glows) {
       ground.direction(g.bearing, g.altitude, spot).multiplyScalar(5).project(ground.camera);
       const front = ground.direction(g.bearing, g.altitude, new THREE.Vector3()).dot(ground.camera.getWorldDirection(new THREE.Vector3())) > 0.2;
-      const x = (spot.x + 1) / 2 * size[0], y = (1 - spot.y) / 2 * size[1];
+      const x = (spot.x + 1) / 2 * size[0], y = (1 - spot.y) / 2 * size[1] - (g.row || 0) * lift;
       g.el.style.visibility = front && x > -80 && x < size[0] + 80 ? "visible" : "hidden";
       g.el.style.transform = "translate(" + x.toFixed(1) + "px," + y.toFixed(1) + "px) translate(-50%," + (g.top ? "0" : "-100%") + ")";
     }
