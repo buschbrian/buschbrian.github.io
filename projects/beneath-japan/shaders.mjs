@@ -66,22 +66,60 @@ void main() {
   vUv = vec2(m.x, 1.0 - m.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
+// The sea is the painted seafloor with a water surface shaded on top. The seafloor sets the blue.
+// The ripples are only texture: they show no real waves.
+const sea = `
+float hash2(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+// The slope of a smooth random surface.
+vec2 slope(vec2 p) {
+  vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f), du = 6.0 * f * (1.0 - f);
+  float a = hash2(i), b = hash2(i + vec2(1, 0)), c = hash2(i + vec2(0, 1)), d = hash2(i + vec2(1, 1));
+  return du * (vec2(b - a, c - a) + (a - b - c + d) * u.yx);
+}
+// Ripples of one size, longer across the wind than along it. They fade out before they get
+// smaller than a few pixels, or they would flicker.
+vec2 ripples(vec2 xz, float size, float turn, float pixel) {
+  vec2 wind = vec2(cos(turn), sin(turn)), across = vec2(-wind.y, wind.x);
+  vec2 g = slope(vec2(dot(xz, wind), dot(xz, across) * 0.38) / size);
+  return (wind * g.x + across * g.y * 0.38) * (1.0 - smoothstep(0.12, 0.45, pixel / size));
+}
+vec3 water(vec3 floorColor, vec3 at, float e, vec3 view) {
+  float pixel = length(fwidth(at.xz));
+  vec2 g = ripples(at.xz, 64.0, 0.62, pixel) * 0.40 + ripples(at.xz, 27.0, 0.45, pixel) * 0.34 + ripples(at.xz, 11.0, 0.80, pixel) * 0.24 + ripples(at.xz, 4.5, 0.30, pixel) * 0.18;
+  vec3 n = normalize(vec3(-g.x * 0.16, 1.0, -g.y * 0.16));
+  // Richer blues, with clearer and greener water over the shelves.
+  vec3 color = max(mix(vec3(dot(floorColor, vec3(0.21, 0.72, 0.07))), floorColor, 1.22), 0.0);
+  color = mix(color, vec3(0.075, 0.420, 0.440), 0.34 * exp(e / 0.12));
+  color *= 1.0 + (g.x * 0.8 + g.y * 0.6) * 0.36;
+  // At a low angle water mirrors the sky.
+  float mirror = pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
+  color = mix(color, vec3(0.10, 0.27, 0.40), mirror * 0.45);
+  // Sunlight from the northwest, like the light on the land.
+  vec3 middle = normalize(normalize(vec3(-0.58, 0.62, -0.46)) + view);
+  float glint = max(dot(n, middle), 0.0);
+  color += vec3(0.38, 0.66, 0.80) * (pow(glint, 40.0) * 0.030 + pow(glint, 300.0) * 0.110);
+  // Pale water along the shore.
+  return mix(color, vec3(0.50, 0.74, 0.74), 0.42 * exp(e / 0.018));
+}
+`;
 export const surfaceFragment = `
 uniform sampler2D uRelMap;
 uniform float uDim;
 varying vec3 vWorld;
 varying float vE;
 varying vec2 vUv;
+` + sea + `
 void main() {
   if (cutAway(vWorld.xz) || uLand < 0.02) discard;
   float coast = 1.0 - smoothstep(0.4, 1.5, abs(vE) / max(fwidth(vE), 1e-6));
   vec3 color;
   if (gl_FrontFacing) {
     color = texture2D(uRelMap, vUv).rgb;
-    vec3 view = normalize(cameraPosition - vWorld);
-    // Open water reflects more sky at a low angle.
-    float glance = pow(1.0 - clamp(view.y, 0.0, 1.0), 4.0) * smoothstep(0.0, -0.05, vE);
-    color = mix(color, vec3(0.16, 0.30, 0.40), glance * 0.35);
+    if (vE < 0.0) color = water(color, vWorld, vE, normalize(cameraPosition - vWorld));
     color = mix(color, vec3(0.86, 0.92, 0.90), coast * 0.35);
     color *= uDim;
   } else {
@@ -160,7 +198,8 @@ void main() {
   if (vWorld.y > e * uRelief) {
     if (vWorld.y > 0.0 || uWater < 0.01) discard;
     float line = 1.0 - smoothstep(0.6, 1.8, abs(vWorld.y) / max(fwidth(vWorld.y), 1e-6));
-    result = vec4(mix(vec3(0.035, 0.16, 0.25), vec3(0.45, 0.68, 0.76), line), (0.55 + 0.35 * line) * uWater);
+    vec3 sea = mix(vec3(0.050, 0.250, 0.340), vec3(0.012, 0.060, 0.125), smoothstep(0.0, 45.0, -vWorld.y));
+    result = vec4(mix(sea, vec3(0.45, 0.68, 0.76), line), (0.62 + 0.30 * line) * uWater);
   } else {
     vec3 earth = mix(vec3(0.085, 0.068, 0.056), vec3(0.030, 0.026, 0.030), smoothstep(0.0, 45.0, depth));
     earth = mix(earth, vec3(0.012, 0.013, 0.020), smoothstep(45.0, 620.0, depth));
@@ -390,6 +429,7 @@ void main() {
 const place = `
 attribute vec3 iAt; // x, z, turn
 uniform float uFlat, uReach;
+const float SIZE = 0.75; // of the mountain that scene.mjs builds
 vec2 turned(vec2 v) { return vec2(cos(iAt.z) * v.x - sin(iAt.z) * v.y, sin(iAt.z) * v.x + cos(iAt.z) * v.y); }
 bool gone() {
   float past = dot(uCut.xy, iAt.xy) - uCut.z;
@@ -411,9 +451,9 @@ void main() {
     at = vec3(iAt.x + position.x, elevation(iAt.xy) * uRelief + 20.0 + position.z * 0.4, iAt.y + 11.0 - position.y);
     vN = normalize(vec3(normal.x * 0.45, 1.0, -normal.y));
   } else {
-    vec2 xz = iAt.xy + turned(position.xz);
+    vec2 xz = iAt.xy + turned(position.xz) * SIZE;
     float ground = mix(elevation(xz), elevation(iAt.xy), smoothstep(0.0, 0.45, vUp)) * uRelief;
-    at = vec3(xz.x, (ground + uLift) * uLand + position.y, xz.y);
+    at = vec3(xz.x, (ground + uLift) * uLand + position.y * SIZE + 0.3, xz.y);
     vec2 side = turned(normal.xz);
     vN = normalize(vec3(side.x, normal.y, side.y));
   }
@@ -448,7 +488,7 @@ varying float vEdge;
 void main() {
   if (gone() || uFlat > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
   vEdge = position.y;
-  vec2 xz = iAt.xy + position.xz + vec2(0.62, 0.50) * position.y * 7.0;
+  vec2 xz = iAt.xy + (position.xz + vec2(0.62, 0.50) * position.y * 7.0) * SIZE;
   gl_Position = projectionMatrix * viewMatrix * vec4(xz.x, (elevation(xz) * uRelief + uLift) * uLand + 0.8, xz.y, 1.0);
 }`;
 export const footFragment = `
