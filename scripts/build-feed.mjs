@@ -13,6 +13,7 @@ const OUT = "feed.xml";
 // goes after these, in alphabetical order.
 const ORDER = [
   "where-utah-gets-dark",
+  "wasatch-avalanche-paths",
   "great-salt-lake-1847-to-2025",
   "the-lines-moved-too",
   "salt-lake-county-traffic-flow",
