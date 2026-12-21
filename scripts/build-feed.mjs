@@ -12,6 +12,7 @@ const OUT = "feed.xml";
 // The reading order of the notes index. A note that is not in this list
 // goes after these, in alphabetical order.
 const ORDER = [
+  "where-utah-gets-dark",
   "wasatch-avalanche-paths",
   "great-salt-lake-1847-to-2025",
   "the-lines-moved-too",
