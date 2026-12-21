@@ -44,6 +44,7 @@ function reset(top = false) {
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
   renderer.setSize(w, h, false);
   const span = Math.max(1.29 / w, 1.04 / h) / 2;
   camera.left = -w * span;
@@ -207,9 +208,9 @@ function inspect(index) {
   marker.position.y += 0.003;
   const fraction = 10 ** (-d / 10);
   $("#circle i").style.transform = "scale(" + Math.sqrt(fraction) + ")";
-  $("#reading").innerHTML = "<strong>" + Math.round(100 * fraction) + "%</strong>of listening area remains<b>+" +
+  $("#reading").innerHTML = "<strong>" + Math.round(100 * fraction) + "%</strong> of listening area remains <b>+" +
     d.toFixed(1) + " dB" + (index === samples[0] ? " · Highest rise" : " · Selected cell") +
-    "</b><small>Natural " + a.toFixed(1) + " · Existing " + b.toFixed(1) + " dBA</small>";
+    "</b> <small>Natural " + a.toFixed(1) + " · Existing " + b.toFixed(1) + " dBA</small>";
   draw();
 }
 
@@ -403,10 +404,20 @@ try {
   controls.addEventListener("change", draw);
   new ResizeObserver(resize).observe(canvas);
   resize();
-  figures = (await (await fetch("/assets/data/day-11-figures.json")).json()).parks;
-  compare();
-  load();
 } catch (error) {
   console.error(error);
+  renderer = null;
   status.textContent = "This view needs WebGL 2. See the original study below.";
+}
+if (renderer) {
+  try {
+    const response = await fetch("/assets/data/day-11-figures.json");
+    if (!response.ok) throw Error("Park figures returned " + response.status);
+    figures = (await response.json()).parks;
+    compare();
+    load();
+  } catch (error) {
+    console.error(error);
+    status.textContent = "Could not load park data. Reload to try again.";
+  }
 }

@@ -56,9 +56,9 @@
     </div>
   </main>
   <footer><span>NPS sound model &nbsp; / &nbsp; USGS terrain</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
-  <dialog>
-    <form method="dialog"><button type="submit">Close ×</button></form>
-    <h2>Reading the layers</h2>
+  <dialog aria-labelledby="notes-title">
+    <form method="dialog"><button type="submit">Close <span aria-hidden="true">×</span></button></form>
+    <h2 id="notes-title">Reading the layers</h2>
     <p>The National Park Service modeled a typical summer daytime hour in calm weather. Each park cell measures 270 m on each side.</p>
     <p>Existing includes human activity. Natural minimizes it. Rise subtracts natural from existing in each cell.</p>
     <p>The park bars run from 0% to 12%. The outer circle represents natural listening area. The inner disk shows the fraction left at the selected cell. A 3 dB rise roughly halves the area. A 10 dB rise leaves a tenth. This comparison does not predict a hearing distance.</p>

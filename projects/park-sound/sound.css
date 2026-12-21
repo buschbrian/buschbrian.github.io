@@ -61,9 +61,6 @@ form{float:right}
   section p{margin:0;font-size:14px}
   #stage{height:clamp(420px,80vw,580px)}
   h2,#parks,#caption{order:2}
-  #location{top:9px;left:0}
-  .tools{top:30px;right:auto;left:0}
-  .tools button{padding:7px 9px}
   .listening{padding:9px 0;justify-content:center}
   #circle{width:80px}
   #reading strong{font-size:28px}
