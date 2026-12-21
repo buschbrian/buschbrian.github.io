@@ -1,649 +1,599 @@
+// Page logic: loads the data, runs the story, and connects the controls to the scene.
 import * as T from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { loadData, X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, lonAt, latAt, secs, toDate, classNames, depthColors, depthClass, TOHOKU, fmt, dateText } from "./data.mjs";
+import { createScene, kindTint } from "./scene.mjs";
+import { buildStory } from "./story.mjs";
 
 const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
-const canvas = $("canvas"), space = $("#space"), cutInput = $("#cut"), monthInput = $("#month");
+const stage = $("#stage"), canvas = $("canvas"), labelBox = $("#labels");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const KM = 111.195, EAST = KM * Math.cos(37.5 * Math.PI / 180);
-const X = lon => (lon - 137.5) * EAST;
-const Z = lat => (37.5 - lat) * KM;
-const RELIEF = 6;
-const EPOCH = Date.UTC(2000, 0, 1);
-const secs = (y, m = 0) => (Date.UTC(y, m, 1) - EPOCH) / 1000;
-const breaks = [70, 150, 300, 450, Infinity];
-const classNames = ["0–70 km", "70–150 km", "150–300 km", "300–450 km", "450 km and deeper"];
-const palette = ["#f6d55c", "#f39c4a", "#e0605a", "#b8559a", "#8d63d2"].map(c => new T.Color(c));
-const slabColor = { kur: "#e3c9a0", izu: "#e3c9a0", ryu: "#b8d39c" };
-const named = {
-  "official20110311054624120_30": "2011 Tohoku earthquake",
-  "official20030925195006360_27": "2003 Tokachi-oki earthquake",
-  "usp000hvpa": "Off Ibaraki, 30 minutes after Tohoku",
-  "usp000hvpg": "Off Iwate, 40 minutes after Tohoku",
-  "us6000rtdt": "Off Aomori",
-  "us6000m0xl": "Noto Peninsula",
-  "usp000b73z": "Deep earthquake under Dongning, China",
-  "us6000h519": "Off Fukushima",
-  "us6000dher": "Off Fukushima",
-  "us6000nith": "Hyuganada Sea",
-  "usp000h04j": "Deep earthquake south of Honshu"
+const small = matchMedia("(max-width: 860px)");
+const DAY = 86400;
+const press = (button, on) => button.setAttribute("aria-pressed", String(on));
+const element = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children);
+  return node;
 };
-const fmt = n => n.toLocaleString("en-US");
-const date = (t, time) => new Date(EPOCH + t * 1000).toLocaleString("en-GB", Object.assign({ timeZone: "UTC", day: "numeric", month: "short", year: "numeric" }, time ? { hour: "2-digit", minute: "2-digit", hour12: false } : {})) + (time ? " UTC" : "");
 
-let n, lon, lat, depth, mag, time, kind, ids, kinds, H, tr, ex, slabs, slabGrid;
-let depthScale = 1, cutLat = 38.2, tMin = 0, tMax = Infinity, slabOn = true, surfaceOn = true, selected = -1, view = "oblique";
-let dirty = true, tween = null, playing = 0, story = null, largeList = [];
-const cutZ = () => cutLat <= 29.05 ? Z(29) + 20 : Z(cutLat);
+let data, map, story, facts;
+let chapter = -1, selected = -1, hover = -1, playing = null, rupturePlay = null, now = 0, span = null;
+const layers = { land: true, plates: true, volcanoes: true, mechanisms: false, boundaries: true, labels: true, drops: false, slip: false };
 
-const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(2, devicePixelRatio));
-renderer.localClippingEnabled = true;
-renderer.setClearColor(0x111417);
-const scene = new T.Scene();
-const camera = new T.OrthographicCamera(-1, 1, 1, -1, -20000, 20000);
-const orbit = new OrbitControls(camera, canvas);
-orbit.enableDamping = true;
-orbit.dampingFactor = 0.12;
-orbit.minZoom = 0.6;
-orbit.maxZoom = 9;
-orbit.maxPolarAngle = Math.PI * 0.8;
-orbit.screenSpacePanning = true;
-orbit.addEventListener("change", () => { dirty = true; });
-const clip = new T.Plane(new T.Vector3(0, 0, -1), 0);
+// ---------------------------------------------------------------- time
+// Each period has its own steps, so the slider moves by a month, six hours or a day.
+const spans = {
+  all: { t0: 0, t1: secs(2026), steps: 312, at: k => secs(2000, k), seconds: 38, unit: "month", ticks: [2000, 2005, 2010, 2015, 2020, 2025].map(y => [secs(y), String(y)]) },
+  tohoku: { t0: secs(2011, 2, 9), t1: secs(2011, 3, 10), steps: 128, at: k => secs(2011, 2, 9) + k * DAY / 4, seconds: 26, unit: "6 hours", ticks: [[9, "9 March"], [11, "11"], [16, "16"], [21, "21"], [26, "26"], [31, "31"], [36, "5 April"]].map(([d, s]) => [secs(2011, 2, d), s]) },
+  2025: { t0: secs(2025), t1: secs(2026), steps: 365, at: k => secs(2025) + k * DAY, seconds: 16, unit: "day", ticks: ["Jan", "Mar", "May", "Jul", "Sep", "Nov"].map((s, k) => [secs(2025, k * 2), s]) }
+};
 
-function elevation(lo, la) {
-  const fx = Math.min(Math.max((lo - tr.lon0) / (tr.lon1 - tr.lon0), 0), 1) * (tr.cols - 1);
-  const fy = Math.min(Math.max((tr.lat0 - la) / (tr.lat0 - tr.lat1), 0), 1) * (tr.rows - 1);
-  const i = Math.min(Math.floor(fx), tr.cols - 2), j = Math.min(Math.floor(fy), tr.rows - 2);
-  const a = fx - i, b = fy - j, k = j * tr.cols + i;
-  return ((H[k] * (1 - a) + H[k + 1] * a) * (1 - b) + (H[k + tr.cols] * (1 - a) + H[k + tr.cols + 1] * a) * b) / 1000;
-}
-
-function yAt(lo, la, d) {
-  const e = elevation(lo, la);
-  const below = Math.max(d + e, 0.5);
-  const dd = below - e;
-  const w = Math.min(Math.max(1 - below / 100, 0), 1);
-  return -dd * depthScale + e * (RELIEF - depthScale) * w;
-}
-
-function slabDepth(key, lo, la) {
-  const s = slabs[key], g = slabGrid[key];
-  const fx = (lo - s.lon0) * 10, fy = (la - s.lat0) * 10;
-  const i = Math.floor(fx), j = Math.floor(fy);
-  if (i < 0 || j < 0 || i >= s.cols - 1 || j >= s.rows - 1) return null;
-  const v = [g[j * s.cols + i], g[j * s.cols + i + 1], g[(j + 1) * s.cols + i], g[(j + 1) * s.cols + i + 1]];
-  if (v.some(x => x === -32768)) return null;
-  const a = fx - i, b = fy - j;
-  return ((v[0] * (1 - a) + v[1] * a) * (1 - b) + (v[2] * (1 - a) + v[3] * a) * b) / 10;
-}
-
-const pointVertex = `
-attribute float size;
-attribute float t;
-attribute vec3 tint;
-uniform float cutZ, cutOn, tMin, tMax, scale, xray;
-varying vec3 vColor;
-varying float vAlpha;
-void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vColor = tint;
-  if (t < tMin || t > tMax || world.z > cutZ) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
-  float behind = cutZ - world.z;
-  vAlpha = (cutOn > 0.5 ? mix(1.0, 0.3, smoothstep(40.0, 600.0, behind)) : 1.0) * (xray > 0.5 ? 0.28 : 0.92);
-  gl_Position = projectionMatrix * viewMatrix * world;
-  gl_PointSize = size * scale;
-}`;
-const pointFragment = `
-varying vec3 vColor;
-varying float vAlpha;
-void main() {
-  vec2 p = gl_PointCoord * 2.0 - 1.0;
-  float r = length(p);
-  if (r > 1.0) discard;
-  vec3 c = mix(vColor, vec3(0.07, 0.08, 0.09), smoothstep(0.68, 0.8, r));
-  gl_FragColor = vec4(c, vAlpha);
-}`;
-const slabVertex = `
-attribute float depth;
-varying float vDepth;
-varying float vZ;
-void main() {
-  vec4 world = modelMatrix * vec4(position, 1.0);
-  vDepth = depth;
-  vZ = world.z;
-  gl_Position = projectionMatrix * viewMatrix * world;
-}`;
-const slabFragment = `
-uniform vec3 color;
-uniform float cutZ;
-varying float vDepth;
-varying float vZ;
-void main() {
-  if (vZ > cutZ) discard;
-  float d = vDepth / 50.0;
-  float line = 1.0 - min(abs(fract(d - 0.5) - 0.5) / fwidth(d), 1.0);
-  gl_FragColor = vec4(color, 0.12 + 0.55 * line);
-}`;
-
-const pointUniforms = { cutZ: { value: 0 }, cutOn: { value: 1 }, tMin: { value: 0 }, tMax: { value: 1e10 }, scale: { value: 1 }, xray: { value: 0 } };
-let surface, outline, points, ghost, slabMeshes = [], slabLines, profile, panel, stem;
-const groupPanel = new T.Group();
-scene.add(groupPanel);
-
-function buildSurface(texture) {
-  const { cols, rows } = tr;
-  const pos = new Float32Array(cols * rows * 3), uv = new Float32Array(cols * rows * 2);
-  for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
-    const lo = tr.lon0 + i / (cols - 1) * (tr.lon1 - tr.lon0), la = tr.lat0 + j / (rows - 1) * (tr.lat1 - tr.lat0);
-    const k = j * cols + i;
-    pos.set([X(lo), H[k] / 1000 * RELIEF, Z(la)], k * 3);
-    uv.set([(lo - ex.lon0) / (ex.lon1 - ex.lon0), 1 - (ex.lat0 - la) / (ex.lat0 - ex.lat1)], k * 2);
+function setSpan(key) {
+  stopPlay();
+  span = spans[key];
+  span.key = key;
+  for (const b of all("#spans button")) press(b, b.dataset.span === key);
+  const input = $("#time");
+  input.max = span.steps;
+  const bins = key === "2025" ? 73 : span.steps, counts = new Array(bins).fill(0);
+  for (let i = 0; i < data.n; i++) {
+    if (data.time[i] < span.t0 || data.time[i] >= span.t1) continue;
+    counts[Math.min(bins - 1, Math.floor((data.time[i] - span.t0) / (span.t1 - span.t0) * bins))]++;
   }
-  const index = new Uint32Array((cols - 1) * (rows - 1) * 6);
-  let q = 0;
-  for (let j = 0; j < rows - 1; j++) for (let i = 0; i < cols - 1; i++) {
-    const a = j * cols + i, b = a + 1, c = a + cols, d = c + 1;
-    index.set([a, c, b, b, c, d], q);
-    q += 6;
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(pos, 3));
-  g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-  g.setIndex(new T.BufferAttribute(index, 1));
-  texture.colorSpace = T.SRGBColorSpace;
-  texture.anisotropy = 4;
-  surface = new T.Mesh(g, new T.MeshBasicMaterial({ map: texture, clippingPlanes: [clip] }));
-  surface.renderOrder = 0;
-  scene.add(surface);
-  const edge = [];
-  const push = (i, j) => { const k = j * cols + i; edge.push(pos[k * 3], pos[k * 3 + 1] + 0.5, pos[k * 3 + 2]); };
-  for (let i = 0; i < cols; i++) push(i, 0);
-  for (let j = 0; j < rows; j++) push(cols - 1, j);
-  for (let i = cols - 1; i >= 0; i--) push(i, rows - 1);
-  for (let j = rows - 1; j >= 0; j--) push(0, j);
-  const og = new T.BufferGeometry();
-  og.setAttribute("position", new T.Float32BufferAttribute(edge, 3));
-  outline = new T.Line(og, new T.LineBasicMaterial({ color: 0x8a969b, clippingPlanes: [clip] }));
-  scene.add(outline);
-}
-
-function buildPoints() {
-  const pos = new Float32Array(n * 3), tint = new Float32Array(n * 3), size = new Float32Array(n), t = new Float32Array(n);
-  const order = [...Array(n).keys()].sort((a, b) => mag[a] - mag[b]);
-  for (const [k, i] of order.entries()) {
-    pos.set([X(lon[i]), yAt(lon[i], lat[i], depth[i]), Z(lat[i])], k * 3);
-    const c = palette[breaks.findIndex(b => depth[i] < b)];
-    tint.set([c.r, c.g, c.b], k * 3);
-    size[k] = 2.4 + (mag[i] - 4.5) * 2.7;
-    t[k] = time[i];
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(pos, 3));
-  g.setAttribute("tint", new T.BufferAttribute(tint, 3));
-  g.setAttribute("size", new T.BufferAttribute(size, 1));
-  g.setAttribute("t", new T.BufferAttribute(t, 1));
-  const material = xray => new T.ShaderMaterial({
-    uniforms: Object.assign({}, pointUniforms, { xray: { value: xray } }),
-    vertexShader: pointVertex, fragmentShader: pointFragment, transparent: true,
-    depthWrite: !xray, depthFunc: xray ? T.GreaterDepth : T.LessEqualDepth
-  });
-  if (points) { points.geometry.dispose(); scene.remove(points, ghost); }
-  points = new T.Points(g, material(0));
-  ghost = new T.Points(g, material(1));
-  ghost.renderOrder = 1;
-  points.renderOrder = 2;
-  ghost.frustumCulled = points.frustumCulled = false;
-  scene.add(ghost, points);
-}
-
-function buildSlabs() {
-  for (const m of slabMeshes) { m.geometry.dispose(); scene.remove(m); }
-  slabMeshes = [];
-  for (const [key, s] of Object.entries(slabs)) {
-    const g = slabGrid[key], pos = [], dep = [], index = [], id = new Int32Array(s.cols * s.rows).fill(-1);
-    for (let j = 0; j < s.rows; j++) for (let i = 0; i < s.cols; i++) {
-      const v = g[j * s.cols + i];
-      if (v === -32768) continue;
-      const lo = s.lon0 + i / 10, la = s.lat0 + j / 10, d = v / 10;
-      id[j * s.cols + i] = dep.length;
-      pos.push(X(lo), yAt(lo, la, d), Z(la));
-      dep.push(d);
-    }
-    for (let j = 0; j < s.rows - 1; j++) for (let i = 0; i < s.cols - 1; i++) {
-      const a = id[j * s.cols + i], b = id[j * s.cols + i + 1], c = id[(j + 1) * s.cols + i], d = id[(j + 1) * s.cols + i + 1];
-      if (a < 0 || b < 0 || c < 0 || d < 0) continue;
-      index.push(a, b, c, b, d, c);
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    geo.setAttribute("depth", new T.Float32BufferAttribute(dep, 1));
-    geo.setIndex(index);
-    const mesh = new T.Mesh(geo, new T.ShaderMaterial({
-      uniforms: { color: { value: new T.Color(slabColor[key]) }, cutZ: pointUniforms.cutZ },
-      vertexShader: slabVertex, fragmentShader: slabFragment, transparent: true, depthWrite: false, side: T.DoubleSide
-    }));
-    mesh.renderOrder = 3;
-    mesh.visible = slabOn;
-    slabMeshes.push(mesh);
-    scene.add(mesh);
-  }
-}
-
-function lines(segments, color, opacity) {
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(segments, 3));
-  return new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
-}
-
-function buildPanel() {
-  for (const c of [...groupPanel.children]) { c.geometry.dispose(); groupPanel.remove(c); }
-  const seg = [], x0 = X(128), x1 = X(147), bottom = -600 * depthScale;
-  for (const d of [100, 200, 300, 400, 500, 600]) seg.push(x0, -d * depthScale, 0, x1, -d * depthScale, 0);
-  for (const lo of [128, 130, 135, 140, 145, 147]) seg.push(X(lo), 0, 0, X(lo), bottom, 0);
-  groupPanel.add(lines(seg, 0xffffff, 0.13));
-}
-
-function buildCut() {
-  for (const o of [profile, slabLines]) if (o) { o.geometry.dispose(); scene.remove(o); }
-  const z = cutZ(), on = cutLat > 29.05;
-  pointUniforms.cutZ.value = z;
-  pointUniforms.cutOn.value = on ? 1 : 0;
-  clip.constant = z;
-  groupPanel.position.z = on ? z : Z(29);
-  const la = on ? cutLat : 29.05, seg = [];
-  let prev = null;
-  for (let lo = 128; lo <= 147.001; lo += 0.02) {
-    const p = [X(lo), elevation(lo, la) * RELIEF + 0.6, Z(la) + (on ? 0 : 1)];
-    if (prev) seg.push(...prev, ...p);
-    prev = p;
-  }
-  profile = lines(seg, 0xf2efe6, 1);
-  profile.visible = surfaceOn;
-  scene.add(profile);
-  const s2 = [], colors = [];
-  if (on) for (const key of Object.keys(slabs)) {
-    let last = null;
-    for (let lo = 128; lo <= 147.001; lo += 0.05) {
-      const d = slabDepth(key, lo, la);
-      const p = d == null ? null : [X(lo), yAt(lo, la, d), Z(la)];
-      if (p && last) { s2.push(...last, ...p); const c = new T.Color(slabColor[key]); colors.push(c.r, c.g, c.b, c.r, c.g, c.b); }
-      last = p;
-    }
-  }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(s2, 3));
-  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  slabLines = new T.LineSegments(g, new T.LineBasicMaterial({ vertexColors: true }));
-  slabLines.visible = slabOn;
-  scene.add(slabLines);
-  $("#cutlabel").textContent = on ? "Cut at " + cutLat.toFixed(1) + "° N" : "No cut";
-  cutInput.setAttribute("aria-valuetext", $("#cutlabel").textContent);
-  dirty = true;
-}
-
-function buildStem() {
-  if (stem) { stem.geometry.dispose(); scene.remove(stem); stem = null; }
-  if (selected < 0) return;
-  const i = selected, top = elevation(lon[i], lat[i]) * RELIEF;
-  stem = lines([X(lon[i]), top, Z(lat[i]), X(lon[i]), yAt(lon[i], lat[i], depth[i]), Z(lat[i])], 0xffffff, 0.7);
-  scene.add(stem);
-}
-
-function frustum() {
-  const w = space.clientWidth, h = space.clientHeight, aspect = w / h;
-  let hh = 1150, hw = hh * aspect;
-  if (hw < 980) { hw = 980; hh = hw / aspect; }
-  Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh });
-  camera.updateProjectionMatrix();
-  return { hw, hh };
-}
-
-function goal(name) {
-  const { hw, hh } = frustum();
-  const z = cutLat > 29.05 ? cutZ() : 0;
-  if (name === "section") return { theta: 0, phi: Math.PI / 2 - 0.015, zoom: Math.min(hw / 930, hh / (300 * depthScale + 120)), target: new T.Vector3(0, -300 * depthScale + 30, cutLat > 29.05 ? z : Z(29)) };
-  if (name === "map") return { theta: 0, phi: 0.0001, zoom: Math.min(hw / 900, hh / 1000), target: new T.Vector3(0, 0, 0) };
-  return { theta: 0.5, phi: 1.08, zoom: Math.min(1.32, hw / 1060), target: new T.Vector3(110, -170 * depthScale, 60) };
-}
-
-function spherical() {
-  const v = camera.position.clone().sub(orbit.target);
-  return { theta: Math.atan2(v.x, v.z), phi: Math.acos(Math.min(Math.max(v.y / v.length(), -1), 1)), zoom: camera.zoom, target: orbit.target.clone() };
-}
-
-function place(s) {
-  const r = 6000;
-  camera.position.set(s.target.x + r * Math.sin(s.phi) * Math.sin(s.theta), s.target.y + r * Math.cos(s.phi), s.target.z + r * Math.sin(s.phi) * Math.cos(s.theta));
-  camera.zoom = s.zoom;
-  camera.updateProjectionMatrix();
-  orbit.target.copy(s.target);
-  orbit.update();
-  dirty = true;
-}
-
-function fly(name) {
-  view = name;
-  for (const b of all("#views button")) b.setAttribute("aria-pressed", String(b.dataset.view === name));
-  const to = goal(name);
-  if (reduced.matches) { place(to); return; }
-  const from = spherical();
-  let dt = to.theta - from.theta;
-  if (dt > Math.PI) dt -= 2 * Math.PI;
-  if (dt < -Math.PI) dt += 2 * Math.PI;
-  tween = { from, to, dt, start: performance.now() };
-  orbit.enabled = false;
-}
-
-function step(now) {
-  if (tween) {
-    const k = Math.min((now - tween.start) / 900, 1), e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-    const f = tween.from, t = tween.to;
-    place({ theta: f.theta + tween.dt * e, phi: f.phi + (t.phi - f.phi) * e, zoom: f.zoom + (t.zoom - f.zoom) * e, target: f.target.clone().lerp(t.target, e) });
-    if (k === 1) { tween = null; orbit.enabled = true; }
-  }
-  if (playing) {
-    const m = Math.min(312, +monthInput.value + 1);
-    monthInput.value = m;
-    setTime();
-    if (m === 312) stopPlay();
-  }
-  orbit.update();
-  if (dirty) { render(); dirty = false; }
-  requestAnimationFrame(step);
-}
-
-const labelDefs = [
-  ["Sea of Japan", "sea", 134.6, 40.3], ["Pacific Ocean", "sea", 145.2, 34.2], ["Philippine Sea", "sea", 135.2, 30.2],
-  ["Japan Trench", "feature", 144.3, 38.9], ["Kuril Trench", "feature", 146.3, 42.5], ["Izu–Bonin Trench", "feature", 142.6, 31.2], ["Nankai Trough", "feature", 135.4, 32.85],
-  ["Tokyo", "city", 139.69, 35.69], ["Sendai", "city", 140.87, 38.27], ["Sapporo", "city", 141.35, 43.06], ["Osaka", "city", 135.5, 34.69],
-  ["Fukuoka", "city", 130.4, 33.59], ["Vladivostok", "city", 131.89, 43.12], ["Busan", "city", 129.08, 35.18],
-  ["Pacific plate", "plate", 135.6, 41.2, "kur"], ["Pacific plate", "plate", 137.2, 31.2, "izu"], ["Philippine Sea plate", "plate", 132.4, 33.9, "ryu"]
-];
-const labelBox = $("#labels");
-const tmp = new T.Vector3();
-function screen(x, y, z) {
-  tmp.set(x, y, z).project(camera);
-  return [(tmp.x + 1) / 2 * space.clientWidth, (1 - tmp.y) / 2 * space.clientHeight, tmp.z];
-}
-
-function drawLabels() {
-  const w = space.clientWidth, narrow = w < 520, boxes = [], out = [];
-  const fits = (x, y, text, left) => {
-    const bw = text.length * (narrow ? 6 : 6.8) + 8, b = left ? [x, y - 9, x + bw, y + 9] : [x - bw / 2, y - 9, x + bw / 2, y + 9];
-    if (b[0] < 0 || b[2] > w || b[1] < 0 || b[3] > space.clientHeight) return false;
-    if (boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) return false;
-    boxes.push(b);
-    return true;
-  };
-  const z = cutZ(), on = cutLat > 29.05;
-  if (selected >= 0) { const p = screen(X(lon[selected]), yAt(lon[selected], lat[selected], depth[selected]), Z(lat[selected])); boxes.push([p[0] - 20, p[1] - 30, p[0] + 140, p[1] + 14]); }
-  if (on && view !== "map") {
-    for (const d of [100, 200, 300, 400, 500, 600]) {
-      const p = screen(X(147), -d * depthScale, z), q = screen(X(128), -d * depthScale, z);
-      if (view === "section") { if (fits(q[0] + 4, q[1] - 9, d + " km", true)) out.push(["axis", d + " km", q[0] - 2, q[1] - 9]); }
-      else if (fits(p[0] + 6, p[1], d + " km", true)) out.push(["axis", d + " km", p[0], p[1]]);
-    }
-    if (slabOn) for (const [key, text] of [["kur", "Pacific plate"], ["izu", "Pacific plate"], ["ryu", "Philippine Sea plate"]]) {
-      let best = null;
-      for (let lo = 128; lo <= 147; lo += 0.1) {
-        const d = slabDepth(key, lo, cutLat);
-        if (d != null && (!best || Math.abs(d - 260) < Math.abs(best[1] - 260))) best = [lo, d];
-      }
-      if (!best) continue;
-      const p = screen(X(best[0]), yAt(best[0], cutLat, best[1]), z);
-      if (fits(p[0] + 8, p[1] + 16, text, true)) out.push(["plate left", text, p[0] + 8, p[1] + 16]);
-    }
-    if (view === "section") for (const lo of [130, 135, 140, 145]) {
-      const p = screen(X(lo), -600 * depthScale, z);
-      out.push(["axis", lo + "° E", p[0] - 18, p[1] + 14]);
-    }
-  }
-  for (const [text, cls, lo, la, key] of labelDefs) {
-    if (Z(la) > z) continue;
-    let p;
-    if (cls === "plate") continue;
-    {
-      if (!surfaceOn || (narrow && cls === "feature" && view === "oblique")) continue;
-      p = screen(X(lo), elevation(lo, la) * RELIEF, Z(la));
-    }
-    const cx = cls === "city" ? p[0] + text.length * 3.4 + 6 : p[0];
-    if (fits(cx, p[1], text)) out.push([cls, text, p[0], p[1]]);
-  }
-  labelBox.replaceChildren(...out.map(([cls, text, x, y]) => {
-    const s = document.createElement("span");
-    s.className = cls;
-    s.textContent = text;
-    s.style.left = x.toFixed(1) + "px";
-    s.style.top = y.toFixed(1) + "px";
-    return s;
+  // Square root, because March 2011 has far more earthquakes than any other month.
+  const top = Math.sqrt(Math.max(...counts)), w = 1000 / bins;
+  const path = counts.map((c, k) => c ? "M" + (k * w + w * 0.12).toFixed(2) + " 100V" + (100 - 100 * Math.sqrt(c) / top).toFixed(2) + "H" + ((k + 1) * w - w * 0.12).toFixed(2) + "V100Z" : "").join("");
+  for (const p of all(".bars path")) p.setAttribute("d", path);
+  const place = t => (t - span.t0) / (span.t1 - span.t0) * 100 + "%";
+  $("#ticks").replaceChildren(...span.ticks.map(([t, text]) => { const s = element("span", { textContent: text }); s.style.left = "min(" + place(t) + ", calc(100% - " + text.length * 7 + "px))"; return s; }));
+  $("#big").replaceChildren(...data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1).map(i => {
+    const dot = element("i"), size = 5 + (data.mag[i] - 7) * 5;
+    dot.style.cssText = "left:" + place(data.time[i]) + ";width:" + size + "px;height:" + size + "px";
+    dot.dataset.t = data.time[i];
+    return dot;
   }));
-  const pin = $("#pin");
-  const vis = selected >= 0 && time[selected] >= tMin && time[selected] <= tMax && Z(lat[selected]) <= z + 0.1;
-  pin.hidden = !vis;
-  if (vis) {
-    const p = screen(X(lon[selected]), yAt(lon[selected], lat[selected], depth[selected]), Z(lat[selected]));
-    pin.style.left = p[0] + "px";
-    pin.style.top = p[1] + "px";
-    pin.classList.toggle("flip", p[0] > space.clientWidth - 130);
-    pin.firstChild.textContent = "M " + mag[selected].toFixed(1) + " · " + Math.round(depth[selected]) + " km";
-  }
+  setTime(span.t1 - 1);
 }
 
-function render() {
-  pointUniforms.scale.value = Math.min(Math.max(space.clientWidth / 1000, 0.75), 1.1) * Math.sqrt(camera.zoom) * renderer.getPixelRatio();
-  renderer.render(scene, camera);
-  drawLabels();
-}
-
-function setTime() {
-  const m = +monthInput.value;
-  tMax = secs(2000, m) - 1;
-  pointUniforms.tMin.value = tMin;
-  pointUniforms.tMax.value = tMax;
+function setTime(t) {
+  now = Math.min(t, span.t1 - 1);
+  const { uT0, uT1, uMinMag, uOn } = map.uniforms;
+  uT0.value = span.t0;
+  uT1.value = now;
   const counts = [0, 0, 0, 0, 0];
-  let shown = 0;
-  for (let i = 0; i < n; i++) if (time[i] >= tMin && time[i] <= tMax) { counts[breaks.findIndex(b => depth[i] < b)]++; shown++; }
-  for (const [k, row] of all("#classes div").entries()) row.lastChild.textContent = fmt(counts[k]);
-  const through = new Date(EPOCH + (tMax - 86400 * 2) * 1000).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
-  $("#count").textContent = (tMin > 0 ? "2025 · " : "January 2000 through " + through + " · ") + fmt(shown) + " earthquakes";
-  monthInput.setAttribute("aria-valuetext", through);
-  for (const [k, bar] of all("#bars i").entries()) {
-    bar.classList.toggle("on", secs(2000 + k) <= tMax && secs(2001 + k) > tMin);
-  }
-  dirty = true;
+  for (let i = 0; i < data.n; i++) if (data.time[i] >= span.t0 && data.time[i] <= now && data.mag[i] >= uMinMag.value) counts[depthClass(data.depth[i])]++;
+  for (const [k, row] of all("#classes button").entries()) row.lastChild.textContent = fmt(counts[k]);
+  const shown = counts.reduce((sum, c, k) => sum + (uOn.value[k] ? c : 0), 0);
+  const label = span.key === "tohoku" ? dateText(now + 1, true) : span.key === "2025" ? dateText(now) : toDate(now - DAY).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
+  const least = uMinMag.value ? " of magnitude " + uMinMag.value + " or more" : "";
+  $("#count").textContent = "Through " + label + ": " + fmt(shown) + " earthquakes" + least;
+  $("#time").setAttribute("aria-valuetext", label + ", " + fmt(shown) + " earthquakes");
+  const part = (now + 1 - span.t0) / (span.t1 - span.t0) * 100;
+  $("#track").style.setProperty("--at", part + "%");
+  $("#time").value = Math.max(1, Math.round(part / 100 * span.steps));
+  for (const dot of $("#big").children) dot.classList.toggle("on", +dot.dataset.t <= now);
+  map.redraw();
 }
 
 function stopPlay() {
-  playing = 0;
-  $("#play").textContent = "Play 2000–2025";
+  if (!playing) return;
+  playing = null;
+  map.uniforms.uGlow.value = 0;
+  map.show("halo", false);
+  $("#play").textContent = "Play";
+  map.redraw();
+}
+function startPlay(from = span.t0) {
+  stopPlay();
+  if (reduced.matches) { setTime(span.t1 - 1); return; }
+  playing = { last: performance.now(), rate: (span.t1 - span.t0) / span.seconds };
+  map.uniforms.uGlow.value = playing.rate * 0.5;
+  map.show("halo", true);
+  $("#play").textContent = "Pause";
+  setTime(from);
 }
 
+// ---------------------------------------------------------------- the 2011 rupture
+const RUPTURE_END = 175;
+function setClock(s) {
+  map.clock.value = s;
+  $("#ruptureseek").value = Math.min(s, 160);
+  $("#ruptureclock").textContent = Math.round(Math.min(s, 160)) + " s after the start";
+  map.redraw();
+}
+function playRupture(then) {
+  if (reduced.matches) { setClock(RUPTURE_END); then?.(); return; }
+  rupturePlay = { last: performance.now(), t: 0, then };
+  setClock(0);
+}
+
+function tick(time) {
+  if (rupturePlay && !map.moving) {
+    rupturePlay.t += Math.min(time - rupturePlay.last, 100) / 1000 * 16;
+    setClock(rupturePlay.t);
+    if (rupturePlay.t >= RUPTURE_END) {
+      const { then } = rupturePlay;
+      rupturePlay = null;
+      then?.();
+    }
+  }
+  if (rupturePlay) rupturePlay.last = time;
+  if (playing) {
+    const t = now + Math.min(time - playing.last, 100) / 1000 * playing.rate;
+    playing.last = time;
+    setTime(t);
+    if (t >= span.t1 - 1) stopPlay();
+  }
+}
+
+// ---------------------------------------------------------------- layers and view
+function setLayer(name, on) {
+  layers[name] = on;
+  const button = $('[data-layer="' + name + '"]');
+  if (button) press(button, on);
+  if (name === "land") map.fadeLand(on ? 1 : 0);
+  else if (name !== "labels") map.show(name, on);
+  $("#platekey").hidden = !layers.plates;
+  $("#volcanokey").hidden = !layers.volcanoes;
+  $("#kindkey").hidden = !layers.mechanisms;
+  $("#slipkey").hidden = !layers.slip;
+  map.redraw();
+}
+
+function chordMiddle() {
+  const ends = map.chord(map.state.cut.az, map.state.cut.offset);
+  return ends && [(ends[0][0] + ends[1][0]) / 2, (ends[0][1] + ends[1][1]) / 2, Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1])];
+}
+const compass = az => {
+  const a = ((az % 180) + 180) % 180;
+  return a === 0 ? "North–south" : a === 90 ? "East–west" : a < 90 ? "N " + Math.round(a) + "° E" : "N " + Math.round(180 - a) + "° W";
+};
+let shownState = "";
+function showControls() {
+  const { lift, cut } = map.state, key = [lift, cut.on, cut.az, cut.offset].join();
+  if (key === shownState) return;
+  shownState = key;
+  $("#lift").value = lift;
+  $("#liftout").textContent = lift < 1 ? "In place" : Math.round(lift) + " km";
+  const middle = cut.on && chordMiddle();
+  $("#cutpos").value = cut.on ? cut.offset : 900;
+  $("#cutout").textContent = middle ? (Math.abs(cut.az - 90) < 0.5 ? latAt(middle[1]).toFixed(1) + "° N" : "through " + latAt(middle[1]).toFixed(1) + "° N, " + lonAt(middle[0]).toFixed(1) + "° E") : "Off";
+  $("#cutaz").value = cut.az;
+  $("#azout").textContent = compass(cut.az);
+  $("#turnrow").classList.toggle("off", !cut.on);
+  $("#cutpos").setAttribute("aria-valuetext", $("#cutout").textContent);
+  $("#cutaz").setAttribute("aria-valuetext", $("#azout").textContent);
+  $("#lift").setAttribute("aria-valuetext", $("#liftout").textContent);
+}
+const offsetFor = (lon, lat, az) => {
+  const [nx, nz] = map.cutNormal(az);
+  return nx * X(lon) + nz * Z(lat);
+};
+
+function faceShot(cut, scale) {
+  const ends = map.chord(cut.az, cut.offset), [nx, nz] = map.cutNormal(cut.az);
+  const length = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]);
+  return { at: [(ends[0][0] + ends[1][0]) / 2, -300 * scale, (ends[0][1] + ends[1][1]) / 2], turn: Math.atan2(nx, nz) * 180 / Math.PI, tilt: 89.3, size: 720 * scale + 60, wide: length * 1.05, fov: 1.2 };
+}
+// A view of the block from the side that the cut took away.
+function cutShot(cut) {
+  const middle = chordMiddle() || [0, 0], [nx, nz] = map.cutNormal(cut.az);
+  return { at: [middle[0] * 0.8, -220, middle[1] * 0.8], turn: Math.atan2(nx, nz) * 180 / Math.PI + 22, tilt: 70, size: 1250, wide: 2100 };
+}
+// The camera of the open chapter. A block twice as deep needs a view from farther back.
+function chapterShot(scale) {
+  const c = story[Math.max(chapter, 0)], { cut } = map.state;
+  const shot = cut.on && !c.cut || typeof c.shot === "string" ? cutShot(cut) : c.shot, { at, size, wide } = shot;
+  return scale > 1.5 ? { ...shot, at: [at[0], at[1] * 1.9 - 60, at[2]], size: size * 1.35, wide: wide * 1.1 } : shot;
+}
+const MAP_SHOT = { at: [0, 0, (Z(NORTH_LAT) + Z(SOUTH_LAT)) / 2], turn: 0, tilt: 0.3, size: 1980, wide: 1760, fov: 1.2 };
+
+function setView(view, fly = true) {
+  map.state.view = view;
+  for (const b of all("#views button")) press(b, b.dataset.view === view);
+  map.nav.controls.enableRotate = false;
+  if (!fly) { map.applyCut(); return; }
+  if (view !== "3d") { layers.land = true; press($('[data-layer="land"]'), true); }
+  if (view === "map") map.go(MAP_SHOT, { lift: 0, land: 1 });
+  if (view === "section") {
+    const cut = map.state.cut.on ? map.state.cut : { on: true, az: 108, offset: offsetFor(data.lon[data.index(TOHOKU)], data.lat[data.index(TOHOKU)], 108) };
+    map.go(faceShot(cut, map.state.scale), { lift: 0, land: 1, cut });
+  }
+  if (view === "3d") {
+    map.go(chapterShot(map.state.scale), { lift: map.state.cut.on ? 0 : story[Math.max(chapter, 0)].lift, land: layers.land ? 1 : 0 });
+  }
+  map.applyCut();
+}
+
+// ---------------------------------------------------------------- chapters
+function openChapter(k, instant) {
+  chapter = (k + story.length) % story.length;
+  const c = story[chapter];
+  $("#chapter h2").textContent = c.title;
+  $("#chapter p").textContent = c.text;
+  for (const [i, dot] of all("#dots button").entries()) { if (i === chapter) dot.setAttribute("aria-current", "step"); else dot.removeAttribute("aria-current"); }
+  if (!instant || location.hash) history.replaceState(null, "", chapter ? "#" + c.key : location.pathname);
+  rupturePlay = null;
+  setSpan(c.span || "all");
+  setMinMag(c.minMag || 0);
+  for (const name of ["plates", "volcanoes", "boundaries"]) setLayer(name, c.layers[name] !== false);
+  const land = c.layers.land !== false;
+  layers.land = land;
+  press($('[data-layer="land"]'), land);
+  for (const name of ["drops", "mechanisms"]) setLayer(name, Boolean(c.layers[name]));
+  setLayer("slip", Boolean(c.rupture));
+  $("#rupture").hidden = !c.rupture;
+  select(c.select, true);
+  const cut = c.cut ? { on: true, az: c.cut.az, offset: offsetFor(c.cut.lon, c.cut.lat, c.cut.az) } : { on: false };
+  map.state.view = c.shot === "face" ? "section" : "3d";
+  for (const b of all("#views button")) press(b, b.dataset.view === map.state.view);
+  const shot = c.shot === "face" ? faceShot(cut, 1) : c.shot;
+  press($("#depthscale"), false);
+  (instant ? map.jump : map.go)(shot, { lift: c.lift, land: land ? 1 : 0, scale: 1, cut });
+  if (c.rupture) {
+    if (instant && !c.play) setClock(RUPTURE_END);
+    // First the rupture, then the month that followed it.
+    else { setTime(data.time[data.index(TOHOKU)]); playRupture(() => startPlay(data.time[data.index(TOHOKU)])); }
+  }
+}
+
+// ---------------------------------------------------------------- selected earthquake
 function select(i, quiet) {
   selected = i;
-  buildStem();
+  map.setStem(i);
   if (i < 0) {
     $("#name").textContent = "Select an earthquake";
     $("#when").textContent = "";
-    $("#facts").textContent = "Select a point, or use the arrows to step through the earthquakes of magnitude 7 or more.";
+    $("#facts").textContent = "Click a ball, or step through the " + data.large.length + " earthquakes of magnitude 7 or more.";
     $("#source").hidden = true;
   } else {
-    const type = kinds[kind[i]];
-    const label = type === "mb" ? "mb" : type === "ms" ? "Ms" : type === "m" ? "M" : "M" + type.slice(1);
-    $("#when").textContent = date(time[i], true);
-    $("#name").textContent = named[ids[i]] || "Magnitude " + mag[i].toFixed(1) + " earthquake";
-    $("#facts").textContent = label + " " + mag[i].toFixed(1) + " · " + Math.round(depth[i]) + " km deep · " + lat[i].toFixed(2) + "° N, " + lon[i].toFixed(2) + "° E";
-    const src = $("#source");
-    src.hidden = false;
-    src.href = "https://earthquake.usgs.gov/earthquakes/eventpage/" + ids[i];
-    if (!quiet && Z(lat[i]) > cutZ()) { cutLat = Math.max(29.1, Math.floor((lat[i] - 0.2) * 10) / 10); cutInput.value = cutLat; buildCut(); }
+    $("#when").textContent = dateText(data.time[i], true);
+    $("#name").textContent = data.name(i);
+    $("#facts").textContent = data.magLabel(i) + " · " + Math.round(data.depth[i]) + " km deep · " + data.lat[i].toFixed(2) + "° N, " + data.lon[i].toFixed(2) + "° E";
+    $("#source").hidden = false;
+    $("#source").href = "https://earthquake.usgs.gov/earthquakes/eventpage/" + data.ids[i];
+    // Move the cut if it hides the earthquake.
+    if (!quiet && map.hidden(X(data.lon[i]), Z(data.lat[i]))) {
+      const { az } = map.state.cut;
+      map.go(null, { cut: { offset: offsetFor(data.lon[i], data.lat[i], az) + 15 } }, 700);
+    }
   }
-  dirty = true;
 }
-
-function pick(x, y) {
-  let best = -1, score = 14;
-  const z = cutZ();
-  for (let i = 0; i < n; i++) {
-    if (time[i] < tMin || time[i] > tMax || Z(lat[i]) > z) continue;
-    const p = screen(X(lon[i]), yAt(lon[i], lat[i], depth[i]), Z(lat[i]));
-    const s = Math.hypot(p[0] - x, p[1] - y) - (mag[i] - 4.5) * 1.5;
+const visible = i => data.time[i] >= span.t0 && data.time[i] <= now && data.mag[i] >= map.uniforms.uMinMag.value && map.uniforms.uOn.value[depthClass(data.depth[i])] && !map.hidden(X(data.lon[i]), Z(data.lat[i]));
+function pick(x, y, reach) {
+  let best = -1, score = reach;
+  const pixel = 1 / (2 * Math.tan(map.camera.fov * Math.PI / 360)) * stage.clientHeight;
+  for (let i = 0; i < data.n; i++) {
+    if (!visible(i)) continue;
+    const px = X(data.lon[i]), py = map.height(data.lon[i], data.lat[i], data.depth[i]), pz = Z(data.lat[i]), p = map.screen(px, py, pz);
+    if (p[2] > 1) continue;
+    const far = Math.hypot(map.camera.position.x - px, map.camera.position.y - py, map.camera.position.z - pz);
+    const radius = 3.2 * 10 ** (0.235 * (data.mag[i] - 4.5)) * pixel / far;
+    const s = Math.hypot(p[0] - x, p[1] - y) - radius * 0.8;
     if (s < score) { score = s; best = i; }
   }
-  if (best >= 0) select(best, true);
+  return best;
 }
-
 function browse(dir) {
-  const list = largeList.filter(i => time[i] >= tMin && time[i] <= tMax);
+  const list = data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1);
   if (!list.length) return;
   const at = list.indexOf(selected);
-  select(list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length) % list.length]);
+  const i = list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length) % list.length];
+  if (data.time[i] > now) { stopPlay(); setTime(span.t1 - 1); }
+  select(i);
+}
+function setMinMag(value) {
+  map.uniforms.uMinMag.value = value;
+  for (const b of all("#minmag button")) press(b, +b.dataset.min === value);
+  if (span) setTime(now);
 }
 
-const captions = {};
-const stories = {
-  tohoku: () => { setSpan("all"); select(ids.indexOf("official20110311054624120_30")); setCut(38.1); fly("oblique"); },
-  two: () => { setSpan("all"); select(-1); setCut(34.6); setSlab(true); fly("section"); },
-  deep: () => { setSpan("all"); select(deepest); setCut(Math.max(29.1, Math.floor((lat[deepest] - 0.3) * 10) / 10)); fly("section"); },
-  aomori: () => { setSpan("2025"); select(ids.indexOf("us6000rtdt")); setCut(40.5); fly("oblique"); }
-};
-function writeCaptions() {
-  const year = y => { let c = 0; for (let i = 0; i < n; i++) if (time[i] >= secs(y) && time[i] < secs(y + 1)) c++; return c; };
-  const counts = Array.from({ length: 26 }, (_, k) => year(2000 + k)).sort((a, b) => a - b);
-  const median = (counts[12] + counts[13]) / 2, t = ids.indexOf("official20110311054624120_30"), a = ids.indexOf("us6000rtdt");
-  captions.tohoku = "The magnitude " + mag[t].toFixed(1) + " earthquake began " + Math.round(depth[t]) + " km down, where the Pacific plate slides under northern Honshu. The catalog lists " + fmt(year(2011)) + " earthquakes in this window for 2011, against a median of " + fmt(Math.round(median)) + " a year.";
-  let pac = 0, phs = 0;
-  for (let lo = 128; lo <= 147; lo += 0.1) { pac = Math.max(pac, slabDepth("izu", lo, 34.6) ?? 0, slabDepth("kur", lo, 34.6) ?? 0); phs = Math.max(phs, slabDepth("ryu", lo, 34.6) ?? 0); }
-  captions.two = "At 34.6° N the cut crosses two sinking plates. In Slab2, the Philippine Sea plate reaches about " + Math.round(phs / 10) * 10 + " km under western Japan. The Pacific plate lies below it and reaches about " + Math.round(pac / 10) * 10 + " km.";
-  const deepCount = [...depth].filter(d => d >= 500).length;
-  captions.deep = "The deepest earthquake north of 41.5° N began " + Math.round(depth[deepest]) + " km down under northeast China on " + date(time[deepest]) + ". The catalog has " + deepCount + " earthquakes deeper than 500 km in this window. All of them lie along the sinking Pacific plate, far west of the trenches.";
-  let y25 = 0;
-  for (let i = 0; i < n; i++) if (time[i] >= secs(2025)) y25++;
-  captions.aomori = "The largest earthquake of 2025 in this window began " + Math.round(depth[a]) + " km down off Aomori on " + date(time[a]) + ". The view shows only 2025: " + fmt(y25) + " earthquakes.";
-}
-let deepest = -1;
+// ---------------------------------------------------------------- labels
+const places = [
+  ["Sea of Japan", "sea", 134.6, 40.3], ["Pacific Ocean", "sea", 145.2, 34.2], ["Philippine Sea", "sea", 135.2, 30.2],
+  ["Japan Trench", "feature", 144.3, 38.9], ["Kuril Trench", "feature", 146.0, 42.4], ["Izu–Bonin Trench", "feature", 142.6, 31.2], ["Nankai Trough", "feature", 135.4, 32.6],
+  ["Tokyo", "city", 139.69, 35.69], ["Sendai", "city", 140.87, 38.27], ["Sapporo", "city", 141.35, 43.06], ["Osaka", "city", 135.5, 34.69],
+  ["Fukuoka", "city", 130.4, 33.59], ["Vladivostok", "city", 131.89, 43.12], ["Busan", "city", 129.08, 35.18]
+];
+const plateNames = [["Pacific plate", "kur", 135.6, 41.4, ["kur"]], ["Pacific plate", "izu", 138.0, 31.0, ["izu"]], ["Philippine Sea plate", "ryu", 132.6, 33.6, ["ryu"]]];
 
-function setCut(v) { cutLat = v; cutInput.value = v; buildCut(); }
-function setSlab(on) {
-  slabOn = on;
-  $("#slab").setAttribute("aria-pressed", String(on));
-  $("#slabkey").hidden = !on;
-  for (const m of slabMeshes) m.visible = on;
-  if (slabLines) slabLines.visible = on;
-  dirty = true;
-}
-function setSpan(s) {
-  for (const b of all("#span button")) b.setAttribute("aria-pressed", String(b.dataset.span === s));
-  tMin = s === "2025" ? secs(2025) : 0;
-  monthInput.value = 312;
-  stopPlay();
-  setTime();
-}
+function drawLabels() {
+  const w = stage.clientWidth, h = stage.clientHeight, { inset, state } = map, view = state.view, out = [], boxes = [];
+  const narrow = w < 700;
+  const fits = (x, y, text, align, kind) => {
+    const bw = text.length * (narrow ? 6.2 : kind === "sea" ? 8.6 : 7) + 8, left = align === "left" ? x : align === "right" ? x - bw : x - bw / 2, box = [left, y - 9, left + bw, y + 9];
+    if (box[0] < inset.left + 4 || box[2] > w - inset.right - 4 || box[1] < inset.top || box[3] > h - inset.bottom) return false;
+    if (boxes.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) return false;
+    boxes.push(box);
+    return true;
+  };
+  const put = (kind, text, x, y, align = "") => { if (fits(x, y, text, align, kind)) out.push([kind + (align ? " " + align : ""), text, x, y]); };
+  const spot = (lon, lat, depth) => map.screen(X(lon), map.height(lon, lat, depth), Z(lat));
+  const above = map.camera.position.y > state.lift;
 
-async function load() {
-  const [meta, qb, tb, sb, texture] = await Promise.all([
-    fetch("scene.json").then(r => r.json()),
-    fetch("quakes.bin").then(r => r.arrayBuffer()),
-    fetch("terrain.bin").then(r => r.arrayBuffer()),
-    fetch("slab.bin").then(r => r.arrayBuffer()),
-    new T.TextureLoader().loadAsync("relief.webp")
-  ]);
-  n = meta.count;
-  lon = new Float32Array(qb, 0, n); lat = new Float32Array(qb, 4 * n, n); depth = new Float32Array(qb, 8 * n, n);
-  mag = new Float32Array(qb, 12 * n, n); time = new Uint32Array(qb, 16 * n, n); kind = new Uint8Array(qb, 20 * n, n);
-  ids = meta.ids.split(","); kinds = meta.kinds;
-  tr = meta.terrain; ex = meta.texture; H = new Int16Array(tb);
-  slabs = meta.slabs; slabGrid = {};
-  for (const [k, s] of Object.entries(slabs)) slabGrid[k] = new Int16Array(sb, s.offset, s.cols * s.rows);
-  for (let i = 0; i < n; i++) if (mag[i] >= 7) largeList.push(i);
-  const north = [...Array(n).keys()].filter(i => lat[i] > 41.5 && depth[i] >= 300).sort((a, b) => depth[b] - depth[a]);
-  deepest = north[0] ?? -1;
-  const deep = [...Array(n).keys()].filter(i => depth[i] >= 300);
-  const shallow = [...Array(n).keys()].filter(i => depth[i] < 70).length;
-  $("#lead").textContent = "From 2000 through 2025, the USGS catalog lists " + fmt(n) + " earthquakes of magnitude 4.5 or more in this window. " +
-    Math.round(100 * shallow / n) + "% began within 70 km of sea level, most of them near the trenches east of Japan. The " + fmt(deep.length) +
-    " that began 300 km down or deeper lie farther west, where the Pacific plate has sunk farthest: under the Sea of Japan and northeast China, and under the Izu Islands.";
-  $("#total").textContent = fmt(n);
-  $("#retrieved").textContent = new Date(meta.retrieved).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-  const classes = $("#classes");
-  for (const [k, name] of classNames.entries()) {
-    const row = document.createElement("div");
-    const dot = document.createElement("i");
-    dot.style.background = "#" + palette[k].getHexString();
-    const label = document.createElement("span");
-    label.textContent = name;
-    row.append(dot, label, document.createElement("span"));
-    classes.append(row);
+  for (const [i, node] of [[selected, $("#pin")]]) {
+    node.hidden = i < 0 || !visible(i);
+    if (node.hidden) continue;
+    const p = spot(data.lon[i], data.lat[i], data.depth[i]);
+    node.style.transform = "translate(" + p[0] + "px," + p[1] + "px)";
+    const flip = p[0] > w - inset.right - 140;
+    node.classList.toggle("flip", flip);
+    node.firstChild.textContent = "M " + data.mag[i].toFixed(1) + " · " + Math.round(data.depth[i]) + " km";
+    boxes.push(flip ? [p[0] - 130, p[1] - 36, p[0] + 16, p[1] + 16] : [p[0] - 16, p[1] - 36, p[0] + 130, p[1] + 16]);
   }
-  for (const [k, el] of all("#sizes i").entries()) { const s = 2.4 + ([4.5, 6, 7, 9.1][k] - 4.5) * 2.7; el.style.width = el.style.height = s + "px"; }
-  const years = Array.from({ length: 26 }, (_, k) => 0);
-  for (let i = 0; i < n; i++) years[Math.min(25, new Date(EPOCH + time[i] * 1000).getUTCFullYear() - 2000)]++;
-  const top = Math.max(...years);
-  $("#bars").replaceChildren(...years.map((c, k) => { const b = document.createElement("i"); b.style.height = Math.max(2, 100 * c / top) + "%"; b.title = (2000 + k) + ": " + fmt(c); return b; }));
-  buildSurface(texture);
-  buildPoints();
-  buildSlabs();
-  buildPanel();
-  buildCut();
-  setTime();
-  writeCaptions();
-  select(ids.indexOf("official20110311054624120_30"), true);
-  place(goal("oblique"));
-  $("#status").textContent = "";
+
+  if (!narrow) boxes.push([w - inset.right - 72, h - inset.bottom - 88, w - inset.right, h - inset.bottom]);
+  const ends = state.cut.on && map.chord(state.cut.az, state.cut.offset), cutting = ends && view !== "map";
+  const middle = cutting && [(ends[0][0] + ends[1][0]) / 2, 46, (ends[0][1] + ends[1][1]) / 2], held = middle && !narrow && view !== "section" && map.screen(...middle);
+  if (held) boxes.push([held[0] - 20, held[1] - 20, held[0] + 20, held[1] + 20]);
+  if (view !== "map") {
+    // Depth scale on the outline of the block: its right edge, or its left if a panel covers that.
+    // On a cut only the ends of the face count, because the face hides the corners behind it.
+    const corners = cutting ? [...ends] : [[WEST_LON, NORTH_LAT], [EAST_LON, NORTH_LAT], [EAST_LON, SOUTH_LAT], [WEST_LON, SOUTH_LAT]].map(([lo, la]) => [X(lo), Z(la)]);
+    const edge = corners.map(p => [map.screen(p[0], -300 * state.scale, p[1])[0], p]).sort((a, b) => b[0] - a[0]);
+    const inner = narrow || view === "section", room = inner ? 0 : 54;
+    const last = edge.at(-1), [at, align] = edge[0][0] < w - inset.right - room ? [edge[0][1], inner ? "right" : "left"] : last[0] > inset.left + room ? [last[1], "right"] : [];
+    if (at) for (const d of [100, 200, 300, 400, 500, 600]) {
+      const p = map.screen(at[0], -d * state.scale, at[1]);
+      if (!map.covered(at[0], -d * state.scale, at[1])) put("axis", d + " km", p[0] + (align === "left" ? 6 : -6), p[1] - (inner ? 8 : 0), align);
+    }
+  }
+  if (cutting && view === "section") {
+    const length = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]);
+    const [a, b] = [map.screen(ends[0][0], 60, ends[0][1]), map.screen(ends[1][0], 60, ends[1][1])];
+    const lean = Math.round(state.cut.az), [west, east] = lean < 45 || lean > 135 ? ["South", "North"] : ["West", "East"];
+    const flipped = lean > 135;
+    put("end", flipped ? east : west, a[0], a[1] - 14, "left");
+    put("end", flipped ? west : east, b[0], b[1] - 14, "right");
+    for (let km = 0; km <= length; km += 200) {
+      const p = map.screen(ends[0][0] + (ends[1][0] - ends[0][0]) * km / length, -660 * state.scale, ends[0][1] + (ends[1][1] - ends[0][1]) * km / length);
+      put("axis", fmt(km) + (km ? "" : " km"), p[0], p[1] + 12);
+    }
+  }
+  if (layers.labels) {
+    if (above || !layers.land) for (const [text, kind, lo, la] of places) {
+      if (!layers.land && kind === "sea") continue;
+      if (view === "section" && kind !== "city" || map.hidden(X(lo), Z(la))) continue;
+      if (view === "section" && Math.abs(map.uniforms ? distanceToCut(lo, la) : 0) > 120) continue;
+      const p = spot(lo, la, null);
+      if (kind === "city") put(kind, text, p[0] + 8, p[1] - (view === "section" ? 14 : 0), "left");
+      else put(kind, text, p[0], p[1]);
+    }
+    if (layers.plates && view !== "map") for (const [text, key, lo, la] of plateNames) {
+      let at = null;
+      if (cutting) {
+        // On a cut, name the plate where the face crosses it.
+        let best = null;
+        for (let k = 0; k <= 160; k++) {
+          const x = ends[0][0] + (ends[1][0] - ends[0][0]) * k / 160, z = ends[0][1] + (ends[1][1] - ends[0][1]) * k / 160, d = data.slabDepth(key, lonAt(x), latAt(z)), wanted = key === "ryu" ? 60 : 250;
+          if (d !== null && (!best || Math.abs(d - wanted) < Math.abs(best[2] - wanted))) best = [x, z, d];
+        }
+        if (best && best[2] > 30) at = map.screen(best[0], map.height(lonAt(best[0]), latAt(best[1]), best[2] + (key === "ryu" ? 30 : 60)), best[1]);
+      } else {
+        const d = data.slabDepth(key, lo, la);
+        if (d !== null && !map.covered(X(lo), -d, Z(la))) at = spot(lo, la, d);
+      }
+      if (at) put("plate " + key, text, at[0], at[1]);
+    }
+  }
+  while (labelBox.children.length < out.length) labelBox.append(document.createElement("span"));
+  for (const [k, node] of [...labelBox.children].entries()) {
+    const l = out[k];
+    node.hidden = !l;
+    if (!l) continue;
+    if (node.className !== l[0]) node.className = l[0];
+    if (node.textContent !== l[1]) node.textContent = l[1];
+    node.style.left = l[2].toFixed(1) + "px";
+    node.style.top = l[3].toFixed(1) + "px";
+  }
+
+  // Compass, scale bar and the handle on the cut.
+  const v = map.camera.position, to = map.nav.controls.target;
+  $("#compass svg").style.transform = "rotate(" + Math.atan2(v.x - to.x, v.z - to.z) + "rad)";
+  const bar = $("#scalebar"), measured = map.camera.fov < 3;
+  bar.hidden = !measured;
+  if (measured) {
+    const perKm = h / (2 * v.distanceTo(to) * Math.tan(map.camera.fov * Math.PI / 360));
+    const km = [500, 200, 100, 50, 20, 10, 5].find(d => d * perKm < 170) || 5;
+    bar.firstChild.style.width = km * perKm + "px";
+    bar.lastChild.textContent = km + " km";
+  }
+  const grip = $("#grip");
+  grip.hidden = !held;
+  if (held) {
+    const [nx, nz] = map.cutNormal(state.cut.az), p = held, r = map.screen(middle[0] + nx * 100, 46, middle[2] + nz * 100);
+    grip.style.transform = "translate(" + p[0] + "px," + p[1] + "px)";
+    grip.hidden = Math.hypot(r[0] - p[0], r[1] - p[1]) < 4 || p[0] < inset.left || p[0] > w - inset.right;
+    grip.way = [(r[0] - p[0]) / 100, (r[1] - p[1]) / 100];
+  }
+  showControls();
+}
+const distanceToCut = (lo, la) => {
+  const { cut } = map.state, [nx, nz] = map.cutNormal(cut.az);
+  return nx * X(lo) + nz * Z(la) - cut.offset;
+};
+
+// ---------------------------------------------------------------- layout
+// The panels cover parts of the canvas. The camera centers the block in what is left.
+function measure() {
+  const wide = !small.matches;
+  Object.assign(map.inset, wide
+    ? { left: $("#story").offsetWidth, right: $("#panel").offsetWidth, top: 52, bottom: $("#timeline").offsetHeight }
+    : { left: 0, right: 0, top: 0, bottom: 0 });
+  if (map.goal && !map.moving && !touched) restoreShot();
+  map.redraw();
+}
+let touched = false;
+function restoreShot() {
+  const { view, cut, scale } = map.state;
+  map.jump(view === "map" ? MAP_SHOT : view === "section" ? faceShot(cut, scale) : chapterShot(scale), {});
 }
 
-new ResizeObserver(() => {
-  renderer.setSize(space.clientWidth, space.clientHeight, false);
-  frustum();
-  dirty = true;
-}).observe(space);
+// ---------------------------------------------------------------- start
+function fillLegend() {
+  $("#classes").replaceChildren(...classNames.map((name, k) => {
+    const dot = element("i"), button = element("button", { type: "button" }, dot, element("span", { textContent: name }), element("span"));
+    dot.style.background = depthColors[k];
+    press(button, true);
+    button.onclick = () => {
+      const on = map.uniforms.uOn.value;
+      on[k] = on[k] ? 0 : 1;
+      press(button, Boolean(on[k]));
+      setTime(now);
+    };
+    return button;
+  }));
+  // The balls grow 1.7 times for each step of one in magnitude. The key keeps the same ratios.
+  $("#sizes").append(...[4.5, 6, 7, 8, 9.1].map(m => {
+    const dot = element("i"), size = 2.4 * 10 ** (0.235 * (m - 4.5));
+    dot.style.width = dot.style.height = size + "px";
+    return element("span", {}, dot, String(m));
+  }));
+  $("#kindkey").replaceChildren(...["Reverse: squeezed together", "Normal: pulled apart", "Strike-slip: slid past", "Mixed"].map((text, k) => {
+    const dot = element("i");
+    dot.style.setProperty("--tint", kindTint[k]);
+    return element("p", {}, dot, text, element("span", { textContent: facts.kinds[k] }));
+  }));
+  $("#slipmax").textContent = Math.round(facts.slip) + " m";
+}
 
-let down = null;
-canvas.addEventListener("pointerdown", e => { down = [e.offsetX, e.offsetY]; });
-canvas.addEventListener("pointerup", e => {
-  if (down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) < 5 && n) pick(e.offsetX, e.offsetY);
-  down = null;
-});
-canvas.addEventListener("keydown", e => {
-  const s = spherical();
-  const keys = { ArrowLeft: () => { s.theta -= 0.12; }, ArrowRight: () => { s.theta += 0.12; }, ArrowUp: () => { s.phi = Math.max(0.0001, s.phi - 0.1); }, ArrowDown: () => { s.phi = Math.min(orbit.maxPolarAngle, s.phi + 0.1); },
-    "+": () => { s.zoom = Math.min(orbit.maxZoom, s.zoom * 1.2); }, "=": () => { s.zoom = Math.min(orbit.maxZoom, s.zoom * 1.2); }, "-": () => { s.zoom = Math.max(orbit.minZoom, s.zoom / 1.2); } };
-  if (keys[e.key]) { e.preventDefault(); keys[e.key](); place(s); }
-  if (e.key === "]") browse(1);
-  if (e.key === "[") browse(-1);
-});
-cutInput.addEventListener("input", () => { cutLat = +cutInput.value; buildCut(); if (view === "section") fly("section"); });
-monthInput.addEventListener("input", () => { stopPlay(); if (tMin > 0) setSpan("all"); setTime(); });
-for (const b of all("#views button")) b.onclick = () => fly(b.dataset.view);
-for (const b of all("#span button")) b.onclick = () => setSpan(b.dataset.span);
-for (const b of all("#stories button")) b.onclick = () => {
-  for (const o of all("#stories button")) o.setAttribute("aria-pressed", String(o === b));
-  stories[b.dataset.story]();
-  $("#storytext").textContent = captions[b.dataset.story];
-};
-$("#slab").onclick = () => setSlab(!slabOn);
-$("#depthscale").onclick = () => {
-  depthScale = depthScale === 1 ? 2 : 1;
-  $("#depthscale").setAttribute("aria-pressed", String(depthScale === 2));
-  buildPoints(); buildSlabs(); buildPanel(); buildCut(); buildStem();
-  fly(view);
-};
-$("#reset").onclick = () => { $("#storytext").textContent = ""; for (const o of all("#stories button")) o.setAttribute("aria-pressed", "false"); setCut(38.2); setSlab(true); setSpan("all"); select(ids.indexOf("official20110311054624120_30"), true); fly("oblique"); };
-$("#play").onclick = () => {
-  if (playing) { stopPlay(); return; }
-  setSpan("all");
-  monthInput.value = 1;
-  setTime();
-  if (reduced.matches) { monthInput.value = 312; setTime(); return; }
-  playing = 1;
-  $("#play").textContent = "Pause";
-};
-$("#prev").onclick = () => browse(-1);
-$("#next").onclick = () => browse(1);
-$("#notes").onclick = () => $("dialog").showModal();
+function connect() {
+  canvas.addEventListener("keydown", e => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "]") browse(1);
+    if (e.key === "[") browse(-1);
+    if (["+", "=", "-", "_"].includes(e.key)) {
+      e.preventDefault();
+      const to = map.nav.controls.target, factor = e.key === "-" || e.key === "_" ? 1.18 : 1 / 1.18;
+      map.nav.flyTo(to.clone(), map.camera.position.clone().sub(to).multiplyScalar(factor).add(to), 220);
+    }
+  });
+  let down = null, pointer = null;
+  canvas.addEventListener("pointerdown", e => { down = [e.offsetX, e.offsetY]; $("#tip").hidden = true; });
+  canvas.addEventListener("pointerup", e => {
+    if (down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) < 5) {
+      const i = pick(e.offsetX, e.offsetY, e.pointerType === "touch" ? 16 : 7);
+      if (i >= 0) select(i, true);
+    }
+    down = null;
+  });
+  canvas.addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse" || e.buttons || playing) return;
+    if (!pointer) requestAnimationFrame(() => {
+      const [x, y] = pointer, tip = $("#tip");
+      pointer = null;
+      hover = map.moving ? -1 : pick(x, y, 4);
+      canvas.style.cursor = hover >= 0 ? "pointer" : "";
+      tip.hidden = hover < 0 || hover === selected;
+      if (tip.hidden) return;
+      tip.textContent = "M " + data.mag[hover].toFixed(1) + " · " + Math.round(data.depth[hover]) + " km · " + dateText(data.time[hover]);
+      tip.style.transform = "translate(" + Math.min(x + 14, stage.clientWidth - tip.offsetWidth - 8) + "px," + (y - 30) + "px)";
+    });
+    pointer = [e.offsetX, e.offsetY];
+  });
+  canvas.addEventListener("pointerleave", () => { $("#tip").hidden = true; });
 
-load().then(() => requestAnimationFrame(step)).catch(err => {
-  console.error(err);
-  $("#status").textContent = "The map could not load. Try reloading the page.";
+  const grip = $("#grip");
+  let drag = null;
+  grip.addEventListener("pointerdown", e => { grip.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, offset: map.state.cut.offset, way: grip.way }; });
+  grip.addEventListener("pointermove", e => {
+    if (!drag) return;
+    const [wx, wy] = drag.way, along = ((e.clientX - drag.x) * wx + (e.clientY - drag.y) * wy) / (wx * wx + wy * wy);
+    moveCut({ offset: Math.max(-900, Math.min(880, drag.offset + along)) });
+  });
+  for (const type of ["pointerup", "pointercancel"]) grip.addEventListener(type, () => { drag = null; });
+
+  $("#lift").addEventListener("input", e => {
+    const km = +e.target.value;
+    map.settle();
+    if (layers.land) { map.liftTo(km); return; }
+    // Lifting brings the land back, so both change in one move.
+    layers.land = true;
+    press($('[data-layer="land"]'), true);
+    map.go(null, { land: 1, lift: km }, 500);
+  });
+  $("#cutpos").addEventListener("input", e => moveCut({ on: +e.target.value < 895, offset: +e.target.value }));
+  $("#cutaz").addEventListener("input", e => {
+    // Turn the cut around the place where it crosses the middle of its line.
+    const middle = map.state.cut.on && chordMiddle(), az = +e.target.value, [nx, nz] = map.cutNormal(az);
+    moveCut({ on: true, az, offset: middle ? Math.max(-900, Math.min(880, nx * middle[0] + nz * middle[1])) : 0 });
+  });
+  for (const b of all("#views button")) b.onclick = () => { touched = false; setView(b.dataset.view); };
+  for (const b of all("#spans button")) b.onclick = () => setSpan(b.dataset.span);
+  for (const b of all("#minmag button")) b.onclick = () => setMinMag(+b.dataset.min);
+  for (const b of all("[data-layer]")) b.onclick = () => setLayer(b.dataset.layer, !layers[b.dataset.layer]);
+  $("#depthscale").onclick = () => {
+    const scale = map.state.scale > 1.5 ? 1 : 2;
+    press($("#depthscale"), scale === 2);
+    map.go(map.state.view === "section" ? faceShot(map.state.cut, scale) : map.state.view === "map" || touched ? null : chapterShot(scale), { scale }, 900);
+  };
+  $("#time").addEventListener("input", e => { stopPlay(); setTime(span.at(+e.target.value) - 1); });
+  $("#play").onclick = () => { if (rupturePlay) { rupturePlay = null; setClock(RUPTURE_END); } if (playing) stopPlay(); else startPlay(now < span.t1 - DAY ? now : span.t0); };
+  $("#ruptureplay").onclick = () => { stopPlay(); setLayer("slip", true); setTime(data.time[data.index(TOHOKU)]); playRupture(() => startPlay(data.time[data.index(TOHOKU)])); };
+  $("#ruptureseek").addEventListener("input", e => { rupturePlay = null; setClock(+e.target.value >= 160 ? RUPTURE_END : +e.target.value); });
+  $("#prev").onclick = () => browse(-1);
+  $("#next").onclick = () => browse(1);
+  $("#back").onclick = () => step(-1);
+  $("#forward").onclick = () => step(1);
+  $("#reset").onclick = () => { touched = false; layers.labels = true; press($('[data-layer="labels"]'), true); for (const [k, b] of all("#classes button").entries()) { map.uniforms.uOn.value[k] = 1; press(b, true); } openChapter(chapter); };
+  $("#notes").onclick = () => $("dialog").showModal();
+  addEventListener("hashchange", () => { const k = story.findIndex(c => "#" + c.key === location.hash); if (k >= 0 && k !== chapter) step(k - chapter); });
+}
+function step(by) { touched = false; openChapter(chapter + by); }
+function moveCut(change) {
+  map.settle();
+  Object.assign(map.state.cut, change);
+  if (map.state.cut.on && map.state.lift) map.liftTo(0);
+  map.applyCut();
+  if (map.state.view === "section") map.jump(faceShot(map.state.cut, map.state.scale), {});
+  showControls();
+}
+
+async function start() {
+  const bar = $("#status b");
+  const show = part => { bar.style.width = Math.round(part * 100) + "%"; };
+  const texture = new T.TextureLoader().loadAsync(small.matches ? "relief-small.webp" : "relief.webp");
+  data = await loadData(part => show(part * 0.8));
+  ({ chapters: story, facts } = buildStory(data));
+  $("#total").textContent = fmt(data.n);
+  $("#retrieved").textContent = new Date(data.retrieved).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
+  const at = d => data.depth.reduce((c, v) => c + (v === d ? 1 : 0), 0);
+  $("#fixed").textContent = "The catalog puts " + fmt(at(10)) + " of them at exactly 10 km and " + fmt(at(35)) + " at exactly 35 km. Those are default depths, used when the recordings could not settle one, and they show as flat layers.";
+  map = createScene({ canvas, stage, data, small: small.matches, reduced, onDraw: drawLabels, onMove: () => { touched = true; if (map.state.view === "section") { map.state.view = "3d"; for (const b of all("#views button")) press(b, b.dataset.view === "3d"); } } });
+  map.tick = tick;
+  map.setRelief(await texture);
+  show(1);
+  fillLegend();
+  $("#dots").replaceChildren(...story.map((c, k) => {
+    const dot = element("button", { type: "button", title: c.title, onclick: () => step(k - chapter) });
+    dot.setAttribute("aria-label", "Chapter " + (k + 1) + ": " + c.title);
+    return dot;
+  }));
+  connect();
+  setClock(RUPTURE_END);
+  const first = Math.max(story.findIndex(c => "#" + c.key === location.hash), 0);
+  map.state.cut = { on: false, az: 90, offset: 1300 };
+  chapter = first;
+  measure();
+  new ResizeObserver(measure).observe(stage);
+  if (first || reduced.matches) openChapter(first, true);
+  else {
+    // Open on the map people know, then lift the land off.
+    openChapter(0, true);
+    map.jump({ ...story[0].shot, at: [30, 0, 40], tilt: 44, turn: 6, size: 1750 }, { lift: 0 });
+    setTimeout(() => { if (chapter === 0 && !touched) map.go(story[0].shot, { lift: story[0].lift }, 3400); }, 900);
+  }
+  showControls();
+  map.start();
+  $("#status").hidden = true;
+  document.body.classList.add("ready");
+  // For automated checks and the video capture.
+  window.beneathJapan = { map, data, facts, get chapter() { return chapter; }, openChapter, setView, setTime, setSpan, setClock, pick, select };
+}
+
+start().catch(error => {
+  console.error(error);
+  $("#status").firstChild.textContent = "The map could not load. It needs WebGL 2. Try reloading the page or another browser.";
+  $("#status i").hidden = true;
 });
