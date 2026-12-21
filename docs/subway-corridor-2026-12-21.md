@@ -46,7 +46,7 @@ The corridor limits position only. Looking back down the route is smeared even w
 
 ## Results of the checks
 
-Results are from the working tree before the commits on `shared-3d-navigation`.
+Results are from the working tree on `shared-3d-navigation` before the module, Subway and Left Fork commits. Only screenshots and this note changed after that.
 
 - **Subway, free camera.** At the start of a drag, the camera turned 0° and moved 0. The camera stayed inside the corridor:
   - 30 wheel steps moved 0.2 m to 0.3 m each and did not stall.
