@@ -842,6 +842,27 @@ button[aria-pressed="false"]:hover {
   border-color: var(--ice);
 }
 
+.ground {
+  display: grid;
+  gap: 3px;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ground-title {
+  padding: 6px 10px 2px;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+#photo-credit {
+  margin: 0;
+  padding: 2px 10px 8px;
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
 #relief-btn,
 #sun-btn {
   border-top: 1px solid var(--line);
@@ -1651,7 +1672,8 @@ dialog code {
     padding: 9px 4px;
   }
 
-  .sun-control {
+  .sun-control,
+  .ground {
     grid-column: 1 / -1;
   }
 }

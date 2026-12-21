@@ -87,7 +87,7 @@
     {
       "name": "OpenStreetMap North America Buildings (names and heights)",
       "url": "https://services6.arcgis.com/Do88DoK2xjTUCXd1/arcgis/rest/services/OSM_NA_Buildings/FeatureServer/0",
-      "notes": "Cross-referenced by footprint overlap to supply building names (69) and tagged heights or floor counts (10). Remaining buildings use schematic heights scaled from footprint area."
+      "notes": "Cross-referenced by footprint overlap to supply building names (69) and tagged heights or floor counts (10). Buildings without a lidar roof use schematic heights scaled from footprint area."
     },
     {
       "name": "UGRC Utah Ski Lifts",
@@ -108,6 +108,21 @@
       "name": "USGS Watershed Boundary Dataset (HUC12)",
       "url": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
       "notes": "Each path takes the canyon of the HUC12 watershed that holds most of its area. The nine paths in Outlet Big Cottonwood Creek are labeled Neffs Canyon, and the two in Headwaters Parleys Creek are labeled Parleys Canyon."
+    },
+    {
+      "name": "USDA NAIP aerial photography 2024",
+      "url": "https://planetarycomputer.microsoft.com/dataset/naip",
+      "notes": "Flown July 8 and 9 and August 16 and 30, 2024. Warped to a 4 m grid for the summer photo layer."
+    },
+    {
+      "name": "Copernicus Sentinel-2 L2A, March 2, 2025",
+      "url": "https://planetarycomputer.microsoft.com/dataset/sentinel-2-l2a",
+      "notes": "Sentinel-2B scene from 11:11 AM MST at 10 m for the snow photo layer. Contains modified Copernicus Sentinel data 2025."
+    },
+    {
+      "name": "USGS 3DEP lidar point clouds (building roofs)",
+      "url": "https://registry.opendata.aws/usgs-lidar/",
+      "notes": "Roof shapes built with Roofer 1.0.0 (https://github.com/3DBAG/roofer): 910 from the 2023 USFS survey, 0 from the 2020 statewide survey and 52 from the 2018 Utah Central survey. 183 of them have no county footprint and use an outline traced from the lidar. 8 county footprints sit on bare ground in the lidar and are not drawn. 510 buildings keep a schematic box."
     }
   ],
   "knownOmissions": [

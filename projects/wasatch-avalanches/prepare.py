@@ -5,6 +5,9 @@ raw GeoTIFFs committed). Requires: numpy, scipy, pillow, shapely, pyproj.
 
 Run with a Python environment that has those packages, for example:
   python3 projects/wasatch-avalanches/prepare.py
+
+This writes buildings.json with plain boxes. Run roofs.py afterward to put the
+lidar roofs back.
 """
 
 from __future__ import annotations
@@ -1443,8 +1446,8 @@ def main(
         "url": URLS["buildings_osm"],
         "notes": (
           f"Cross-referenced by footprint overlap to supply building names ({bstats['osm_named']}) and "
-          f"tagged heights or floor counts ({bstats['osm_heights']}). Remaining buildings use schematic "
-          "heights scaled from footprint area."
+          f"tagged heights or floor counts ({bstats['osm_heights']}). Buildings without a lidar roof use "
+          "schematic heights scaled from footprint area."
         ),
       },
       {
@@ -1858,8 +1861,8 @@ def main(
         "url": URLS["buildings_osm"],
         "notes": (
           f"Cross-referenced by footprint overlap to supply building names ({bstats['osm_named']}) and "
-          f"tagged heights or floor counts ({bstats['osm_heights']}). Remaining buildings use schematic "
-          "heights scaled from footprint area."
+          f"tagged heights or floor counts ({bstats['osm_heights']}). Buildings without a lidar roof use "
+          "schematic heights scaled from footprint area."
         ),
       },
       {
