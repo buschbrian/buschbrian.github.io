@@ -55,7 +55,7 @@ The corridor limits position only. Looking back down the route is smeared even w
 
 ## Results of the checks
 
-Behaviour results are from commit `dfe7f8f` on `shared-3d-navigation`. The width screenshots are from the working tree before the commits; the code changed after them only in focus handling, zoom speed, key taps and the `free` declaration.
+Behaviour results are from commit `a132fb5` on `shared-3d-navigation`, after an independent review. The width screenshots are from earlier in the work; the layout has not changed since.
 
 - **Subway, free camera.** At the start of a drag, the camera turned 0° and moved 0. Right-drag and Shift-drag panned without turning the view. The camera stayed inside the corridor:
   - 30 wheel steps moved 0.2 m to 0.3 m each and did not stall.
