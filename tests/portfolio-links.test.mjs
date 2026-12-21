@@ -77,3 +77,15 @@ test("Interactive maps and standalone 3D apps appear in the Projects catalog", (
     checkLink("/projects/", target);
   }
 });
+
+test("Project categories lead to each collection and both galleries", () => {
+  const page = read("/projects/index.html");
+  const nav = page.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  for (const id of ["applications", "map-scenes-3d", "interactive-maps", "maps-analysis", "map-challenge-2026", "map-challenge-2024"]) {
+    assert.ok(nav.includes(`href="#${id}"`), id);
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  for (const path of ["/3d/", "/atlas/"]) {
+    assert.ok(nav.includes(`href="${path}"`), path);
+  }
+});
