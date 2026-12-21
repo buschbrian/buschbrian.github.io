@@ -2,3 +2,4 @@
 Thumbs.db
 _to_delete/
 __pycache__/
+.cache/

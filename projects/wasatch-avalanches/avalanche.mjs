@@ -36,6 +36,10 @@ const ASPECT_WORDS = {
 
 // Texture names; GPUs that cannot hold a 7600 px texture get the half-size "-lite" set
 let liteTextures = false;
+const GROUND_PHOTOS = {
+  summer: { file: "photo-summer.webp", credit: "Air photo, July and August 2024 · USDA NAIP" },
+  winter: { file: "photo-winter.webp", credit: "Satellite, March 2, 2025, 11:11 AM · Copernicus Sentinel-2" }
+};
 const texName = name => (liteTextures ? name.replace(".", "-lite.") : name);
 
 // Single-channel textures upload as R8 (or RG8) instead of RGBA, a quarter of the memory
@@ -157,6 +161,7 @@ const state = {
   exagIndex: 1, // starts at 1.5x
   sunMinutes: SUN_DEFAULT_MIN,
   sunMode: false,
+  ground: "relief",
   preset: "overview",
   canyon: "all",
   hwOnly: false,
@@ -418,6 +423,8 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
     uPalette: { value: paletteTexture },
     uShowPaths: { value: state.showPaths ? 1 : 0 },
     uShowSlope: { value: state.showSlope ? 1 : 0 },
+    uPhoto: { value: stub([255, 255, 255, 255]) },
+    uShowPhoto: { value: 0 },
     uSelectedId: { value: -1 },
     uHoveredId: { value: -1 },
     uIsOrtho: { value: 0 },
@@ -450,6 +457,8 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       uniform sampler2D uPalette;
       uniform float uShowPaths;
       uniform float uShowSlope;
+      uniform sampler2D uPhoto;
+      uniform float uShowPhoto;
       uniform float uSelectedId;
       uniform float uHoveredId;
       uniform float uIsOrtho;
@@ -471,6 +480,8 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       // Gently lift spruce canopy chroma so conifer cover separates cleanly from snow
       float baseLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
       diffuseColor.rgb = mix(vec3(baseLum), diffuseColor.rgb, 1.28);
+      bool photoOn = uShowPhoto > 0.5;
+      if (photoOn) diffuseColor.rgb = texture2D(uPhoto, vMapUv).rgb;
 
       // Overlays tint the terrain like transparent ink, so relief, snow and forest show through
       if (uShowSlope > 0.5) {
@@ -513,8 +524,14 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
           }
           fill *= pal.a * inside;
           line *= pal.a;
-          diffuseColor.rgb *= mix(vec3(1.0), ink, fill);
-          vec3 lineCol = slopeOn ? vec3(0.05, 0.07, 0.10) : ink * 0.48;
+          if (photoOn) {
+            // Dark forest would swallow a multiplied tint, so the photo takes a lighter wash instead
+            float photoLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = mix(diffuseColor.rgb, ink * (0.30 + photoLum), fill * 0.62);
+          } else {
+            diffuseColor.rgb *= mix(vec3(1.0), ink, fill);
+          }
+          vec3 lineCol = slopeOn ? vec3(0.05, 0.07, 0.10) : ink * (photoOn ? 0.95 : 0.48);
           if (slopeOn) {
             float caseTex = min(1.8 * pxPerScreen, 5.2);
             float casing = (1.0 - smoothstep(caseTex, caseTex + aaTex, edgePx)) * pal.a;
@@ -545,6 +562,8 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
         vec3 shadowTint = vec3(0.74, 0.85, 0.99);
         vec3 sunTint = vec3(1.03, 1.01, 0.97);
         vec3 tint = mix(shadowTint, sunTint, smoothstep(0.30, 0.92, rel));
+        // A photo already holds its own light, so the relief only adds a little shape
+        if (photoOn) { shade = mix(1.06, shade, 0.30); tint = vec3(1.0); }
         outgoingLight = diffuseColor.rgb * shade * tint;
       }
       #include <opaque_fragment>`)
@@ -638,9 +657,9 @@ function buildBuildings(f) {
   const hScale = Math.max(1, 0.5 + 0.5 * f);
 
   // Architectural winter palette (linear RGB via T.Color)
-  const wallTop = new T.Color("#ddd5c9");
-  const wallBot = new T.Color("#8b837b");
-  const roofStd = new T.Color("#334354");
+  const wallTop = new T.Color("#f3e9da");
+  const wallBot = new T.Color("#b3a797");
+  const roofStd = new T.Color("#6f8296");
   const roofPath = new T.Color("#e06d34");
   const wallPathTop = new T.Color("#ebd6c4");
 
@@ -650,9 +669,43 @@ function buildBuildings(f) {
     col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
   };
 
+  // Lidar roof: each face is a flat polygon with its height above the uphill corner in meters.
+  // Every edge drops a wall to the foundation; walls under a neighboring roof stay hidden.
+  const pushRoof = (faces, topE, yBot, rCol, wTop) => {
+    for (const rings of faces) {
+      const pts = rings.map(ring => ring.map(([xm, ym, h]) => {
+        const [x, z] = toXZ(xm, ym);
+        return new T.Vector3(x, elevToY(topE, f) + h * SCALE * hScale, z);
+      }));
+      const flat = pts.map(ring => ring.map(p => new T.Vector2(p.x, -p.z)));
+      const [first, ...holes] = flat;
+      // The triangulator wants the outside counterclockwise and the holes clockwise
+      const outer = T.ShapeUtils.isClockWise(first) ? (pts[0].reverse(), first.reverse()) : first;
+      holes.forEach((hole, i) => { if (!T.ShapeUtils.isClockWise(hole)) { hole.reverse(); pts[i + 1].reverse(); } });
+      const ordered = pts.flat();
+      for (const [i0, i1, i2] of T.ShapeUtils.triangulateShape(outer, holes)) {
+        const a = ordered[i0], p1 = ordered[i1], p2 = ordered[i2];
+        const nrm = p1.clone().sub(a).cross(p2.clone().sub(a)).normalize();
+        if (nrm.y <= 0) continue;
+        pushTri(a.x, a.y, a.z, p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, nrm.x, nrm.y, nrm.z, rCol, rCol, rCol);
+      }
+      for (const ring of pts) {
+        for (let i = 0; i < ring.length; i++) {
+          const a = ring[i], c = ring[(i + 1) % ring.length];
+          const len = Math.hypot(c.x - a.x, c.z - a.z);
+          if (len < 1e-6) continue;
+          const nx = -(c.z - a.z) / len, nz = (c.x - a.x) / len;
+          pushTri(a.x, yBot, a.z, c.x, yBot, c.z, c.x, c.y, c.z, nx, 0, nz, wallBot, wallBot, wTop);
+          pushTri(a.x, yBot, a.z, c.x, c.y, c.z, a.x, a.y, a.z, nx, 0, nz, wallBot, wTop, wTop);
+        }
+      }
+    }
+  };
+
   for (const b of state.buildings) {
     const ring = b.r;
-    if (!ring || ring.length < 3) continue;
+    // e marks a county outline where the lidar shows bare ground
+    if (!ring || ring.length < 3 || b.e) continue;
     let minE = Infinity;
     let maxE = -Infinity;
     const pts2 = [];
@@ -683,7 +736,12 @@ function buildBuildings(f) {
     const rCol = b.in ? roofPath : roofStd;
     const wTop = b.in ? wallPathTop : wallTop;
 
-    // Triangulate flat roof
+    if (b.f) {
+      pushRoof(b.f, maxE, yBot, rCol, wTop);
+      continue;
+    }
+
+    // No lidar roof: a flat box with an estimated height
     const tris = T.ShapeUtils.triangulateShape(pts2, []);
     for (const [i0, i1, i2] of tris) {
       const a = xz[i0], p1 = xz[i1], p2 = xz[i2];
@@ -1519,6 +1577,44 @@ function ensureSlopeTexture() {
   });
 }
 
+// The ground can be the drawn relief or one of two dated photos, loaded on first use
+const photoTextures = {};
+
+function setGround(name) {
+  state.ground = name;
+  for (const button of document.querySelectorAll("[data-ground]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.ground === name));
+  }
+  const credit = $("#photo-credit");
+  credit.hidden = name === "relief";
+  if (name === "relief") {
+    terrainUniforms.uShowPhoto.value = 0;
+    render();
+    return;
+  }
+  credit.textContent = GROUND_PHOTOS[name].credit;
+  photoTextures[name] ??= new T.TextureLoader().loadAsync(texName(GROUND_PHOTOS[name].file)).then(tex => {
+    tex.colorSpace = T.SRGBColorSpace;
+    tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    return tex;
+  });
+  photoTextures[name].then(tex => {
+    // The reader may have picked another ground while this one loaded
+    if (state.ground !== name) return;
+    terrainUniforms.uPhoto.value = tex;
+    terrainUniforms.uShowPhoto.value = 1;
+    render();
+  }).catch(err => {
+    console.error(err);
+    delete photoTextures[name];
+    if (state.ground === name) {
+      setGround("relief");
+      credit.textContent = "The photo did not load. Select it again to retry.";
+      credit.hidden = false;
+    }
+  });
+}
+
 function setExaggeration(index) {
   state.exagIndex = index;
   const f = exag();
@@ -2237,6 +2333,9 @@ function bindEvents() {
 
   $("#relief-btn").onclick = () => setExaggeration((state.exagIndex + 1) % EXAG_STEPS.length);
   $("#sun-btn").onclick = () => setSunMode(!state.sunMode);
+  for (const button of document.querySelectorAll("[data-ground]")) {
+    button.onclick = () => setGround(button.dataset.ground);
+  }
   $("#sun-time").addEventListener("input", e => {
     state.sunMinutes = Number(e.target.value);
     updateSun();
@@ -2386,6 +2485,7 @@ function resetAll() {
   if (!state.showLabels) $("#labels-btn").click();
   if (state.exagIndex !== 1) setExaggeration(1);
   if (state.sunMode) setSunMode(false);
+  if (state.ground !== "relief") setGround("relief");
   if (state.sunMinutes !== SUN_DEFAULT_MIN) {
     state.sunMinutes = SUN_DEFAULT_MIN;
     updateSun();

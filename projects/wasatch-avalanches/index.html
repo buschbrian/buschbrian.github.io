@@ -141,6 +141,13 @@
             <details id="layers">
               <summary>Layers</summary>
               <div class="toggles">
+                <div class="ground" role="group" aria-label="Ground">
+                  <span class="ground-title" aria-hidden="true">Ground</span>
+                  <button type="button" data-ground="relief" aria-pressed="true">Shaded relief</button>
+                  <button type="button" data-ground="summer" aria-pressed="false">Summer photo</button>
+                  <button type="button" data-ground="winter" aria-pressed="false">Snow photo</button>
+                  <p id="photo-credit" role="status" hidden></p>
+                </div>
                 <button type="button" id="toggle-paths" aria-pressed="true">Avalanche paths</button>
                 <button type="button" id="toggle-buildings" aria-pressed="true">Canyon buildings</button>
                 <button type="button" id="toggle-lifts" aria-pressed="true">Ski lifts</button>
@@ -240,7 +247,7 @@
     </main>
 
     <footer>
-      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS &middot; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">&copy; OpenStreetMap contributors</a></span>
+      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS &middot; USDA &middot; Copernicus &middot; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">&copy; OpenStreetMap contributors</a></span>
       <div class="footer-links">
         <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
         <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
@@ -279,15 +286,32 @@
           <strong>Canyon buildings:</strong> 1,297 Salt Lake County footprints
           above 1,620 m from UGRC <em>Utah Buildings</em>, excluding the valley
           cities to the west. OpenStreetMap supplies names for 69 structures
-          (such as Cliff Lodge, Alta Lodge, and Brighton Resort) and tagged
-          heights or floor counts for 10; the remaining heights are schematic
-          estimates scaled from footprint area (5.5 m to 22.5 m) so buildings
-          read at canyon scale. Foundations extend 4 m below each footprint&rsquo;s
-          lowest corner to stay grounded on steep slopes. Exactly 106 canyon
-          footprints intersect a mapped historical avalanche polygon (shaded
-          warm rust on the roof), and another 55 sit within 30 m. Even partial
-          overlap counts. These totals describe mapped footprints and give
+          (such as Cliff Lodge, Alta Lodge, and Brighton Resort). Exactly 106
+          of the county footprints intersect a mapped historical avalanche
+          polygon (shaded warm rust on the roof), and another 55 sit within
+          30 m. Even partial overlap counts. These totals describe mapped footprints and give
           no information about current conditions or closures.
+        </li>
+        <li>
+          <strong>Roof shapes:</strong>
+          <a href="https://github.com/3DBAG/roofer" target="_blank" rel="noreferrer">Roofer</a>,
+          from the 3DBAG project, fits roof planes to USGS 3DEP lidar points.
+          It shaped 779 of the county buildings, 727 from a 2023 survey and 52
+          from 2018, plus 183 roofs that show in the 2023 lidar but have no
+          county footprint. Half of the fitted roofs land within about 11 cm of
+          the points. Another 510 buildings, mostly in Mill Creek and the lower
+          and middle parts of Big Cottonwood, are still plain boxes with heights
+          estimated from footprint area or OpenStreetMap. Eight footprints
+          sit on bare ground in the lidar and are not drawn. Walls run straight
+          down from the roof edge and extend 4 m below the lowest corner, and
+          the vertical exaggeration stretches buildings along with the terrain.
+        </li>
+        <li>
+          <strong>Ground photos:</strong> The summer layer is USDA NAIP aerial
+          photography from July 8 and 9 and August 16 and 30, 2024. The snow
+          layer is one Sentinel-2 satellite pass at 11:11 AM on March 2, 2025
+          (contains modified Copernicus Sentinel data 2025). It shows the snow
+          on that morning only, at 10 m per pixel, so it softens up close.
         </li>
         <li>
           <strong>Highway slide &amp; no-parking zones:</strong> UDOT
