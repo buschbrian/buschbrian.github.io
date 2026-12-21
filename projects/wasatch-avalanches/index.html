@@ -217,16 +217,26 @@
         <li>
           <strong>Canyon buildings:</strong> 1,297 Salt Lake County footprints
           above 1,620 m from UGRC <em>Utah Buildings</em>, excluding the valley
-          cities to the west. OpenStreetMap supplies names for 69 structures
-          (such as Cliff Lodge, Alta Lodge, and Brighton Resort) and tagged
-          heights or floor counts for 10; the remaining heights are schematic
-          estimates scaled from footprint area (5.5 m to 22.5 m) so buildings
-          read at canyon scale. Foundations extend 4 m below each footprint&rsquo;s
-          lowest corner to stay grounded on steep slopes. Exactly 106 canyon
-          footprints intersect a mapped historical avalanche polygon (shaded
-          warm rust on the roof), and another 55 sit within 30 m. Even partial
-          overlap counts. These totals describe mapped footprints and give
-          no information about current conditions or closures.
+          cities to the west. OpenStreetMap supplies names for 69 structures,
+          including Cliff Lodge, Alta Lodge, and Brighton Resort. Roof heights
+          come from USGS 3DEP lidar. Where the public Entwine tiles hold enough
+          returns, height is the 90th percentile of building-classified points,
+          or of other non-ground returns, minus the 1 m bare-earth surface.
+          That covers 812 footprints from the USFS Region 4 flight in 2022 and
+          Utah Central QL1 2018. Another 335 footprints sit where those octrees
+          are too thin, so height comes from the matching UGRC first-return
+          surface for the 2023, 2020, or 2018 lidar, still minus the same
+          bare-earth surface. 1,147 footprints use a lidar height. No leftover
+          footprint had an OpenStreetMap height or floor count, so the remaining
+          150 use a footprint-area estimate. The newest flights are from 2022,
+          so a roof finished after that can still carry a fallback height.
+          Hover a named building to read the height and whether it is measured
+          or estimated. Foundations drop below the lowest sampled edge so lodges
+          on steep canyon walls stay grounded. Exactly 106 canyon footprints
+          intersect a mapped historical avalanche polygon (shaded warm rust on
+          the roof), and another 55 sit within 30 m. Even partial overlap
+          counts. These totals describe mapped footprints and give no
+          information about current conditions or closures.
         </li>
         <li>
           <strong>Highway slide &amp; no-parking zones:</strong> UDOT

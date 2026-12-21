@@ -626,10 +626,15 @@ function buildBuildings(f) {
     let maxE = -Infinity;
     const pts2 = [];
     const xz = [];
-    for (const [xm, ym] of ring) {
-      const e = sampleElevationM(xm, ym);
-      if (e < minE) minE = e;
-      if (e > maxE) maxE = e;
+    for (let i = 0; i < ring.length; i++) {
+      const [xm, ym] = ring[i];
+      const [nxm, nym] = ring[(i + 1) % ring.length];
+      // Sample edge midpoints as well as corners so a 12 m mesh dip cannot leave a wall floating
+      for (const t of [0, 0.5]) {
+        const e = sampleElevationM(xm + (nxm - xm) * t, ym + (nym - ym) * t);
+        if (e < minE) minE = e;
+        if (e > maxE) maxE = e;
+      }
       const [x, z] = toXZ(xm, ym);
       xz.push([x, z]);
       pts2.push(new T.Vector2(x, -z));
@@ -646,8 +651,10 @@ function buildBuildings(f) {
       xz.reverse();
     }
 
-    // Sink foundation 4 m below lowest corner so steep-slope buildings never float
-    const yBot = elevToY(minE - 4, f);
+    // Sink the foundation below the lowest sampled edge so steep lodge corners stay buried
+    const reliefM = Math.max(0, maxE - minE);
+    const sinkM = Math.max(6, 4 + reliefM * 0.45);
+    const yBot = elevToY(minE - sinkM, f);
     const yTop = elevToY(maxE, f) + b.h * SCALE * hScale;
     const rCol = b.in ? roofPath : roofStd;
     const wTop = b.in ? wallPathTop : wallTop;
@@ -683,7 +690,10 @@ function buildBuildings(f) {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.74,
-    metalness: 0.05
+    metalness: 0.05,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2
   });
   buildingsMesh = new T.Mesh(geo, mat);
   buildingsMesh.castShadow = true;
@@ -1752,6 +1762,13 @@ function marchTerrain(ray) {
   return null;
 }
 
+function buildingHeightLabel(bldg) {
+  const meters = Number.isFinite(bldg.h) ? Math.round(bldg.h) : null;
+  if (bldg.s === "lidar" && meters !== null) return `~${meters} m lidar`;
+  if (bldg.s === "osm" && meters !== null) return `~${meters} m OSM`;
+  return "estimated height";
+}
+
 function pickNamedBuildingAt(xm, ym) {
   if (!state.showBuildings || !state.namedBuildings.length) return null;
   for (const b of state.namedBuildings) {
@@ -1844,7 +1861,7 @@ function bindEvents() {
         stats.textContent = `${fmtNum(p.drop_ft)} ft drop · ${p.start_slope_mean.toFixed(0)}° start · ${p.aspect}`;
         const hint = document.createElement("span");
         hint.className = "tip-hint";
-        hint.textContent = bldg ? `Near ${bldg.n} · Click for profile`
+        hint.textContent = bldg ? `Near ${bldg.n} · ${buildingHeightLabel(bldg)} · Click for profile`
           : p.id === state.selectedId ? "Selected" : "Click for profile";
         hoverTip.append(st, where, stats, hint);
         hoverTip.hidden = false;
@@ -1856,7 +1873,10 @@ function bindEvents() {
         const where = document.createElement("span");
         where.className = "tip-where";
         where.textContent = bldg.in ? "Overlaps a mapped avalanche path" : "Canyon building (UGRC / OSM)";
-        hoverTip.append(st, where);
+        const stats = document.createElement("span");
+        stats.className = "tip-stats";
+        stats.textContent = buildingHeightLabel(bldg);
+        hoverTip.append(st, where, stats);
         hoverTip.hidden = false;
       } else {
         hoverTip.hidden = true;

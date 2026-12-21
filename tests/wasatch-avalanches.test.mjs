@@ -40,6 +40,23 @@ test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds"
   assert.equal(buildings.length, counts.canyonBuildings);
   assert.equal(bstats.in_path, counts.canyonBuildingsInPaths);
   assert.equal(buildings.filter(b => b.in === 1).length, bstats.in_path);
+  const sourceCounts = { lidar: 0, osm: 0, est: 0 };
+  for (const b of buildings) {
+    assert.ok(["lidar", "osm", "est"].includes(b.s), b.n || "unnamed");
+    sourceCounts[b.s] += 1;
+    assert.ok(Number.isFinite(b.h) && b.h >= 2.5 && b.h <= 55);
+  }
+  assert.equal(sourceCounts.lidar, bstats.lidar_heights);
+  assert.equal(sourceCounts.osm, bstats.osm_heights);
+  assert.equal(sourceCounts.est, bstats.est_heights);
+  assert.equal(sourceCounts.lidar, counts.canyonBuildingsLidarHeight);
+  assert.equal(sourceCounts.osm, counts.canyonBuildingsOsmHeight);
+  assert.equal(sourceCounts.est, counts.canyonBuildingsEstHeight);
+  assert.equal(sourceCounts.lidar + sourceCounts.osm + sourceCounts.est, buildings.length);
+  const cliff = buildings.filter(b => b.n === "Cliff Lodge");
+  assert.equal(cliff.length, 2);
+  assert.ok(cliff.every(b => b.s === "lidar" && b.h >= 2.5 && b.h <= 55));
+  assert.ok(Math.max(...cliff.map(b => b.h)) >= 30);
   assert.equal(lifts.length, counts.cottonwoodSkiLifts);
   assert.equal(lakes.length, counts.alpineLakes);
   for (const line of [...lifts.flatMap(l => l.lines), ...lakes.flatMap(l => l.rings)]) {
@@ -49,7 +66,7 @@ test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds"
     }
   }
   for (const b of buildings) {
-    assert.ok(b.r.length >= 3 && b.h >= 3 && b.h <= 60);
+    assert.ok(b.r.length >= 3);
     for (const [x, y] of b.r) {
       assert.ok(x >= 0 && y >= 0 && x <= meta.spanM && y <= meta.spanM);
     }

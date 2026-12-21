@@ -2,6 +2,7 @@
 
 Reproducible pipeline using public authoritative services (no local cache or
 raw GeoTIFFs committed). Requires: numpy, scipy, pillow, shapely, pyproj.
+Lidar roof heights also need laspy and lazrs; see lidar_heights.py.
 
 Run with a Python environment that has those packages, for example:
   python3 projects/wasatch-avalanches/prepare.py
@@ -1215,6 +1216,8 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
     bpath = OUT_DIR / "buildings.json"
     bpath.write_text(json.dumps({"stats": bstats, "buildings": buildings}, separators=(",", ":")), encoding="utf-8")
     print(f"Wrote {bpath.name}: {bpath.stat().st_size/1024:.1f} KB")
+    from lidar_heights import refresh_lidar_heights
+    refresh_lidar_heights()
 
     ctx_path = OUT_DIR / "context.json"
     ctx = json.loads(ctx_path.read_text(encoding="utf-8"))
@@ -1554,6 +1557,8 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
   bpath = OUT_DIR / "buildings.json"
   bpath.write_text(json.dumps({"stats": bstats, "buildings": buildings}, separators=(",", ":")), encoding="utf-8")
   print(f"Wrote {bpath.name}: {bpath.stat().st_size/1024:.1f} KB")
+  from lidar_heights import refresh_lidar_heights
+  refresh_lidar_heights()
 
   # Write context.json (strip utm coords from slide zones)
   public_zones = [{k: v for k, v in z.items() if k in ("name", "x", "y")} for z in slide_zones]
@@ -1711,8 +1716,18 @@ if __name__ == "__main__":
     action="store_true",
     help="Refresh canyon buildings, ski lifts, and alpine lakes without rebuilding lidar/Eduard textures",
   )
+  parser.add_argument(
+    "--lidar-heights",
+    action="store_true",
+    help="Replace schematic building heights with USGS 3DEP lidar roof heights; leaves terrain textures unchanged",
+  )
   args = parser.parse_args()
   try:
+    if args.lidar_heights:
+      from lidar_heights import refresh_lidar_heights
+
+      refresh_lidar_heights()
+      raise SystemExit(0)
     main(args.eduard_relief, args.context_only)
   except Exception as exc:
     print(f"ERROR: {exc}", file=sys.stderr)

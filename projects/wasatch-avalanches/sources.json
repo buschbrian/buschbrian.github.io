@@ -34,9 +34,11 @@
     "canyonBuildings": 1297,
     "canyonBuildingsInPaths": 106,
     "canyonBuildingsWithin30m": 55,
-    "canyonBuildingsOsmHeight": 10,
+    "canyonBuildingsOsmHeight": 0,
     "cottonwoodSkiLifts": 36,
-    "alpineLakes": 36
+    "alpineLakes": 36,
+    "canyonBuildingsLidarHeight": 1147,
+    "canyonBuildingsEstHeight": 150
   },
   "highwayIntersectionStats": {
     "sr210_0m": 39,
@@ -87,11 +89,6 @@
       "notes": "1297 canyon building footprints in Salt Lake County above 1,620 m elevation (excluding valley cities); 106 intersect mapped avalanche path polygons and 55 sit within 30 m."
     },
     {
-      "name": "OpenStreetMap North America Buildings (names and heights)",
-      "url": "https://services6.arcgis.com/Do88DoK2xjTUCXd1/arcgis/rest/services/OSM_NA_Buildings/FeatureServer/0",
-      "notes": "Cross-referenced by footprint overlap to supply building names (69) and tagged heights or floor counts (10). Remaining buildings use schematic heights scaled from footprint area."
-    },
-    {
       "name": "UGRC Utah Ski Lifts",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahSkiLifts/FeatureServer/0",
       "notes": "36 lifts across Alta, Snowbird, Solitude, and Brighton."
@@ -100,9 +97,31 @@
       "name": "UGRC Utah Lakes (NHD)",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahLakesNHD/FeatureServer/0",
       "notes": "36 perennial lakes and reservoirs of at least 5,000 m^2."
+    },
+    {
+      "name": "USGS 3DEP lidar point clouds (building roof heights)",
+      "url": "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/NV_USFSR4_2_D23/ept.json",
+      "notes": "Roof heights for 1147 of 1297 canyon footprints. Each height is the 90th percentile of building-classified returns, or of non-ground non-vegetation returns when class 6 is missing, sampled inside an inset footprint and subtracted from the cached 1 m bare-earth DTM. Primary cloud: https://s3-us-west-2.amazonaws.com/usgs-lidar-public/NV_USFSR4_2_D23/ept.json (USFS Region 4, flown 2022). Fill-in cloud: https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_UT_Central_QL1_B1_2018_LAS_2019/ept.json. Where those public EPT octrees are too shallow to recover building returns, heights use the matching UGRC first-return DSM from the 2023 USFS, 2020 Northern Central, or 2018 Central Utah lidar, still subtracted from the cached 1 m bare-earth DTM. Dataset counts: {'NV_USFSR4_2_D23': 753, 'USGS_LPC_UT_Central_QL1_B1_2018_LAS_2019': 59, 'UGRC_USFS_R4_2023_DSM': 5, 'UGRC_NorthernCentral_2020_DSM': 326, 'UGRC_CentralUtah_2018_DSM': 4}."
+    },
+    {
+      "name": "OpenStreetMap North America Buildings (names and heights)",
+      "url": "https://services6.arcgis.com/Do88DoK2xjTUCXd1/arcgis/rest/services/OSM_NA_Buildings/FeatureServer/0",
+      "notes": "Cross-referenced by footprint overlap to supply building names (69). Tagged heights or floor counts fill 0 footprints that lacked enough lidar building returns, typically newer roofs after the lidar flights. The remaining 150 heights are footprint-area estimates."
     }
   ],
   "knownOmissions": [
     "No snowshed polygon or tunnel vector was available from UGRC UtahRoads or reachable Overpass API mirrors; none were fabricated."
-  ]
+  ],
+  "buildingHeightSources": {
+    "lidar": 1147,
+    "osm": 0,
+    "est": 150,
+    "lidarDatasets": {
+      "NV_USFSR4_2_D23": 753,
+      "USGS_LPC_UT_Central_QL1_B1_2018_LAS_2019": 59,
+      "UGRC_USFS_R4_2023_DSM": 5,
+      "UGRC_NorthernCentral_2020_DSM": 326,
+      "UGRC_CentralUtah_2018_DSM": 4
+    }
+  }
 }
