@@ -46,8 +46,8 @@ const PRESETS = {
   overview: {
     title: "Central Wasatch",
     sub: "22.8 × 22.8 km · UTM 12N",
-    pos: [-16.6, 16.4, 22.8],
-    target: [0.3, 0.7, 1.5],
+    pos: [-13.8, 21.2, 26.4],
+    target: [0.1, 0.85, 3.5],
     ortho: false
   },
   lcc: {
@@ -60,8 +60,8 @@ const PRESETS = {
   superior: {
     title: "Mount Superior & Hellgate",
     sub: "South-facing paths above SR-210",
-    pos: [1.8, 3.8, 7.6],
-    target: [0.2, 1.55, 2.3],
+    pos: [1.2, 4.2, 5.55],
+    target: [0.55, 2.35, 2.35],
     ortho: false
   },
   bcc: {
@@ -84,7 +84,7 @@ const state = {
   mode: "highway",
   showPaths: true,
   showSlope: false,
-  showZones: true,
+  showZones: false,
   showLabels: true,
   exagIndex: 1, // starts at 1.5x
   preset: "overview",
@@ -99,6 +99,7 @@ const state = {
   byId: new Map(),
   searchOrder: [], // smallest area first for click hit testing
   filtered: [],
+  matches: new Set(),
   elevations: null,
   context: null
 };
@@ -129,6 +130,7 @@ let crownDot;
 let runoutDot;
 let paletteData;
 let paletteTexture;
+const overviewLabels = new Set(["Mount Superior", "Lone Peak", "Mount Olympus", "Alta", "Brighton", "SR-210", "SR-190"]);
 let labelEntries = [];
 let cameraAnim = null;
 let pulseRaf = null;
@@ -184,7 +186,7 @@ function pointInRing(x, y, ring) {
 function pickPathAt(xm, ym) {
   for (const p of state.searchOrder) {
     const b = p._bbox;
-    if (xm < b[0] || xm > b[2] || ym < b[1] || ym > b[3]) continue;
+    if (!state.matches.has(p.id) || xm < b[0] || xm > b[2] || ym < b[1] || ym > b[3]) continue;
     for (const ring of p.rings) {
       if (pointInRing(xm, ym, ring)) return p.id;
     }
@@ -194,7 +196,7 @@ function pickPathAt(xm, ym) {
 
 function colorForPath(p) {
   if (state.mode === "highway") {
-    return p.highway ? HW_COLORS[p.highway] : HW_COLORS.backcountry;
+    return p.intersects_highway ? HW_COLORS[p.highway] : HW_COLORS.backcountry;
   }
   if (state.mode === "slope") {
     const band = SLOPE_BANDS.find(b => p.start_slope_mean < b.max) || SLOPE_BANDS.at(-1);
@@ -212,7 +214,7 @@ function updatePaletteTexture() {
     data[idx] = parseInt(hex.slice(1, 3), 16);
     data[idx + 1] = parseInt(hex.slice(3, 5), 16);
     data[idx + 2] = parseInt(hex.slice(5, 7), 16);
-    data[idx + 3] = 255;
+    data[idx + 3] = state.matches.has(p.id) ? 255 : 30;
   }
   paletteTexture.needsUpdate = true;
 }
@@ -291,8 +293,9 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
   idTex.magFilter = T.NearestFilter;
   idTex.generateMipmaps = false;
 
-  paletteData = new Uint8Array(277 * 4);
-  paletteTexture = new T.DataTexture(paletteData, 277, 1, T.RGBAFormat);
+  const paletteSize = state.paths.length + 1;
+  paletteData = new Uint8Array(paletteSize * 4);
+  paletteTexture = new T.DataTexture(paletteData, paletteSize, 1, T.RGBAFormat);
   paletteTexture.colorSpace = T.SRGBColorSpace;
   paletteTexture.minFilter = T.NearestFilter;
   paletteTexture.magFilter = T.NearestFilter;
@@ -376,8 +379,8 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
           float pid = floor(idTex.r * 255.0 + 0.5) + floor(idTex.g * 255.0 + 0.5) * 256.0;
           float overlap = idTex.b;
           if (pid > 0.5) {
-            vec3 pal = texture2D(uPalette, vec2((pid + 0.5) / 277.0, 0.5)).rgb;
-            vec3 richPal = pow(pal, vec3(1.18));
+            vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
+            vec3 richPal = pow(pal.rgb, vec3(1.18));
             float baseA = uShowSlope > 0.5 ? 0.48 : 0.86;
             // Subtle richness bump where slide polygons overlap
             baseA = min(0.94, baseA + overlap * 0.06);
@@ -396,7 +399,7 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
             // Multiply pigment directly into the shaded relief so chutes carve cleanly through color
             vec3 shade = clamp(vec3(0.14) + 1.12 * relief, 0.0, 1.08);
             vec3 draped = richPal * shade;
-            color = mix(color, draped, baseA);
+            color = mix(color, draped, baseA * pal.a);
           }
         }
 
@@ -554,7 +557,7 @@ function rebuildHoveredHighlight() {
     scene.remove(hoveredLine);
     hoveredLine = null;
   }
-  if (!state.hoveredId || state.hoveredId === state.selectedId) return;
+  if (!state.showPaths || !state.hoveredId || state.hoveredId === state.selectedId) return;
   const p = state.byId.get(state.hoveredId);
   if (!p) return;
   const verts = buildDrapedPositions(p.rings, 0.042, 45, exag());
@@ -576,7 +579,7 @@ function rebuildSelectedHighlight() {
   crownDot = null;
   runoutDot = null;
 
-  if (!state.selectedId) return;
+  if (!state.showPaths || !state.selectedId) return;
   const p = state.byId.get(state.selectedId);
   if (!p) return;
 
@@ -599,21 +602,21 @@ function rebuildSelectedHighlight() {
 
     // Crown (top) & runout (bottom) markers
     crownDot = new T.Mesh(
-      new T.SphereGeometry(0.085, 16, 12),
+      new T.SphereGeometry(0.031, 16, 12),
       new T.MeshBasicMaterial({ color: 0xffd166 })
     );
     crownDot.position.copy(activeCenterlinePts[0]);
     crownDot.renderOrder = 12;
 
     runoutDot = new T.Mesh(
-      new T.SphereGeometry(0.075, 16, 12),
-      new T.MeshBasicMaterial({ color: p.highway ? 0xff6b6b : 0x7fd4ff })
+      new T.SphereGeometry(0.029, 16, 12),
+      new T.MeshBasicMaterial({ color: p.intersects_highway ? 0xff6b6b : 0x7fd4ff })
     );
     runoutDot.position.copy(activeCenterlinePts.at(-1));
     runoutDot.renderOrder = 12;
 
     pulseDot = new T.Mesh(
-      new T.SphereGeometry(0.11, 16, 12),
+      new T.SphereGeometry(0.023, 16, 12),
       new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
     );
     pulseDot.position.copy(activeCenterlinePts[0]);
@@ -648,7 +651,7 @@ function buildLabels() {
     wrap.append(el);
     const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
     svg.append(line);
-    labelEntries.push({ el, line, point: worldPoint(xm, ym, lift, f), cls, priority });
+    labelEntries.push({ el, line, text, point: worldPoint(xm, ym, lift, f), cls, priority });
   };
 
   // Key peaks (priority 1 = always prefer, 2 = show when zoomed/room permits)
@@ -719,10 +722,16 @@ function positionLabels() {
   const h = canvas.clientHeight;
   if (!w || !h) return;
 
-  const topSafe = w < 600 ? 90 : 62;
-  const botSafe = w < 600 ? 142 : 122;
+  const topSafe = 70;
+  const botSafe = $(".hud-bottom").offsetHeight + 28;
+  const overview = state.ortho ? camera.zoom < 1.6 : camera.position.distanceTo(activeControls.target) > 22;
+  const limit = w < 600 ? 4 : overview ? 7 : 10;
   const placed = [];
   const tmp = new T.Vector3();
+  const trace = activeCenterlinePts.map(pt => {
+    tmp.copy(pt).project(camera);
+    return [(tmp.x + 1) * w / 2, (1 - tmp.y) * h / 2];
+  });
 
   for (const item of labelEntries) {
     tmp.copy(item.point).project(camera);
@@ -731,6 +740,8 @@ function positionLabels() {
     item.el.hidden = true;
     item.line.setAttribute("d", "");
 
+    if (placed.length >= limit) continue;
+    if (overview && !overviewLabels.has(item.text)) continue;
     if (tmp.z < -1 || tmp.z > 1 || sx < 24 || sx > w - 24 || sy < topSafe || sy > h - botSafe) {
       continue;
     }
@@ -742,7 +753,8 @@ function positionLabels() {
       const lx = T.MathUtils.clamp(sx, halfW + 8, w - halfW - 8);
       const ly = sy + dy;
       if (ly < topSafe || ly > h - botSafe) continue;
-      if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 20)) continue;
+      if (trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
+      if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 30)) continue;
       hit = [lx, ly];
       break;
     }
@@ -768,17 +780,18 @@ function updateCompassAndScale() {
     scaleBar.hidden = true;
     return;
   }
+  scaleBar.style.bottom = `${$(".hud-bottom").offsetHeight + 20}px`;
   const worldSpan = (orthoCam.right - orthoCam.left) / orthoCam.zoom;
   const pxPerKm = canvas.clientWidth / worldSpan;
   const targetPx = Math.min(130, canvas.clientWidth * 0.22);
-  const candidates = [0.5, 1, 2, 5, 10];
+  const candidates = [0.1, 0.2, 0.5, 1, 2, 5, 10];
   let km = 5;
   for (const c of candidates) {
     if (c * pxPerKm <= targetPx) km = c;
   }
   scaleBar.hidden = false;
   $("#scale-label").textContent = km < 1 ? `${km * 1000} m` : `${km} km (${(km * 0.62137).toFixed(1)} mi)`;
-  $("#scale-rule").style.width = `${Math.max(24, Math.round(km * pxPerKm))}px`;
+  $("#scale-rule").style.width = `${Math.round(km * pxPerKm)}px`;
 }
 
 function render() {
@@ -823,7 +836,7 @@ function animateCamera(toPos, toTarget, duration = 650) {
 
   const t0 = performance.now();
   function step(now) {
-    const u = Math.min(1, (now - t0) / duration);
+    const u = T.MathUtils.clamp((now - t0) / duration, 0, 1);
     const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
     camera.position.lerpVectors(startPos, endPos, e);
     activeControls.target.lerpVectors(startTarget, endTarget, e);
@@ -849,7 +862,7 @@ function switchCamera(useOrtho) {
 function updateOrthoFrustum() {
   const w = canvas.clientWidth || 1;
   const h = canvas.clientHeight || 1;
-  const span = Math.max(25.2 / w, 29.8 / h) / 2;
+  const span = Math.max(25.2 / w, 22.8 / Math.max(200, h - 212)) / 2;
   orthoCam.left = -w * span;
   orthoCam.right = w * span;
   orthoCam.top = h * span;
@@ -857,26 +870,33 @@ function updateOrthoFrustum() {
   orthoCam.updateProjectionMatrix();
 }
 
-function applyPreset(key, instant = false) {
-  const preset = PRESETS[key];
-  if (!preset) return;
+function markView(key) {
   state.preset = key;
+  $("#place").value = key;
   document.querySelectorAll("[data-preset]").forEach(btn => {
     btn.setAttribute("aria-pressed", String(btn.dataset.preset === key));
   });
-  $("#view-title").textContent = preset.title;
-  $("#view-sub").textContent = preset.sub;
+}
+
+function applyPreset(key, instant = false) {
+  const preset = PRESETS[key];
+  if (!preset) return;
+  markView(key);
+  $("#view-title").textContent = `${preset.title}. ${preset.sub}`;
+  $("#layers").open = false;
 
   switchCamera(preset.ortho);
   if (preset.ortho) {
     orthoCam.zoom = 1;
     orthoCam.updateProjectionMatrix();
   }
-  animateCamera(preset.pos, preset.target, instant ? 0 : 700);
+  animateCamera(preset.pos, preset.target, instant || preset.ortho ? 0 : 700);
 }
 
 function framePath(p) {
   if (!p) return;
+  markView("custom");
+  $("#view-title").textContent = p.name;
   const [x0, y0, x1, y1] = p._bbox;
   const cx = (x0 + x1) / 2;
   const cy = (y0 + y1) / 2;
@@ -891,7 +911,7 @@ function framePath(p) {
     return;
   }
 
-  // Approach from the path's own downslope side so you look straight up the slide path!
+  // Approach from the downslope side.
   const az = ((p.aspect_deg ?? 180) * Math.PI) / 180;
   const dist = T.MathUtils.clamp(spanM * SCALE * 2.8, 2.5, 11.5);
   const camX = target.x + Math.sin(az) * dist;
@@ -902,29 +922,32 @@ function framePath(p) {
 
 function updateLegend() {
   const legend = $("#legend");
-  if (!state.showPaths) {
-    legend.hidden = true;
-  } else {
-    legend.hidden = false;
-    let html = "";
-    if (state.mode === "highway") {
-      html =
-        `<span style="--sw:${HW_COLORS["SR-210"]}">Hits SR-210</span>` +
-        `<span style="--sw:${HW_COLORS["SR-190"]}">Hits SR-190</span>` +
-        `<span style="--sw:${HW_COLORS.backcountry}">Off-highway</span>` +
-        `<span class="road-swatch" style="--sw:#ffd166">SR-210 / SR-190</span>`;
-      if (state.showZones) {
-        html += `<span class="road-swatch" style="--sw:#ff6b6b">UDOT no-parking</span>`;
-      }
-    } else if (state.mode === "slope") {
-      html = `<span class="legend-tag">Start slope</span>` +
-        SLOPE_BANDS.map(b => `<span style="--sw:${b.color}">${b.label}</span>`).join("");
-    } else {
-      html = `<span class="legend-tag">Aspect</span>` +
-        Object.entries(ASPECT_COLORS).map(([dir, col]) => `<span style="--sw:${col}">${dir}</span>`).join("");
-    }
-    legend.innerHTML = html;
+  const items = [];
+  for (const button of document.querySelectorAll("[data-mode]")) {
+    button.setAttribute("aria-pressed", String(state.showPaths && button.dataset.mode === state.mode));
   }
+  if (state.showPaths) {
+    if (state.mode === "highway") {
+      for (const road of ["SR-210", "SR-190"]) {
+        const count = state.filtered.filter(p => p.intersects_highway && p.highway === road).length;
+        items.push([`${road} · ${count}`, HW_COLORS[road]]);
+      }
+      items.push(["No crossing", HW_COLORS.backcountry]);
+    } else if (state.mode === "slope") {
+      items.push(...SLOPE_BANDS.map(b => [b.label, b.color]));
+    } else {
+      items.push(...Object.entries(ASPECT_COLORS));
+    }
+  }
+  items.push(["Highway", "#ffd166", true]);
+  if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
+  legend.replaceChildren(...items.map(([label, color, road]) => {
+    const item = document.createElement("span");
+    item.textContent = label;
+    item.style.setProperty("--sw", color);
+    if (road) item.className = "road-swatch";
+    return item;
+  }));
   $("#slope-legend").hidden = !state.showSlope;
 }
 
@@ -940,26 +963,11 @@ function renderProfileSvg(p) {
     return el;
   };
 
-  if (!p || !p.centerline || p.centerline.length < 2) {
-    add("text", { x: 160, y: 62, "text-anchor": "middle", fill: "#6f869c", "font-size": 11 }).textContent =
-      "Click a mapped path to inspect its elevation profile.";
-    cap.textContent = "Steepest-descent centerline sampled on the 10 m DEM.";
-    return;
-  }
-
-  const pts = [];
-  let dist = 0;
-  for (let i = 0; i < p.centerline.length; i++) {
-    if (i > 0) {
-      dist += Math.hypot(p.centerline[i][0] - p.centerline[i - 1][0], p.centerline[i][1] - p.centerline[i - 1][1]);
-    }
-    pts.push({ d: dist, ft: p.centerline[i][2] * 3.28084 });
-  }
-
+  const pts = p.centerline.map(([, , elevation, d]) => ({ d, ft: elevation * 3.28084 }));
   const padL = 42, padR = 10, padT = 10, padB = 22;
   const plotW = 320 - padL - padR;
   const plotH = 118 - padT - padB;
-  const maxD = Math.max(dist, 50);
+  const maxD = pts.at(-1).d;
   const minFt = Math.floor((Math.min(...pts.map(q => q.ft)) - 150) / 500) * 500;
   const maxFt = Math.ceil((Math.max(...pts.map(q => q.ft)) + 150) / 500) * 500;
   const spanFt = Math.max(500, maxFt - minFt);
@@ -977,11 +985,12 @@ function renderProfileSvg(p) {
   }
 
   // 30° reference angle from starting zone top
-  const drop30Ft = maxD * Math.tan(Math.PI / 6) * 3.28084;
+  const slope30 = Math.tan(Math.PI / 6) * 3.28084;
+  const drop30Ft = Math.min(pts[0].ft - minFt, maxD * slope30);
   const endRefFt = pts[0].ft - drop30Ft;
   add("line", {
     x1: sx(0), y1: sy(pts[0].ft),
-    x2: sx(maxD), y2: sy(endRefFt),
+    x2: sx(drop30Ft / slope30), y2: sy(endRefFt),
     stroke: "#ffd166", "stroke-width": 1, "stroke-dasharray": "3 3", opacity: 0.7
   });
 
@@ -994,48 +1003,28 @@ function renderProfileSvg(p) {
 
   // Upper-third starting zone divider marker
   const szFt = p.bottom_ft + (2 / 3) * p.drop_ft;
-  const szPt = pts.find(q => q.ft <= szFt) || pts[0];
+  const end = pts.findIndex(q => q.ft <= szFt);
+  const a = pts[end - 1], b = pts[end];
   add("circle", { cx: sx(pts[0].d), cy: sy(pts[0].ft), r: 3, fill: "#ffd166" });
-  add("circle", { cx: sx(szPt.d), cy: sy(szPt.ft), r: 2.6, fill: "#ffffff", stroke: "#0d151e", "stroke-width": 1 });
+  if (a && b) {
+    const d = a.d + (b.d - a.d) * (szFt - a.ft) / (b.ft - a.ft);
+    add("circle", { cx: sx(d), cy: sy(szFt), r: 2.6, fill: "#ffffff", stroke: "#0d151e", "stroke-width": 1 });
+  }
 
   // Distance axis labels
   add("text", { x: padL, y: 113, fill: "#7d95ab", "font-size": 9 }).textContent = "0 ft";
   add("text", { x: 320 - padR, y: 113, "text-anchor": "end", fill: "#7d95ab", "font-size": 9 }).textContent =
     `${Math.round(maxD * 3.28084).toLocaleString("en-US")} ft run`;
 
-  cap.textContent = `Dashed line: 30° reference slope. Dot marks the lower edge of the upper-third starting zone.`;
+  cap.textContent = "The dashed line shows 30°. The white dot marks the base of the upper third by elevation.";
 }
 
 function updateInspector() {
   const p = state.selectedId ? state.byId.get(state.selectedId) : null;
   const badges = $("#path-badges");
   badges.replaceChildren();
-  const labels = [...document.querySelectorAll("#path-metrics dt")];
-
-  if (!p) {
-    const sr210 = state.paths.filter(q => q.highway === "SR-210").length;
-    const sr190 = state.paths.filter(q => q.highway === "SR-190").length;
-    const lcc = state.paths.filter(q => q.canyon === "Little Cottonwood").length;
-    const bcc = state.paths.length - lcc;
-    const named = state.paths.filter(q => q.named).length;
-    const summaryLabels = ["Mapped paths", "Named in source", "SR-210 crossings", "SR-190 crossings", "By canyon", "Off-highway"];
-    labels.forEach((dt, i) => { dt.textContent = summaryLabels[i]; });
-    $("#path-title").textContent = "All mapped paths";
-    $("#m-top").textContent = `${state.paths.length} total`;
-    $("#m-bottom").textContent = `${named} named`;
-    $("#m-drop").textContent = `${sr210} hit SR-210`;
-    $("#m-slope").textContent = `${sr190} hit SR-190`;
-    $("#m-aspect").textContent = `${lcc} LCC · ${bcc} BCC`;
-    $("#m-length").textContent = `${state.paths.length - sr210 - sr190} off-highway`;
-    $("#source-attrs").textContent = "Click any path in the scene or list to inspect metrics and its descent profile.";
-    $("#frame-path").disabled = true;
-    $("#clear-path").hidden = true;
-    renderProfileSvg(null);
-    return;
-  }
-
-  const pathLabels = ["Starting top", "Runout bottom", "Vertical drop", "Start slope (avg / p90)", "Primary aspect", "Slope length / alpha"];
-  labels.forEach((dt, i) => { dt.textContent = pathLabels[i]; });
+  $(".inspector").hidden = !p;
+  if (!p) return;
 
   const bCanyon = document.createElement("span");
   bCanyon.className = "badge";
@@ -1044,7 +1033,8 @@ function updateInspector() {
 
   const bHw = document.createElement("span");
   bHw.className = "badge " + (p.highway === "SR-210" ? "sr210" : p.highway === "SR-190" ? "sr190" : "backcountry");
-  bHw.textContent = p.highway ? `Hits ${p.highway}` : "Off-highway";
+  bHw.textContent = p.intersects_highway ? `Crosses ${p.highway}`
+    : p.highway ? `Within 30 m of ${p.highway}` : "No crossing";
   badges.append(bHw);
 
   if (p.named) {
@@ -1071,11 +1061,11 @@ function updateInspector() {
   $("#source-attrs").textContent = notes.join(" · ");
 
   $("#frame-path").disabled = false;
-  $("#clear-path").hidden = false;
   renderProfileSvg(p);
 }
 
 function selectPath(id, shouldFrame = false) {
+  if (id && !state.showPaths) $("#toggle-paths").click();
   state.selectedId = id;
   if (terrainUniforms) terrainUniforms.uSelectedId.value = id ?? -1;
   rebuildHoveredHighlight();
@@ -1094,31 +1084,43 @@ function selectPath(id, shouldFrame = false) {
     }
   });
 
-  if (shouldFrame && id) framePath(state.byId.get(id));
+  if (id) {
+    $(".panel").scrollTop = 0;
+    if (shouldFrame) framePath(state.byId.get(id));
+    if (matchMedia("(max-width: 960px)").matches && Math.abs($("#stage").getBoundingClientRect().top) > 2) {
+      $("#stage").scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "instant" : "smooth" });
+    }
+  }
   render();
 }
 
 function cyclePath(dir) {
-  const list = state.filtered.length ? state.filtered : state.paths;
+  const list = state.filtered;
   if (!list.length) return;
   const idx = list.findIndex(p => p.id === state.selectedId);
-  const next = idx < 0 ? 0 : (idx + dir + list.length) % list.length;
-  selectPath(list[next].id, false);
+  const next = idx < 0 ? (dir < 0 ? list.length - 1 : 0) : (idx + dir + list.length) % list.length;
+  selectPath(list[next].id, true);
 }
 
 function rebuildPathList() {
   const q = state.search.trim().toLowerCase();
-  state.filtered = state.paths.filter(p => {
+  state.filtered = state.byDrop.filter(p => {
     if (state.canyon !== "all" && p.canyon !== state.canyon) return false;
-    if (state.hwOnly && !p.highway) return false;
+    if (state.hwOnly && !p.intersects_highway) return false;
     if (q) {
+      if (/^#?\d+$/.test(q)) return Number(q.replace("#", "")) === p.id;
       const hay = `${p.name} ${p.canyon} ${p.id} ${p.highway || ""} ${p.udot_zone || ""}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  $("#list-count").textContent = `${state.filtered.length} shown`;
+  state.matches = new Set(state.filtered.map(p => p.id));
+  if (state.selectedId && !state.matches.has(state.selectedId)) selectPath(null);
+  updatePaletteTexture();
+  updateLegend();
+  render();
+  $("#list-count").textContent = `${state.filtered.length} of ${state.paths.length}`;
   const ul = $("#path-list");
   ul.replaceChildren();
 
@@ -1149,15 +1151,21 @@ function rebuildPathList() {
     nm.textContent = p.name;
     const sub = document.createElement("span");
     sub.className = "row-sub";
-    sub.textContent = `${p.canyon === "Little Cottonwood" ? "LCC" : "BCC"} · ${p.aspect} · ${p.start_slope_mean.toFixed(0)}°${p.highway ? " · " + p.highway : ""}`;
+    const route = p.intersects_highway ? p.highway : p.canyon === "Little Cottonwood" ? "LCC" : "BCC";
+    sub.textContent = `${route} · ${p.aspect} · ${p.start_slope_mean.toFixed(0)}°`;
     main.append(nm, sub);
 
     const drop = document.createElement("span");
     drop.className = "row-drop";
-    drop.textContent = `${fmtNum(p.drop_ft)}′`;
+    drop.textContent = `${fmtNum(p.drop_ft)} ft`;
+    drop.style.setProperty("--drop", `${100 * p.drop_m / state.byDrop[0].drop_m}%`);
+    drop.style.setProperty("--sw", colorForPath(p));
 
     btn.append(dot, main, drop);
-    btn.onclick = () => selectPath(p.id, true);
+    btn.onclick = () => {
+      selectPath(p.id, true);
+      $("#path-title").focus({ preventScroll: true });
+    };
     li.append(btn);
     frag.append(li);
   }
@@ -1174,9 +1182,9 @@ function updatePulseVisibility() {
     return;
   }
   pulseDot.visible = true;
-  let last = performance.now();
+  let last;
   function tick(now) {
-    const dt = Math.min(0.08, (now - last) / 1000);
+    const dt = Math.min(0.08, (now - (last ?? now)) / 1000);
     last = now;
     if (!pulseDot || !selectedGroup || activeCenterlinePts.length < 2) return;
     pulsePhase = (pulsePhase + dt * 0.34) % 1;
@@ -1216,6 +1224,7 @@ function resize() {
   const h = canvas.clientHeight || 1;
   renderer.setSize(w, h, false);
   perspCam.aspect = w / h;
+  perspCam.zoom = Math.min(1, w / h * 0.81);
   perspCam.updateProjectionMatrix();
   updateOrthoFrustum();
   for (const mat of lineMaterials) mat.resolution.set(w, h);
@@ -1233,7 +1242,7 @@ function bindEvents() {
   let pendingPointer = null;
   let hoverRaf = null;
   canvas.addEventListener("pointermove", e => {
-    if (!state.showPaths || (downPos && e.buttons)) {
+    if (!state.showPaths || e.pointerType === "touch" || (downPos && e.buttons)) {
       hoverTip.hidden = true;
       return;
     }
@@ -1261,9 +1270,9 @@ function bindEvents() {
         const sp = document.createElement("span");
         sp.textContent = `${fmtNum(p.drop_ft)}′ · ${p.start_slope_mean.toFixed(0)}° ${p.aspect}`;
         hoverTip.append(st, sp);
-        hoverTip.style.left = `${Math.min(canvas.clientWidth - 210, Math.max(8, hit.sx))}px`;
-        hoverTip.style.top = `${Math.max(24, hit.sy - 14)}px`;
         hoverTip.hidden = false;
+        hoverTip.style.left = `${Math.min(canvas.clientWidth - hoverTip.offsetWidth - 8, hit.sx + 12)}px`;
+        hoverTip.style.top = `${Math.max(24, hit.sy - 14)}px`;
       } else {
         hoverTip.hidden = true;
       }
@@ -1345,6 +1354,7 @@ function bindEvents() {
     e.preventDefault();
     stopCameraAnim();
     if (!state.ortho) {
+      markView("custom");
       offset.setFromSpherical(sph);
       camera.position.copy(activeControls.target).add(offset);
     } else {
@@ -1354,7 +1364,18 @@ function bindEvents() {
     render();
   });
 
-  // Camera presets
+  perspControls.addEventListener("start", () => markView("custom"));
+  $("#place").onchange = e => applyPreset(e.target.value);
+  document.addEventListener("pointerdown", e => {
+    if (!$("#layers").contains(e.target)) $("#layers").open = false;
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("#layers").open) {
+      $("#layers").open = false;
+      $("#layers summary").focus();
+    }
+  });
+
   document.querySelectorAll("[data-preset]").forEach(btn => {
     btn.onclick = () => applyPreset(btn.dataset.preset);
   });
@@ -1371,11 +1392,7 @@ function bindEvents() {
   document.querySelectorAll("[data-mode]").forEach(btn => {
     btn.onclick = () => {
       state.mode = btn.dataset.mode;
-      document.querySelectorAll("[data-mode]").forEach(b => {
-        b.setAttribute("aria-pressed", String(b === btn));
-      });
-      updatePaletteTexture();
-      updateLegend();
+      if (!state.showPaths) $("#toggle-paths").click();
       rebuildPathList();
       if (state.selectedId) renderProfileSvg(state.byId.get(state.selectedId));
       render();
@@ -1388,7 +1405,13 @@ function bindEvents() {
     $("#toggle-paths").setAttribute("aria-pressed", String(state.showPaths));
     terrainUniforms.uShowPaths.value = state.showPaths ? 1 : 0;
     allOutlines.visible = state.showPaths;
-    if (!state.showPaths) hoverTip.hidden = true;
+    if (!state.showPaths) {
+      hoverTip.hidden = true;
+      state.hoveredId = null;
+      terrainUniforms.uHoveredId.value = -1;
+    }
+    rebuildHoveredHighlight();
+    rebuildSelectedHighlight();
     updateLegend();
     render();
   };
@@ -1412,8 +1435,12 @@ function bindEvents() {
   // Path inspector & list controls
   $("#prev-path").onclick = () => cyclePath(-1);
   $("#next-path").onclick = () => cyclePath(1);
-  $("#frame-path").onclick = () => { if (state.selectedId) framePath(state.byId.get(state.selectedId)); };
-  $("#clear-path").onclick = () => selectPath(null, false);
+  $("#frame-path").onclick = () => selectPath(state.selectedId, true);
+  $("#clear-path").onclick = () => {
+    const current = $("#path-list [aria-pressed=true]");
+    selectPath(null);
+    current?.focus({ preventScroll: true });
+  };
 
   $("#path-search").addEventListener("input", e => {
     state.search = e.target.value;
@@ -1430,9 +1457,8 @@ function bindEvents() {
     };
   });
 
-  $("#hw-only").onclick = () => {
-    state.hwOnly = !state.hwOnly;
-    $("#hw-only").setAttribute("aria-pressed", String(state.hwOnly));
+  $("#hw-only").onchange = e => {
+    state.hwOnly = e.target.checked;
     rebuildPathList();
   };
 
@@ -1445,18 +1471,23 @@ function bindEvents() {
 }
 
 function resetAll() {
-  state.showPaths = true;
-  state.showZones = true;
-  state.showLabels = true;
-  $("#toggle-paths").setAttribute("aria-pressed", "true");
-  $("#toggle-zones").setAttribute("aria-pressed", "true");
-  $("#labels-btn").setAttribute("aria-pressed", "true");
-  terrainUniforms.uShowPaths.value = 1;
-  allOutlines.visible = true;
-  zonesGroup.visible = true;
-  setExaggeration(1);
-  updateLegend();
-  applyPreset("overview", false);
+  state.search = "";
+  state.canyon = "all";
+  state.hwOnly = false;
+  $("#path-search").value = "";
+  $("#hw-only").checked = false;
+  for (const btn of document.querySelectorAll("[data-canyon]")) {
+    btn.setAttribute("aria-pressed", String(btn.dataset.canyon === "all"));
+  }
+  selectPath(null);
+  if (state.showSlope) $("#toggle-slope").click();
+  if (state.showZones) $("#toggle-zones").click();
+  if (!state.showLabels) $("#labels-btn").click();
+  if (state.exagIndex !== 1) setExaggeration(1);
+  $("[data-mode=highway]").click();
+  $("#path-list").scrollTop = 0;
+  $(".panel").scrollTop = 0;
+  applyPreset("overview");
 }
 
 function computeBBoxes() {
@@ -1493,6 +1524,8 @@ async function init() {
 
   orthoControls = new OrbitControls(orthoCam, canvas);
   orthoControls.enableRotate = false;
+  orthoControls.mouseButtons.LEFT = T.MOUSE.PAN;
+  orthoControls.touches.ONE = T.TOUCH.PAN;
   orthoControls.enableDamping = false;
   orthoControls.minZoom = 0.75;
   orthoControls.maxZoom = 10;
@@ -1513,6 +1546,7 @@ async function init() {
   state.elevations = new Uint16Array(rawBuf);
   state.meta = pathsData.meta;
   state.paths = pathsData.paths;
+  state.byDrop = [...state.paths].sort((a, b) => b.drop_m - a.drop_m);
   state.context = contextData;
   state.byId = new Map(state.paths.map(p => [p.id, p]));
   if (state.elevations.length !== state.meta.meshSize * state.meta.meshSize) {
@@ -1523,7 +1557,6 @@ async function init() {
   buildTerrain(reliefTex, slopeTex, idTex);
   buildOverlays();
   bindEvents();
-  updateLegend();
   updateInspector();
   rebuildPathList();
   resize();

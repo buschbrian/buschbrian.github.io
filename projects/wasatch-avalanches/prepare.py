@@ -232,7 +232,7 @@ def fetch_dem() -> np.ndarray:
   dem = np.vstack(strips)
   assert dem.shape == (DEM_SIZE, DEM_SIZE)
   assert np.isfinite(dem).all(), "DEM contains non-finite values"
-  assert dem.min() > 1300 and dem.max() < 3650, f"Unexpected DEM range {dem.min()}..{dem.max()}"
+  assert dem.min() > 1300 and dem.max() < 3600, f"Unexpected DEM range {dem.min()}..{dem.max()}"
   return dem
 
 
@@ -448,15 +448,13 @@ def steepest_descent_path(
           heapq.heappush(pq, (nd, nr, nc))
 
   if not np.isfinite(dist[goal]):
-    # Disconnected multi-part polygon fallback: straight line between top and bottom
-    pts_rc = [start, goal]
-  else:
-    pts_rc = []
-    cur = goal_r * w + goal_c
-    while cur >= 0:
-      pts_rc.append((cur // w, cur % w))
-      cur = int(parent[cur // w, cur % w])
-    pts_rc.reverse()
+    raise ValueError("No connected route through the path mask")
+  pts_rc = []
+  cur = goal_r * w + goal_c
+  while cur >= 0:
+    pts_rc.append((cur // w, cur % w))
+    cur = int(parent[cur // w, cur % w])
+  pts_rc.reverse()
 
   # Convert to world-local meters and raw 10 m DEM elevations
   full_pts: list[tuple[float, float, float]] = []
@@ -466,25 +464,26 @@ def steepest_descent_path(
     pz = float(dem_raw[r0 + r, c0 + c])
     full_pts.append((px, py, pz))
 
-  # Compute total horizontal and slope length along the unsmoothed centerline
+  # Preserve cumulative distance when subsampling the profile.
   horiz_m = 0.0
   slope_len_m = 0.0
+  distances = [0.0]
   for i in range(1, len(full_pts)):
     dh = math.hypot(full_pts[i][0] - full_pts[i - 1][0], full_pts[i][1] - full_pts[i - 1][1])
     dv = full_pts[i][2] - full_pts[i - 1][2]
     horiz_m += dh
+    distances.append(horiz_m)
     slope_len_m += math.hypot(dh, dv)
 
   # Subsample cleanly to at most 36 evenly spaced points, keeping exact start & end
   target = min(len(full_pts), max(12, min(36, int(round(horiz_m / 60.0)) + 2)))
   if len(full_pts) <= target:
-    chosen = full_pts
+    idxs = range(len(full_pts))
   else:
     idxs = [int(round(i * (len(full_pts) - 1) / (target - 1))) for i in range(target)]
-    chosen = [full_pts[i] for i in idxs]
 
   return (
-    [[round(p[0], 1), round(p[1], 1), round(p[2], 1)] for p in chosen],
+    [[*(round(v, 1) for v in full_pts[i]), round(distances[i], 1)] for i in idxs],
     horiz_m,
     slope_len_m,
   )
@@ -730,10 +729,6 @@ def main() -> None:
   peaks = fetch_peaks(dem_10m)
   raw_paths, excluded_count = fetch_avalanche_polygons(bbox_geom)
 
-  # Build road buffers for highway intersection checks
-  sr210_buf = sr210_geom.buffer(HIGHWAY_BUFFER_M)
-  sr190_buf = sr190_geom.buffer(HIGHWAY_BUFFER_M)
-
   print("Computing deterministic DEM metrics and steepest-descent paths...")
   records: list[dict[str, Any]] = []
   dist_stats = {"sr210_0m": 0, "sr210_30m": 0, "sr190_0m": 0, "sr190_30m": 0}
@@ -752,7 +747,7 @@ def main() -> None:
     top_m = float(np.max(sub_z))
     bot_m = float(np.min(sub_z))
     drop_m = max(0.0, top_m - bot_m)
-    assert 1300.0 <= bot_m <= top_m <= 3650.0, f"Bad elev range {bot_m}..{top_m}"
+    assert 1300.0 <= bot_m <= top_m <= 3600.0, f"Bad elev range {bot_m}..{top_m}"
 
     # Upper third by elevation defines the starting zone
     sz_thresh = bot_m + (2.0 / 3.0) * drop_m
@@ -787,21 +782,10 @@ def main() -> None:
     if d190 <= HIGHWAY_BUFFER_M:
       dist_stats["sr190_30m"] += 1
 
-    hits_210 = bool(poly.intersects(sr210_buf))
-    hits_190 = bool(poly.intersects(sr190_buf))
-    if hits_210 and not hits_190:
-      highway = "SR-210"
-      canyon = "Little Cottonwood"
-    elif hits_190 and not hits_210:
-      highway = "SR-190"
-      canyon = "Big Cottonwood"
-    elif hits_210 and hits_190:
+    canyon = "Little Cottonwood" if d210 <= d190 else "Big Cottonwood"
+    highway = None
+    if min(d210, d190) <= HIGHWAY_BUFFER_M:
       highway = "SR-210" if d210 <= d190 else "SR-190"
-      canyon = "Little Cottonwood" if d210 <= d190 else "Big Cottonwood"
-    else:
-      highway = None
-      # Assign canyon deterministically by nearest major highway corridor
-      canyon = "Little Cottonwood" if d210 <= d190 else "Big Cottonwood"
 
     # Cross-reference nearest UDOT slide zone marker within 250 m of polygon
     best_zone = None
@@ -824,7 +808,8 @@ def main() -> None:
       "named": bool(clean_name),
       "canyon": canyon,
       "highway": highway,
-      "dist_hw_m": round(min(d210, d190), 0),
+      "intersects_highway": min(d210, d190) == 0,
+      "dist_hw_m": round(min(d210, d190), 2),
       "top_m": round(top_m, 1),
       "bottom_m": round(bot_m, 1),
       "drop_m": round(drop_m, 1),
@@ -850,7 +835,7 @@ def main() -> None:
       "_poly": poly,
     })
 
-  # Sort deterministically: highway-hitting named paths first, then descending vertical drop
+  # Sort deterministically: nearby named paths first, then descending vertical drop
   records.sort(
     key=lambda r: (
       0 if r["highway"] else 1,
@@ -869,7 +854,7 @@ def main() -> None:
 
   print(f"  Highway intersections: {dist_stats}")
   print(f"  Total paths: {len(records)} | LCC: {sum(r['canyon']=='Little Cottonwood' for r in records)} | BCC: {sum(r['canyon']=='Big Cottonwood' for r in records)}")
-  print(f"  Hits SR-210: {sum(r['highway']=='SR-210' for r in records)} | Hits SR-190: {sum(r['highway']=='SR-190' for r in records)}")
+  print(f"  Within 30 m of SR-210: {sum(r['highway']=='SR-210' for r in records)} | SR-190: {sum(r['highway']=='SR-190' for r in records)}")
   print(f"  Named: {sum(r['named'] for r in records)} | With DNR size_class: {sum(bool(r['size_class']) for r in records)}")
 
   # 1) Build terrain-mesh.bin (gzipped uint16 elevations, 30 m grid, row 0 = north)
@@ -882,7 +867,7 @@ def main() -> None:
   mesh_dem = ndimage.map_coordinates(dem_10m, [r_grid, c_grid], order=1, mode="nearest")
   mesh_u16 = np.rint(mesh_dem).astype("<u2")
   assert mesh_u16.shape == (MESH_SIZE, MESH_SIZE)
-  assert mesh_u16.min() > 1300 and mesh_u16.max() < 3650
+  assert mesh_u16.min() > 1300 and mesh_u16.max() < 3600
   mesh_path = OUT_DIR / "terrain-mesh.bin"
   mesh_bytes = gzip.compress(mesh_u16.tobytes(), compresslevel=9, mtime=0)
   mesh_path.write_bytes(mesh_bytes)
@@ -947,6 +932,7 @@ def main() -> None:
   # Strip internal shapely geometry before serializing
   public_paths = []
   for r in records:
+    assert r["_poly"].is_valid and not r["_poly"].is_empty
     p = {k: v for k, v in r.items() if k not in ("_poly", "area_m2")}
     # Sanity checks required by specification
     assert len(p["rings"]) > 0, f"Empty rings for path {p['id']}"
@@ -954,8 +940,9 @@ def main() -> None:
     for ring in p["rings"]:
       for px, py in ring:
         assert 0 <= px <= SPAN_M and 0 <= py <= SPAN_M, f"Vertex out of bounds for path {p['id']}"
-    for cx, cy, cz in p["centerline"]:
-      assert 0 <= cx <= SPAN_M and 0 <= cy <= SPAN_M and 1300 <= cz <= 3650
+    assert p["centerline"][0][2] > p["centerline"][-1][2]
+    for cx, cy, cz, _ in p["centerline"]:
+      assert 0 <= cx <= SPAN_M and 0 <= cy <= SPAN_M and 1300 <= cz <= 3600
     public_paths.append(p)
 
   paths_payload = {
@@ -1012,8 +999,8 @@ def main() -> None:
       "namedPaths": sum(p["named"] for p in public_paths),
       "littleCottonwoodPaths": sum(p["canyon"] == "Little Cottonwood" for p in public_paths),
       "bigCottonwoodPaths": sum(p["canyon"] == "Big Cottonwood" for p in public_paths),
-      "hitsSr210Within30m": sum(p["highway"] == "SR-210" for p in public_paths),
-      "hitsSr190Within30m": sum(p["highway"] == "SR-190" for p in public_paths),
+      "within30mSr210": sum(p["highway"] == "SR-210" for p in public_paths),
+      "within30mSr190": sum(p["highway"] == "SR-190" for p in public_paths),
       "udotSlideZones": len(public_zones),
       "udotNoParkingZones": len(no_parking),
       "skiResorts": len(resorts),
@@ -1038,7 +1025,7 @@ def main() -> None:
         "notes": "Layer 0 (16 slide zone points) and Layer 1 (15 no-parking polylines) along SR-210 and SR-190.",
       },
       {
-        "name": "USGS 3DEP Bare Earth DEM (1/3 arc-second)",
+        "name": "USGS 3DEP elevation service (10 m output grid)",
         "url": URLS["dem_3dep"],
         "notes": "Exported directly in EPSG:26912 at 10 m pixel spacing (2280 x 2280) for slope, aspect, hillshade, and path metrics; resampled to 30 m (761 x 761) for the browser terrain mesh.",
       },

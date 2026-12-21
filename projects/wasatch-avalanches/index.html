@@ -24,7 +24,7 @@
         <span class="sep" aria-hidden="true">/</span>
         <a href="/3d/">3D gallery</a>
       </nav>
-      <span class="topbar-meta">Central Wasatch &middot; SR-210 &amp; SR-190</span>
+      <span class="topbar-meta">Central Wasatch &nbsp; / &nbsp; Utah</span>
       <button type="button" id="open-notes">Map notes</button>
     </header>
 
@@ -32,27 +32,18 @@
       <aside class="panel" aria-label="Avalanche path inspector">
         <div class="panel-head">
           <h1>Wasatch Avalanche Paths</h1>
-          <p class="lede">
-            276 mapped slide paths across Little and Big Cottonwood Canyons on
-            USGS 3DEP terrain, with starting-zone slope, aspect, and highway
-            crossings derived from the 10 m DEM.
+          <p class="lede">Of 276 mapped avalanche paths in Little and Big Cottonwood Canyons, 56 intersect a highway centerline.</p>
+          <p class="safety-note">For learning only. Never use this map for forecasts or route decisions.<br>
+            <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Avalanche forecast</a>
+            &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">Road conditions</a>
           </p>
         </div>
 
-        <p class="safety-note">
-          <strong>Learning &amp; terrain view only.</strong> This is not a live
-          forecast or backcountry decision tool. Check the
-          <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
-          for current danger and
-          <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
-          for road closures.
-        </p>
-
-        <section class="inspector" aria-labelledby="path-title">
+        <section class="inspector" aria-labelledby="path-title" hidden>
           <div class="inspector-top">
             <div>
               <span class="path-badges" id="path-badges"></span>
-              <h2 id="path-title">Select a path</h2>
+              <h2 id="path-title" tabindex="-1" aria-live="polite">Select a path</h2>
             </div>
             <div class="cycle-controls">
               <button type="button" id="prev-path" aria-label="Previous path">&larr;</button>
@@ -61,43 +52,44 @@
           </div>
 
           <dl class="metrics" id="path-metrics">
-            <div><dt>Starting top</dt><dd id="m-top">&mdash;</dd></div>
-            <div><dt>Runout bottom</dt><dd id="m-bottom">&mdash;</dd></div>
+            <div><dt>Highest point</dt><dd id="m-top">&mdash;</dd></div>
+            <div><dt>Lowest point</dt><dd id="m-bottom">&mdash;</dd></div>
             <div><dt>Vertical drop</dt><dd id="m-drop">&mdash;</dd></div>
-            <div><dt>Start slope (avg / p90)</dt><dd id="m-slope">&mdash;</dd></div>
+            <div><dt>Start (mean / P90)</dt><dd id="m-slope">&mdash;</dd></div>
             <div><dt>Primary aspect</dt><dd id="m-aspect">&mdash;</dd></div>
-            <div><dt>Slope length / alpha</dt><dd id="m-length">&mdash;</dd></div>
+            <div><dt>Trace length / angle</dt><dd id="m-length">&mdash;</dd></div>
           </dl>
 
           <p class="source-attrs" id="source-attrs"></p>
 
           <figure class="profile-box">
-            <svg id="profile-svg" viewBox="0 0 320 118" role="img" aria-label="Elevation profile along the steepest-descent centerline"></svg>
-            <figcaption id="profile-caption">Steepest-descent centerline sampled on the 10 m DEM.</figcaption>
+            <svg id="profile-svg" viewBox="0 0 320 118" role="img" aria-label="Elevation profile along the modeled trace"></svg>
+            <figcaption id="profile-caption">Terrain profile along the modeled trace.</figcaption>
           </figure>
 
           <div class="inspector-actions">
-            <button type="button" id="frame-path" disabled>Frame selected path</button>
-            <button type="button" id="clear-path" hidden>Clear</button>
+            <button type="button" id="frame-path" disabled>Zoom to path</button>
+            <button type="button" id="clear-path">Clear</button>
           </div>
         </section>
 
         <section class="browser" aria-labelledby="list-title">
           <div class="browser-head">
-            <h2 id="list-title">Mapped paths</h2>
-            <span id="list-count" role="status">276 shown</span>
+            <h2 id="list-title">Path index</h2>
+            <span id="list-count" role="status">276 paths</span>
           </div>
-
-          <label class="sr-only" for="path-search">Search paths by name or ID</label>
-          <input id="path-search" type="search" placeholder="Filter by name, canyon, or ID" autocomplete="off">
-
+          <label class="sr-only" for="path-search">Search by path name, canyon or ID</label>
+          <input id="path-search" type="search" placeholder="Find a path by name, canyon or ID" autocomplete="off">
           <div class="filter-row" role="group" aria-label="Filter by canyon">
-            <button type="button" data-canyon="all" aria-pressed="true">All</button>
-            <button type="button" data-canyon="Little Cottonwood" aria-pressed="false">LCC</button>
-            <button type="button" data-canyon="Big Cottonwood" aria-pressed="false">BCC</button>
-            <button type="button" id="hw-only" aria-pressed="false">Hits highway</button>
+            <button type="button" data-canyon="all" aria-pressed="true">Both</button>
+            <button type="button" data-canyon="Little Cottonwood" aria-pressed="false">Little Cottonwood</button>
+            <button type="button" data-canyon="Big Cottonwood" aria-pressed="false">Big Cottonwood</button>
           </div>
-
+          <div class="list-key">
+            <label><input type="checkbox" id="hw-only"> Highway crossings only</label>
+            <span>Vertical drop</span>
+          </div>
+          <a href="#scene-canvas" class="skip-list">Skip the list and focus the map</a>
           <ul id="path-list" aria-label="Avalanche paths"></ul>
         </section>
       </aside>
@@ -112,28 +104,37 @@
         </div>
 
         <div class="hud-top">
-          <div class="hud-location">
-            <div id="north" role="img" aria-label="Grid north">
-              <span>N</span>
-              <i></i>
-            </div>
-            <div>
-              <span id="view-title">Central Wasatch</span>
-              <span id="view-sub">22.8 &times; 22.8 km &middot; UTM 12N</span>
-            </div>
-          </div>
-
           <div class="presets" role="group" aria-label="Places to look">
-            <button type="button" data-preset="overview" aria-pressed="true">Central Wasatch</button>
+            <button type="button" data-preset="overview" aria-pressed="true">Overview</button>
             <button type="button" data-preset="lcc" aria-pressed="false">Little Cottonwood</button>
             <button type="button" data-preset="superior" aria-pressed="false">Mt. Superior</button>
             <button type="button" data-preset="bcc" aria-pressed="false">Big Cottonwood</button>
             <button type="button" data-preset="map" aria-pressed="false">Map view</button>
-            <button type="button" id="relief-btn" aria-label="Cycle vertical exaggeration">Relief 1.5&times;</button>
-            <button type="button" id="labels-btn" aria-pressed="true">Labels</button>
+          </div>
+          <select id="place" aria-label="Places to look">
+            <option value="custom" disabled>Custom view</option>
+            <option value="overview" selected>Overview</option>
+            <option value="lcc">Little Cottonwood</option>
+            <option value="superior">Mt. Superior</option>
+            <option value="bcc">Big Cottonwood</option>
+            <option value="map">Map view</option>
+          </select>
+          <div class="tools">
+            <details id="layers">
+              <summary>Layers</summary>
+              <div class="toggles">
+                <button type="button" id="toggle-paths" aria-pressed="true">Avalanche paths</button>
+                <button type="button" id="toggle-slope" aria-pressed="false">30&deg;&ndash;45&deg; terrain</button>
+                <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
+                <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
+                <button type="button" id="relief-btn">Relief 1.5&times;</button>
+              </div>
+            </details>
             <button type="button" id="reset-btn">Reset</button>
           </div>
         </div>
+        <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
+        <span id="view-title" class="sr-only" role="status">Central Wasatch</span>
 
         <div id="hover-tip" hidden aria-hidden="true"></div>
 
@@ -146,14 +147,9 @@
           <div class="dock">
             <div class="dock-row">
               <div class="modes" role="group" aria-label="Path color mode">
-                <button type="button" data-mode="highway" aria-pressed="true">Highway impact</button>
-                <button type="button" data-mode="slope" aria-pressed="false">Starting slope</button>
+                <button type="button" data-mode="highway" aria-pressed="true">Highway crossings</button>
+                <button type="button" data-mode="slope" aria-pressed="false">Start slope</button>
                 <button type="button" data-mode="aspect" aria-pressed="false">Aspect</button>
-              </div>
-              <div class="toggles" role="group" aria-label="Overlay layers">
-                <button type="button" id="toggle-paths" aria-pressed="true">Paths</button>
-                <button type="button" id="toggle-slope" aria-pressed="false">30&deg;&ndash;45&deg; terrain</button>
-                <button type="button" id="toggle-zones" aria-pressed="true">No-parking zones</button>
               </div>
             </div>
             <div class="legend-wrap">
@@ -168,7 +164,7 @@
               </div>
             </div>
           </div>
-          <p class="hint">Drag to rotate &middot; Scroll to zoom &middot; Click a path to inspect &middot; R to reset</p>
+          <p class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Select a path for its profile</p>
         </div>
       </div>
     </main>
@@ -201,15 +197,14 @@
         <li>
           <strong>Avalanche path polygons:</strong> Utah DNR
           <em>Updated_Avalanche_Paths</em> FeatureServer (EPSG:26912). The full
-          layer holds 319 polygons along the Wasatch Front; this scene keeps the
+          layer holds 319 polygons along the Wasatch Front. This scene keeps the
           276 Central Wasatch polygons covering Little Cottonwood Canyon (150),
           Big Cottonwood Canyon (126), and adjacent crests (matching the Salt
           Lake County / UGRC extent). Forty-three Provo Canyon polygons south of
-          the terrain box are excluded. Original DNR <code>name</code> (110
+          the terrain box are excluded. The DNR <code>name</code> (110
           populated), <code>size_of_slidepath</code> (54 populated), and
-          <code>return_interval</code> (53 populated) fields are preserved as
-          published; unnamed polygons are labeled by canyon and ID rather than
-          given invented names.
+          <code>return_interval</code> (53 populated) values use title case for display.
+          Unnamed polygons have a canyon code and a map ID.
         </li>
         <li>
           <strong>Highway slide &amp; no-parking zones:</strong> UDOT
@@ -218,8 +213,8 @@
           SR-190).
         </li>
         <li>
-          <strong>Elevation &amp; relief:</strong> USGS 3DEP 1/3 arc-second
-          bare-earth DEM exported at 10 m spacing (2,280 &times; 2,280 px) in
+          <strong>Elevation &amp; relief:</strong> USGS 3DEP elevation service
+          exported at 10 m spacing (2,280 &times; 2,280 px) in
           UTM Zone 12N for slope, aspect, hillshade, and path statistics, then
           resampled to 30 m (761 &times; 761 vertices) for the browser terrain
           mesh.
@@ -228,7 +223,7 @@
           <strong>Highways, ski areas, and summits:</strong> UGRC
           <em>UtahRoads</em> (SR-210 and SR-190 centerlines),
           <em>SkiAreaBoundaries</em> (Alta, Snowbird, Solitude, Brighton), and
-          <em>UtahGNISPlaceNames</em> (21 verified summits; Kessler Peak appears
+          <em>UtahGNISPlaceNames</em> (21 summits, including Kessler Peak, listed
           as &ldquo;Kesler Peak&rdquo; in GNIS). Summit elevations shown in
           labels are sampled from the 10 m 3DEP DEM.
         </li>
@@ -238,30 +233,40 @@
       <p>
         Starting-zone slope and aspect are computed from the 10 m DEM pixels in
         each polygon&rsquo;s upper third by elevation (mean and 90th-percentile
-        slope; circular mean of downslope aspect). Highway crossings flag any
-        polygon within 30 m of the SR-210 or SR-190 centerline (41 paths on
-        SR-210 and 30 on SR-190; 39 and 17 cross the centerline directly). Each
-        centerline trace is computed with an interior Dijkstra cost path that
-        favors steep downhill descent from the highest cell to the lowest cell
-        inside the polygon. Alpha angle is <code>atan(drop / horizontal length)</code>.
+        slope and circular mean of downslope aspect). P90 is the slope at the
+        90th percentile. Each polygon is grouped with the closer highway
+        corridor. The canyon groups are approximate.
+      </p>
+      <p>
+        A crossing means the original polygon intersects the mapped highway
+        centerline. There are 39 on SR-210 and 17 on SR-190. Another 15 polygons
+        come within 30 m. These show a proximity label in the inspector and
+        stay out of the crossing count. The lines on screen are simplified.
+      </p>
+      <p>
+        The profile follows a modeled trace between high and low cells on
+        smoothed terrain. The algorithm favors steep descents inside the
+        polygon but can include short rises. The graph samples the original
+        elevations along that trace. Its endpoints can differ from the
+        polygon extremes. The angle uses the polygon drop and horizontal
+        distance along the trace. Neither the line nor the moving dot
+        represents an observed avalanche or its speed.
       </p>
       <p>
         The optional <strong>30&deg;&ndash;45&deg; terrain</strong> layer shades
-        every 10 m DEM slope pixel using standard backcountry angle bands
+        terrain from 27&deg; up in five bands
         (27&ndash;30&deg;, 30&ndash;35&deg;, 35&ndash;45&deg;, 45&ndash;50&deg;,
-        and 50&deg;+). Turning off <strong>Paths</strong> lets you compare raw
+        and 50&deg;+). Turning off <strong>Avalanche paths</strong> lets you compare raw
         slope angle against the mapped slide polygons directly.
       </p>
 
       <h3>Known omissions &amp; limits</h3>
       <p>
-        No authoritative snowshed polygon or tunnel centerline was returned by
-        UGRC <em>UtahRoads</em> or reachable Overpass API mirrors during
-        acquisition, so no snowshed geometry is drawn. Several historical slide
+        The source data did not include snowsheds or tunnels. Several historical slide
         polygons overlap (for example, broad gully polygons layered over minor
         chutes). The base raster renders smaller polygons on top for legibility,
-        and click hit-testing checks smallest-area polygons first; selecting any
-        path from the list draws its exact full outline regardless of overlap.
+        and clicks select the smallest matching polygon first. Selecting any
+        path from the list draws its simplified outline regardless of overlap.
       </p>
 
       <h3>Keyboard shortcuts</h3>
@@ -269,7 +274,7 @@
         Focus the 3D canvas to orbit with <strong>Arrow keys</strong>, zoom with
         <strong>+</strong> / <strong>&minus;</strong>, cycle through the
         filtered path list with <strong>[</strong> / <strong>]</strong>, and
-        reset the camera with <strong>R</strong>.
+        reset the view, filters and layers with <strong>R</strong>.
       </p>
 
       <p class="dialog-foot">
