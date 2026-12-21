@@ -95,7 +95,7 @@ def load(path):
     return a ** 2.2
 
 
-def solve(img, aa, top=0.72):
+def solve(img, aa, top=0.72, crop=1.0):
     h, w = img.shape[:2]
     g = np.sqrt(np.clip(img.mean(2), 0, 1))
     dog = cv2.GaussianBlur(g, (0, 0), 1.3) - cv2.GaussianBlur(g, (0, 0), 7)
@@ -107,7 +107,7 @@ def solve(img, aa, top=0.72):
     tree = cKDTree(pts)
     v = unit(aa[:, 0], aa[:, 1])
     bright = aa[:, 2] < 3.2
-    f0 = 20 / 35.8 * max(w, h) * 0.985
+    f0 = 20 / 35.8 * max(w, h) * 0.985 * crop  # crop above 1: a trimmed copy of the frame
     scale = max(w, h) / 3000
     inside = lambda u: np.isfinite(u[:, 0]) & (u[:, 0] > 0) & (u[:, 0] < w) & (u[:, 1] > 0) & (u[:, 1] < h * top)
     found = []
@@ -153,7 +153,7 @@ def main():
     for fr in frames:
         img = load(fr["file"])
         aa, ob = sky_vectors(stars, fr["lat"], fr["lon"], fr["utc"])
-        r = solve(img, aa)
+        r = max((solve(img, aa, crop=c) for c in fr.get("crops", [1.0])), key=lambda s: s["matched"] / s["of"])
         moon, sun = ephem.Moon(ob), ephem.Sun(ob)
         h, w = img.shape[:2]
         q = r["pose"]
