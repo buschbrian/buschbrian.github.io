@@ -41,6 +41,6 @@ The print files and the full-quality film are too large for the repository. They
 
 ## Open items
 
-- Confirm the terms of the night lights before this work goes public. The World Bank Light Every Night pages link to CC BY 4.0, but one label says ODbL.
+- Confirm the terms of the night lights before this work goes public. The AWS registry page for World Bank Light Every Night links to CC BY 4.0, but the label on that link says ODbL. Both allow public use with credit, and the story page gives credit. ODbL also has share-alike terms for a database made from the data.
 - The White Rim frames need the location of the campsite. The stars match, but the skyline did not show where the camera stood.
 - Kodachrome Basin is on the 2024 map but not on the current list.
