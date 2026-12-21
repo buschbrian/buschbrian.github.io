@@ -747,7 +747,9 @@ button[aria-pressed="false"]:hover {
   font-size: 11px;
   font-weight: 700;
   color: white;
-  text-shadow: 0 1px 3px #081527;
+  padding: 5px 9px 7px;
+  border-radius: 6px;
+  background: #0c1825d9;
   pointer-events: none;
 }
 
@@ -1024,6 +1026,14 @@ button[aria-pressed="false"]:hover {
   left: 8px;
   right: 8px;
   width: auto;
+  padding: 8px 12px 9px;
+}
+
+/* On phones the panel just below the map repeats these details, so keep the path in view */
+#path-popup.docked dl,
+#path-popup.docked #popup-source,
+#path-popup.docked .popup-actions {
+  display: none;
 }
 
 #popup-anchor {
@@ -1087,7 +1097,7 @@ button[aria-pressed="false"]:hover {
 
 .dock {
   pointer-events: auto;
-  max-width: 100%;
+  max-width: min(100%, 560px);
   background: #0a1521ed;
   border: 1px solid #324454;
   border-radius: 10px;

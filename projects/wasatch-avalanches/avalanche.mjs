@@ -132,8 +132,8 @@ const PRESETS = {
   millcreek: {
     title: "Mill Creek Canyon",
     sub: "Gobblers Knob, Alexander Basin & Wilson Glades, looking south",
-    pos: [-3.4, 7.4, -18.6],
-    target: [-0.6, 1.1, -7.0],
+    pos: [-3.0, 12.2, -17.6],
+    target: [-1.4, 1.1, -7.6],
     ortho: false
   },
   map: {
@@ -1013,7 +1013,8 @@ function updatePopup() {
   $("#popup-where").textContent = `${p.canyon} · ${crossingText(p)}`;
   $("#popup-drop").textContent = `${fmtNum(p.drop_ft)} ft`;
   $("#popup-slope").textContent = `${p.start_slope_mean.toFixed(0)}°`;
-  $("#popup-aspect").textContent = ASPECT_WORDS[p.aspect];
+  const aspect = ASPECT_WORDS[p.aspect];
+  $("#popup-aspect").textContent = aspect[0].toUpperCase() + aspect.slice(1);
 
   const source = [];
   if (p.size_class) source.push(`Size: ${p.size_class.toLowerCase()}`);
@@ -1063,9 +1064,22 @@ function positionPopup() {
   const cw = card.offsetWidth;
   const ch = card.offsetHeight;
   const gap = 20;
-  const right = sx + gap + cw <= w - 12;
+  // Sit beside the whole path when there is room, otherwise beside the clicked point
+  let minX = sx;
+  let maxX = sx;
+  for (const ring of state.byId.get(state.selectedId).rings) {
+    for (const [xm, ym] of ring) {
+      popupPoint.copy(worldPoint(xm, ym)).project(camera);
+      if (Math.abs(popupPoint.z) > 1) continue;
+      const x = (popupPoint.x + 1) * w / 2;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+    }
+  }
+  const fits = x => x >= 12 && x + cw <= w - 12;
+  const left = [maxX + gap, minX - gap - cw, sx + gap, sx - gap - cw].find(fits) ?? 12;
   card.style.bottom = "";
-  card.style.left = `${Math.max(12, right ? sx + gap : sx - gap - cw)}px`;
+  card.style.left = `${left}px`;
   card.style.top = `${T.MathUtils.clamp(sy - ch / 2, 66, Math.max(66, h - botSafe - ch))}px`;
 }
 
@@ -1166,8 +1180,9 @@ function isOccluded(targetPoint) {
   const start = camera.position;
   const half = state.meta.spanM / 2;
   const f = exag();
-  const steps = 36;
-  for (let i = 2; i < steps - 1; i++) {
+  // Fine enough that a narrow ridge just in front of the point still hides it
+  const steps = 160;
+  for (let i = 4; i < steps - 1; i++) {
     const t = i / steps;
     const x = start.x + (targetPoint.x - start.x) * t;
     const y = start.y + (targetPoint.y - start.y) * t;
@@ -1195,6 +1210,11 @@ function positionLabels() {
   const overview = state.ortho ? camera.zoom < 1.6 : camera.position.distanceTo(activeControls.target) > 22;
   const limit = w < 600 ? 4 : overview ? 9 : 10;
   const placed = [];
+  const card = $("#path-popup");
+  const cardShown = !card.hidden && card.style.visibility !== "hidden";
+  const underCard = (x, y, halfW) => cardShown &&
+    x + halfW > card.offsetLeft && x - halfW < card.offsetLeft + card.offsetWidth &&
+    y + 12 > card.offsetTop && y - 12 < card.offsetTop + card.offsetHeight;
   const tmp = new T.Vector3();
   const trace = activeCenterlinePts.map(pt => {
     tmp.copy(pt).project(camera);
@@ -1224,7 +1244,7 @@ function positionLabels() {
     for (const dy of offsets) {
       const lx = T.MathUtils.clamp(sx, halfW + 8, w - halfW - 8);
       const ly = sy + dy;
-      if (ly < topSafe || ly > h - botSafe) continue;
+      if (ly < topSafe || ly > h - botSafe || underCard(lx, ly, halfW)) continue;
       if (item.cls !== "selected" && trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
       if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 30)) continue;
       hit = [lx, ly];
@@ -1268,8 +1288,8 @@ function updateCompassAndScale() {
 
 function render() {
   if (!renderer || !camera) return;
-  positionLabels();
   positionPopup();
+  positionLabels();
   updateCompassAndScale();
   renderer.render(scene, camera);
 }
@@ -1540,7 +1560,7 @@ function updateLegend() {
       items.push(...Object.entries(ASPECT_COLORS));
     }
   }
-  items.push(["State highway", "#ffd166", true], ["Mill Creek road", "#f4f1e8", true]);
+  items.push(["State highway", "#ffd166", true], ["Canyon road", "#f4f1e8", true]);
   if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
   if (state.showBuildings) items.push(["Building overlap", "#d96b38"]);
   legend.replaceChildren(...items.map(([label, color, road]) => {
