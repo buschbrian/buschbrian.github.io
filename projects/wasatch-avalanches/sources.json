@@ -12,7 +12,7 @@
     "demPixels": 2280,
     "meshResM": 30,
     "meshVertices": 761,
-    "texturePixels": 2048,
+    "texturePixels": 4096,
     "surfacePixels": 2280,
     "canopyResM": 30
   },

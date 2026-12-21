@@ -124,7 +124,7 @@
               <summary>Layers</summary>
               <div class="toggles">
                 <button type="button" id="toggle-paths" aria-pressed="true">Avalanche paths</button>
-                <button type="button" id="toggle-slope" aria-pressed="false">30&deg;&ndash;45&deg; terrain</button>
+                <button type="button" id="toggle-slope" aria-pressed="false">Slope angle</button>
                 <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
                 <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
                 <button type="button" id="relief-btn">Relief 1.5&times;</button>
@@ -162,11 +162,11 @@
               <div id="legend" class="legend"></div>
               <div id="slope-legend" class="legend slope-legend" hidden>
                 <span class="legend-tag">Slope</span>
-                <span style="--sw:#f2c94c">27&ndash;30&deg;</span>
-                <span style="--sw:#f2994a">30&ndash;35&deg;</span>
-                <span style="--sw:#e0445a">35&ndash;45&deg;</span>
-                <span style="--sw:#8e44ad">45&ndash;50&deg;</span>
-                <span style="--sw:#4c568a">50&deg;+</span>
+                <span style="--sw:#e8c547">27&ndash;30&deg;</span>
+                <span style="--sw:#f08c3a">30&ndash;35&deg;</span>
+                <span style="--sw:#e0503c">35&ndash;40&deg;</span>
+                <span style="--sw:#b3243c">40&ndash;45&deg;</span>
+                <span style="--sw:#7d3fb3">45&deg;+</span>
               </div>
             </div>
           </div>
@@ -265,11 +265,12 @@
         represents an observed avalanche or its speed.
       </p>
       <p>
-        The optional <strong>30&deg;&ndash;45&deg; terrain</strong> layer shades
-        terrain from 27&deg; up in five bands
-        (27&ndash;30&deg;, 30&ndash;35&deg;, 35&ndash;45&deg;, 45&ndash;50&deg;,
-        and 50&deg;+). Turning off <strong>Avalanche paths</strong> lets you compare raw
-        slope angle against the mapped slide polygons directly.
+        The optional <strong>Slope angle</strong> layer shades terrain from
+        27&deg; up in five bands (27&ndash;30&deg;, 30&ndash;35&deg;, 35&ndash;40&deg;,
+        40&ndash;45&deg;, and 45&deg;+). The <strong>Start slope</strong> path colors use
+        the same bands. While the layer is on, paths show as outlines so the
+        slope shading stays readable. Turning off <strong>Avalanche paths</strong>
+        lets you compare raw slope angle against the mapped slide polygons directly.
       </p>
 
       <h3>Light and shadow</h3>

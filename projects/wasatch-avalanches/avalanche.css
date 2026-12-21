@@ -21,9 +21,9 @@
   --muted: #98aec2;
   --dim: #98afc4;
   --ice: #7fd4ff;
-  --sr210: #e84fa3;
-  --sr190: #3ba6ff;
-  --backcountry: #837ce3;
+  --sr210: #d6336c;
+  --sr190: #1f78d1;
+  --backcountry: #7c80b4;
   --highway: #ffd166;
   --nopark: #ff6b6b;
   --radius: 6px;
@@ -261,21 +261,21 @@ main {
 }
 
 .badge.sr210 {
-  background: rgba(232, 79, 163, 0.22);
-  color: #ff99d0;
-  border: 1px solid rgba(232, 79, 163, 0.45);
+  background: rgba(214, 51, 108, 0.24);
+  color: #ff9cbf;
+  border: 1px solid rgba(214, 51, 108, 0.55);
 }
 
 .badge.sr190 {
-  background: rgba(59, 166, 255, 0.22);
-  color: #92d0ff;
-  border: 1px solid rgba(59, 166, 255, 0.45);
+  background: rgba(31, 120, 209, 0.26);
+  color: #9cc9f5;
+  border: 1px solid rgba(31, 120, 209, 0.6);
 }
 
 .badge.backcountry {
-  background: rgba(131, 124, 227, 0.22);
-  color: #c2bdfb;
-  border: 1px solid rgba(131, 124, 227, 0.4);
+  background: rgba(124, 128, 180, 0.22);
+  color: #c9cbeb;
+  border: 1px solid rgba(124, 128, 180, 0.45);
 }
 
 .inspector h2 {
@@ -680,6 +680,27 @@ button[aria-pressed="false"]:hover {
   padding: 1px 5px;
 }
 
+#labels span.selected {
+  z-index: 1;
+  padding: 4px 8px 4px 9px;
+  font-size: 12px;
+  background: rgba(10, 18, 27, 0.95);
+  border-color: rgba(255, 255, 255, 0.55);
+  border-left: 3px solid var(--sw, var(--ice));
+  box-shadow: 0 4px 14px rgba(2, 10, 20, 0.35);
+}
+
+#labels span.selected small {
+  color: #c9d8e6;
+  font-weight: 500;
+  margin-left: 6px;
+}
+
+#leaders path.selected {
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+
 #labels span.peak small {
   color: #9ab3c9;
   font-weight: 500;
@@ -840,23 +861,39 @@ button[aria-pressed="false"]:hover {
   position: absolute;
   pointer-events: none;
   z-index: 6;
-  padding: 5px 9px;
-  border-radius: 4px;
-  background: rgba(10, 16, 22, 0.92);
-  border: 1px solid rgba(127, 212, 255, 0.45);
+  display: grid;
+  gap: 1px;
+  padding: 7px 11px 7px 12px;
+  border-radius: 6px;
+  background: rgba(10, 18, 27, 0.94);
+  border: 1px solid rgba(155, 186, 214, 0.28);
+  border-left: 3px solid var(--sw, var(--ice));
+  box-shadow: 0 6px 18px rgba(2, 10, 20, 0.35);
   color: var(--ink);
   font-size: 11.5px;
-  max-width: min(255px, 90%);
+  line-height: 1.35;
+  max-width: min(260px, 90%);
   transform: translateY(-50%);
 }
 
 #hover-tip strong {
+  font-size: 12.5px;
   font-weight: 650;
-  margin-right: 6px;
 }
 
-#hover-tip span {
-  color: var(--muted);
+#hover-tip .tip-where {
+  color: var(--sw, var(--muted));
+  font-weight: 600;
+  filter: brightness(1.35);
+}
+
+#hover-tip .tip-stats {
+  color: #c9d8e6;
+}
+
+#hover-tip .tip-hint {
+  color: var(--dim);
+  font-size: 10.5px;
 }
 
 /* Scale bar */

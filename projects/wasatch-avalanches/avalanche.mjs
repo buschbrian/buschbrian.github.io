@@ -17,28 +17,33 @@ const EXAG_STEPS = [1, 1.5, 2];
 
 // Palettes matching CSS legend swatches
 const HW_COLORS = {
-  "SR-210": "#e84fa3",
-  "SR-190": "#3ba6ff",
-  backcountry: "#837ce3"
+  "SR-210": "#d6336c",
+  "SR-190": "#1f78d1",
+  backcountry: "#7c80b4"
 };
 
+// paths-edge.webp stores distance to a path edge as texture pixels * 12 (prepare.py)
+const EDGE_PX_SCALE = 12;
+
+// One slope ramp for path colors, the slope layer and both legends
 const SLOPE_BANDS = [
-  { max: 30, color: "#63b3ed", label: "<30°" },
-  { max: 35, color: "#6d79e6", label: "30–35°" },
-  { max: 40, color: "#9b59e6", label: "35–40°" },
-  { max: 45, color: "#e0489e", label: "40–45°" },
-  { max: 999, color: "#ff7b54", label: "45°+" }
+  { max: 30, color: "#e8c547", label: "<30°" },
+  { max: 35, color: "#f08c3a", label: "30–35°" },
+  { max: 40, color: "#e0503c", label: "35–40°" },
+  { max: 45, color: "#b3243c", label: "40–45°" },
+  { max: 999, color: "#7d3fb3", label: "45°+" }
 ];
 
+// A hue wheel: cold blues face north, warm golds face south
 const ASPECT_COLORS = {
-  N: "#3ec6f0",
-  NE: "#49a4f5",
-  E: "#6482f2",
-  SE: "#c06de0",
-  S: "#f26ca7",
-  SW: "#ff8c66",
-  W: "#f5c156",
-  NW: "#746be3"
+  N: "#2c6fd1",
+  NE: "#1f9eb3",
+  E: "#33a35c",
+  SE: "#93b83a",
+  S: "#e3ad2f",
+  SW: "#e2763a",
+  W: "#cf4a6b",
+  NW: "#8656c4"
 };
 
 // Sun on the winter solstice over Little Cottonwood Canyon, Mountain Standard Time
@@ -157,9 +162,7 @@ let rimLine;
 let roadsGroup;
 let zonesGroup;
 let resortsGroup;
-let allOutlines;
 let selectedGroup;
-let hoveredLine;
 let pulseDot;
 let crownDot;
 let runoutDot;
@@ -249,7 +252,7 @@ function updatePaletteTexture() {
     data[idx] = parseInt(hex.slice(1, 3), 16);
     data[idx + 1] = parseInt(hex.slice(3, 5), 16);
     data[idx + 2] = parseInt(hex.slice(5, 7), 16);
-    data[idx + 3] = state.matches.has(p.id) ? 255 : 30;
+    data[idx + 3] = state.matches.has(p.id) ? 255 : 0;
   }
   paletteTexture.needsUpdate = true;
 }
@@ -303,7 +306,7 @@ function disposeLineSegments2(obj) {
   obj.material.dispose();
 }
 
-function buildTerrain(albedoTex, reliefTex, idTex) {
+function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
   const { spanM, meshSize } = state.meta;
   const spanKm = spanM * SCALE;
   const segs = meshSize - 1;
@@ -327,6 +330,10 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
   idTex.minFilter = T.NearestFilter;
   idTex.magFilter = T.NearestFilter;
   idTex.generateMipmaps = false;
+  edgeTex.colorSpace = T.NoColorSpace;
+  edgeTex.generateMipmaps = false;
+  edgeTex.minFilter = T.LinearFilter;
+  edgeTex.magFilter = T.LinearFilter;
 
   // Slope, normal and sky-view textures load on first use; flat stand-ins until then
   const stub = rgba => {
@@ -353,6 +360,7 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
     uSunMode: { value: state.sunMode ? 1 : 0 },
     uSlope: { value: slopeStub },
     uPathId: { value: idTex },
+    uPathEdge: { value: edgeTex },
     uPalette: { value: paletteTexture },
     uShowPaths: { value: state.showPaths ? 1 : 0 },
     uShowSlope: { value: state.showSlope ? 1 : 0 },
@@ -361,7 +369,7 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
     uIsOrtho: { value: 0 },
     uExag: { value: exag() },
     // Applied after the sRGB conversion, so this is the page background in sRGB
-    uFogColor: { value: new T.Vector3(13 / 255, 20 / 255, 27 / 255) }
+    uFogColor: { value: new T.Vector3(0.84, 0.89, 0.94) }
   };
 
   const mat = new T.MeshStandardMaterial({
@@ -381,6 +389,7 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
       uniform float uSunMode;
       uniform sampler2D uSlope;
       uniform sampler2D uPathId;
+      uniform sampler2D uPathEdge;
       uniform sampler2D uPalette;
       uniform float uShowPaths;
       uniform float uShowSlope;
@@ -393,43 +402,50 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
 
       // Slope bands in sRGB with their overlay strength; edges blend across one pixel
       vec4 slopeBand(float deg, float fw) {
-        vec4 c = vec4(0.0);
-        c = mix(c, vec4(0.95, 0.79, 0.30, 0.40), smoothstep(27.0 - fw, 27.0 + fw, deg));
-        c = mix(c, vec4(0.95, 0.60, 0.29, 0.55), smoothstep(30.0 - fw, 30.0 + fw, deg));
-        c = mix(c, vec4(0.88, 0.27, 0.35, 0.70), smoothstep(35.0 - fw, 35.0 + fw, deg));
-        c = mix(c, vec4(0.56, 0.27, 0.68, 0.74), smoothstep(45.0 - fw, 45.0 + fw, deg));
-        c = mix(c, vec4(0.30, 0.34, 0.54, 0.68), smoothstep(50.0 - fw, 50.0 + fw, deg));
+        vec4 c = vec4(1.0, 1.0, 1.0, 0.0);
+        c = mix(c, vec4(0.910, 0.773, 0.278, 0.55), smoothstep(27.0 - fw, 27.0 + fw, deg));
+        c = mix(c, vec4(0.941, 0.549, 0.227, 0.62), smoothstep(30.0 - fw, 30.0 + fw, deg));
+        c = mix(c, vec4(0.878, 0.314, 0.235, 0.68), smoothstep(35.0 - fw, 35.0 + fw, deg));
+        c = mix(c, vec4(0.702, 0.141, 0.235, 0.72), smoothstep(40.0 - fw, 40.0 + fw, deg));
+        c = mix(c, vec4(0.490, 0.247, 0.702, 0.72), smoothstep(45.0 - fw, 45.0 + fw, deg));
         return c;
       }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
+      // Overlays tint the terrain like transparent ink, so relief, snow and forest show through
       if (uShowSlope > 0.5) {
         float deg = texture2D(uSlope, vMapUv).r * 255.0;
         vec4 band = slopeBand(deg, max(fwidth(deg) * 0.75, 0.05));
-        diffuseColor.rgb = mix(diffuseColor.rgb, pow(band.rgb, vec3(2.2)), band.a);
+        diffuseColor.rgb *= mix(vec3(1.0), pow(band.rgb, vec3(2.2)), band.a);
       }
       if (uShowPaths > 0.5) {
         vec3 idTexel = texture2D(uPathId, vMapUv).rgb;
         float pid = floor(idTexel.r * 255.0 + 0.5) + floor(idTexel.g * 255.0 + 0.5) * 256.0;
+        // Distance to the nearest path edge in texture pixels, filtered smoothly
+        float edgePx = texture2D(uPathEdge, vMapUv).r * 255.0 / ${EDGE_PX_SCALE}.0;
+        float aa = max(fwidth(edgePx), 0.05);
         if (pid > 0.5) {
+          float inside = step(0.5, idTexel.b);
           vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
-          vec3 pigment = pal.rgb;
-          float a = uShowSlope > 0.5 ? 0.5 : 0.8;
-          a = min(0.92, a + idTexel.b * 0.06);
-          if (uSelectedId > 0.5) {
-            if (abs(pid - uSelectedId) < 0.4) {
-              a = 0.92;
-              pigment = mix(pigment, vec3(1.0), 0.12);
-            } else {
-              a *= 0.55;
-            }
+          vec3 ink = pal.rgb;
+          bool isSel = uSelectedId > 0.5 && abs(pid - uSelectedId) < 0.4;
+          bool isHov = uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4;
+          // Watercolor fill: light in the middle, stronger toward the edge
+          float rim = 1.0 - smoothstep(0.0, 7.0, edgePx);
+          float fill = uShowSlope > 0.5 ? 0.06 : 0.42 + 0.3 * rim;
+          float line = 1.0 - smoothstep(0.75, 0.75 + aa * 1.5, edgePx);
+          if (uSelectedId > 0.5 && !isSel) { fill *= 0.4; line *= 0.5; }
+          if (isSel) { fill = uShowSlope > 0.5 ? 0.18 : 0.72 + 0.2 * rim; }
+          if (isHov) { fill = max(fill, 0.66); line = max(line, 1.0 - smoothstep(1.2, 1.2 + aa * 1.5, edgePx)); }
+          fill *= pal.a * inside;
+          line *= pal.a;
+          diffuseColor.rgb *= mix(vec3(1.0), ink, fill);
+          // Darker ink outline along every path edge
+          diffuseColor.rgb = mix(diffuseColor.rgb, ink * 0.55, line * 0.85);
+          if (isSel) {
+            float halo = (1.0 - inside) * (1.0 - smoothstep(2.0, 2.0 + aa * 1.5, edgePx));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), halo * (1.0 - line) * 0.9);
           }
-          if (uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4) {
-            a = max(a, 0.9);
-            pigment = mix(pigment, vec3(1.0), 0.2);
-          }
-          diffuseColor.rgb = mix(diffuseColor.rgb, pigment, a * pal.a);
-          // A little self-light keeps path colors readable on shaded slopes
-          pathGlow = pigment * a * pal.a * 0.16;
+          pathGlow = ink * fill * 0.12;
         }
       }`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += pathGlow;")
@@ -448,7 +464,8 @@ function buildTerrain(albedoTex, reliefTex, idTex) {
       }
       #include <opaque_fragment>`)
       .replace("#include <fog_fragment>", `
-      float fogT = (1.0 - uIsOrtho) * smoothstep(32.0, 62.0, length(vViewPosition)) * 0.28;
+      // Pale winter haze on far ridges
+      float fogT = (1.0 - uIsOrtho) * smoothstep(24.0, 60.0, length(vViewPosition)) * 0.38;
       gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, fogT);`);
   };
 
@@ -533,28 +550,8 @@ function buildOverlays() {
     resortsGroup.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
     scene.remove(resortsGroup);
   }
-  if (allOutlines) {
-    allOutlines.geometry.dispose();
-    allOutlines.material.dispose();
-    scene.remove(allOutlines);
-  }
 
   const f = exag();
-
-  // Subtle boundary lines for all 276 paths so overlapping chutes stay legible
-  const outlineVerts = [];
-  for (const p of state.paths) {
-    outlineVerts.push(...buildDrapedPositions(p.rings, 0.012, 95, f));
-  }
-  const outGeo = new T.BufferGeometry();
-  outGeo.setAttribute("position", new T.Float32BufferAttribute(outlineVerts, 3));
-  allOutlines = new T.LineSegments(
-    outGeo,
-    new T.LineBasicMaterial({ toneMapped: false, color: 0xe6f2ff, transparent: true, opacity: 0.22, depthWrite: false })
-  );
-  allOutlines.visible = state.showPaths;
-  allOutlines.renderOrder = 2;
-  scene.add(allOutlines);
 
   // SR-210 and SR-190 highways with dark casing for contrast across snow & paths
   roadsGroup = new T.Group();
@@ -579,10 +576,12 @@ function buildOverlays() {
   const resortVerts = buildDrapedPositions(state.context.resorts.flatMap(r => r.rings), 0.018, 70, f);
   const rGeo = new T.BufferGeometry();
   rGeo.setAttribute("position", new T.Float32BufferAttribute(resortVerts, 3));
+  // Dashed slate boundaries read on white snow without competing with the paths
   const rLine = new T.LineSegments(
     rGeo,
-    new T.LineBasicMaterial({ toneMapped: false, color: 0x9ce3ff, transparent: true, opacity: 0.45, depthWrite: false })
+    new T.LineDashedMaterial({ toneMapped: false, color: 0x2b4560, dashSize: 0.09, gapSize: 0.06, transparent: true, opacity: 0.75, depthWrite: false })
   );
+  rLine.computeLineDistances();
   rLine.renderOrder = 2;
   resortsGroup.add(rLine);
   scene.add(resortsGroup);
@@ -592,19 +591,8 @@ function buildOverlays() {
   buildLabels();
 }
 
-function rebuildHoveredHighlight() {
-  if (hoveredLine) {
-    disposeLineSegments2(hoveredLine);
-    scene.remove(hoveredLine);
-    hoveredLine = null;
-  }
-  if (!state.showPaths || !state.hoveredId || state.hoveredId === state.selectedId) return;
-  const p = state.byId.get(state.hoveredId);
-  if (!p) return;
-  const verts = buildDrapedPositions(p.rings, 0.042, 45, exag());
-  hoveredLine = makeLineSegments2(verts, 0xd8f3ff, 2.2, 0.9, 8);
-  scene.add(hoveredLine);
-}
+// Hover is drawn in the terrain shader from the edge texture; nothing to rebuild here
+function rebuildHoveredHighlight() {}
 
 function rebuildSelectedHighlight() {
   if (selectedGroup) {
@@ -620,7 +608,10 @@ function rebuildSelectedHighlight() {
   crownDot = null;
   runoutDot = null;
 
-  if (!state.showPaths || !state.selectedId) return;
+  if (!state.showPaths || !state.selectedId) {
+    syncSelectedLabel();
+    return;
+  }
   const p = state.byId.get(state.selectedId);
   if (!p) return;
 
@@ -670,6 +661,35 @@ function rebuildSelectedHighlight() {
   scene.add(selectedGroup);
   pulsePhase = 0;
   updatePulseVisibility();
+  syncSelectedLabel();
+}
+
+// A callout at the top of the selected path, placed with the other labels
+function syncSelectedLabel() {
+  const old = labelEntries.findIndex(e => e.cls === "selected");
+  if (old >= 0) {
+    labelEntries[old].el.remove();
+    labelEntries[old].line.remove();
+    labelEntries.splice(old, 1);
+  }
+  const p = state.selectedId && state.showPaths ? state.byId.get(state.selectedId) : null;
+  if (!p || !activeCenterlinePts.length) {
+    positionLabels();
+    return;
+  }
+  const el = document.createElement("span");
+  el.className = "selected";
+  el.style.setProperty("--sw", colorForPath(p));
+  el.textContent = p.name;
+  const s = document.createElement("small");
+  s.textContent = `${fmtNum(p.drop_ft)} ft · ${p.start_slope_mean.toFixed(0)}° ${p.aspect}`;
+  el.append(s);
+  $("#labels").append(el);
+  const line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  line.classList.add("selected");
+  $("#leaders").append(line);
+  labelEntries.unshift({ el, line, text: p.name, point: activeCenterlinePts[0].clone(), cls: "selected", priority: -1 });
+  positionLabels();
 }
 
 function buildLabels() {
@@ -731,7 +751,7 @@ function buildLabels() {
   if (pt190) add("SR-190", null, pt190[0], pt190[1], "highway", 0, 0.12);
 
   labelEntries.sort((a, b) => a.priority - b.priority);
-  positionLabels();
+  syncSelectedLabel();
 }
 
 function isOccluded(targetPoint) {
@@ -782,19 +802,19 @@ function positionLabels() {
     item.line.setAttribute("d", "");
 
     if (placed.length >= limit) continue;
-    if (overview && !overviewLabels.has(item.text)) continue;
+    if (overview && item.cls !== "selected" && !overviewLabels.has(item.text)) continue;
     if (tmp.z < -1 || tmp.z > 1 || sx < 24 || sx > w - 24 || sy < topSafe || sy > h - botSafe) {
       continue;
     }
     if (isOccluded(item.point)) continue;
     const halfW = Math.max(26, item.el.textContent.length * 3.4 + 10);
-    const offsets = item.cls === "highway" ? [0, -18, 18] : item.cls === "resort" ? [-22, 22, -38] : [-24, -42, 24, 42];
+    const offsets = item.cls === "selected" ? [-34, 34, -56, 56] : item.cls === "highway" ? [0, -18, 18] : item.cls === "resort" ? [-22, 22, -38] : [-24, -42, 24, 42];
     let hit = null;
     for (const dy of offsets) {
       const lx = T.MathUtils.clamp(sx, halfW + 8, w - halfW - 8);
       const ly = sy + dy;
       if (ly < topSafe || ly > h - botSafe) continue;
-      if (trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
+      if (item.cls !== "selected" && trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
       if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 30)) continue;
       hit = [lx, ly];
       break;
@@ -992,6 +1012,7 @@ function markView(key) {
 }
 
 function applyPreset(key, instant = false) {
+  hoverTip.hidden = true;
   const preset = PRESETS[key];
   if (!preset) return;
   markView(key);
@@ -1377,12 +1398,21 @@ function bindEvents() {
       }
       if (id) {
         const p = state.byId.get(id);
-        hoverTip.innerHTML = "";
+        hoverTip.replaceChildren();
+        hoverTip.style.setProperty("--sw", colorForPath(p));
         const st = document.createElement("strong");
         st.textContent = p.name;
-        const sp = document.createElement("span");
-        sp.textContent = `${fmtNum(p.drop_ft)}′ · ${p.start_slope_mean.toFixed(0)}° ${p.aspect}`;
-        hoverTip.append(st, sp);
+        const where = document.createElement("span");
+        where.className = "tip-where";
+        where.textContent = p.intersects_highway ? `Crosses ${p.highway}`
+          : p.highway ? `Within 30 m of ${p.highway}` : p.canyon;
+        const stats = document.createElement("span");
+        stats.className = "tip-stats";
+        stats.textContent = `${fmtNum(p.drop_ft)} ft drop · ${p.start_slope_mean.toFixed(0)}° start · ${p.aspect}`;
+        const hint = document.createElement("span");
+        hint.className = "tip-hint";
+        hint.textContent = p.id === state.selectedId ? "Selected" : "Click for the profile";
+        hoverTip.append(st, where, stats, hint);
         hoverTip.hidden = false;
         hoverTip.style.left = `${Math.min(canvas.clientWidth - hoverTip.offsetWidth - 8, hit.sx + 12)}px`;
         hoverTip.style.top = `${Math.max(24, hit.sy - 14)}px`;
@@ -1523,7 +1553,6 @@ function bindEvents() {
     state.showPaths = !state.showPaths;
     $("#toggle-paths").setAttribute("aria-pressed", String(state.showPaths));
     terrainUniforms.uShowPaths.value = state.showPaths ? 1 : 0;
-    allOutlines.visible = state.showPaths;
     if (!state.showPaths) {
       hoverTip.hidden = true;
       state.hoveredId = null;
@@ -1591,6 +1620,7 @@ function bindEvents() {
 }
 
 function resetAll() {
+  hoverTip.hidden = true;
   state.search = "";
   state.canyon = "all";
   state.hwOnly = false;
@@ -1673,13 +1703,14 @@ async function init() {
   activeControls = perspControls;
 
   const loader = new T.TextureLoader();
-  const [pathsData, contextData, meshRes, albedoTex, reliefTex, idTex] = await Promise.all([
+  const [pathsData, contextData, meshRes, albedoTex, reliefTex, idTex, edgeTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),
     fetch("context.json").then(r => { if (!r.ok) throw Error("context.json failed"); return r.json(); }),
     fetch("terrain-mesh.bin").then(r => { if (!r.ok) throw Error("terrain-mesh.bin failed"); return r; }),
     loader.loadAsync("terrain-albedo.webp"),
     loader.loadAsync("terrain-relief.webp"),
-    loader.loadAsync("paths-id.png")
+    loader.loadAsync("paths-id.png"),
+    loader.loadAsync("paths-edge.webp")
   ]);
 
   const rawBuf = await new Response(meshRes.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
@@ -1694,7 +1725,7 @@ async function init() {
   }
   computeBBoxes();
 
-  buildTerrain(albedoTex, reliefTex, idTex);
+  buildTerrain(albedoTex, reliefTex, idTex, edgeTex);
   updateSun();
   buildOverlays();
   bindEvents();

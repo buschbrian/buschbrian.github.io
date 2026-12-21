@@ -42,7 +42,9 @@ DEM_RES_M = 10
 DEM_SIZE = SPAN_M // DEM_RES_M  # 2280 x 2280
 MESH_RES_M = 30
 MESH_SIZE = SPAN_M // MESH_RES_M + 1  # 761 x 761 vertices
-TEX_SIZE = 2048  # Path ID lookup texture
+TEX_SIZE = 4096  # Path ID and edge-distance textures (5.6 m pixels)
+EDGE_PX_SCALE = 12  # edge texture stores distance to a path outline as px * 12, capped at 255
+EDGE_REACH_PX = 3  # outside pixels this close to a path carry its ID for outlines
 CANOPY_YEAR = 2025
 
 # Public authoritative endpoints
@@ -977,10 +979,9 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   # 2) Build the surface textures the browser lights live
   relief_source = build_surface_textures(dem_10m, slope_deg_10m, canopy_30m, OUT_DIR, eduard_relief)
 
-  # 4) Build paths-id.png (2048 x 2048 lossless RGB PNG: R=id_lo, G=id_hi, B=overlap_depth)
+  # 4) Build paths-id.png (lossless RGB PNG: R=id_lo, G=id_hi, B=inside flag) and paths-edge.webp
   # Draw largest-area polygons first so smaller overlapping polygons sit on top.
   id_grid = np.zeros((TEX_SIZE, TEX_SIZE), dtype=np.uint16)
-  overlap_grid = np.zeros((TEX_SIZE, TEX_SIZE), dtype=np.uint8)
   draw_order = sorted(records, key=lambda r: -r["area_m2"])
   scale_tex = TEX_SIZE / SPAN_M
   for r in draw_order:
@@ -1004,21 +1005,44 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
           tdraw.polygon(hole, fill=0)
     pmask = np.array(tile, dtype=bool)
     id_slice = id_grid[r0 : r0 + bh, c0 : c0 + bw]
-    ov_slice = overlap_grid[r0 : r0 + bh, c0 : c0 + bw]
     id_slice[pmask] = r["id"]
-    ov_slice[pmask] = np.minimum(255, ov_slice[pmask].astype(np.uint16) + 1).astype(np.uint8)
 
+  # Outside pixels within EDGE_REACH_PX of a path take the nearest path's ID, so the shader
+  # can draw outlines on both sides of the edge. B marks pixels truly inside a path.
+  near_dist, near_idx = ndimage.distance_transform_edt(id_grid == 0, return_indices=True)
+  near_id = id_grid[near_idx[0], near_idx[1]]
+  near_id[near_dist > EDGE_REACH_PX] = 0
   rgb_id = np.stack(
     [
-      (id_grid & 0xFF).astype(np.uint8),
-      ((id_grid >> 8) & 0xFF).astype(np.uint8),
-      np.minimum(255, overlap_grid.astype(np.uint16) * 51).astype(np.uint8),
+      (near_id & 0xFF).astype(np.uint8),
+      ((near_id >> 8) & 0xFF).astype(np.uint8),
+      np.where(id_grid > 0, 255, 0).astype(np.uint8),
     ],
     axis=-1,
   )
   id_path = OUT_DIR / "paths-id.png"
   Image.fromarray(rgb_id, mode="RGB").save(id_path, format="PNG", optimize=True)
   print(f"Wrote {id_path.name}: {id_path.stat().st_size/1024:.1f} KB")
+
+  # Distance to the nearest polygon outline, drawn from the vector rings at 2x and averaged
+  # down, so outlines stay smooth instead of following the pixel staircase.
+  ss = 2
+  line_img = Image.new("L", (TEX_SIZE * ss, TEX_SIZE * ss), 0)
+  ldraw = ImageDraw.Draw(line_img)
+  k = scale_tex * ss
+  for r in records:
+    poly = r["_poly"]
+    for g in (list(poly.geoms) if isinstance(poly, MultiPolygon) else [poly]):
+      for ring in [g.exterior, *g.interiors]:
+        pts = [((x - WEST) * k, (NORTH - y) * k) for x, y in ring.coords]
+        if len(pts) >= 2:
+          ldraw.line(pts, fill=1, width=1)
+  edge_ss = ndimage.distance_transform_edt(np.array(line_img, dtype=np.uint8) == 0) / ss
+  edge_px = edge_ss.reshape(TEX_SIZE, ss, TEX_SIZE, ss).mean(axis=(1, 3))
+  edge_u8 = np.clip(np.rint(edge_px * EDGE_PX_SCALE), 0, 255).astype(np.uint8)
+  edge_path = OUT_DIR / "paths-edge.webp"
+  Image.fromarray(edge_u8, mode="L").save(edge_path, format="WEBP", lossless=True, method=6)
+  print(f"Wrote {edge_path.name}: {edge_path.stat().st_size/1024:.1f} KB")
 
   # Strip internal shapely geometry before serializing
   public_paths = []
