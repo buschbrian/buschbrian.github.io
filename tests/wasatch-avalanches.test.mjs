@@ -18,6 +18,37 @@ test("Wasatch crossings exclude polygons that only approach the highway", () => 
   assert.ok(paths.every(p => !p.intersects_highway || p.highway));
 });
 
+test("Wasatch paths carry their watershed's canyon and the page counts match", () => {
+  const { counts } = read("sources");
+  const page = readFileSync(new URL("../projects/wasatch-avalanches/index.html", import.meta.url), "utf8");
+  const inCanyon = name => paths.filter(p => p.canyon === name).length;
+  const other = inCanyon("Neffs Canyon") + inCanyon("Parleys Canyon");
+  assert.equal(inCanyon("Little Cottonwood"), counts.littleCottonwoodPaths);
+  assert.equal(inCanyon("Big Cottonwood"), counts.bigCottonwoodPaths);
+  assert.equal(inCanyon("Mill Creek"), counts.millCreekPaths);
+  for (const name of ["Alexander's Basin", "Wilson Glades", "Gobblers Knob – West Face"]) {
+    assert.equal(paths.find(p => p.name === name)?.canyon, "Mill Creek", name);
+  }
+  const shown = [...page.matchAll(/data-canyon="([^"]+)"[^>]*>[^<]*<small>(\d+)</g)].map(m => [m[1], Number(m[2])]);
+  assert.deepEqual(shown, [
+    ["all", paths.length],
+    ["Mill Creek", counts.millCreekPaths],
+    ["Big Cottonwood", counts.bigCottonwoodPaths],
+    ["Little Cottonwood", counts.littleCottonwoodPaths],
+    ["other", other]
+  ]);
+});
+
+test("Wasatch SR-190 follows the Brighton loop and leaves out Guardsman Pass Road", () => {
+  const { roads } = read("context");
+  const points = roads["SR-190"].flat();
+  // The Guardsman Pass switchbacks climb east of the Brighton loop
+  assert.ok(Math.max(...points.map(([x]) => x)) < 18500);
+  // The south end of the loop
+  assert.ok(points.some(([x, y]) => Math.hypot(x - 17971, y - 10234) < 30));
+  assert.ok(roads["Mill Creek Canyon Road"].length);
+});
+
 test("Wasatch profiles retain cumulative distance along the full terrain trace", () => {
   assert.equal(paths.length, meta.count);
   for (const [index, p] of paths.entries()) {

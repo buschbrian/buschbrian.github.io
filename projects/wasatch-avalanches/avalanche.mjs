@@ -15,11 +15,22 @@ const BASE_ELEV_M = 1440;
 const FLOOR_ELEV_M = 1050;
 const EXAG_STEPS = [1, 1.5, 2];
 
-// Palettes matching CSS legend swatches
+// Each canyon has a strong color for highway crossings and a softer one for its other paths
 const HW_COLORS = {
   "SR-210": "#d6336c",
-  "SR-190": "#1f78d1",
-  backcountry: "#7c80b4"
+  "SR-190": "#1f78d1"
+};
+const CANYONS = {
+  "Little Cottonwood": { color: "#e08fae", preset: "lcc" },
+  "Big Cottonwood": { color: "#86b4e3", preset: "bcc" },
+  "Mill Creek": { color: "#2f9e77", preset: "millcreek" },
+  "Neffs Canyon": { color: "#9a93b8", preset: "millcreek", other: true },
+  "Parleys Canyon": { color: "#9a93b8", preset: "millcreek", other: true }
+};
+const MILL_CREEK_ROAD = "Mill Creek Canyon Road";
+const ASPECT_WORDS = {
+  N: "north", NE: "northeast", E: "east", SE: "southeast",
+  S: "south", SW: "southwest", W: "west", NW: "northwest"
 };
 
 // Texture names; GPUs that cannot hold a 7600 px texture get the half-size "-lite" set
@@ -118,6 +129,13 @@ const PRESETS = {
     target: [2.2, 1.1, -1.6],
     ortho: false
   },
+  millcreek: {
+    title: "Mill Creek Canyon",
+    sub: "Gobblers Knob, Alexander Basin & Wilson Glades, looking south",
+    pos: [-3.0, 12.2, -17.6],
+    target: [-1.4, 1.1, -7.6],
+    ortho: false
+  },
   map: {
     title: "Map view (North up)",
     sub: "Orthographic · UTM 12N",
@@ -143,6 +161,7 @@ const state = {
   hwOnly: false,
   search: "",
   selectedId: null,
+  popup: null, // { xm, ym }: the ground point the open card is attached to
   hoveredId: null,
   ortho: false,
   meta: null,
@@ -188,7 +207,7 @@ let crownDot;
 let runoutDot;
 let paletteData;
 let paletteTexture;
-const overviewLabels = new Set(["Mount Superior", "Lone Peak", "Mount Olympus", "Alta", "Brighton", "SR-210", "SR-190"]);
+const overviewLabels = new Set(["Mount Superior", "Lone Peak", "Mount Olympus", "Gobblers Knob", "Alta", "Brighton", "SR-210", "SR-190", "Mill Creek Canyon"]);
 let labelEntries = [];
 let cameraAnim = null;
 let dampRaf = null;
@@ -253,9 +272,14 @@ function pickPathAt(xm, ym) {
   return null;
 }
 
+function crossingText(p) {
+  if (p.intersects_highway) return `Crosses ${p.highway}`;
+  return p.highway ? `Within 30 m of ${p.highway}` : "No highway crossing";
+}
+
 function colorForPath(p) {
   if (state.mode === "highway") {
-    return p.intersects_highway ? HW_COLORS[p.highway] : HW_COLORS.backcountry;
+    return p.intersects_highway ? HW_COLORS[p.highway] : CANYONS[p.canyon].color;
   }
   if (state.mode === "slope") {
     const band = SLOPE_BANDS.find(b => p.start_slope_mean < b.max) || SLOPE_BANDS.at(-1);
@@ -868,6 +892,10 @@ function buildOverlays() {
   const roadVerts = buildDrapedPositions(roadLines, DRAPE_LIFT, DRAPE_SEG_M, f);
   roadsGroup.add(makeLineSegments2(roadVerts, 0x091017, 4.6, 0.95, 3));
   roadsGroup.add(makeLineSegments2(roadVerts, 0xffd166, 2.3, 1.0, 4));
+  // Mill Creek Canyon Road is a thinner white line, since it is not a state highway
+  const localVerts = buildDrapedPositions(state.context.roads[MILL_CREEK_ROAD], DRAPE_LIFT, DRAPE_SEG_M, f);
+  roadsGroup.add(makeLineSegments2(localVerts, 0x091017, 3.6, 0.9, 3));
+  roadsGroup.add(makeLineSegments2(localVerts, 0xf4f1e8, 1.6, 1.0, 4));
   scene.add(roadsGroup);
 
   // UDOT official No Parking Zones
@@ -971,6 +999,90 @@ function rebuildSelectedHighlight() {
   syncSelectedLabel();
 }
 
+// Clicking the map opens this card beside the clicked point; it follows the ground as the view moves
+function updatePopup() {
+  const card = $("#path-popup");
+  const p = state.popup && state.showPaths ? state.byId.get(state.selectedId) : null;
+  if (!p) {
+    card.hidden = true;
+    $("#popup-anchor").hidden = true;
+    return;
+  }
+  card.style.setProperty("--sw", colorForPath(p));
+  $("#popup-title").textContent = p.name;
+  $("#popup-where").textContent = `${p.canyon} · ${crossingText(p)}`;
+  $("#popup-drop").textContent = `${fmtNum(p.drop_ft)} ft`;
+  $("#popup-slope").textContent = `${p.start_slope_mean.toFixed(0)}°`;
+  const aspect = ASPECT_WORDS[p.aspect];
+  $("#popup-aspect").textContent = aspect[0].toUpperCase() + aspect.slice(1);
+
+  const source = [];
+  if (p.size_class) source.push(`Size: ${p.size_class.toLowerCase()}`);
+  if (p.return_interval) source.push(`Slides: ${p.return_interval.toLowerCase()}`);
+  $("#popup-source").textContent = source.join(" · ");
+
+  card.hidden = false;
+  positionPopup();
+}
+
+function closePopup() {
+  if (!state.popup) return;
+  const hadFocus = $("#path-popup").contains(document.activeElement);
+  state.popup = null;
+  updatePopup();
+  syncSelectedLabel();
+  if (hadFocus) canvas.focus({ preventScroll: true });
+}
+
+const popupPoint = new T.Vector3();
+function positionPopup() {
+  if (!state.popup) return;
+  const card = $("#path-popup");
+  const anchor = $("#popup-anchor");
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  const ground = worldPoint(state.popup.xm, state.popup.ym, 0.02);
+  popupPoint.copy(ground).project(camera);
+  const sx = (popupPoint.x + 1) * w / 2;
+  const sy = (1 - popupPoint.y) * h / 2;
+  const visible = popupPoint.z > -1 && popupPoint.z < 1 && sx > 0 && sx < w && sy > 0 && sy < h && !isOccluded(ground);
+  anchor.hidden = !visible;
+  anchor.style.left = `${sx}px`;
+  anchor.style.top = `${sy}px`;
+
+  // Narrow maps dock the card above the controls instead of covering the path
+  const docked = w < 600;
+  card.classList.toggle("docked", docked);
+  const botSafe = $(".hud-bottom").offsetHeight + 24;
+  card.style.visibility = visible || docked ? "" : "hidden";
+  if (docked) {
+    card.style.left = "";
+    card.style.top = "";
+    card.style.bottom = `${botSafe - 8}px`;
+    return;
+  }
+  const cw = card.offsetWidth;
+  const ch = card.offsetHeight;
+  const gap = 20;
+  // Sit beside the whole path when there is room, otherwise beside the clicked point
+  let minX = sx;
+  let maxX = sx;
+  for (const ring of state.byId.get(state.selectedId).rings) {
+    for (const [xm, ym] of ring) {
+      popupPoint.copy(worldPoint(xm, ym)).project(camera);
+      if (Math.abs(popupPoint.z) > 1) continue;
+      const x = (popupPoint.x + 1) * w / 2;
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+    }
+  }
+  const fits = x => x >= 12 && x + cw <= w - 12;
+  const left = [maxX + gap, minX - gap - cw, sx + gap, sx - gap - cw].find(fits) ?? 12;
+  card.style.bottom = "";
+  card.style.left = `${left}px`;
+  card.style.top = `${T.MathUtils.clamp(sy - ch / 2, 66, Math.max(66, h - botSafe - ch))}px`;
+}
+
 // A callout at the top of the selected path, placed with the other labels
 function syncSelectedLabel() {
   const old = labelEntries.findIndex(e => e.cls === "selected");
@@ -979,7 +1091,7 @@ function syncSelectedLabel() {
     labelEntries[old].line.remove();
     labelEntries.splice(old, 1);
   }
-  const p = state.selectedId && state.showPaths ? state.byId.get(state.selectedId) : null;
+  const p = state.selectedId && state.showPaths && !state.popup ? state.byId.get(state.selectedId) : null;
   if (!p || !activeCenterlinePts.length) {
     positionLabels();
     return;
@@ -1056,6 +1168,8 @@ function buildLabels() {
   const pt190 = pickRoadPt("SR-190", 6500);
   if (pt210) add("SR-210", null, pt210[0], pt210[1], "highway", 0, 0.12);
   if (pt190) add("SR-190", null, pt190[0], pt190[1], "highway", 0, 0.12);
+  const ptMill = pickRoadPt(MILL_CREEK_ROAD, 5400);
+  if (ptMill) add("Mill Creek Canyon", null, ptMill[0], ptMill[1], "road", 0, 0.12);
 
   labelEntries.sort((a, b) => a.priority - b.priority);
   syncSelectedLabel();
@@ -1066,8 +1180,9 @@ function isOccluded(targetPoint) {
   const start = camera.position;
   const half = state.meta.spanM / 2;
   const f = exag();
-  const steps = 36;
-  for (let i = 2; i < steps - 1; i++) {
+  // Fine enough that a narrow ridge just in front of the point still hides it
+  const steps = 160;
+  for (let i = 4; i < steps - 1; i++) {
     const t = i / steps;
     const x = start.x + (targetPoint.x - start.x) * t;
     const y = start.y + (targetPoint.y - start.y) * t;
@@ -1093,15 +1208,24 @@ function positionLabels() {
   const topSafe = 70;
   const botSafe = $(".hud-bottom").offsetHeight + 28;
   const overview = state.ortho ? camera.zoom < 1.6 : camera.position.distanceTo(activeControls.target) > 22;
-  const limit = w < 600 ? 4 : overview ? 7 : 10;
+  const limit = w < 600 ? 4 : overview ? 9 : 10;
   const placed = [];
+  const card = $("#path-popup");
+  const cardShown = !card.hidden && card.style.visibility !== "hidden";
+  const underCard = (x, y, halfW) => cardShown &&
+    x + halfW > card.offsetLeft && x - halfW < card.offsetLeft + card.offsetWidth &&
+    y + 12 > card.offsetTop && y - 12 < card.offsetTop + card.offsetHeight;
   const tmp = new T.Vector3();
   const trace = activeCenterlinePts.map(pt => {
     tmp.copy(pt).project(camera);
     return [(tmp.x + 1) * w / 2, (1 - tmp.y) * h / 2];
   });
 
-  for (const item of labelEntries) {
+  // Near the middle of the view, a local peak outranks a distant resort
+  const rank = item => item.priority * 4 + Math.hypot(item.point.x - activeControls.target.x, item.point.z - activeControls.target.z);
+  const entries = overview ? labelEntries : [...labelEntries].sort((a, b) =>
+    (b.cls === "selected") - (a.cls === "selected") || rank(a) - rank(b));
+  for (const item of entries) {
     tmp.copy(item.point).project(camera);
     const sx = (tmp.x + 1) * 0.5 * w;
     const sy = (1 - tmp.y) * 0.5 * h;
@@ -1115,12 +1239,12 @@ function positionLabels() {
     }
     if (isOccluded(item.point)) continue;
     const halfW = Math.max(26, item.el.textContent.length * 3.4 + 10);
-    const offsets = item.cls === "selected" ? [-34, 34, -56, 56] : item.cls === "highway" ? [0, -18, 18] : item.cls === "resort" ? [-22, 22, -38] : [-24, -42, 24, 42];
+    const offsets = item.cls === "selected" ? [-34, 34, -56, 56] : item.cls === "highway" || item.cls === "road" ? [0, -18, 18] : item.cls === "resort" ? [-22, 22, -38] : [-24, -42, 24, 42];
     let hit = null;
     for (const dy of offsets) {
       const lx = T.MathUtils.clamp(sx, halfW + 8, w - halfW - 8);
       const ly = sy + dy;
-      if (ly < topSafe || ly > h - botSafe) continue;
+      if (ly < topSafe || ly > h - botSafe || underCard(lx, ly, halfW)) continue;
       if (item.cls !== "selected" && trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
       if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 30)) continue;
       hit = [lx, ly];
@@ -1164,6 +1288,7 @@ function updateCompassAndScale() {
 
 function render() {
   if (!renderer || !camera) return;
+  positionPopup();
   positionLabels();
   updateCompassAndScale();
   renderer.render(scene, camera);
@@ -1422,16 +1547,20 @@ function updateLegend() {
     if (state.mode === "highway") {
       for (const road of ["SR-210", "SR-190"]) {
         const count = state.filtered.filter(p => p.intersects_highway && p.highway === road).length;
-        items.push([`${road} · ${count}`, HW_COLORS[road]]);
+        if (count) items.push([`Crosses ${road} · ${count}`, HW_COLORS[road]]);
       }
-      items.push(["No crossing", HW_COLORS.backcountry]);
+      const shown = new Set(state.filtered.filter(p => !p.intersects_highway).map(p => p.canyon));
+      for (const [name, c] of Object.entries(CANYONS)) {
+        if (shown.has(name) && !c.other) items.push([name, c.color]);
+      }
+      if ([...shown].some(name => CANYONS[name].other)) items.push(["Neffs & Parleys", CANYONS["Neffs Canyon"].color]);
     } else if (state.mode === "slope") {
       items.push(...SLOPE_BANDS.map(b => [b.label, b.color]));
     } else {
       items.push(...Object.entries(ASPECT_COLORS));
     }
   }
-  items.push(["Highway", "#ffd166", true]);
+  items.push(["State highway", "#ffd166", true], ["Canyon road", "#f4f1e8", true]);
   if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
   if (state.showBuildings) items.push(["Building overlap", "#d96b38"]);
   legend.replaceChildren(...items.map(([label, color, road]) => {
@@ -1521,13 +1650,12 @@ function updateInspector() {
 
   const bCanyon = document.createElement("span");
   bCanyon.className = "badge";
-  bCanyon.textContent = p.canyon === "Little Cottonwood" ? "LCC" : "BCC";
+  bCanyon.textContent = p.canyon;
   badges.append(bCanyon);
 
   const bHw = document.createElement("span");
-  bHw.className = "badge " + (p.highway === "SR-210" ? "sr210" : p.highway === "SR-190" ? "sr190" : "backcountry");
-  bHw.textContent = p.intersects_highway ? `Crosses ${p.highway}`
-    : p.highway ? `Within 30 m of ${p.highway}` : "No crossing";
+  bHw.className = "badge " + (p.highway === "SR-210" ? "sr210" : p.highway === "SR-190" ? "sr190" : "no-crossing");
+  bHw.textContent = crossingText(p);
   badges.append(bHw);
 
   if (p.named) {
@@ -1573,14 +1701,22 @@ function clearHover() {
   }
 }
 
-function selectPath(id, shouldFrame = false) {
+// at: { xm, ym } for a map click; a path chosen from the list opens its card at the top of the path
+function selectPath(id, shouldFrame = false, at = null) {
   clearHover();
   if (id && !state.showPaths) $("#toggle-paths").click();
   state.selectedId = id;
+  if (id) {
+    const [xm, ym] = state.byId.get(id).centerline[0];
+    state.popup = at || { xm, ym };
+  } else {
+    state.popup = null;
+  }
   if (terrainUniforms) terrainUniforms.uSelectedId.value = id ?? -1;
   rebuildHoveredHighlight();
   rebuildSelectedHighlight();
   updateInspector();
+  updatePopup();
 
   const listEl = $("#path-list");
   document.querySelectorAll("#path-list button").forEach(btn => {
@@ -1615,7 +1751,7 @@ function cyclePath(dir) {
 function rebuildPathList() {
   const q = state.search.trim().toLowerCase();
   state.filtered = state.byDrop.filter(p => {
-    if (state.canyon !== "all" && p.canyon !== state.canyon) return false;
+    if (state.canyon === "other" ? !CANYONS[p.canyon].other : state.canyon !== "all" && p.canyon !== state.canyon) return false;
     if (state.hwOnly && !p.intersects_highway) return false;
     if (q) {
       if (/^#?\d+$/.test(q)) return Number(q.replace("#", "")) === p.id;
@@ -1661,7 +1797,7 @@ function rebuildPathList() {
     nm.textContent = p.name;
     const sub = document.createElement("span");
     sub.className = "row-sub";
-    const route = p.intersects_highway ? p.highway : p.canyon === "Little Cottonwood" ? "LCC" : "BCC";
+    const route = p.intersects_highway ? `Crosses ${p.highway}` : p.canyon;
     sub.textContent = `${route} · ${p.aspect} · ${p.start_slope_mean.toFixed(0)}°`;
     main.append(nm, sub);
 
@@ -1697,13 +1833,20 @@ function updatePulseVisibility() {
     const dt = Math.min(0.08, (now - (last ?? now)) / 1000);
     last = now;
     if (!pulseDot || !selectedGroup || activeCenterlinePts.length < 2) return;
-    pulsePhase = (pulsePhase + dt * 0.34) % 1;
+    pulsePhase += dt * 0.34;
+    // Three runs down the path, then the map goes back to drawing only when something changes
+    if (pulsePhase >= 3) {
+      pulseDot.visible = false;
+      renderer.render(scene, camera);
+      return;
+    }
+    const run = pulsePhase % 1;
     const segCount = activeCenterlinePts.length - 1;
-    const scaled = pulsePhase * segCount;
+    const scaled = run * segCount;
     const idx = Math.min(segCount - 1, Math.floor(scaled));
     const frac = scaled - idx;
     pulseDot.position.lerpVectors(activeCenterlinePts[idx], activeCenterlinePts[idx + 1], frac);
-    pulseDot.scale.setScalar(0.85 + Math.sin(pulsePhase * Math.PI) * 0.4);
+    pulseDot.scale.setScalar(0.85 + Math.sin(run * Math.PI) * 0.4);
     renderer.render(scene, camera);
     pulseRaf = requestAnimationFrame(tick);
   }
@@ -1778,6 +1921,8 @@ function hitTestCanvas(clientX, clientY) {
   const ym = half - z / SCALE;
   return {
     id: state.showPaths ? pickPathAt(xm, ym) : null,
+    xm,
+    ym,
     building: pickNamedBuildingAt(xm, ym),
     sx: clientX - rect.left,
     sy: clientY - rect.top
@@ -1829,7 +1974,9 @@ function bindEvents() {
         canvas.style.cursor = id ? "pointer" : "grab";
         render();
       }
-      if (id) {
+      if (id && id === state.selectedId && state.popup) {
+        hoverTip.hidden = true;
+      } else if (id) {
         const p = state.byId.get(id);
         hoverTip.replaceChildren();
         hoverTip.style.setProperty("--sw", colorForPath(p));
@@ -1837,16 +1984,17 @@ function bindEvents() {
         st.textContent = p.name;
         const where = document.createElement("span");
         where.className = "tip-where";
-        where.textContent = p.intersects_highway ? `Crosses ${p.highway}`
-          : p.highway ? `Within 30 m of ${p.highway}` : p.canyon;
+        where.textContent = p.highway ? `${p.canyon} · ${crossingText(p)}` : p.canyon;
         const stats = document.createElement("span");
         stats.className = "tip-stats";
-        stats.textContent = `${fmtNum(p.drop_ft)} ft drop · ${p.start_slope_mean.toFixed(0)}° start · ${p.aspect}`;
-        const hint = document.createElement("span");
-        hint.className = "tip-hint";
-        hint.textContent = bldg ? `Near ${bldg.n} · Click for profile`
-          : p.id === state.selectedId ? "Selected" : "Click for profile";
-        hoverTip.append(st, where, stats, hint);
+        stats.textContent = `${fmtNum(p.drop_ft)} ft drop, ${p.start_slope_mean.toFixed(0)}° start, faces ${ASPECT_WORDS[p.aspect]}`;
+        hoverTip.append(st, where, stats);
+        if (bldg) {
+          const hint = document.createElement("span");
+          hint.className = "tip-hint";
+          hint.textContent = bldg.n;
+          hoverTip.append(hint);
+        }
         hoverTip.hidden = false;
       } else if (bldg) {
         hoverTip.replaceChildren();
@@ -1879,7 +2027,11 @@ function bindEvents() {
     if (!downPos || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 5) return;
     if (!state.showPaths) return;
     const hit = hitTestCanvas(e.clientX, e.clientY);
-    if (hit?.id) selectPath(hit.id, false);
+    if (!hit?.id) {
+      if (state.selectedId) selectPath(null);
+      return;
+    }
+    selectPath(hit.id, false, { xm: hit.xm, ym: hit.ym });
   });
 
   canvas.addEventListener("keydown", e => {
@@ -1956,9 +2108,12 @@ function bindEvents() {
     if (!$("#layers").contains(e.target)) $("#layers").open = false;
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape" && $("#layers").open) {
+    if (e.key !== "Escape" || $("#notes-dialog").open) return;
+    if ($("#layers").open) {
       $("#layers").open = false;
       $("#layers summary").focus();
+    } else {
+      closePopup();
     }
   });
 
@@ -1989,6 +2144,7 @@ function bindEvents() {
       rebuildPathList();
       syncSelectedLabel();
       if (state.selectedId) renderProfileSvg(state.byId.get(state.selectedId));
+      updatePopup();
       render();
     };
   });
@@ -2001,6 +2157,7 @@ function bindEvents() {
     if (!state.showPaths) clearHover();
     rebuildHoveredHighlight();
     rebuildSelectedHighlight();
+    updatePopup();
     updateLegend();
     render();
   };
@@ -2043,6 +2200,12 @@ function bindEvents() {
   $("#prev-path").onclick = () => cyclePath(-1);
   $("#next-path").onclick = () => cyclePath(1);
   $("#frame-path").onclick = () => selectPath(state.selectedId, true);
+  $("#popup-close").onclick = closePopup;
+  $("#popup-zoom").onclick = () => framePath(state.byId.get(state.selectedId));
+  $("#popup-profile").onclick = () => {
+    $(".inspector").scrollIntoView({ block: "start", behavior: reducedMotion.matches ? "instant" : "smooth" });
+    $("#path-title").focus({ preventScroll: true });
+  };
   $("#clear-path").onclick = () => {
     const current = $("#path-list [aria-pressed=true]");
     selectPath(null);
@@ -2061,6 +2224,8 @@ function bindEvents() {
         b.setAttribute("aria-pressed", String(b === btn));
       });
       rebuildPathList();
+      // Bring the filtered canyon into view; the flat map already shows all of them
+      if (!state.ortho) applyPreset(state.canyon === "all" ? "overview" : CANYONS[state.canyon]?.preset ?? "millcreek");
     };
   });
 
