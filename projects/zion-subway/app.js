@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { SparkRenderer, SplatMesh, dyno } from "@sparkjsdev/spark";
+import { createNavControls } from "/assets/js/nav-controls.mjs";
 
 const $ = (id) => document.getElementById(id);
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -10,6 +11,9 @@ const TOUR_SPEED = 2;
 const YAW_LIMIT = THREE.MathUtils.degToRad(75);
 const PITCH_LIMIT = THREE.MathUtils.degToRad(38);
 const WORLD_UP = new THREE.Vector3(0, 1, 0);
+// Meters from the route. Past these, the splat breaks into holes and loose splats (docs/subway-corridor-2026-12-21.md).
+const CORRIDOR = { side: 1.25, up: 2, down: 0.5 };
+const FREE_PIVOT_M = 3;
 
 function setProgress(pct, text) {
   $("loading-bar").style.width = `${clamp(pct, 4, 100)}%`;
@@ -122,6 +126,7 @@ async function init() {
     tour: false,
     keys: new Set(),
   };
+  let free = false;
 
   const uMode = dyno.dynoInt(0);
   const uCamPos = dyno.dynoVec3(new THREE.Vector3());
@@ -198,6 +203,7 @@ async function init() {
   }
 
   function goToStop(stop) {
+    setFree(false);
     setTour(false);
     setCompare(false);
     const distance = Math.abs(stop.sample - state.sample);
@@ -371,6 +377,7 @@ async function init() {
       setTour(false);
       return;
     }
+    setFree(false);
     leaveStop();
     if (state.sample > last - 1) state.sample = 0;
     setCaption("Walking upstream", "The view follows the route of the video at two times its speed. Drag to pause.");
@@ -392,15 +399,95 @@ async function init() {
     e.currentTarget.setAttribute("aria-expanded", String(!drawer.hidden));
   });
   $("walk-range").addEventListener("input", (e) => {
+    setFree(false);
     setTour(false);
     leaveStop();
     state.sample = (Number(e.target.value) / 100) * last;
   });
 
-  let drag = null;
+  const nearest = { sample: 0, point: new THREE.Vector3() };
+  function nearestOnRoute(p) {
+    let best = Infinity;
+    for (let i = 0; i < last; i += 1) {
+      const a = positions[i];
+      const b = positions[i + 1];
+      const dx = b.x - a.x;
+      const dz = b.z - a.z;
+      const len = dx * dx + dz * dz;
+      const t = len ? clamp(((p.x - a.x) * dx + (p.z - a.z) * dz) / len, 0, 1) : 0;
+      const ex = p.x - a.x - dx * t;
+      const ez = p.z - a.z - dz * t;
+      const d = ex * ex + ez * ez;
+      if (d < best) {
+        best = d;
+        nearest.sample = i + t;
+        nearest.point.lerpVectors(a, b, t);
+      }
+    }
+    return nearest;
+  }
+
+  function keepInCorridor(p) {
+    const { point } = nearestOnRoute(p);
+    const side = CORRIDOR.side / metersPerUnit;
+    const dx = p.x - point.x;
+    const dz = p.z - point.z;
+    const h = Math.hypot(dx, dz);
+    if (h > side) {
+      p.x = point.x + (dx * side) / h;
+      p.z = point.z + (dz * side) / h;
+    }
+    p.y = clamp(p.y, point.y - CORRIDOR.down / metersPerUnit, point.y + CORRIDOR.up / metersPerUnit);
+    return p;
+  }
+
   const canvas = renderer.domElement;
+  const nav = createNavControls(camera, canvas, {
+    bounds: new THREE.Box3().setFromPoints(positions).expandByScalar(CORRIDOR.up / metersPerUnit),
+    fallbackDepth: FREE_PIVOT_M / metersPerUnit,
+    constrain: keepInCorridor,
+    keyTarget: window,
+    label: "3D view of the Subway",
+  });
+  nav.setEnabled(false);
+  canvas.tabIndex = -1;
+  const depthFrom = new THREE.Vector3();
+
+  let routeCaption = null;
+  const blend = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), t0: -1 };
+  const routePos = new THREE.Vector3();
+  function setFree(on) {
+    if (on === free) return;
+    free = on;
+    $("btn-free").setAttribute("aria-pressed", String(on));
+    $("btn-free").textContent = on ? "Back to the route" : "Free camera";
+    $("btn-free").title = on ? "Go back to the route (F)" : "Leave the route (F)";
+    canvas.tabIndex = on ? 0 : -1;
+    if (on) {
+      setTour(false);
+      leaveStop();
+      routeCaption = [$("caption-title").textContent, $("caption-note").textContent];
+      const ahead = camera.getWorldDirection(new THREE.Vector3());
+      nav.controls.target.copy(camera.position).addScaledVector(ahead, FREE_PIVOT_M / metersPerUnit);
+      nav.setHome(camera.position, nav.controls.target);
+      nav.setEnabled(true);
+      setCaption("Free camera", "Drag to turn around a point 10 ft (3 m) ahead, scroll or pinch to move toward it, and double-click or double-tap to step forward. The camera stays within 4 ft (1.25 m) of the route to the side and 7 ft (2 m) above it, where the model holds together.");
+    } else {
+      nav.setEnabled(false);
+      blend.position.copy(camera.position);
+      blend.quaternion.copy(camera.quaternion);
+      blend.t0 = performance.now();
+      state.sample = nearestOnRoute(camera.position).sample;
+      state.yaw = 0;
+      state.pitch = 0;
+      if (routeCaption) setCaption(...routeCaption);
+    }
+  }
+  $("btn-free").addEventListener("click", () => setFree(!free));
+
+  let drag = null;
   canvas.addEventListener("pointerdown", (e) => {
-    if (!e.isPrimary) return;
+    if (free || !e.isPrimary) return;
     canvas.setPointerCapture(e.pointerId);
     drag = { x: e.clientX, y: e.clientY };
     setTour(false);
@@ -417,6 +504,7 @@ async function init() {
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("wheel", (e) => {
+    if (free) return;
     e.preventDefault();
     setTour(false);
     moveBy(-e.deltaY * 0.03);
@@ -431,7 +519,8 @@ async function init() {
     else if (k === "t") toggleTour();
     else if (k === "v" && !$("btn-compare").disabled) setCompare(!compareOn());
     else if (k === "h") setCleanView(!document.body.classList.contains("clean-view"));
-    else if ("ws".includes(k)) {
+    else if (k === "f") setFree(!free);
+    else if (!free && (k === "w" || k === "s")) {
       setTour(false);
       state.keys.add(k);
     }
@@ -448,7 +537,14 @@ async function init() {
     const dt = Math.min((now - lastTime) / 1000, 0.1);
     lastTime = now;
 
-    if (state.travel) {
+    if (free) {
+      nav.update(dt);
+      state.sample = nearestOnRoute(camera.position).sample;
+      if (uMode.value === 1 && activeSplat && camera.position.distanceToSquared(depthFrom) > 1e-6) {
+        depthFrom.copy(camera.position);
+        activeSplat.updateVersion();
+      }
+    } else if (state.travel) {
       const { start, duration, from, fromLock, yaw, pitch } = state.travel;
       const u = clamp((now - start) / duration, 0, 1);
       const e = easeInOut(u);
@@ -473,7 +569,16 @@ async function init() {
       moveBy(((state.keys.has("w") ? 1 : 0) - (state.keys.has("s") ? 1 : 0)) * dt * 18);
     }
 
-    placeCamera();
+    if (!free) {
+      placeCamera();
+      if (blend.t0 >= 0) {
+        const u = reducedMotion ? 1 : clamp((now - blend.t0) / 700, 0, 1);
+        const k = easeInOut(u);
+        camera.position.lerpVectors(blend.position, routePos.copy(camera.position), k);
+        camera.quaternion.slerpQuaternions(blend.quaternion, camera.quaternion.clone(), k);
+        if (u >= 1) blend.t0 = -1;
+      }
+    }
     uCamPos.value.copy(camera.position);
     if (shownSample !== state.sample) {
       shownSample = state.sample;

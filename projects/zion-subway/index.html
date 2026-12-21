@@ -62,6 +62,7 @@
         <a class="hud-link" href="/notes/subway-gaussian-splat/">Read the note</a>
         <button id="btn-tour" type="button" aria-pressed="false">Walk upstream</button>
         <button id="btn-compare" type="button" aria-pressed="false">Show video frame</button>
+        <button id="btn-free" type="button" aria-pressed="false" title="Leave the route (F)">Free camera</button>
         <button id="btn-hud" type="button" title="Hide the interface (H)">Clean view</button>
         <button id="btn-drawer" type="button" aria-expanded="true" aria-controls="controls-drawer">Controls</button>
       </div>
@@ -97,8 +98,8 @@
       <section class="drawer-section stats-section">
         <div class="stat-row"><span>Model detail</span><span id="stat-quality">Loading...</span></div>
         <button id="btn-load-hero" type="button" class="toggle-btn hero-load-btn" hidden>Load full detail</button>
-        <p class="key-hint">Drag to look around. Scroll, or use W, S, or the slider, to move along the walk. Keys 1 to 7 go to the stops. T starts the walk. V shows the video frame.</p>
-        <p class="credit-note">The camera stays on the route of the video, because the model has data only from that route. The level and the scale come from the motion sensors in the GoPro. North comes from USGS lidar, and the compass in the iPhone agrees with it. The scale is correct to approximately 3%, and north to approximately 3 degrees. The distance includes a gap of 48 ft (15 m) between two video clips. Read about <a href="/notes/subway-gaussian-splat/">the first version</a>. Video: November 12, 2026. Tools: COLMAP, Brush, SplatTransform, three.js, and Spark.</p>
+        <p class="key-hint">Drag to look around. Scroll, or use W, S, or the slider, to move along the walk. Keys 1 to 7 go to the stops. T starts the walk. V shows the video frame. F switches to the free camera, where W, A, S, D or the arrow keys move, Q and E go down and up, and R goes back to where the free camera started.</p>
+        <p class="credit-note">The model has data only from the route of the video, so the route view keeps the camera on it. The free camera can leave the route by 4 ft (1.25 m) to the side and 7 ft (2 m) above it; farther out, the model breaks into holes and loose splats. The level and the scale come from the motion sensors in the GoPro. North comes from USGS lidar, and the compass in the iPhone agrees with it. The scale is correct to approximately 3%, and north to approximately 3 degrees. The distance includes a gap of 48 ft (15 m) between two video clips. Read about <a href="/notes/subway-gaussian-splat/">the first version</a>. Video: November 12, 2026. Tools: COLMAP, Brush, SplatTransform, three.js, and Spark.</p>
       </section>
     </aside>
 
