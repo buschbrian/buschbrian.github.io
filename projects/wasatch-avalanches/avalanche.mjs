@@ -22,8 +22,20 @@ const HW_COLORS = {
   backcountry: "#7c80b4"
 };
 
-// paths-edge.webp stores distance to a path edge as texture pixels * 12 (prepare.py)
-const EDGE_PX_SCALE = 12;
+// Texture names; GPUs that cannot hold a 7600 px texture get the half-size "-lite" set
+let liteTextures = false;
+const texName = name => (liteTextures ? name.replace(".", "-lite.") : name);
+
+// Single-channel textures upload as R8 (or RG8) instead of RGBA, a quarter of the memory
+function dataTexture(tex, format = T.RedFormat, { mipmaps = true, nearest = false } = {}) {
+  tex.colorSpace = T.NoColorSpace;
+  tex.format = format;
+  tex.generateMipmaps = mipmaps;
+  tex.minFilter = nearest ? T.NearestFilter : mipmaps ? T.LinearMipmapLinearFilter : T.LinearFilter;
+  tex.magFilter = nearest ? T.NearestFilter : T.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
 
 // One slope ramp for path colors, the slope layer and both legends
 const SLOPE_BANDS = [
@@ -328,17 +340,10 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   albedoTex.colorSpace = T.SRGBColorSpace;
   albedoTex.anisotropy = aniso;
-  reliefTex.colorSpace = T.NoColorSpace;
-  reliefTex.anisotropy = aniso;
-
-  idTex.colorSpace = T.NoColorSpace;
-  idTex.minFilter = T.NearestFilter;
-  idTex.magFilter = T.NearestFilter;
-  idTex.generateMipmaps = false;
-  edgeTex.colorSpace = T.NoColorSpace;
-  edgeTex.generateMipmaps = false;
-  edgeTex.minFilter = T.LinearFilter;
-  edgeTex.magFilter = T.LinearFilter;
+  dataTexture(reliefTex).anisotropy = aniso;
+  dataTexture(idTex, T.RGFormat, { mipmaps: false, nearest: true });
+  dataTexture(edgeTex, T.RedFormat, { mipmaps: false });
+  const texelM = state.meta.surfaceResM * (liteTextures ? state.meta.liteFactor : 1);
 
   // Slope, normal and sky-view textures load on first use; flat stand-ins until then
   const stub = rgba => {
@@ -348,6 +353,7 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
   };
   const slopeStub = stub([0, 0, 0, 255]);
   const normalStub = stub([128, 128, 128, 255]);
+  const normalStubZ = stub([128, 128, 128, 255]);
   const aoStub = stub([255, 255, 255, 255]);
 
   const paletteSize = state.paths.length + 1;
@@ -360,7 +366,9 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
   updatePaletteTexture();
 
   terrainUniforms = {
-    uNormalHalves: { value: normalStub },
+    uNx: { value: normalStub },
+    uNz: { value: normalStubZ },
+    uTexelM: { value: texelM },
     uRelief: { value: reliefTex },
     uSunMode: { value: state.sunMode ? 1 : 0 },
     uSlope: { value: slopeStub },
@@ -389,7 +397,9 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
     Object.assign(shader.uniforms, terrainUniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
-      uniform sampler2D uNormalHalves;
+      uniform sampler2D uNx;
+      uniform sampler2D uNz;
+      uniform float uTexelM;
       uniform sampler2D uRelief;
       uniform float uSunMode;
       uniform sampler2D uSlope;
@@ -418,7 +428,7 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       .replace("#include <map_fragment>", `#include <map_fragment>
       // Overlays tint the terrain like transparent ink, so relief, snow and forest show through
       if (uShowSlope > 0.5) {
-        float deg = texture2D(uSlope, vMapUv).r * 255.0;
+        float deg = texture2D(uSlope, vMapUv).r * 90.0;
         vec4 band = slopeBand(deg, max(fwidth(deg) * 0.75, 0.05));
         // Tint against the terrain's brightness so forest green does not muddy the bands
         float lum = mix(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1.0, 0.5);
@@ -427,27 +437,31 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       if (uShowPaths > 0.5) {
         vec3 idTexel = texture2D(uPathId, vMapUv).rgb;
         float pid = floor(idTexel.r * 255.0 + 0.5) + floor(idTexel.g * 255.0 + 0.5) * 256.0;
-        // Distance to the nearest path edge in texture pixels, filtered smoothly
-        float edgePx = texture2D(uPathEdge, vMapUv).r * 255.0 / ${EDGE_PX_SCALE}.0;
-        float aa = max(fwidth(edgePx), 0.05);
+        // Signed distance to the nearest path outline in texture pixels (inside > 0)
+        float edgeSigned = (texture2D(uPathEdge, vMapUv).r * 255.0 - 128.0) / ${state.meta.edgePxScale}.0;
+        float edgePx = abs(edgeSigned);
+        // Outline widths are set in screen pixels so they stay crisp at every zoom
+        float pxPerScreen = max(fwidth(edgePx), 1e-4);
+        float edgeScreen = edgePx / pxPerScreen;
+        float aa = max(pxPerScreen, 0.05);
         if (pid > 0.5) {
-          float inside = step(0.5, idTexel.b);
+          float inside = step(0.0, edgeSigned);
           vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
           vec3 ink = pal.rgb;
           bool isSel = uSelectedId > 0.5 && abs(pid - uSelectedId) < 0.4;
           bool isHov = uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4;
           // Watercolor fill: light in the middle, stronger toward the edge
-          float rim = 1.0 - smoothstep(0.0, 7.0, edgePx);
+          float rim = 1.0 - smoothstep(0.0, 30.0, edgePx * uTexelM);
           bool slopeOn = uShowSlope > 0.5;
           // With the slope layer on, paths become charcoal outlines so slope colors stay readable
           float fill = slopeOn ? 0.0 : 0.42 + 0.3 * rim;
-          float lineW = slopeOn ? 0.95 : 0.75;
-          float line = 1.0 - smoothstep(lineW, lineW + aa * 1.5, edgePx);
+          float lineW = slopeOn ? 1.1 : 0.8;
+          float line = 1.0 - smoothstep(lineW, lineW + 1.0, edgeScreen);
           if (uSelectedId > 0.5 && !isSel) { fill *= 0.4; line *= 0.5; }
           if (isSel && !slopeOn) { fill = 0.72 + 0.2 * rim; }
           if (isHov) {
             if (!slopeOn) fill = max(fill, 0.66);
-            line = max(line, 1.0 - smoothstep(1.2, 1.2 + aa * 1.5, edgePx));
+            line = max(line, 1.0 - smoothstep(1.8, 2.8, edgeScreen));
           }
           fill *= pal.a * inside;
           line *= pal.a;
@@ -455,12 +469,12 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
           // Darker ink outline along every path edge; charcoal on a pale casing over slope colors
           vec3 lineCol = slopeOn ? vec3(0.035, 0.045, 0.06) : ink * 0.55;
           if (slopeOn) {
-            float casing = (1.0 - smoothstep(1.6, 1.6 + aa * 1.5, edgePx)) * pal.a;
+            float casing = (1.0 - smoothstep(2.2, 3.2, edgeScreen)) * pal.a;
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.95, 0.97), casing * 0.55);
           }
           diffuseColor.rgb = mix(diffuseColor.rgb, lineCol, line * (slopeOn ? 0.75 : 0.9));
           if (isSel) {
-            float halo = (1.0 - inside) * (1.0 - smoothstep(2.0, 2.0 + aa * 1.5, edgePx));
+            float halo = (1.0 - inside) * (1.0 - smoothstep(2.6, 3.6, edgeScreen));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), halo * (1.0 - line) * 0.9);
           }
           pathGlow = ink * fill * 0.12;
@@ -468,9 +482,9 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       }`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += pathGlow;")
       .replace("#include <normal_fragment_maps>", `{
-        // 10 m DEM normals stored as two halves: east component on top, south below
-        float nx = texture2D(uNormalHalves, vec2(vMapUv.x, max(0.5 + vMapUv.y * 0.5, 0.5002))).r * 2.0 - 1.0;
-        float nz = texture2D(uNormalHalves, vec2(vMapUv.x, min(vMapUv.y * 0.5, 0.4998))).r * 2.0 - 1.0;
+        // 3 m lidar normals: east and south components in their own textures
+        float nx = texture2D(uNx, vMapUv).r * 2.0 - 1.0;
+        float nz = texture2D(uNz, vMapUv).r * 2.0 - 1.0;
         float ny = sqrt(max(0.0, 1.0 - nx * nx - nz * nz));
         vec3 nObj = normalize(vec3(nx, ny / uExag, nz));
         normal = normalize((viewMatrix * vec4(nObj, 0.0)).xyz);
@@ -906,12 +920,16 @@ function ensureSunTextures() {
   if (sunTexturesRequested) return;
   sunTexturesRequested = true;
   const loader = new T.TextureLoader();
-  Promise.all([loader.loadAsync("terrain-normal.webp"), loader.loadAsync("terrain-ao.webp")]).then(([normalTex, aoTex]) => {
+  Promise.all(["terrain-nx.webp", "terrain-nz.webp", "terrain-ao.webp"].map(n => loader.loadAsync(texName(n)))).then(([nxTex, nzTex, aoTex]) => {
     const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-    normalTex.colorSpace = T.NoColorSpace;
-    normalTex.anisotropy = aniso;
-    aoTex.colorSpace = T.NoColorSpace;
-    terrainUniforms.uNormalHalves.value = normalTex;
+    dataTexture(nxTex).anisotropy = aniso;
+    dataTexture(nzTex).anisotropy = aniso;
+    // The material's aoMap samples .r, so R8 works here too
+    dataTexture(aoTex);
+    terrainUniforms.uNx.value.dispose();
+    terrainUniforms.uNz.value.dispose();
+    terrainUniforms.uNx.value = nxTex;
+    terrainUniforms.uNz.value = nzTex;
     terrainMesh.material.aoMap = aoTex;
     render();
   }).catch(err => {
@@ -936,11 +954,9 @@ function setSunMode(on) {
 function ensureSlopeTexture() {
   if (slopeRequested) return;
   slopeRequested = true;
-  new T.TextureLoader().loadAsync("slope-deg.webp").then(tex => {
-    tex.colorSpace = T.NoColorSpace;
-    tex.generateMipmaps = false;
-    tex.minFilter = T.LinearFilter;
-    tex.magFilter = T.LinearFilter;
+  new T.TextureLoader().loadAsync(texName("slope.webp")).then(tex => {
+    dataTexture(tex, T.RedFormat, { mipmaps: false });
+    terrainUniforms.uSlope.value.dispose();
     terrainUniforms.uSlope.value = tex;
     render();
   }).catch(err => {
@@ -1368,6 +1384,48 @@ function updatePulseVisibility() {
   pulseRaf = requestAnimationFrame(tick);
 }
 
+// March the ray across the heightfield instead of testing 7 million triangles
+const terrainBox = new T.Box3();
+const marchEntry = new T.Vector3();
+const marchExit = new T.Vector3();
+function terrainHeightAt(x, z, f) {
+  const half = state.meta.spanM / 2;
+  return elevToY(sampleElevationM(x / SCALE + half, half - z / SCALE), f);
+}
+function marchTerrain(ray) {
+  const f = exag();
+  const halfKm = (state.meta.spanM / 2) * SCALE;
+  terrainBox.min.set(-halfKm, elevToY(state.meta.elevMinM, f) - 0.01, -halfKm);
+  terrainBox.max.set(halfKm, elevToY(state.meta.elevMaxM, f) + 0.01, halfKm);
+  const inside = terrainBox.containsPoint(ray.origin);
+  if (!inside && !ray.intersectBox(terrainBox, marchEntry)) return null;
+  if (inside) marchEntry.copy(ray.origin);
+  // Exit point: cast back from far beyond the box
+  const far = ray.origin.clone().addScaledVector(ray.direction, 1000);
+  const back = new T.Ray(far, ray.direction.clone().negate());
+  if (!back.intersectBox(terrainBox, marchExit)) return null;
+  const lenM = marchEntry.distanceTo(marchExit) / SCALE;
+  const steps = Math.min(6000, Math.max(64, Math.ceil(lenM / (state.meta.meshResM * 0.5))));
+  const p = new T.Vector3();
+  const prev = marchEntry.clone();
+  for (let i = 1; i <= steps; i++) {
+    p.lerpVectors(marchEntry, marchExit, i / steps);
+    if (p.y <= terrainHeightAt(p.x, p.z, f)) {
+      // Bisect between the last point above ground and this one
+      const lo = prev.clone();
+      const hi = p.clone();
+      for (let k = 0; k < 14; k++) {
+        const mid = lo.clone().lerp(hi, 0.5);
+        if (mid.y <= terrainHeightAt(mid.x, mid.z, f)) hi.copy(mid);
+        else lo.copy(mid);
+      }
+      return hi;
+    }
+    prev.copy(p);
+  }
+  return null;
+}
+
 function hitTestCanvas(clientX, clientY) {
   if (!terrainMesh) return null;
   const rect = canvas.getBoundingClientRect();
@@ -1377,9 +1435,9 @@ function hitTestCanvas(clientX, clientY) {
   );
   const ray = new T.Raycaster();
   ray.setFromCamera(ndc, camera);
-  const hits = ray.intersectObject(terrainMesh, false);
-  if (!hits.length) return null;
-  const { x, z } = hits[0].point;
+  const point = marchTerrain(ray.ray);
+  if (!point) return null;
+  const { x, z } = point;
   const half = state.meta.spanM / 2;
   const xm = x / SCALE + half;
   const ym = half - z / SCALE;
@@ -1733,20 +1791,37 @@ async function init() {
   orthoControls.enabled = false;
   activeControls = perspControls;
 
+  const maxTex = renderer.capabilities.maxTextureSize;
+  liteTextures = maxTex < 7600 || new URLSearchParams(location.search).has("lite");
   const loader = new T.TextureLoader();
   const [pathsData, contextData, meshRes, albedoTex, reliefTex, idTex, edgeTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),
     fetch("context.json").then(r => { if (!r.ok) throw Error("context.json failed"); return r.json(); }),
     fetch("terrain-mesh.bin").then(r => { if (!r.ok) throw Error("terrain-mesh.bin failed"); return r; }),
     loader.loadAsync("terrain-albedo.webp"),
-    loader.loadAsync("terrain-relief.webp"),
-    loader.loadAsync("paths-id.png"),
-    loader.loadAsync("paths-edge.webp")
+    loader.loadAsync(texName("terrain-relief.webp")),
+    loader.loadAsync(texName("paths-id.png")),
+    loader.loadAsync(texName("paths-edge.webp"))
   ]);
 
   const rawBuf = await new Response(meshRes.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  state.elevations = new Uint16Array(rawBuf);
   state.meta = pathsData.meta;
+  // Rows hold uint16 differences from the west neighbor, as a low-byte plane then a high-byte
+  // plane; summing them back gives (z - offset) * scale, decoded to meters here
+  const bytes = new Uint8Array(rawBuf);
+  const n = state.meta.meshSize;
+  const count = n * n;
+  if (bytes.length !== count * 2) throw Error("Terrain heightfield dimension mismatch");
+  state.elevations = new Float32Array(count);
+  const { meshScale, meshOffsetM } = state.meta;
+  for (let r = 0; r < n; r++) {
+    let v = 0;
+    for (let c = 0; c < n; c++) {
+      const i = r * n + c;
+      v = (v + (bytes[i] | (bytes[count + i] << 8))) & 0xffff;
+      state.elevations[i] = v / meshScale + meshOffsetM;
+    }
+  }
   state.paths = pathsData.paths;
   state.byDrop = [...state.paths].sort((a, b) => b.drop_m - a.drop_m);
   state.context = contextData;

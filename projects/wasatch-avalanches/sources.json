@@ -8,13 +8,16 @@
     "north": 4507000
   },
   "grid": {
-    "demResM": 10,
-    "demPixels": 2280,
-    "meshResM": 30,
-    "meshVertices": 761,
-    "texturePixels": 4096,
-    "surfacePixels": 2280,
-    "canopyResM": 30
+    "demResM": 5,
+    "demPixels": 4560,
+    "meshResM": 12,
+    "meshVertices": 1901,
+    "texturePixels": 7600,
+    "surfaceResM": 3,
+    "surfacePixels": 7600,
+    "albedoPixels": 3800,
+    "sourceResM": 1,
+    "canopyResM": 12
   },
   "counts": {
     "avalanchePathsCentralWasatch": 276,
@@ -35,7 +38,7 @@
     "sr190_0m": 17,
     "sr190_30m": 30
   },
-  "reliefShading": "Eduard export wasatch-10m-1221.tiff (sha256 bbbf81975114743a6635cb8201b0e90a87f65ba6e349ee898b9647824c9685d7)",
+  "reliefShading": "Computed soft relief from 1 m lidar at 3 m (prepare.py build_relief_shade)",
   "sources": [
     {
       "name": "Utah DNR Updated Avalanche Paths",
@@ -48,9 +51,9 @@
       "notes": "Layer 0 (16 slide zone points) and Layer 1 (15 no-parking polylines) along SR-210 and SR-190."
     },
     {
-      "name": "USGS 3DEP elevation service (10 m output grid)",
+      "name": "USGS 3DEP elevation service (1 m lidar)",
       "url": "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage",
-      "notes": "Exported directly in EPSG:26912 at 10 m pixel spacing (2280 x 2280) for slope, aspect, surface normals, sky view, and path metrics; resampled to 30 m (761 x 761) for the browser terrain mesh."
+      "notes": "Exported in EPSG:26912 at 1 m from the 3DEP lidar projects covering the area (UT Central QL1 2018, UT Statewide North Central 2020, USFS R4 2023), then area-averaged: 5 m (4560 x 4560) for slope, aspect, sky view and path statistics; 3 m (7600 x 7600) for relief, surface normals and path outlines; 6 m for the slope layer; and sampled at 12 m (1901 x 1901 vertices) for the browser terrain mesh."
     },
     {
       "name": "USFS NLCD Tree Canopy Cover 2025 (v2025-6)",
@@ -70,7 +73,7 @@
     {
       "name": "UGRC Utah GNIS Place Names",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahGNISPlaceNames/FeatureServer/0",
-      "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 10 m 3DEP DEM."
+      "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 5 m lidar grid."
     }
   ],
   "knownOmissions": [

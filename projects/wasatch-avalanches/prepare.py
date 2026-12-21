@@ -18,6 +18,7 @@ import json
 import math
 import pathlib
 import sys
+import time
 import urllib.parse
 import urllib.request
 from typing import Any
@@ -38,13 +39,20 @@ WEST, SOUTH, EAST, NORTH = 432600, 4484200, 455400, 4507000
 SPAN_M = EAST - WEST  # 22,800 m square
 assert NORTH - SOUTH == SPAN_M
 
-DEM_RES_M = 10
-DEM_SIZE = SPAN_M // DEM_RES_M  # 2280 x 2280
-MESH_RES_M = 30
-MESH_SIZE = SPAN_M // MESH_RES_M + 1  # 761 x 761 vertices
-TEX_SIZE = 4096  # Path ID and edge-distance textures (5.6 m pixels)
-EDGE_PX_SCALE = 12  # edge texture stores distance to a path outline as px * 12, capped at 255
-EDGE_REACH_PX = 3  # outside pixels this close to a path carry its ID for outlines
+# Everything starts from the 1 m 3DEP lidar surface, area-averaged to three grids:
+DEM_RES_M = 5  # analysis grid: slope, aspect, sky view, path statistics, centerlines
+DEM_SIZE = SPAN_M // DEM_RES_M  # 4560 x 4560
+SURFACE_RES_M = 3  # browser textures: relief, normals, slope, path outlines
+SURFACE_SIZE = SPAN_M // SURFACE_RES_M  # 7600 x 7600
+ALBEDO_SIZE = SURFACE_SIZE // 2  # snow, forest and rock colors are smooth at 6 m
+MESH_RES_M = 12
+MESH_SIZE = SPAN_M // MESH_RES_M + 1  # 1901 x 1901 vertices
+MESH_OFFSET_M = 1000.0  # mesh elevations stored as (z - 1000) * 20 in uint16, 5 cm steps
+MESH_SCALE = 20.0
+TEX_SIZE = SURFACE_SIZE  # path ID and signed edge-distance textures
+EDGE_PX_SCALE = 8  # signed distance to a path outline: 128 + px * 8, inside above 128
+EDGE_REACH_PX = 4  # outside pixels this close to a path carry its ID for outlines
+LITE_FACTOR = 2  # "-lite" textures for GPUs whose texture limit is below SURFACE_SIZE
 CANOPY_YEAR = 2025
 
 # Public authoritative endpoints
@@ -214,34 +222,67 @@ def title_name(raw: str) -> str:
   return result
 
 
-def fetch_dem() -> np.ndarray:
-  print("Fetching USGS 3DEP 10 m DEM in 2 horizontal strips...")
-  strips = []
-  half_n = DEM_SIZE // 2
-  mid_y = SOUTH + (SPAN_M // 2)
-  for y0, y1 in [(mid_y, NORTH), (SOUTH, mid_y)]:
-    params = {
-      "bbox": f"{WEST},{y0},{EAST},{y1}",
-      "bboxSR": 26912,
-      "size": f"{DEM_SIZE},{half_n}",
-      "imageSR": 26912,
-      "format": "tiff",
-      "pixelType": "F32",
-      "noData": -9999,
-      "interpolation": "RSP_BilinearInterpolation",
-      "f": "image",
-    }
-    raw = fetch_bytes(f"{URLS['dem_3dep']}?{urllib.parse.urlencode(params)}", timeout=120)
-    img = Image.open(io.BytesIO(raw))
-    arr = np.array(img, dtype=np.float32)
-    assert arr.shape == (half_n, DEM_SIZE), f"Unexpected strip shape {arr.shape}"
-    strips.append(arr)
-    print(f"  strip y=[{y0},{y1}]: {len(raw)/1e6:.2f} MB, min={arr.min():.1f} m, max={arr.max():.1f} m")
-  dem = np.vstack(strips)
-  assert dem.shape == (DEM_SIZE, DEM_SIZE)
-  assert np.isfinite(dem).all(), "DEM contains non-finite values"
-  assert dem.min() > 1300 and dem.max() < 3600, f"Unexpected DEM range {dem.min()}..{dem.max()}"
-  return dem
+LIDAR_TILE_M = 2280  # 10 x 10 requests; larger ones time out at the service gateway
+LIDAR_CACHE = pathlib.Path.home() / "GIS" / "wasatch-avalanches-lidar"
+
+
+def fetch_lidar_tiles(cache: pathlib.Path = LIDAR_CACHE) -> list[pathlib.Path]:
+  """Download the 1 m 3DEP surface once as 16 GeoTIFF-sized tiles; reuse them on later runs."""
+  cache.mkdir(parents=True, exist_ok=True)
+  n = SPAN_M // LIDAR_TILE_M
+  paths = []
+  for row in range(n):
+    for col in range(n):
+      x0 = WEST + col * LIDAR_TILE_M
+      y1 = NORTH - row * LIDAR_TILE_M
+      p = cache / f"dem1m_r{row}c{col}.tif"
+      paths.append(p)
+      if p.exists() and p.stat().st_size > 1_000_000:
+        continue
+      params = {
+        "bbox": f"{x0},{y1 - LIDAR_TILE_M},{x0 + LIDAR_TILE_M},{y1}",
+        "bboxSR": 26912,
+        "imageSR": 26912,
+        "size": f"{LIDAR_TILE_M},{LIDAR_TILE_M}",
+        "format": "tiff",
+        "pixelType": "F32",
+        "compression": "LZ77",
+        "noData": -9999,
+        "interpolation": "RSP_BilinearInterpolation",
+        "f": "image",
+      }
+      url = f"{URLS['dem_3dep']}?{urllib.parse.urlencode(params)}"
+      for attempt in range(4):
+        try:
+          raw = fetch_bytes(url, timeout=300)
+          break
+        except Exception as exc:
+          if attempt == 3:
+            raise
+          print(f"  lidar tile r{row}c{col}: {exc}; retrying")
+          time.sleep(5 * (attempt + 1))
+      tmp = p.with_suffix(".part")
+      tmp.write_bytes(raw)
+      tmp.rename(p)
+      print(f"  lidar tile r{row}c{col}: {len(raw)/1e6:.1f} MB")
+  return paths
+
+
+def load_lidar_dem(res_m: int, cache: pathlib.Path = LIDAR_CACHE) -> np.ndarray:
+  """Area-average the cached 1 m tiles to res_m cells, row 0 = north."""
+  assert LIDAR_TILE_M % res_m == 0
+  paths = fetch_lidar_tiles(cache)
+  n = SPAN_M // LIDAR_TILE_M
+  k = LIDAR_TILE_M // res_m
+  out = np.zeros((n * k, n * k), dtype=np.float32)
+  for idx, p in enumerate(paths):
+    row, col = divmod(idx, n)
+    a = np.array(Image.open(p), dtype=np.float32)
+    assert a.shape == (LIDAR_TILE_M, LIDAR_TILE_M), f"{p.name}: {a.shape}"
+    assert (a > 1000).all(), f"{p.name} has nodata cells"
+    out[row * k : (row + 1) * k, col * k : (col + 1) * k] = a.reshape(k, res_m, k, res_m).mean(axis=(1, 3))
+  assert 1300 < out.min() and out.max() < 3600, f"Unexpected DEM range {out.min()}..{out.max()}"
+  return out
 
 
 def fetch_canopy() -> np.ndarray:
@@ -279,23 +320,23 @@ def fetch_canopy() -> np.ndarray:
   return arr
 
 
-def compute_sky_view(dem_10m: np.ndarray) -> np.ndarray:
+def compute_sky_view(dem_5m: np.ndarray) -> np.ndarray:
   """Sky-view factor from horizon angles in 16 directions out to 1.28 km."""
-  steps = [1, 2, 3, 4, 6, 8, 11, 16, 22, 32, 45, 64, 90, 128]
+  steps = [1, 2, 3, 4, 6, 8, 11, 16, 22, 32, 45, 64, 90, 128, 181, 256]
   pad = steps[-1] + 1
-  n = dem_10m.shape[0]
-  zp = np.pad(dem_10m, pad, mode="edge")
-  svf = np.zeros_like(dem_10m)
+  n = dem_5m.shape[0]
+  zp = np.pad(dem_5m, pad, mode="edge")
+  svf = np.zeros_like(dem_5m)
   for k in range(16):
     az = 2.0 * math.pi * k / 16.0
-    max_tan = np.zeros_like(dem_10m)
+    max_tan = np.zeros_like(dem_5m)
     for s in steps:
       dc = int(round(math.sin(az) * s))
       dr = int(round(-math.cos(az) * s))
       if dc == 0 and dr == 0:
         continue
       shifted = zp[pad + dr : pad + dr + n, pad + dc : pad + dc + n]
-      np.maximum(max_tan, (shifted - dem_10m) / (math.hypot(dc, dr) * DEM_RES_M), out=max_tan)
+      np.maximum(max_tan, (shifted - dem_5m) / (math.hypot(dc, dr) * DEM_RES_M), out=max_tan)
     svf += 1.0 - max_tan / np.sqrt(1.0 + max_tan * max_tan)
   svf /= 16.0
   assert np.isfinite(svf).all()
@@ -307,10 +348,10 @@ def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
   return t * t * (3.0 - 2.0 * t)
 
 
-def build_relief_shade(dem_10m: np.ndarray, svf: np.ndarray) -> np.ndarray:
+def build_relief_shade(dem_3m: np.ndarray, svf: np.ndarray) -> np.ndarray:
   """Soft, light shaded relief (0..1) for a winter look: flats near white, shadows lifted."""
-  z = ndimage.gaussian_filter(dem_10m, sigma=0.8)
-  dz_dsouth, dz_deast = np.gradient(z, DEM_RES_M)
+  z = ndimage.gaussian_filter(dem_3m, sigma=0.8)
+  dz_dsouth, dz_deast = np.gradient(z, SURFACE_RES_M)
   norm = np.sqrt(1.0 + dz_deast * dz_deast + dz_dsouth * dz_dsouth)
 
   def shade(az_deg: float, alt_deg: float) -> np.ndarray:
@@ -331,62 +372,109 @@ def load_eduard_relief(path: pathlib.Path) -> np.ndarray:
   """An Eduard 8-bit grey export on the DEM's pixel grid, as 0..1."""
   img = Image.open(path)
   arr = np.array(img.convert("L"), dtype=np.float32) / 255.0
-  assert arr.shape == (DEM_SIZE, DEM_SIZE), f"Eduard export must be {DEM_SIZE} x {DEM_SIZE}, got {arr.shape}"
+  assert arr.shape == (SURFACE_SIZE, SURFACE_SIZE), f"Eduard export must be {SURFACE_SIZE} x {SURFACE_SIZE}, got {arr.shape}"
   print(f"  Eduard relief {path.name}: mean {arr.mean() * 255:.0f} / 255")
   return arr
 
 
+def area_mean(a: np.ndarray, k: int) -> np.ndarray:
+  n = a.shape[0] // k
+  return a[: n * k, : n * k].reshape(n, k, n, k, *a.shape[2:]).mean(axis=(1, 3))
+
+
+def save_texture(
+  out_dir: pathlib.Path, name: str, arr: np.ndarray, mode: str, lite: str | None = "mean", **save_opts: Any
+) -> None:
+  """Write a texture and, for big ones, a half-size "-lite" copy for smaller GPUs.
+
+  lite: "mean" area-averages, "nearest" keeps every other pixel (IDs), "edge" also halves the
+  signed distances stored around 128, None skips the lite copy.
+  """
+  path = out_dir / name
+  img = Image.fromarray(arr, mode=mode)
+  img.save(path, **save_opts)
+  # Lossy files step down in quality until they fit the repo's 5 MB limit
+  while "quality" in save_opts and path.stat().st_size > 4.9 * 1024 * 1024 and save_opts["quality"] > 60:
+    save_opts = {**save_opts, "quality": save_opts["quality"] - 2}
+    img.save(path, **save_opts)
+  if "quality" in save_opts:
+    name_q = f"q{save_opts['quality']}, "
+  else:
+    name_q = ""
+  note = f"{arr.shape[1]}x{arr.shape[0]}, {name_q}{path.stat().st_size/1024/1024:.1f} MB"
+  if lite:
+    f = LITE_FACTOR
+    if lite == "mean":
+      small = np.clip(np.rint(area_mean(arr.astype(np.float32), f)), 0, 255).astype(np.uint8)
+    elif lite == "nearest":
+      small = arr[::f, ::f]
+    else:
+      small = np.clip(np.rint(128.0 + (arr[::f, ::f].astype(np.float32) - 128.0) / f), 0, 255).astype(np.uint8)
+    lite_path = out_dir / name.replace(".", "-lite.", 1)
+    Image.fromarray(small, mode=mode).save(lite_path, **save_opts)
+    note += f"; lite {lite_path.stat().st_size/1024/1024:.1f} MB"
+  print(f"Wrote {name}: {note}")
+
+
 def build_surface_textures(
-  dem_10m: np.ndarray,
-  slope_deg_10m: np.ndarray,
+  dem_5m: np.ndarray,
+  dem_3m: np.ndarray,
   canopy_30m: np.ndarray,
   out_dir: pathlib.Path,
   eduard_relief: pathlib.Path | None = None,
 ) -> str:
-  """Write the lighting inputs for the browser: normals, sky view, albedo, and slope.
+  """Write the browser's surface textures from the lidar grids.
 
-  The relief texture is the default shading. The other textures serve the optional live sun.
+  The relief texture is the default shading. Normals and sky view serve the optional live sun.
   Returns a short description of the relief source for sources.json.
   """
-  # 1) Object-space normal components (x = east, z = south) from the 10 m DEM, stacked as
-  # two grayscale halves (east on top) so lossy WebP never mixes them. The shader rebuilds y.
-  dem_n = ndimage.gaussian_filter(dem_10m, sigma=0.6)
-  dz_dsouth, dz_deast = np.gradient(dem_n, DEM_RES_M)
+  webp_q = lambda q: {"format": "WEBP", "quality": q, "method": 6}
+
+  # 1) Object-space normal components (x = east, z = south) at 3 m, one texture each so
+  # mipmaps never mix them. The shader rebuilds y.
+  dem_n = ndimage.gaussian_filter(dem_3m, sigma=0.7)
+  dz_dsouth, dz_deast = np.gradient(dem_n, SURFACE_RES_M)
   norm = np.sqrt(dz_deast * dz_deast + dz_dsouth * dz_dsouth + 1.0)
-  halves = np.vstack([-dz_deast / norm, -dz_dsouth / norm])
-  normal_u8 = np.clip(np.rint((halves * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
-  normal_path = out_dir / "terrain-normal.webp"
-  Image.fromarray(normal_u8, mode="L").save(normal_path, format="WEBP", quality=92, method=6)
-  print(f"Wrote {normal_path.name}: {normal_path.stat().st_size/1024:.1f} KB")
+  for name, comp in (("terrain-nx.webp", -dz_deast / norm), ("terrain-nz.webp", -dz_dsouth / norm)):
+    u8 = np.clip(np.rint((comp * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+    # Quality 78 keeps each file under the repo's 5 MB limit
+    save_texture(out_dir, name, u8, "L", **webp_q(78))
+  del dem_n, dz_dsouth, dz_deast, norm
 
-  # 2) Sky view as ambient occlusion: open ridges 1.0, deep canyon floors darker
-  svf = compute_sky_view(dem_10m)
+  # 2) Sky view at 5 m as ambient occlusion: open ridges 1.0, deep canyon floors darker
+  svf = compute_sky_view(dem_5m)
   ao = 0.22 + 0.78 * np.clip((svf - 0.55) / 0.42, 0.0, 1.0) ** 1.35
-  ao_u8 = np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint8)
-  ao_path = out_dir / "terrain-ao.webp"
-  Image.fromarray(ao_u8, mode="L").save(ao_path, format="WEBP", quality=82, method=6)
-  print(f"Wrote {ao_path.name}: {ao_path.stat().st_size/1024:.1f} KB (sky view {svf.min():.2f}..{svf.max():.2f})")
+  save_texture(out_dir, "terrain-ao.webp", np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint8), "L", **webp_q(85))
+  print(f"  sky view {svf.min():.2f}..{svf.max():.2f}")
 
-  # 3) Baked relief: an Eduard export when given, otherwise the computed soft relief
+  # 3) Baked relief at 3 m: an Eduard export when given, otherwise the computed soft relief
   if eduard_relief:
     relief = load_eduard_relief(eduard_relief)
     digest = hashlib.sha256(eduard_relief.read_bytes()).hexdigest()
     relief_source = f"Eduard export {eduard_relief.name} (sha256 {digest})"
   else:
-    relief = build_relief_shade(dem_10m, svf)
-    relief_source = "Computed soft relief (prepare.py build_relief_shade)"
+    svf_3m = ndimage.zoom(svf, SURFACE_SIZE / DEM_SIZE, order=1)
+    relief = build_relief_shade(dem_3m, svf_3m)
+    del svf_3m
+    relief_source = "Computed soft relief from 1 m lidar at 3 m (prepare.py build_relief_shade)"
   relief_u8 = np.clip(np.rint(relief * 255.0), 0, 255).astype(np.uint8)
-  relief_path = out_dir / "terrain-relief.webp"
-  Image.fromarray(relief_u8, mode="L").save(relief_path, format="WEBP", quality=90, method=6)
-  print(f"Wrote {relief_path.name}: {relief_path.stat().st_size/1024:.1f} KB (mean {relief_u8.mean():.0f}, {relief_source})")
+  save_texture(out_dir, "terrain-relief.webp", relief_u8, "L", **webp_q(90))
+  print(f"  relief mean {relief_u8.mean():.0f}, {relief_source}")
+  del relief, relief_u8
 
-  # 4) Albedo: snow, conifer canopy, wind-scoured rock, and the valley floor
-  canopy = ndimage.zoom(canopy_30m, DEM_SIZE / canopy_30m.shape[0], order=1)
-  canopy = ndimage.gaussian_filter(canopy, sigma=1.3)
+  # 4) Slope layer at 6 m (rock-scale 3 m slopes read as noise), 0..90 degrees over 0..255
+  slope_3m, _ = compute_slope_aspect(ndimage.gaussian_filter(dem_3m, sigma=1.0), SURFACE_RES_M)
+  slope_6m = area_mean(slope_3m, 2)
+  save_texture(out_dir, "slope.webp", np.clip(np.rint(slope_6m * (255.0 / 90.0)), 0, 255).astype(np.uint8), "L", **webp_q(90))
+  del slope_6m
+
+  # 5) Albedo at 6 m: snow, conifer canopy, wind-scoured rock, and the valley floor
+  canopy = ndimage.zoom(canopy_30m, ALBEDO_SIZE / canopy_30m.shape[0], order=1)
+  canopy = ndimage.gaussian_filter(canopy, sigma=2.0)
   forest = smoothstep(6.0, 55.0, canopy)[..., None]
-  # Smoothed slope keeps 3DEP resampling ripples out of the rock mask
-  rock = smoothstep(40.0, 54.0, ndimage.gaussian_filter(slope_deg_10m, sigma=1.5))[..., None]
-  valley = smoothstep(1720.0, 1480.0, dem_10m)[..., None]
+  rock = smoothstep(40.0, 54.0, area_mean(ndimage.gaussian_filter(slope_3m, sigma=1.5), 2))[..., None]
+  valley = smoothstep(1720.0, 1480.0, area_mean(dem_3m, 2))[..., None]
+  del slope_3m
   # Light winter palette: frosted conifers read as soft sage, not black
   snow = np.array([0.97, 0.98, 1.0], dtype=np.float32)
   conifer = np.array([0.55, 0.62, 0.62], dtype=np.float32)
@@ -396,21 +484,14 @@ def build_surface_textures(
   rgb = rgb + (granite - rgb) * rock * (1.0 - forest) * 0.78
   rgb = rgb + (bench - rgb) * valley * 0.5
   albedo_u8 = np.clip(np.rint(rgb * 255.0), 0, 255).astype(np.uint8)
-  albedo_path = out_dir / "terrain-albedo.webp"
-  Image.fromarray(albedo_u8, mode="RGB").save(albedo_path, format="WEBP", quality=88, method=6)
-  print(f"Wrote {albedo_path.name}: {albedo_path.stat().st_size/1024:.1f} KB (forest share {float((forest > 0.5).mean()):.2f})")
-
-  # 5) Slope angle in whole degrees, lossless so the shader's band edges stay exact
-  slope_u8 = np.clip(np.rint(slope_deg_10m), 0, 90).astype(np.uint8)
-  slope_path = out_dir / "slope-deg.webp"
-  Image.fromarray(slope_u8, mode="L").save(slope_path, format="WEBP", lossless=True, method=6)
-  print(f"Wrote {slope_path.name}: {slope_path.stat().st_size/1024:.1f} KB")
+  save_texture(out_dir, "terrain-albedo.webp", albedo_u8, "RGB", lite=None, **webp_q(90))
+  print(f"  forest share {float((forest > 0.5).mean()):.2f}")
   return relief_source
 
 
-def compute_slope_aspect(dem_10m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def compute_slope_aspect(dem: np.ndarray, res_m: float = DEM_RES_M) -> tuple[np.ndarray, np.ndarray]:
   # Row 0 is north, col 0 is west
-  dz_dsouth, dz_deast = np.gradient(dem_10m, DEM_RES_M)
+  dz_dsouth, dz_deast = np.gradient(dem, res_m)
   dz_dnorth = -dz_dsouth
   slope_rad = np.arctan(np.hypot(dz_deast, dz_dnorth))
   slope_deg = np.degrees(slope_rad).astype(np.float32)
@@ -558,7 +639,7 @@ def steepest_descent_path(
     cur = int(parent[cur // w, cur % w])
   pts_rc.reverse()
 
-  # Convert to world-local meters and raw 10 m DEM elevations
+  # Convert to world-local meters and raw 5 m elevations
   full_pts: list[tuple[float, float, float]] = []
   for r, c in pts_rc:
     px = WEST + (c0 + c + 0.5) * DEM_RES_M - WEST
@@ -768,7 +849,7 @@ def fetch_resorts(bbox_geom: Polygon) -> list[dict[str, Any]]:
   return resorts
 
 
-def fetch_peaks(dem_10m: np.ndarray) -> list[dict[str, Any]]:
+def fetch_peaks(dem_5m: np.ndarray) -> list[dict[str, Any]]:
   print("Fetching UGRC GNIS summits...")
   data = fetch_json(
     f"{URLS['gnis_ugrc']}/query",
@@ -809,7 +890,7 @@ def fetch_peaks(dem_10m: np.ndarray) -> list[dict[str, Any]]:
     x, y = chosen["x"], chosen["y"]
     if not (WEST <= x <= EAST and SOUTH <= y <= NORTH):
       continue
-    dem_m = sample_dem_point(dem_10m, x, y)
+    dem_m = sample_dem_point(dem_5m, x, y)
     peaks.append({
       "name": display_name,
       "gnis_name": gnis_name,
@@ -861,15 +942,16 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   OUT_DIR.mkdir(parents=True, exist_ok=True)
   bbox_geom = box(WEST, SOUTH, EAST, NORTH)
 
-  dem_10m = fetch_dem()
-  slope_deg_10m, aspect_deg_10m = compute_slope_aspect(dem_10m)
-  dem_smooth = ndimage.gaussian_filter(dem_10m, sigma=1.4)
+  print("Loading the 1 m 3DEP lidar surface (downloads once into the local cache)...")
+  dem_5m = load_lidar_dem(DEM_RES_M)
+  slope_deg_5m, aspect_deg_5m = compute_slope_aspect(dem_5m)
+  dem_smooth = ndimage.gaussian_filter(dem_5m, sigma=1.4)
   canopy_30m = fetch_canopy()
 
   sr_roads, sr210_geom, sr190_geom = fetch_roads(bbox_geom)
   slide_zones, no_parking = fetch_udot_layers(bbox_geom)
   resorts = fetch_resorts(bbox_geom)
-  peaks = fetch_peaks(dem_10m)
+  peaks = fetch_peaks(dem_5m)
   raw_paths, excluded_count = fetch_avalanche_polygons(bbox_geom)
 
   print("Computing deterministic DEM metrics and steepest-descent paths...")
@@ -883,9 +965,9 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
     if mask.sum() == 0:
       continue
     h, w = mask.shape
-    sub_z = dem_10m[r0 : r0 + h, c0 : c0 + w][mask]
-    sub_s = slope_deg_10m[r0 : r0 + h, c0 : c0 + w][mask]
-    sub_a = aspect_deg_10m[r0 : r0 + h, c0 : c0 + w][mask]
+    sub_z = dem_5m[r0 : r0 + h, c0 : c0 + w][mask]
+    sub_s = slope_deg_5m[r0 : r0 + h, c0 : c0 + w][mask]
+    sub_a = aspect_deg_5m[r0 : r0 + h, c0 : c0 + w][mask]
 
     top_m = float(np.max(sub_z))
     bot_m = float(np.min(sub_z))
@@ -911,7 +993,7 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
     aspect_deg = (math.degrees(math.atan2(sin_m, cos_m)) + 360.0) % 360.0
     aspect_cardinal = COMPASS_8[int(((aspect_deg + 22.5) % 360.0) // 45.0)]
 
-    centerline, horiz_m, slope_len_m = steepest_descent_path(dem_smooth, dem_10m, mask, r0, c0)
+    centerline, horiz_m, slope_len_m = steepest_descent_path(dem_smooth, dem_5m, mask, r0, c0)
     alpha_deg = math.degrees(math.atan2(drop_m, max(horiz_m, 1.0)))
 
     d210 = float(poly.distance(sr210_geom))
@@ -1003,24 +1085,32 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   print(f"  Within 30 m of SR-210: {sum(r['highway']=='SR-210' for r in records)} | SR-190: {sum(r['highway']=='SR-190' for r in records)}")
   print(f"  Named: {sum(r['named'] for r in records)} | With DNR size_class: {sum(bool(r['size_class']) for r in records)}")
 
-  # 1) Build terrain-mesh.bin (gzipped uint16 elevations, 30 m grid, row 0 = north)
-  # Sample exact 10 m DEM at 30 m intervals (every 3rd cell + bilinear endpoint coverage)
+  # 1) Build terrain-mesh.bin on the 12 m grid, row 0 = north. Heights are uint16
+  # (z - 1000 m) * 20; each row stores differences from its west neighbor (mod 2^16), split
+  # into a low-byte plane then a high-byte plane, and gzipped. The browser sums them back.
+  dem_3m = load_lidar_dem(SURFACE_RES_M)
   ys_m = np.linspace(NORTH, SOUTH, MESH_SIZE)
   xs_m = np.linspace(WEST, EAST, MESH_SIZE)
-  rows_f = np.clip((NORTH - ys_m) / DEM_RES_M - 0.5, 0.0, DEM_SIZE - 1.0001)
-  cols_f = np.clip((xs_m - WEST) / DEM_RES_M - 0.5, 0.0, DEM_SIZE - 1.0001)
+  rows_f = np.clip((NORTH - ys_m) / SURFACE_RES_M - 0.5, 0.0, SURFACE_SIZE - 1.0001)
+  cols_f = np.clip((xs_m - WEST) / SURFACE_RES_M - 0.5, 0.0, SURFACE_SIZE - 1.0001)
   r_grid, c_grid = np.meshgrid(rows_f, cols_f, indexing="ij")
-  mesh_dem = ndimage.map_coordinates(dem_10m, [r_grid, c_grid], order=1, mode="nearest")
-  mesh_u16 = np.rint(mesh_dem).astype("<u2")
+  mesh_dem = ndimage.map_coordinates(dem_3m, [r_grid, c_grid], order=1, mode="nearest")
+  del r_grid, c_grid
+  mesh_u16 = np.rint((mesh_dem - MESH_OFFSET_M) * MESH_SCALE).astype("<u2")
   assert mesh_u16.shape == (MESH_SIZE, MESH_SIZE)
-  assert mesh_u16.min() > 1300 and mesh_u16.max() < 3600
+  assert 1300 < mesh_dem.min() and mesh_dem.max() < 3600
   mesh_path = OUT_DIR / "terrain-mesh.bin"
-  mesh_bytes = gzip.compress(mesh_u16.tobytes(), compresslevel=9, mtime=0)
+  m32 = mesh_u16.astype(np.int32)
+  delta = (np.concatenate([m32[:, :1], np.diff(m32, axis=1)], axis=1) & 0xFFFF).astype(np.uint16)
+  planes = np.concatenate([(delta & 0xFF).astype(np.uint8).ravel(), (delta >> 8).astype(np.uint8).ravel()])
+  mesh_bytes = gzip.compress(planes.tobytes(), compresslevel=9, mtime=0)
+  del m32, delta, planes
   mesh_path.write_bytes(mesh_bytes)
   print(f"Wrote {mesh_path.name}: {len(mesh_bytes)/1024:.1f} KB ({MESH_SIZE}x{MESH_SIZE})")
 
   # 2) Build the surface textures the browser lights live
-  relief_source = build_surface_textures(dem_10m, slope_deg_10m, canopy_30m, OUT_DIR, eduard_relief)
+  relief_source = build_surface_textures(dem_5m, dem_3m, canopy_30m, OUT_DIR, eduard_relief)
+  del dem_3m
 
   # 4) Build paths-id.png (lossless RGB PNG: R=id_lo, G=id_hi, B=inside flag) and paths-edge.webp
   # Draw largest-area polygons first so smaller overlapping polygons sit on top.
@@ -1051,41 +1141,40 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
     id_slice[pmask] = r["id"]
 
   # Outside pixels within EDGE_REACH_PX of a path take the nearest path's ID, so the shader
-  # can draw outlines on both sides of the edge. B marks pixels truly inside a path.
+  # can draw outlines on both sides of the edge. R = id low byte, G = id high byte.
   near_dist, near_idx = ndimage.distance_transform_edt(id_grid == 0, return_indices=True)
   near_id = id_grid[near_idx[0], near_idx[1]]
+  del near_idx
   near_id[near_dist > EDGE_REACH_PX] = 0
+  del near_dist
   rgb_id = np.stack(
-    [
-      (near_id & 0xFF).astype(np.uint8),
-      ((near_id >> 8) & 0xFF).astype(np.uint8),
-      np.where(id_grid > 0, 255, 0).astype(np.uint8),
-    ],
+    [(near_id & 0xFF).astype(np.uint8), ((near_id >> 8) & 0xFF).astype(np.uint8), np.zeros(near_id.shape, np.uint8)],
     axis=-1,
   )
-  id_path = OUT_DIR / "paths-id.png"
-  Image.fromarray(rgb_id, mode="RGB").save(id_path, format="PNG", optimize=True)
-  print(f"Wrote {id_path.name}: {id_path.stat().st_size/1024:.1f} KB")
+  del near_id
+  save_texture(OUT_DIR, "paths-id.png", rgb_id, "RGB", lite="nearest", format="PNG", optimize=True)
+  del rgb_id
 
-  # Distance to the nearest polygon outline, drawn from the vector rings at 2x and averaged
-  # down, so outlines stay smooth instead of following the pixel staircase.
-  ss = 2
-  line_img = Image.new("L", (TEX_SIZE * ss, TEX_SIZE * ss), 0)
+  # Signed distance to the nearest polygon outline in texture pixels, drawn from the vector
+  # rings: 128 + d * EDGE_PX_SCALE inside a path, 128 - d * EDGE_PX_SCALE outside.
+  line_img = Image.new("L", (TEX_SIZE, TEX_SIZE), 0)
   ldraw = ImageDraw.Draw(line_img)
-  k = scale_tex * ss
   for r in records:
     poly = r["_poly"]
     for g in (list(poly.geoms) if isinstance(poly, MultiPolygon) else [poly]):
       for ring in [g.exterior, *g.interiors]:
-        pts = [((x - WEST) * k, (NORTH - y) * k) for x, y in ring.coords]
+        pts = [((x - WEST) * scale_tex, (NORTH - y) * scale_tex) for x, y in ring.coords]
         if len(pts) >= 2:
           ldraw.line(pts, fill=1, width=1)
-  edge_ss = ndimage.distance_transform_edt(np.array(line_img, dtype=np.uint8) == 0) / ss
-  edge_px = edge_ss.reshape(TEX_SIZE, ss, TEX_SIZE, ss).mean(axis=(1, 3))
-  edge_u8 = np.clip(np.rint(edge_px * EDGE_PX_SCALE), 0, 255).astype(np.uint8)
-  edge_path = OUT_DIR / "paths-edge.webp"
-  Image.fromarray(edge_u8, mode="L").save(edge_path, format="WEBP", lossless=True, method=6)
-  print(f"Wrote {edge_path.name}: {edge_path.stat().st_size/1024:.1f} KB")
+  edge_px = ndimage.distance_transform_edt(np.array(line_img, dtype=np.uint8) == 0).astype(np.float32)
+  del line_img
+  edge_px = ndimage.gaussian_filter(edge_px, sigma=0.6)
+  signed = np.where(id_grid > 0, edge_px, -edge_px)
+  del edge_px
+  edge_u8 = np.clip(np.rint(128.0 + signed * EDGE_PX_SCALE), 0, 255).astype(np.uint8)
+  del signed
+  save_texture(OUT_DIR, "paths-edge.webp", edge_u8, "L", lite="edge", format="WEBP", lossless=True, method=6)
+  del edge_u8, id_grid
 
   # Strip internal shapely geometry before serializing
   public_paths = []
@@ -1113,10 +1202,15 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
       "spanM": SPAN_M,
       "meshSize": MESH_SIZE,
       "meshResM": MESH_RES_M,
+      "meshOffsetM": MESH_OFFSET_M,
+      "meshScale": MESH_SCALE,
       "texSize": TEX_SIZE,
+      "surfaceResM": SURFACE_RES_M,
+      "liteFactor": LITE_FACTOR,
+      "edgePxScale": EDGE_PX_SCALE,
       "demResM": DEM_RES_M,
-      "elevMinM": int(mesh_u16.min()),
-      "elevMaxM": int(mesh_u16.max()),
+      "elevMinM": int(math.floor(mesh_dem.min())),
+      "elevMaxM": int(math.ceil(mesh_dem.max())),
       "highwayBufferM": HIGHWAY_BUFFER_M,
       "count": len(public_paths),
     },
@@ -1150,7 +1244,10 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
       "meshResM": MESH_RES_M,
       "meshVertices": MESH_SIZE,
       "texturePixels": TEX_SIZE,
-      "surfacePixels": DEM_SIZE,
+      "surfaceResM": SURFACE_RES_M,
+      "surfacePixels": SURFACE_SIZE,
+      "albedoPixels": ALBEDO_SIZE,
+      "sourceResM": 1,
       "canopyResM": MESH_RES_M,
     },
     "counts": {
@@ -1186,9 +1283,9 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
         "notes": "Layer 0 (16 slide zone points) and Layer 1 (15 no-parking polylines) along SR-210 and SR-190.",
       },
       {
-        "name": "USGS 3DEP elevation service (10 m output grid)",
+        "name": "USGS 3DEP elevation service (1 m lidar)",
         "url": URLS["dem_3dep"],
-        "notes": "Exported directly in EPSG:26912 at 10 m pixel spacing (2280 x 2280) for slope, aspect, surface normals, sky view, and path metrics; resampled to 30 m (761 x 761) for the browser terrain mesh.",
+        "notes": "Exported in EPSG:26912 at 1 m from the 3DEP lidar projects covering the area (UT Central QL1 2018, UT Statewide North Central 2020, USFS R4 2023), then area-averaged: 5 m (4560 x 4560) for slope, aspect, sky view and path statistics; 3 m (7600 x 7600) for relief, surface normals and path outlines; 6 m for the slope layer; and sampled at 12 m (1901 x 1901 vertices) for the browser terrain mesh.",
       },
       {
         "name": f"USFS NLCD Tree Canopy Cover {CANOPY_YEAR} (v2025-6)",
@@ -1208,7 +1305,7 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
       {
         "name": "UGRC Utah GNIS Place Names",
         "url": URLS["gnis_ugrc"],
-        "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 10 m 3DEP DEM.",
+        "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 5 m lidar grid.",
       },
     ],
     "knownOmissions": [
@@ -1219,13 +1316,13 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   sources_json.write_text(json.dumps(sources_payload, indent=2), encoding="utf-8")
   print(f"Wrote {sources_json.name}: {sources_json.stat().st_size/1024:.1f} KB")
 
-  # Verify total & per-file sizes comfortably under 4 MB
+  # The repo's pre-commit hook rejects files over 5 MB
   total = 0
   for p in sorted(OUT_DIR.iterdir()):
     if p.is_file() and p.name != "prepare.py":
       sz = p.stat().st_size
       total += sz
-      assert sz < 4 * 1024 * 1024, f"{p.name} exceeds 4 MB ({sz} bytes)"
+      assert sz < 5 * 1024 * 1024, f"{p.name} exceeds 5 MB ({sz} bytes)"
   print(f"ALL ASSERTIONS PASSED. Total generated asset size: {total/1024/1024:.2f} MB")
 
 
@@ -1236,7 +1333,7 @@ if __name__ == "__main__":
   parser.add_argument(
     "--eduard-relief",
     type=pathlib.Path,
-    help="8-bit grey Eduard export on the 2280 x 2280 DEM grid; replaces the computed relief",
+    help="8-bit grey Eduard export on the 7600 x 7600 (3 m) surface grid; replaces the computed relief",
   )
   args = parser.parse_args()
   try:

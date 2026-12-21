@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Interactive 3D scene of 276 mapped avalanche paths in Utah's Little and Big Cottonwood Canyons over 10 m USGS 3DEP terrain, with slope-angle shading, aspect, highway crossings, and elevation profiles.">
+    <meta name="description" content="Interactive 3D scene of 276 mapped avalanche paths in Utah's Little and Big Cottonwood Canyons over 1 m USGS 3DEP lidar terrain, with slope-angle shading, aspect, highway crossings, and elevation profiles.">
     <meta name="theme-color" content="#0d141b">
     <title>Central Wasatch Avalanche Paths | Brian Busch</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -219,11 +219,13 @@
           SR-190).
         </li>
         <li>
-          <strong>Elevation &amp; relief:</strong> USGS 3DEP elevation service
-          exported at 10 m spacing (2,280 &times; 2,280 px) in
-          UTM Zone 12N for slope, aspect, hillshade, and path statistics, then
-          resampled to 30 m (761 &times; 761 vertices) for the browser terrain
-          mesh. Surface normals and sky view come from the 10 m grid.
+          <strong>Elevation &amp; relief:</strong> USGS 3DEP 1 m lidar
+          (Utah Central QL1 2018, Utah Statewide North Central 2020, and USFS
+          2023 collections), exported in UTM Zone 12N and averaged to three
+          grids: 5 m for slope, aspect, sky view and path statistics; 3 m for
+          the relief, surface normals and path outlines (the slope layer is
+          shown at 6 m); and 12 m
+          (1,901 &times; 1,901 vertices) for the browser terrain mesh.
         </li>
         <li>
           <strong>Forest:</strong> USFS NLCD Tree Canopy Cover 2025 (30 m,
@@ -237,13 +239,14 @@
           <em>SkiAreaBoundaries</em> (Alta, Snowbird, Solitude, Brighton), and
           <em>UtahGNISPlaceNames</em> (21 summits, including Kessler Peak, listed
           as &ldquo;Kesler Peak&rdquo; in GNIS). Summit elevations shown in
-          labels are sampled from the 10 m 3DEP DEM.
+          labels are sampled from the 5 m lidar grid.
         </li>
       </ul>
 
       <h3>How metrics are computed</h3>
       <p>
-        Starting-zone slope and aspect are computed from the 10 m DEM pixels in
+        Starting-zone slope and aspect are computed from 5 m cells averaged
+        from the 1 m lidar, in
         each polygon&rsquo;s upper third by elevation (mean and 90th-percentile
         slope and circular mean of downslope aspect). P90 is the slope at the
         90th percentile. Each polygon is grouped with the closer highway
@@ -275,13 +278,12 @@
 
       <h3>Light and shadow</h3>
       <p>
-        The terrain is shaded with a relief made in
-        <a href="https://eduard.earth/" target="_blank" rel="noreferrer">Eduard</a>
-        from the 10 m DEM, lit from the northwest like a printed map. Turn on
+        The terrain is shaded with a soft relief computed from the 1 m lidar at
+        3 m, lit from the northwest like a printed map. Turn on
         <strong>Dec 21 sun &amp; shadow</strong> in Layers to light it with the
         real sun over Little Cottonwood Canyon on December 21, the shortest day
         of the year, and move the time slider to see which slopes get direct sun
-        and which stay in shadow. Those shadows come from the 30 m mesh.
+        and which stay in shadow. Those shadows come from the 12 m mesh.
       </p>
 
       <h3>Known omissions &amp; limits</h3>
