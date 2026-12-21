@@ -41,7 +41,8 @@ DEM_RES_M = 10
 DEM_SIZE = SPAN_M // DEM_RES_M  # 2280 x 2280
 MESH_RES_M = 30
 MESH_SIZE = SPAN_M // MESH_RES_M + 1  # 761 x 761 vertices
-TEX_SIZE = 2048  # Crisp relief shade, slope angle, and path ID lookup textures
+TEX_SIZE = 2048  # Path ID lookup texture
+CANOPY_YEAR = 2025
 
 # Public authoritative endpoints
 URLS = {
@@ -68,6 +69,10 @@ URLS = {
   "ski_areas_ugrc": (
     "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
     "SkiAreaBoundaries/FeatureServer/0"
+  ),
+  "canopy_usfs": (
+    "https://imagery.geoplatform.gov/iipp/rest/services/Vegetation/"
+    "USFS_EDW_NLCD_TCC_CONUS/ImageServer"
   ),
   "gnis_ugrc": (
     "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
@@ -236,74 +241,119 @@ def fetch_dem() -> np.ndarray:
   return dem
 
 
-def build_relief_rgb(dem_10m: np.ndarray, slope_deg_10m: np.ndarray) -> Image.Image:
-  """Create an Arctic winter-alpine shaded relief RGB image at TEX_SIZE x TEX_SIZE."""
-  # Smooth resample 2280 -> 2048 for crisp shading without aliasing
-  zoom = TEX_SIZE / DEM_SIZE
-  z = ndimage.zoom(dem_10m, zoom, order=1)
-  slp = ndimage.zoom(slope_deg_10m, zoom, order=1)
-  step = SPAN_M / TEX_SIZE
+def fetch_canopy() -> np.ndarray:
+  """USFS NLCD tree canopy cover (percent) on the 30 m mesh grid, row 0 = north."""
+  print(f"Fetching USFS NLCD tree canopy cover {CANOPY_YEAR}...")
+  query = fetch_json(
+    f"{URLS['canopy_usfs']}/query",
+    {
+      "where": f"beginyear = {CANOPY_YEAR}",
+      "outFields": "objectid,name,beginyear",
+      "returnGeometry": "false",
+      "f": "json",
+    },
+  )
+  ids = [f["attributes"]["objectid"] for f in query.get("features", [])]
+  assert len(ids) == 1, f"Expected one canopy raster for {CANOPY_YEAR}, got {ids}"
+  size = SPAN_M // MESH_RES_M
+  params = {
+    "bbox": f"{WEST},{SOUTH},{EAST},{NORTH}",
+    "bboxSR": 26912,
+    "imageSR": 26912,
+    "size": f"{size},{size}",
+    "format": "tiff",
+    "pixelType": "U8",
+    "interpolation": "RSP_NearestNeighbor",
+    "mosaicRule": json.dumps({"mosaicMethod": "esriMosaicLockRaster", "lockRasterIds": ids}),
+    "f": "image",
+  }
+  raw = fetch_bytes(f"{URLS['canopy_usfs']}/exportImage?{urllib.parse.urlencode(params)}", timeout=120)
+  arr = np.array(Image.open(io.BytesIO(raw)), dtype=np.float32)
+  assert arr.shape == (size, size), f"Unexpected canopy shape {arr.shape}"
+  # 254 = outside the processing area, 255 = background
+  arr[arr > 100] = 0.0
+  print(f"  canopy {size}x{size}: mean {arr.mean():.1f}%, max {arr.max():.0f}%")
+  return arr
 
-  # Row 0 is north, so dy increases southward (dz/dy_north = -dy)
-  dy, dx = np.gradient(z, step)
-  normal = np.sqrt(1.0 + dx * dx + dy * dy)
 
-  # Multi-directional alpine illumination: primary WNW + soft SW rim + zenith sky
-  def shade_dir(az_deg: float, alt_deg: float) -> np.ndarray:
-    az = math.radians(az_deg)
-    alt = math.radians(alt_deg)
-    lx = math.sin(az) * math.cos(alt)
-    ly = -math.cos(az) * math.cos(alt)  # image y points south
-    lz = math.sin(alt)
-    # Surface normal in (east, south, up) is (-dx, -dy, 1) / normal
-    return np.clip((-dx * lx - dy * ly + lz) / normal, 0.0, 1.0)
+def compute_sky_view(dem_10m: np.ndarray) -> np.ndarray:
+  """Sky-view factor from horizon angles in 16 directions out to 1.28 km."""
+  steps = [1, 2, 3, 4, 6, 8, 11, 16, 22, 32, 45, 64, 90, 128]
+  pad = steps[-1] + 1
+  n = dem_10m.shape[0]
+  zp = np.pad(dem_10m, pad, mode="edge")
+  svf = np.zeros_like(dem_10m)
+  for k in range(16):
+    az = 2.0 * math.pi * k / 16.0
+    max_tan = np.zeros_like(dem_10m)
+    for s in steps:
+      dc = int(round(math.sin(az) * s))
+      dr = int(round(-math.cos(az) * s))
+      if dc == 0 and dr == 0:
+        continue
+      shifted = zp[pad + dr : pad + dr + n, pad + dc : pad + dc + n]
+      np.maximum(max_tan, (shifted - dem_10m) / (math.hypot(dc, dr) * DEM_RES_M), out=max_tan)
+    svf += 1.0 - max_tan / np.sqrt(1.0 + max_tan * max_tan)
+  svf /= 16.0
+  assert np.isfinite(svf).all()
+  return svf
 
-  primary = shade_dir(315.0, 42.0)   # classic cartographic NW
-  west_fill = shade_dir(255.0, 32.0) # catch west-facing chutes & LCC north wall
-  east_rim = shade_dir(45.0, 26.0)   # subtle cool bounce on deep east walls
-  sky = 1.0 / normal                 # zenith openness
 
-  light = 0.56 * primary + 0.24 * west_fill + 0.09 * east_rim + 0.11 * sky
+def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
+  t = np.clip((x - e0) / (e1 - e0), 0.0, 1.0)
+  return t * t * (3.0 - 2.0 * t)
 
-  # Local topographic openness (incised canyon darkening, matching park-sound craft)
-  ao = np.zeros_like(z, dtype=np.float32)
-  for radius, weight in ((4, 0.28), (16, 0.36), (48, 0.36)):
-    padded = np.pad(z, radius, mode="edge")
-    avg = (
-      padded[:-2 * radius, radius:-radius]
-      + padded[2 * radius:, radius:-radius]
-      + padded[radius:-radius, :-2 * radius]
-      + padded[radius:-radius, 2 * radius:]
-    ) * 0.25
-    diff = np.clip((z - avg) / (radius * step), -0.45, 0.35)
-    ao += diff * weight
 
-  tone = np.clip(0.16 + 0.90 * light + 0.55 * ao, 0.0, 1.0)
+def build_surface_textures(
+  dem_10m: np.ndarray, slope_deg_10m: np.ndarray, canopy_30m: np.ndarray, out_dir: pathlib.Path
+) -> None:
+  """Write the lighting inputs for the browser: normals, sky view, albedo, and slope.
 
-  # Subtle elevation snowline brightening (granite/forested canyon floor vs high alpine snow)
-  elev_t = np.clip((z - 1600.0) / 1700.0, 0.0, 1.0)
-  # Steep rock faces (>=38 deg) shed snow and expose cooler slate-granite
-  rock_t = np.clip((slp - 36.0) / 18.0, 0.0, 1.0)
+  The browser lights the terrain live, so none of these textures holds a sun direction.
+  """
+  # 1) Object-space normal components (x = east, z = south) from the 10 m DEM, stacked as
+  # two grayscale halves (east on top) so lossy WebP never mixes them. The shader rebuilds y.
+  dem_n = ndimage.gaussian_filter(dem_10m, sigma=0.6)
+  dz_dsouth, dz_deast = np.gradient(dem_n, DEM_RES_M)
+  norm = np.sqrt(dz_deast * dz_deast + dz_dsouth * dz_dsouth + 1.0)
+  halves = np.vstack([-dz_deast / norm, -dz_dsouth / norm])
+  normal_u8 = np.clip(np.rint((halves * 0.5 + 0.5) * 255.0), 0, 255).astype(np.uint8)
+  normal_path = out_dir / "terrain-normal.webp"
+  Image.fromarray(normal_u8, mode="L").save(normal_path, format="WEBP", quality=92, method=6)
+  print(f"Wrote {normal_path.name}: {normal_path.stat().st_size/1024:.1f} KB")
 
-  # Arctic alpine palette: slate-navy shadow -> cool glacier blue-gray -> crisp sunlit snow
-  shadow = np.array([0.22, 0.28, 0.38], dtype=np.float32)
-  mid = np.array([0.64, 0.70, 0.78], dtype=np.float32)
-  snow = np.array([0.96, 0.97, 0.99], dtype=np.float32)
-  rock = np.array([0.36, 0.40, 0.47], dtype=np.float32)
+  # 2) Sky view as ambient occlusion: open ridges 1.0, deep canyon floors darker
+  svf = compute_sky_view(dem_10m)
+  ao = 0.22 + 0.78 * np.clip((svf - 0.55) / 0.42, 0.0, 1.0) ** 1.35
+  ao_u8 = np.clip(np.rint(ao * 255.0), 0, 255).astype(np.uint8)
+  ao_path = out_dir / "terrain-ao.webp"
+  Image.fromarray(ao_u8, mode="L").save(ao_path, format="WEBP", quality=82, method=6)
+  print(f"Wrote {ao_path.name}: {ao_path.stat().st_size/1024:.1f} KB (sky view {svf.min():.2f}..{svf.max():.2f})")
 
-  rgb = np.empty((TEX_SIZE, TEX_SIZE, 3), dtype=np.float32)
-  low_mask = tone < 0.55
-  t_low = np.clip(tone / 0.55, 0.0, 1.0)[..., None]
-  t_high = np.clip((tone - 0.55) / 0.45, 0.0, 1.0)[..., None]
+  # 3) Albedo: snow, conifer canopy, wind-scoured rock, and the valley floor
+  canopy = ndimage.zoom(canopy_30m, DEM_SIZE / canopy_30m.shape[0], order=1)
+  canopy = ndimage.gaussian_filter(canopy, sigma=1.3)
+  forest = smoothstep(6.0, 55.0, canopy)[..., None]
+  # Smoothed slope keeps 3DEP resampling ripples out of the rock mask
+  rock = smoothstep(40.0, 54.0, ndimage.gaussian_filter(slope_deg_10m, sigma=1.5))[..., None]
+  valley = smoothstep(1720.0, 1480.0, dem_10m)[..., None]
+  snow = np.array([0.93, 0.95, 0.98], dtype=np.float32)
+  conifer = np.array([0.19, 0.26, 0.23], dtype=np.float32)
+  granite = np.array([0.46, 0.46, 0.47], dtype=np.float32)
+  bench = np.array([0.62, 0.60, 0.56], dtype=np.float32)
+  rgb = snow + (conifer - snow) * forest * 0.84
+  rgb = rgb + (granite - rgb) * rock * (1.0 - forest) * 0.78
+  rgb = rgb + (bench - rgb) * valley * 0.5
+  albedo_u8 = np.clip(np.rint(rgb * 255.0), 0, 255).astype(np.uint8)
+  albedo_path = out_dir / "terrain-albedo.webp"
+  Image.fromarray(albedo_u8, mode="RGB").save(albedo_path, format="WEBP", quality=88, method=6)
+  print(f"Wrote {albedo_path.name}: {albedo_path.stat().st_size/1024:.1f} KB (forest share {float((forest > 0.5).mean()):.2f})")
 
-  base = np.where(low_mask[..., None], shadow + (mid - shadow) * t_low, mid + (snow - mid) * t_high)
-  # High elevation nudges slightly brighter and crisper white; deep canyons slightly cooler
-  base = base * (0.90 + 0.12 * elev_t[..., None])
-  # Steep granite cliffs keep crisp dark structure so chutes carve visibly through snow
-  cliff_weight = (rock_t * 0.34)[..., None]
-  rgb = base * (1.0 - cliff_weight) + (rock * (0.55 + 0.75 * light[..., None])) * cliff_weight
-  rgb = np.clip(rgb * 255.0, 0, 255).astype(np.uint8)
-  return Image.fromarray(rgb, mode="RGB")
+  # 4) Slope angle in whole degrees, lossless so the shader's band edges stay exact
+  slope_u8 = np.clip(np.rint(slope_deg_10m), 0, 90).astype(np.uint8)
+  slope_path = out_dir / "slope-deg.webp"
+  Image.fromarray(slope_u8, mode="L").save(slope_path, format="WEBP", lossless=True, method=6)
+  print(f"Wrote {slope_path.name}: {slope_path.stat().st_size/1024:.1f} KB")
 
 
 def compute_slope_aspect(dem_10m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -722,6 +772,7 @@ def main() -> None:
   dem_10m = fetch_dem()
   slope_deg_10m, aspect_deg_10m = compute_slope_aspect(dem_10m)
   dem_smooth = ndimage.gaussian_filter(dem_10m, sigma=1.4)
+  canopy_30m = fetch_canopy()
 
   sr_roads, sr210_geom, sr190_geom = fetch_roads(bbox_geom)
   slide_zones, no_parking = fetch_udot_layers(bbox_geom)
@@ -873,18 +924,8 @@ def main() -> None:
   mesh_path.write_bytes(mesh_bytes)
   print(f"Wrote {mesh_path.name}: {len(mesh_bytes)/1024:.1f} KB ({MESH_SIZE}x{MESH_SIZE})")
 
-  # 2) Build relief-shade.webp (2048 x 2048 Arctic winter-alpine shaded relief)
-  relief_img = build_relief_rgb(dem_10m, slope_deg_10m)
-  relief_path = OUT_DIR / "relief-shade.webp"
-  relief_img.save(relief_path, format="WEBP", quality=86, method=6)
-  print(f"Wrote {relief_path.name}: {relief_path.stat().st_size/1024:.1f} KB")
-
-  # 3) Build slope-deg.png (2048 x 2048 lossless single-channel uint8: integer degrees 0..90)
-  slope_tex = ndimage.zoom(slope_deg_10m, TEX_SIZE / DEM_SIZE, order=1)
-  slope_u8 = np.clip(np.rint(slope_tex), 0, 90).astype(np.uint8)
-  slope_path = OUT_DIR / "slope-deg.png"
-  Image.fromarray(slope_u8, mode="L").save(slope_path, format="PNG", optimize=True)
-  print(f"Wrote {slope_path.name}: {slope_path.stat().st_size/1024:.1f} KB")
+  # 2) Build the surface textures the browser lights live
+  build_surface_textures(dem_10m, slope_deg_10m, canopy_30m, OUT_DIR)
 
   # 4) Build paths-id.png (2048 x 2048 lossless RGB PNG: R=id_lo, G=id_hi, B=overlap_depth)
   # Draw largest-area polygons first so smaller overlapping polygons sit on top.
@@ -992,6 +1033,8 @@ def main() -> None:
       "meshResM": MESH_RES_M,
       "meshVertices": MESH_SIZE,
       "texturePixels": TEX_SIZE,
+      "surfacePixels": DEM_SIZE,
+      "canopyResM": MESH_RES_M,
     },
     "counts": {
       "avalanchePathsCentralWasatch": len(public_paths),
@@ -1027,7 +1070,12 @@ def main() -> None:
       {
         "name": "USGS 3DEP elevation service (10 m output grid)",
         "url": URLS["dem_3dep"],
-        "notes": "Exported directly in EPSG:26912 at 10 m pixel spacing (2280 x 2280) for slope, aspect, hillshade, and path metrics; resampled to 30 m (761 x 761) for the browser terrain mesh.",
+        "notes": "Exported directly in EPSG:26912 at 10 m pixel spacing (2280 x 2280) for slope, aspect, surface normals, sky view, and path metrics; resampled to 30 m (761 x 761) for the browser terrain mesh.",
+      },
+      {
+        "name": f"USFS NLCD Tree Canopy Cover {CANOPY_YEAR} (v2025-6)",
+        "url": URLS["canopy_usfs"],
+        "notes": "Percent tree canopy cover at 30 m, exported in EPSG:26912 on the mesh grid. It sets where the terrain shows forest. Snow and bare rock in the scene are drawn from elevation and slope rules, not observed snow cover.",
       },
       {
         "name": "UGRC Utah Roads (SR-210 and SR-190)",

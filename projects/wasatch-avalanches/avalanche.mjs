@@ -41,6 +41,36 @@ const ASPECT_COLORS = {
   NW: "#746be3"
 };
 
+// Sun on the winter solstice over Little Cottonwood Canyon, Mountain Standard Time
+const SUN_LAT = 40.58 * Math.PI / 180;
+const SUN_LON = -111.7;
+const SUN_DAY_OF_YEAR = 355;
+const SUN_DEFAULT_MIN = 690;
+const SUN_LOW = new T.Color("#ffb27a");
+const SUN_HIGH = new T.Color("#fff3e4");
+
+// NOAA general solar position equations; azimuth is clockwise from north
+function sunPosition(minutes) {
+  const g = (2 * Math.PI / 365) * (SUN_DAY_OF_YEAR - 1 + (minutes / 60 - 12) / 24);
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g)
+    - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g)
+    - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g)
+    - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const solarMinutes = minutes + eqt + 4 * SUN_LON + 420;
+  const ha = (solarMinutes / 4 - 180) * Math.PI / 180;
+  const sinAlt = Math.sin(SUN_LAT) * Math.sin(decl) + Math.cos(SUN_LAT) * Math.cos(decl) * Math.cos(ha);
+  const alt = Math.asin(T.MathUtils.clamp(sinAlt, -1, 1));
+  const az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(SUN_LAT) - Math.tan(decl) * Math.cos(SUN_LAT)) + Math.PI;
+  return { az, alt };
+}
+
+function clockLabel(minutes) {
+  const h = Math.floor(minutes / 60);
+  const m = String(minutes % 60).padStart(2, "0");
+  return `${((h + 11) % 12) + 1}:${m} ${h < 12 ? "AM" : "PM"}`;
+}
+
 // Camera presets in scene coordinates (km, X=east, Z=south, Y=up at 1.5x relief)
 const PRESETS = {
   overview: {
@@ -87,6 +117,7 @@ const state = {
   showZones: false,
   showLabels: true,
   exagIndex: 1, // starts at 1.5x
+  sunMinutes: SUN_DEFAULT_MIN,
   preset: "overview",
   canyon: "all",
   hwOnly: false,
@@ -104,6 +135,7 @@ const state = {
   context: null
 };
 
+const COMPASS_16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 const fmtNum = n => Math.round(n).toLocaleString("en-US");
 const exag = () => EXAG_STEPS[state.exagIndex];
 
@@ -117,6 +149,8 @@ let orthoControls;
 let activeControls;
 let terrainMesh;
 let terrainUniforms;
+let sunLight;
+let slopeRequested = false;
 let skirtMesh;
 let rimLine;
 let roadsGroup;
@@ -246,6 +280,7 @@ function makeLineSegments2(verts, color, linewidth, opacity = 1, order = 2) {
   // Keep all thick lines in the transparent pass so Three.js honors renderOrder strictly
   const mat = new LineMaterial({
     color,
+    toneMapped: false,
     linewidth,
     transparent: true,
     opacity,
@@ -267,7 +302,7 @@ function disposeLineSegments2(obj) {
   obj.material.dispose();
 }
 
-function buildTerrain(reliefTex, slopeTex, idTex) {
+function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
   const { spanM, meshSize } = state.meta;
   const spanKm = spanM * SCALE;
   const segs = meshSize - 1;
@@ -281,17 +316,21 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
   }
   geo.computeVertexNormals();
 
-  reliefTex.colorSpace = T.SRGBColorSpace;
-  reliefTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  slopeTex.colorSpace = T.NoColorSpace;
-  slopeTex.minFilter = T.NearestFilter;
-  slopeTex.magFilter = T.NearestFilter;
-  slopeTex.generateMipmaps = false;
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  albedoTex.colorSpace = T.SRGBColorSpace;
+  albedoTex.anisotropy = aniso;
+  normalTex.colorSpace = T.NoColorSpace;
+  normalTex.anisotropy = aniso;
+  aoTex.colorSpace = T.NoColorSpace;
 
   idTex.colorSpace = T.NoColorSpace;
   idTex.minFilter = T.NearestFilter;
   idTex.magFilter = T.NearestFilter;
   idTex.generateMipmaps = false;
+
+  // The slope texture loads on first use of the slope layer
+  const slopeStub = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat);
+  slopeStub.needsUpdate = true;
 
   const paletteSize = state.paths.length + 1;
   paletteData = new Uint8Array(paletteSize * 4);
@@ -303,8 +342,8 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
   updatePaletteTexture();
 
   terrainUniforms = {
-    uRelief: { value: reliefTex },
-    uSlope: { value: slopeTex },
+    uNormalHalves: { value: normalTex },
+    uSlope: { value: slopeStub },
     uPathId: { value: idTex },
     uPalette: { value: paletteTexture },
     uShowPaths: { value: state.showPaths ? 1 : 0 },
@@ -312,23 +351,24 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
     uSelectedId: { value: -1 },
     uHoveredId: { value: -1 },
     uIsOrtho: { value: 0 },
-    uFogColor: { value: new T.Color("#0d141b") }
+    uExag: { value: exag() },
+    // Applied after the sRGB conversion, so this is the page background in sRGB
+    uFogColor: { value: new T.Vector3(13 / 255, 20 / 255, 27 / 255) }
   };
 
-  const mat = new T.ShaderMaterial({
-    uniforms: terrainUniforms,
-    vertexShader: `
-      varying vec2 vUv;
-      varying float vDist;
-      void main() {
-        vUv = uv;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vDist = -mv.z;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform sampler2D uRelief;
+  const mat = new T.MeshStandardMaterial({
+    map: albedoTex,
+    aoMap: aoTex,
+    aoMapIntensity: 1,
+    roughness: 0.94,
+    metalness: 0
+  });
+  mat.customProgramCacheKey = () => "wasatch-terrain";
+  mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, terrainUniforms);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", `#include <common>
+      uniform sampler2D uNormalHalves;
       uniform sampler2D uSlope;
       uniform sampler2D uPathId;
       uniform sampler2D uPalette;
@@ -337,84 +377,69 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
       uniform float uSelectedId;
       uniform float uHoveredId;
       uniform float uIsOrtho;
+      uniform float uExag;
       uniform vec3 uFogColor;
-      varying vec2 vUv;
-      varying float vDist;
+      vec3 pathGlow = vec3(0.0);
 
-      vec3 slopeTint(float deg) {
-        if (deg < 27.0) return vec3(0.0);
-        if (deg < 30.0) return vec3(0.95, 0.79, 0.30);
-        if (deg < 35.0) return vec3(0.95, 0.60, 0.29);
-        if (deg < 45.0) return vec3(0.88, 0.27, 0.35);
-        if (deg < 50.0) return vec3(0.56, 0.27, 0.68);
-        return vec3(0.30, 0.34, 0.54);
+      // Slope bands in sRGB with their overlay strength; edges blend across one pixel
+      vec4 slopeBand(float deg, float fw) {
+        vec4 c = vec4(0.0);
+        c = mix(c, vec4(0.95, 0.79, 0.30, 0.40), smoothstep(27.0 - fw, 27.0 + fw, deg));
+        c = mix(c, vec4(0.95, 0.60, 0.29, 0.55), smoothstep(30.0 - fw, 30.0 + fw, deg));
+        c = mix(c, vec4(0.88, 0.27, 0.35, 0.70), smoothstep(35.0 - fw, 35.0 + fw, deg));
+        c = mix(c, vec4(0.56, 0.27, 0.68, 0.74), smoothstep(45.0 - fw, 45.0 + fw, deg));
+        c = mix(c, vec4(0.30, 0.34, 0.54, 0.68), smoothstep(50.0 - fw, 50.0 + fw, deg));
+        return c;
+      }`)
+      .replace("#include <map_fragment>", `#include <map_fragment>
+      if (uShowSlope > 0.5) {
+        float deg = texture2D(uSlope, vMapUv).r * 255.0;
+        vec4 band = slopeBand(deg, max(fwidth(deg) * 0.75, 0.05));
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(band.rgb, vec3(2.2)), band.a);
       }
-
-      float slopeAlpha(float deg) {
-        if (deg < 27.0) return 0.0;
-        if (deg < 30.0) return 0.36;
-        if (deg < 35.0) return 0.50;
-        if (deg < 45.0) return 0.64;
-        if (deg < 50.0) return 0.68;
-        return 0.62;
-      }
-
-      void main() {
-        vec3 relief = texture2D(uRelief, vUv).rgb;
-        float luma = dot(relief, vec3(0.299, 0.587, 0.114));
-        vec3 color = relief;
-
-        if (uShowSlope > 0.5) {
-          float deg = texture2D(uSlope, vUv).r * 255.0;
-          float sa = slopeAlpha(deg);
-          if (sa > 0.0) {
-            vec3 st = slopeTint(deg);
-            vec3 stLin = pow(st, vec3(2.2));
-            color = mix(color, stLin * clamp(0.24 + 1.18 * luma, 0.0, 1.25), sa * 1.1);
-          }
-        }
-
-        if (uShowPaths > 0.5) {
-          vec3 idTex = texture2D(uPathId, vUv).rgb;
-          float pid = floor(idTex.r * 255.0 + 0.5) + floor(idTex.g * 255.0 + 0.5) * 256.0;
-          float overlap = idTex.b;
-          if (pid > 0.5) {
-            vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
-            vec3 richPal = pow(pal.rgb, vec3(1.18));
-            float baseA = uShowSlope > 0.5 ? 0.48 : 0.86;
-            // Subtle richness bump where slide polygons overlap
-            baseA = min(0.94, baseA + overlap * 0.06);
-            if (uSelectedId > 0.5) {
-              if (abs(pid - uSelectedId) < 0.4) {
-                baseA = 0.94;
-                richPal = mix(richPal, vec3(1.0), 0.14);
-              } else {
-                baseA *= 0.56;
-              }
+      if (uShowPaths > 0.5) {
+        vec3 idTexel = texture2D(uPathId, vMapUv).rgb;
+        float pid = floor(idTexel.r * 255.0 + 0.5) + floor(idTexel.g * 255.0 + 0.5) * 256.0;
+        if (pid > 0.5) {
+          vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
+          vec3 pigment = pal.rgb;
+          float a = uShowSlope > 0.5 ? 0.5 : 0.8;
+          a = min(0.92, a + idTexel.b * 0.06);
+          if (uSelectedId > 0.5) {
+            if (abs(pid - uSelectedId) < 0.4) {
+              a = 0.92;
+              pigment = mix(pigment, vec3(1.0), 0.12);
+            } else {
+              a *= 0.55;
             }
-            if (uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4) {
-              baseA = max(baseA, 0.90);
-              richPal = mix(richPal, vec3(1.0), 0.22);
-            }
-            // Multiply pigment directly into the shaded relief so chutes carve cleanly through color
-            vec3 shade = clamp(vec3(0.14) + 1.12 * relief, 0.0, 1.08);
-            vec3 draped = richPal * shade;
-            color = mix(color, draped, baseA * pal.a);
           }
+          if (uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4) {
+            a = max(a, 0.9);
+            pigment = mix(pigment, vec3(1.0), 0.2);
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, pigment, a * pal.a);
+          // A little self-light keeps path colors readable on shaded slopes
+          pathGlow = pigment * a * pal.a * 0.16;
         }
-
-        // Gentle atmospheric depth on distant ridges (disabled in orthographic Map view)
-        float fog = (1.0 - uIsOrtho) * smoothstep(32.0, 62.0, vDist) * 0.28;
-        color = mix(color, uFogColor, fog);
-
-        gl_FragColor = vec4(color, 1.0);
-        #include <colorspace_fragment>
-      }
-    `
-  });
+      }`)
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += pathGlow;")
+      .replace("#include <normal_fragment_maps>", `{
+        // 10 m DEM normals stored as two halves: east component on top, south below
+        float nx = texture2D(uNormalHalves, vec2(vMapUv.x, max(0.5 + vMapUv.y * 0.5, 0.5002))).r * 2.0 - 1.0;
+        float nz = texture2D(uNormalHalves, vec2(vMapUv.x, min(vMapUv.y * 0.5, 0.4998))).r * 2.0 - 1.0;
+        float ny = sqrt(max(0.0, 1.0 - nx * nx - nz * nz));
+        vec3 nObj = normalize(vec3(nx, ny / uExag, nz));
+        normal = normalize((viewMatrix * vec4(nObj, 0.0)).xyz);
+      }`)
+      .replace("#include <fog_fragment>", `
+      float fogT = (1.0 - uIsOrtho) * smoothstep(32.0, 62.0, length(vViewPosition)) * 0.28;
+      gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, fogT);`);
+  };
 
   terrainMesh = new T.Mesh(geo, mat);
   terrainMesh.scale.y = exag();
+  terrainMesh.castShadow = true;
+  terrainMesh.receiveShadow = true;
   scene.add(terrainMesh);
 
   // Museum plinth skirt descending from the terrain edges
@@ -474,7 +499,7 @@ function buildTerrain(reliefTex, slopeTex, idTex) {
 
   const rimGeo = new T.BufferGeometry();
   rimGeo.setAttribute("position", new T.Float32BufferAttribute(rimVerts, 3));
-  rimLine = new T.LineSegments(rimGeo, new T.LineBasicMaterial({ color: 0x3b536b, transparent: true, opacity: 0.7 }));
+  rimLine = new T.LineSegments(rimGeo, new T.LineBasicMaterial({ toneMapped: false, color: 0x3b536b, transparent: true, opacity: 0.7 }));
   rimLine.scale.y = exag();
   scene.add(rimLine);
 }
@@ -509,7 +534,7 @@ function buildOverlays() {
   outGeo.setAttribute("position", new T.Float32BufferAttribute(outlineVerts, 3));
   allOutlines = new T.LineSegments(
     outGeo,
-    new T.LineBasicMaterial({ color: 0xe6f2ff, transparent: true, opacity: 0.22, depthWrite: false })
+    new T.LineBasicMaterial({ toneMapped: false, color: 0xe6f2ff, transparent: true, opacity: 0.22, depthWrite: false })
   );
   allOutlines.visible = state.showPaths;
   allOutlines.renderOrder = 2;
@@ -540,7 +565,7 @@ function buildOverlays() {
   rGeo.setAttribute("position", new T.Float32BufferAttribute(resortVerts, 3));
   const rLine = new T.LineSegments(
     rGeo,
-    new T.LineBasicMaterial({ color: 0x9ce3ff, transparent: true, opacity: 0.45, depthWrite: false })
+    new T.LineBasicMaterial({ toneMapped: false, color: 0x9ce3ff, transparent: true, opacity: 0.45, depthWrite: false })
   );
   rLine.renderOrder = 2;
   resortsGroup.add(rLine);
@@ -603,21 +628,21 @@ function rebuildSelectedHighlight() {
     // Crown (top) & runout (bottom) markers
     crownDot = new T.Mesh(
       new T.SphereGeometry(0.031, 16, 12),
-      new T.MeshBasicMaterial({ color: 0xffd166 })
+      new T.MeshBasicMaterial({ toneMapped: false, color: 0xffd166 })
     );
     crownDot.position.copy(activeCenterlinePts[0]);
     crownDot.renderOrder = 12;
 
     runoutDot = new T.Mesh(
       new T.SphereGeometry(0.029, 16, 12),
-      new T.MeshBasicMaterial({ color: p.intersects_highway ? 0xff6b6b : 0x7fd4ff })
+      new T.MeshBasicMaterial({ toneMapped: false, color: p.intersects_highway ? 0xff6b6b : 0x7fd4ff })
     );
     runoutDot.position.copy(activeCenterlinePts.at(-1));
     runoutDot.renderOrder = 12;
 
     pulseDot = new T.Mesh(
       new T.SphereGeometry(0.023, 16, 12),
-      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 })
+      new T.MeshBasicMaterial({ toneMapped: false, color: 0xffffff, transparent: true, opacity: 0.95 })
     );
     pulseDot.position.copy(activeCenterlinePts[0]);
     pulseDot.renderOrder = 13;
@@ -801,11 +826,50 @@ function render() {
   renderer.render(scene, camera);
 }
 
+function updateSun() {
+  const { az, alt } = sunPosition(state.sunMinutes);
+  const lit = Math.max(alt, 0.035);
+  sunLight.position.set(
+    Math.sin(az) * Math.cos(lit),
+    Math.sin(lit),
+    -Math.cos(az) * Math.cos(lit)
+  ).multiplyScalar(45);
+  const warmth = T.MathUtils.smoothstep(alt, 0.02, 0.42);
+  sunLight.color.lerpColors(SUN_LOW, SUN_HIGH, warmth);
+  sunLight.intensity = 1.1 + 2.1 * warmth;
+  renderer.shadowMap.needsUpdate = true;
+
+  const deg = Math.round(T.MathUtils.radToDeg(alt));
+  const bearing = COMPASS_16[Math.round(T.MathUtils.radToDeg(az) / 22.5) % 16];
+  const time = clockLabel(state.sunMinutes);
+  $("#sun-label").textContent = `${time} · ${deg}° ${bearing}`;
+  $("#sun-time").value = String(state.sunMinutes);
+  $("#sun-time").setAttribute("aria-valuetext", `${time}, sun ${deg} degrees above the horizon to the ${bearing}`);
+}
+
+function ensureSlopeTexture() {
+  if (slopeRequested) return;
+  slopeRequested = true;
+  new T.TextureLoader().loadAsync("slope-deg.webp").then(tex => {
+    tex.colorSpace = T.NoColorSpace;
+    tex.generateMipmaps = false;
+    tex.minFilter = T.LinearFilter;
+    tex.magFilter = T.LinearFilter;
+    terrainUniforms.uSlope.value = tex;
+    render();
+  }).catch(err => {
+    console.error(err);
+    slopeRequested = false;
+  });
+}
+
 function setExaggeration(index) {
   state.exagIndex = index;
   const f = exag();
   $("#relief-btn").textContent = `Relief ${f}×`;
   terrainMesh.scale.y = f;
+  terrainUniforms.uExag.value = f;
+  renderer.shadowMap.needsUpdate = true;
   skirtMesh.scale.y = f;
   rimLine.scale.y = f;
   buildOverlays();
@@ -1381,6 +1445,11 @@ function bindEvents() {
   });
 
   $("#relief-btn").onclick = () => setExaggeration((state.exagIndex + 1) % EXAG_STEPS.length);
+  $("#sun-time").addEventListener("input", e => {
+    state.sunMinutes = Number(e.target.value);
+    updateSun();
+    render();
+  });
   $("#labels-btn").onclick = () => {
     state.showLabels = !state.showLabels;
     $("#labels-btn").setAttribute("aria-pressed", String(state.showLabels));
@@ -1418,6 +1487,7 @@ function bindEvents() {
 
   $("#toggle-slope").onclick = () => {
     state.showSlope = !state.showSlope;
+    if (state.showSlope) ensureSlopeTexture();
     $("#toggle-slope").setAttribute("aria-pressed", String(state.showSlope));
     terrainUniforms.uShowSlope.value = state.showSlope ? 1 : 0;
     updateLegend();
@@ -1484,6 +1554,10 @@ function resetAll() {
   if (state.showZones) $("#toggle-zones").click();
   if (!state.showLabels) $("#labels-btn").click();
   if (state.exagIndex !== 1) setExaggeration(1);
+  if (state.sunMinutes !== SUN_DEFAULT_MIN) {
+    state.sunMinutes = SUN_DEFAULT_MIN;
+    updateSun();
+  }
   $("[data-mode=highway]").click();
   $("#path-list").scrollTop = 0;
   $(".panel").scrollTop = 0;
@@ -1511,6 +1585,21 @@ async function init() {
   renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
+  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  // Shadows only change with the sun or relief, so the map renders on demand
+  renderer.shadowMap.autoUpdate = false;
+
+  scene.add(new T.HemisphereLight(0xd4e3f3, 0x39424c, 1.45));
+  sunLight = new T.DirectionalLight(0xffffff, 3);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(4096, 4096);
+  Object.assign(sunLight.shadow.camera, { left: -16.5, right: 16.5, top: 16.5, bottom: -16.5, near: 1, far: 95 });
+  sunLight.shadow.bias = -0.0004;
+  sunLight.shadow.normalBias = 0.02;
+  sunLight.shadow.radius = 2;
+  scene.add(sunLight);
 
   perspCam = new T.PerspectiveCamera(42, 16 / 9, 0.08, 160);
   orthoCam = new T.OrthographicCamera(-12, 12, 12, -12, 0.1, 120);
@@ -1533,12 +1622,13 @@ async function init() {
   activeControls = perspControls;
 
   const loader = new T.TextureLoader();
-  const [pathsData, contextData, meshRes, reliefTex, slopeTex, idTex] = await Promise.all([
+  const [pathsData, contextData, meshRes, albedoTex, normalTex, aoTex, idTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),
     fetch("context.json").then(r => { if (!r.ok) throw Error("context.json failed"); return r.json(); }),
     fetch("terrain-mesh.bin").then(r => { if (!r.ok) throw Error("terrain-mesh.bin failed"); return r; }),
-    loader.loadAsync("relief-shade.webp"),
-    loader.loadAsync("slope-deg.png"),
+    loader.loadAsync("terrain-albedo.webp"),
+    loader.loadAsync("terrain-normal.webp"),
+    loader.loadAsync("terrain-ao.webp"),
     loader.loadAsync("paths-id.png")
   ]);
 
@@ -1554,7 +1644,8 @@ async function init() {
   }
   computeBBoxes();
 
-  buildTerrain(reliefTex, slopeTex, idTex);
+  buildTerrain(albedoTex, normalTex, aoTex, idTex);
+  updateSun();
   buildOverlays();
   bindEvents();
   updateInspector();

@@ -128,6 +128,11 @@
                 <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
                 <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
                 <button type="button" id="relief-btn">Relief 1.5&times;</button>
+                <div class="sun-control">
+                  <label for="sun-time">Sun on Dec 21</label>
+                  <input type="range" id="sun-time" min="480" max="1005" step="15" value="690">
+                  <output id="sun-label" for="sun-time">11:30 AM</output>
+                </div>
               </div>
             </details>
             <button type="button" id="reset-btn">Reset</button>
@@ -170,7 +175,7 @@
     </main>
 
     <footer>
-      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP</span>
+      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS</span>
       <div class="footer-links">
         <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
         <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
@@ -217,7 +222,13 @@
           exported at 10 m spacing (2,280 &times; 2,280 px) in
           UTM Zone 12N for slope, aspect, hillshade, and path statistics, then
           resampled to 30 m (761 &times; 761 vertices) for the browser terrain
-          mesh.
+          mesh. Surface normals and sky view come from the 10 m grid.
+        </li>
+        <li>
+          <strong>Forest:</strong> USFS NLCD Tree Canopy Cover 2025 (30 m,
+          v2025-6) sets where the terrain shows conifer cover. Snow and bare
+          rock come from elevation and slope rules. They do not show observed
+          snow cover.
         </li>
         <li>
           <strong>Highways, ski areas, and summits:</strong> UGRC
@@ -258,6 +269,15 @@
         (27&ndash;30&deg;, 30&ndash;35&deg;, 35&ndash;45&deg;, 45&ndash;50&deg;,
         and 50&deg;+). Turning off <strong>Avalanche paths</strong> lets you compare raw
         slope angle against the mapped slide polygons directly.
+      </p>
+
+      <h3>Light and shadow</h3>
+      <p>
+        The sun follows its real path over Little Cottonwood Canyon on
+        December 21, the shortest day of the year. Move the
+        <strong>Sun on Dec 21</strong> slider in Layers to see which slopes get
+        direct sun and which stay in shadow. Shadows come from the 30 m mesh.
+        Open ridges get more sky light than enclosed canyon floors.
       </p>
 
       <h3>Known omissions &amp; limits</h3>
