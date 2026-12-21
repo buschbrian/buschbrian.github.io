@@ -450,6 +450,8 @@ async function init() {
     label: "3D view of the Subway",
   });
   nav.setEnabled(false);
+  canvas.tabIndex = -1;
+  const depthFrom = new THREE.Vector3();
 
   let routeCaption = null;
   const blend = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), t0: -1 };
@@ -459,6 +461,8 @@ async function init() {
     free = on;
     $("btn-free").setAttribute("aria-pressed", String(on));
     $("btn-free").textContent = on ? "Back to the route" : "Free camera";
+    $("btn-free").title = on ? "Go back to the route (F)" : "Leave the route (F)";
+    canvas.tabIndex = on ? 0 : -1;
     if (on) {
       setTour(false);
       leaveStop();
@@ -467,7 +471,7 @@ async function init() {
       nav.controls.target.copy(camera.position).addScaledVector(ahead, FREE_PIVOT_M / metersPerUnit);
       nav.setHome(camera.position, nav.controls.target);
       nav.setEnabled(true);
-      setCaption("Free camera", "Drag to turn around the point under the pointer, scroll toward it, and double-click to go to it. The camera stays within 4 ft (1.25 m) of the route to the side and 7 ft (2 m) above it, where the model holds together.");
+      setCaption("Free camera", "Drag to turn around a point 10 ft (3 m) ahead, scroll or pinch to move toward it, and double-click or double-tap to step forward. The camera stays within 4 ft (1.25 m) of the route to the side and 7 ft (2 m) above it, where the model holds together.");
     } else {
       nav.setEnabled(false);
       blend.position.copy(camera.position);
@@ -536,6 +540,10 @@ async function init() {
     if (free) {
       nav.update(dt);
       state.sample = nearestOnRoute(camera.position).sample;
+      if (uMode.value === 1 && activeSplat && camera.position.distanceToSquared(depthFrom) > 1e-6) {
+        depthFrom.copy(camera.position);
+        activeSplat.updateVersion();
+      }
     } else if (state.travel) {
       const { start, duration, from, fromLock, yaw, pitch } = state.travel;
       const u = clamp((now - start) / duration, 0, 1);
