@@ -126,6 +126,7 @@ async function init() {
     tour: false,
     keys: new Set(),
   };
+  let free = false;
 
   const uMode = dyno.dynoInt(0);
   const uCamPos = dyno.dynoVec3(new THREE.Vector3());
@@ -450,7 +451,6 @@ async function init() {
   });
   nav.setEnabled(false);
 
-  let free = false;
   let routeCaption = null;
   const blend = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), t0: -1 };
   const routePos = new THREE.Vector3();
