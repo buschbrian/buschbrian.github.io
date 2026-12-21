@@ -35,7 +35,6 @@ function reset(top = false) {
   overhead = top;
   controls.enableRotate = !top;
   $("#top").textContent = top ? "3D view" : "Map view";
-  if (data) data.bars.visible = meters && !mode && !top;
   camera.position.set(...(top ? [0, 4, 0.0001] : [2.8, 3.7, 1.85]));
   camera.zoom = 1;
   camera.updateProjectionMatrix();
@@ -167,12 +166,13 @@ function build(buffer, stats, dem, edge, shade) {
   const faceShades = [0.6, 0.72, 1, 0.4, 0.85, 0.5];
   box.setAttribute("color", new T.Float32BufferAttribute(faceShades.flatMap(s => Array(12).fill(s)), 3));
   const meterMaterial = new T.MeshBasicMaterial({ vertexColors: true });
-  // Draw a dark line around each face. The line fades out on faces under about 6 pixels across.
+  // Draw a dark line around each face. The line fades in as a face grows from 4 to 10 pixels across.
   meterMaterial.onBeforeCompile = shader => {
     shader.vertexShader = "varying vec2 face;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  face = uv;");
     shader.fragmentShader = "varying vec2 face;\n" + shader.fragmentShader.replace("#include <opaque_fragment>", `
       vec2 pixel = max(fwidth(face), vec2(1e-4));
-      vec2 cover = clamp(clamp(.1 / pixel - .6, 0., 1.2) - min(face, 1. - face) / pixel + .5, 0., 1.);
+      vec2 fade = clamp((1. / pixel - 4.) / 6., 0., 1.);
+      vec2 cover = clamp(1.2 * fade - max(min(face, 1. - face), 0.) / pixel + .5, 0., 1.) * fade;
       outgoingLight = mix(outgoingLight, vec3(.004, .007, .009), .9 * max(cover.x, cover.y));
       #include <opaque_fragment>`);
   };
