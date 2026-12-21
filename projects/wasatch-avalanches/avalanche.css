@@ -1048,6 +1048,199 @@ button[aria-pressed="false"]:hover {
   pointer-events: none;
 }
 
+/* Canyon drive */
+#start-drive {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 11px 14px;
+  border-radius: 7px;
+  background: var(--highway);
+  color: #16140c;
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+#start-drive:hover {
+  background: #ffe09a;
+}
+
+#start-drive svg {
+  width: 11px;
+  height: 11px;
+  fill: currentColor;
+}
+
+#stage.driving .dock,
+#stage.driving .hint {
+  display: none;
+}
+
+#drive {
+  pointer-events: auto;
+  align-self: center;
+  width: min(100%, 860px);
+  padding: 13px 16px 14px;
+  border: 1px solid #324454;
+  border-radius: 10px;
+  background: #0a1521f2;
+}
+
+.drive-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+#drive-now {
+  display: grid;
+  min-width: 0;
+  min-height: 46px;
+}
+
+#drive-name {
+  overflow: hidden;
+  font-size: 20px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#drive-now.under #drive-name {
+  color: #ff9cbf;
+}
+
+#drive-detail {
+  font-size: 12.5px;
+  color: #c3d5e4;
+}
+
+.drive-stats {
+  display: flex;
+  flex-shrink: 0;
+  gap: 16px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.drive-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  margin-top: 7px;
+}
+
+.drive-track {
+  position: relative;
+  height: 48px;
+  margin-top: 8px;
+}
+
+#drive-strip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-bottom: 1px solid #41596e;
+}
+
+#drive-strip .road {
+  fill: #2b4257;
+}
+
+#drive-strip .ahead {
+  fill: #8c3558;
+}
+
+#drive-strip .passed {
+  fill: #f0497f;
+}
+
+#drive-head {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 3px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: var(--highway);
+  pointer-events: none;
+}
+
+#drive-range {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.drive-track:focus-within {
+  outline: 2px solid var(--ice);
+  outline-offset: 5px;
+}
+
+#drive-key {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.drive-controls {
+  display: flex;
+  flex-shrink: 0;
+  gap: 7px;
+}
+
+.drive-controls button {
+  padding: 8px 13px;
+  border: 1px solid #3b5063;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 560;
+}
+
+.drive-controls button:hover {
+  border-color: var(--ice);
+  background: #1d344a;
+}
+
+#drive-play {
+  min-width: 76px;
+  border-color: var(--highway);
+}
+
+/* Short laptop windows: leave room for the path list */
+@media (min-width: 961px) and (max-height: 820px) {
+  .panel {
+    gap: 11px;
+    padding-block: 15px;
+  }
+
+  .panel-head h1 {
+    max-width: none;
+    font-size: 23px;
+  }
+
+  .lede {
+    margin: 8px 0 10px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  #start-drive {
+    margin-bottom: 10px;
+    padding-block: 8px;
+  }
+}
+
 /* Scale bar */
 #scale-bar {
   position: absolute;
@@ -1378,6 +1571,45 @@ dialog code {
     width: 100%;
     padding: 5px 6px 8px;
     gap: 6px;
+  }
+
+  #drive {
+    width: 100%;
+    padding: 9px 11px 10px;
+  }
+
+  .drive-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 7px;
+  }
+
+  #drive-now {
+    min-height: 38px;
+  }
+
+  #drive-name {
+    font-size: 17px;
+  }
+
+  .drive-controls button {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 4px;
+  }
+
+  .drive-track {
+    height: 34px;
+  }
+
+  #drive-key {
+    display: none;
+  }
+
+  .drive-stats {
+    flex: 1;
+    justify-content: space-between;
   }
 
   .modes button,
