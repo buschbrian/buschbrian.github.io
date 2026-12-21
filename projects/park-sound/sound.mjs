@@ -11,8 +11,6 @@ const smooth = t => t * t * (3 - 2 * t);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 const names = { ZION: "Zion", BRCA: "Bryce Canyon", ARCH: "Arches", CARE: "Capitol Reef", CANY: "Canyonlands" };
-// Parks that context.py has given roads, place names and the land outside the boundary.
-const mapped = ["ZION"];
 const layers = {
   rise: { min: 0, max: 12, colors: ["#21424f", "#354a70", "#6c4d8d", "#ac4e87", "#e06065", "#f58b4b", "#f8c05a", "#faf0b6"] },
   level: { min: 20, max: 42, colors: ["#162e3c", "#16556a", "#1c8292", "#43b2ac", "#7eddc0", "#d0fae6"] }
@@ -53,9 +51,9 @@ function build({ sound, around, dem, edge, shade, context }) {
   if (dem.length !== (cols + 1) * (rows + 1) || shade.image.width !== w * 9 || shade.image.height !== h * 9) {
     throw Error("Terrain grid mismatch");
   }
-  if (around && around.length !== 2 * (n - count)) throw Error("Surrounding grid mismatch");
+  if (around.length !== 2 * (n - count)) throw Error("Surrounding grid mismatch");
 
-  // One texel per 270 m cell: natural level, rise, inside the park, has data.
+  // One texel per 270 m cell: natural level, rise, inside the park.
   const cells = new Float32Array(4 * n);
   let inside = 0, outside = 0;
   for (let i = 0; i < n; i++) {
@@ -64,10 +62,10 @@ function build({ sound, around, dem, edge, shade, context }) {
     if (within) {
       natural = values.getFloat32(4 * inside, true);
       existing = values.getFloat32(4 * (inside++ + count), true);
-    } else if (around) {
+    } else {
       natural = around[outside];
       existing = around[outside++ + n - count];
-    } else continue;
+    }
     cells.set([natural, existing - natural, within ? 1 : 0, 1], 4 * i);
   }
   if (inside !== count) throw Error("Grid size mismatch");
@@ -127,19 +125,19 @@ function build({ sound, around, dem, edge, shade, context }) {
         float h = texture2D(relief, coord).r;
         vec3 color = mix(vec3(.014, .027, .037), vec3(.88, .72, .52), pow(h, 2.55));
         vec4 cell = texture2D(cells, coord);
-        if (overlay && cell.a > .5) {
+        if (overlay) {
           float rise = cell.g * share;
           float t = level ? (cell.r + rise - levelRange.x) / (levelRange.y - levelRange.x) : rise / riseMax;
           vec3 tint = texture2D(ramp, vec2(clamp(t, 0., 1.) * .996 + .002, level ? .75 : .25)).rgb;
           color = mix(color, tint * (.2 + 2.1 * h * h), .88);
           if (cell.b < .5) color = mix(vec3(gray(color)), color, .7) * .5;
-        } else if (overlay) color = mix(vec3(gray(color)), color, .4) * .26;
+        }
         // Mute the ground while meters show, so each meter stands apart from its own cell color.
         if (dim) color = mix(color, vec3(gray(color)), .5) * .3;
         // Cell edges appear once a cell is wide enough on screen to read as a square.
         vec2 at = coord * grid, pixel = max(fwidth(at), vec2(1e-5)), gap = min(fract(at), 1. - fract(at)) / pixel;
         float wide = 1. / max(pixel.x, pixel.y), edge = min(gap.x, gap.y);
-        if (overlay && cell.a > .5) color *= 1. - .28 * smoothstep(14., 40., wide) * (1. - smoothstep(.4, 1.4, edge));
+        if (overlay) color *= 1. - .28 * smoothstep(14., 40., wide) * (1. - smoothstep(.4, 1.4, edge));
         if (floor(at) == pick) color = mix(color, vec3(1.), 1. - smoothstep(1.4, 2.4, edge));
         gl_FragColor = vec4(color, 1.);
         #include <colorspace_fragment>
@@ -178,32 +176,27 @@ function build({ sound, around, dem, edge, shade, context }) {
   const lift = p => [p.x, p.y + 0.0006, p.z];
   const outline = [];
   for (let i = 0; i < edge.length; i += 2) outline.push(...lift(toWorld(edge[i] / 32, edge[i + 1] / 32)));
-  const roads = [];
-  if (context) {
-    const tiers = { major: [], main: [] };
-    for (const { kind, path } of context.roads) {
-      const out = tiers[kind === "interstate" || kind === "highway" ? "major" : "main"];
-      for (let i = 0; i + 3 < path.length; i += 2) {
-        const [x, z, u, v] = path.slice(i, i + 4).map(k => k / 32), parts = Math.ceil(Math.hypot(u - x, v - z)) || 1;
-        for (let k = 0; k < parts; k++) {
-          for (const t of [k / parts, (k + 1) / parts]) out.push(...lift(toWorld(x + (u - x) * t, z + (v - z) * t)));
-        }
+  const tiers = { major: [], main: [] };
+  for (const { kind, path } of context.roads) {
+    const out = tiers[kind === "interstate" || kind === "highway" ? "major" : "main"];
+    for (let i = 0; i + 3 < path.length; i += 2) {
+      const [x, z, u, v] = path.slice(i, i + 4).map(k => k / 32), parts = Math.ceil(Math.hypot(u - x, v - z)) || 1;
+      for (let k = 0; k < parts; k++) {
+        for (const t of [k / parts, (k + 1) / parts]) out.push(...lift(toWorld(x + (u - x) * t, z + (v - z) * t)));
       }
     }
-    roads.push(addLines(tiers.main, 0x0b1113, 3.4, 0.75, 1), addLines(tiers.major, 0x0b1113, 5, 0.75, 1),
-      addLines(tiers.main, 0xf3e6cd, 1.3, 0.95, 2), addLines(tiers.major, 0xfff6e3, 2.4, 1, 2));
   }
+  const roads = [addLines(tiers.main, 0x0b1113, 3.4, 0.75, 1), addLines(tiers.major, 0x0b1113, 5, 0.75, 1),
+    addLines(tiers.main, 0xf3e6cd, 1.3, 0.95, 2), addLines(tiers.major, 0xfff6e3, 2.4, 1, 2)];
   addLines(outline, 0xfffae1, 1.4, 0.8, 3);
 
   // Meters: the highest rise in each block of 7 × 7 park cells.
-  const maxima = new Map(), order = [];
+  const maxima = new Map();
   for (let i = 0; i < n; i++) {
     if (!cells[4 * i + 2]) continue;
-    order.push(i);
     const key = Math.floor(i % w / 7) + "," + Math.floor(i / w / 7), last = maxima.get(key);
     if (last === undefined || cells[4 * i + 1] > cells[4 * last + 1]) maxima.set(key, i);
   }
-  order.sort((a, b) => cells[4 * b + 1] - cells[4 * a + 1]);
   const segments = [];
   for (const i of maxima.values()) {
     for (let step = 0, rise = cells[4 * i + 1]; step < rise; step++) segments.push({ i, step, height: Math.min(1, rise - step) });
@@ -231,19 +224,14 @@ function build({ sound, around, dem, edge, shade, context }) {
   scene.add(group);
   const center = i => toWorld(i % w * 3 + 1.5, Math.floor(i / w) * 3 + 1.5);
   const cellAt = (x, z) => Math.floor(clamp(z / 3, 0, h - 1)) * w + Math.floor(clamp(x / 3, 0, w - 1));
-  const stops = context ?
-    context.stops.map(({ name, at: [x, z] }) => ({ name, i: cellAt(x / 32, z / 32), point: toWorld(x / 32, z / 32) })) :
-    [["Highest rise", 0], ["Middle of the range", 0.5], ["Lowest rise", 1]].map(([name, q]) => {
-      const i = order[Math.round(q * (order.length - 1))];
-      return { name, i, point: center(i) };
-    });
+  const stops = context.stops.map(({ name, at: [x, z] }) => ({ name, i: cellAt(x / 32, z / 32), point: toWorld(x / 32, z / 32) }));
   stops.sort((a, b) => cells[4 * b.i + 1] - cells[4 * a.i + 1]);
-  const labels = (context?.labels ?? []).map(({ name, kind, at: [x, z] }) => ({ name, kind, point: toWorld(x / 32, z / 32) }));
-  return { code: park, w, h, size, cols, rows, cells, base, peak, floor, height, center, stops, labels, near: context?.nearRoad,
+  const labels = context.labels.map(({ name, kind, at: [x, z] }) => ({ name, kind, point: toWorld(x / 32, z / 32) }));
+  return { code: park, w, h, size, cols, rows, cells, base, peak, floor, height, center, stops, labels, near: context.nearRoad,
     group, block, terrain, roads, bars, segments, map, shade };
 }
 
-const read = i => ({ natural: data.cells[4 * i], rise: data.cells[4 * i + 1], inside: data.cells[4 * i + 2] > 0, known: data.cells[4 * i + 3] > 0 });
+const read = i => ({ natural: data.cells[4 * i], rise: data.cells[4 * i + 1], inside: data.cells[4 * i + 2] > 0 });
 const groundY = (x, z) => data.height(x * 3 * data.size + data.cols / 2, z * 3 * data.size + data.rows / 2) * exaggeration;
 const place = point => new T.Vector3(point.x, point.y * exaggeration, point.z);
 
@@ -352,7 +340,7 @@ function makeTags() {
   $("#labels").replaceChildren();
   const ranks = { town: 2, road: 3, peak: 4, valley: 5 };
   tags = [
-    ...(data.near ? data.stops.map(s => makeTag(s.name, "stop", s.point, 1)) : []),
+    ...data.stops.map(s => makeTag(s.name, "stop", s.point, 1)),
     ...data.labels.map(l => makeTag(l.name, l.kind, l.point, ranks[l.kind]))
   ].sort((a, b) => a.rank - b.rank);
   pin = makeTag("", "pin", data.stops[0].point, 0);
@@ -481,7 +469,6 @@ function play() {
 
 function select(i, stop, travel) {
   const cell = read(i);
-  if (!cell.known) return;
   selected = { i, name: stop?.name ?? "" };
   data.terrain.material.uniforms.pick.value.set(i % data.w, Math.floor(i / data.w));
   pin.point = stop?.point ?? data.center(i);
@@ -506,7 +493,7 @@ function step(direction) {
 
 function listStops() {
   const { stops, near } = data, top = Math.max(...stops.map(s => read(s.i).rise));
-  $("#stops-title").textContent = near ? "Places in and around " + names[park] : "Cells across " + names[park];
+  $("#stops-title").textContent = "Places in and around " + names[park];
   $("#stops").replaceChildren(...stops.map(stop => {
     const { rise, inside } = read(stop.i), item = document.createElement("li"), button = document.createElement("button");
     button.type = "button";
@@ -523,10 +510,13 @@ function listStops() {
     item.append(button);
     return item;
   }));
-  $("#evidence").textContent = near ?
-    Math.round(100 * near.loud) + "% of " + names[park] + "’s cells at 6 dB or more are within 1 km of a highway or main road. Only " +
-      Math.round(100 * near.all) + "% of the park is that close to one." :
-    "Roads, place names and the land outside the boundary are only on the Zion map so far.";
+  const close = Math.round(100 * near.all) + "% of the park is ";
+  const peak = Math.max(...data.segments.map(({ i }) => read(i).rise));
+  $("#evidence").textContent = near.loud === null ?
+    "No cell in " + names[park] + " reaches 6 dB. Its highest rise, " + db(peak) + ", is " + Math.round(near.peakKm) +
+      " km from the nearest highway or main road. " + close + "within 1 km of one." :
+    Math.round(100 * near.loud) + "% of the cells in " + names[park] + " at 6 dB or more are within 1 km of a highway or main road. " +
+      close + "that close to one.";
 }
 
 // Five-park comparison ---------------------------------------------------
@@ -571,7 +561,11 @@ async function open(code) {
   const current = ++request;
   park = code;
   status.textContent = "Loading park data…";
-  for (const b of $("#parks").children) b.setAttribute("aria-pressed", String(b.dataset.code === code));
+  for (const b of $("#parks").children) {
+    b.setAttribute("aria-pressed", String(b.dataset.code === code));
+    // On a phone the strip scrolls sideways, so bring the chosen park fully into it.
+    if (b.dataset.code === code) $("#parks").scrollLeft = b.offsetLeft - $("#parks").offsetLeft - ($("#parks").clientWidth - b.offsetWidth) / 2;
+  }
   if (data) {
     scene.remove(data.group);
     data.group.traverse(obj => {
@@ -594,14 +588,13 @@ async function open(code) {
       return response;
     };
     const unpack = async name => new Response((await get(code + "-" + name + ".bin")).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-    const full = mapped.includes(code);
     const [sound, dem, edge, shade, around, context] = await Promise.all([
       get(code + "-f32.bin").then(r => r.arrayBuffer()), unpack("mesh"), unpack("edge"),
       new T.TextureLoader().loadAsync(code + "-shade.webp"),
-      full ? unpack("around") : null, full ? get(code + "-context.json").then(r => r.json()) : null
+      unpack("around"), get(code + "-context.json").then(r => r.json())
     ]);
     if (current !== request) return shade.dispose();
-    data = build({ sound, dem: new Uint16Array(dem), edge: new Uint16Array(edge), shade, around: around && new Float32Array(around), context });
+    data = build({ sound, dem: new Uint16Array(dem), edge: new Uint16Array(edge), shade, around: new Float32Array(around), context });
     status.textContent = "";
     listStops();
     makeTags();
@@ -660,7 +653,7 @@ function cellUnder(e) {
   if (!point) return { i: -1, x, y };
   const column = Math.floor((point.x * data.size + data.w / 2)), row = Math.floor(point.z * data.size + data.h / 2);
   const i = clamp(row, 0, data.h - 1) * data.w + clamp(column, 0, data.w - 1);
-  return { i: read(i).known ? i : -1, x, y };
+  return { i, x, y };
 }
 
 function hover(e) {

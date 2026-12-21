@@ -29,22 +29,24 @@ test("The noise repeats without a seam", () => {
   assert.ok(Math.abs(noise[0] - noise.at(-1)) <= Math.max(...steps));
 });
 
-test("The surrounding cells fill the rest of the Zion grid", () => {
-  const park = read("ZION-f32.bin");
+for (const code of ["ZION", "BRCA", "ARCH", "CARE", "CANY"]) {
+  const park = read(code + "-f32.bin");
   const w = park.readUInt16LE(0), h = park.readUInt16LE(2);
-  const around = gunzipSync(read("ZION-around.bin")), outside = w * h - figures.ZION.cells;
-  assert.equal(around.length, 8 * outside);
-  for (let i = 0; i < outside; i++) assert.ok(around.readFloatLE(4 * (i + outside)) >= around.readFloatLE(4 * i));
-});
 
-test("Every Zion stop, label and road sits on the terrain block", () => {
-  const { stops, labels, roads } = json("ZION-context.json");
-  const park = read("ZION-f32.bin");
-  const right = park.readUInt16LE(0) * 96, bottom = park.readUInt16LE(2) * 96;
-  const points = [...stops, ...labels].map(p => p.at);
-  for (const { path } of roads) for (let i = 0; i < path.length; i += 2) points.push(path.slice(i, i + 2));
-  for (const [x, y] of points) assert.ok(x >= 0 && y >= 0 && x <= right && y <= bottom, x + "," + y);
-});
+  test("The surrounding cells fill the rest of the " + code + " grid", () => {
+    const around = gunzipSync(read(code + "-around.bin")), outside = w * h - figures[code].cells;
+    assert.equal(around.length, 8 * outside);
+    for (let i = 0; i < outside; i++) assert.ok(around.readFloatLE(4 * (i + outside)) >= around.readFloatLE(4 * i));
+  });
+
+  test("Every " + code + " stop, label and road sits on the terrain block", () => {
+    const { stops, labels, roads } = json(code + "-context.json");
+    const points = [...stops, ...labels].map(p => p.at);
+    for (const { path } of roads) for (let i = 0; i < path.length; i += 2) points.push(path.slice(i, i + 2));
+    for (const [x, y] of points) assert.ok(x >= 0 && y >= 0 && x <= w * 96 && y <= h * 96, x + "," + y);
+    assert.equal(new Set(stops.map(s => s.name)).size, stops.length);
+  });
+}
 
 test("The park spreads agree with the published Day 11 figures", () => {
   const { step, parks } = json("spread.json");
