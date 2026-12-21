@@ -7,7 +7,7 @@ header,footer{min-height:54px;font-size:13px;font-weight:550}
 header{border-bottom:1px solid var(--line)}
 footer{border-top:1px solid var(--line)}
 header span,#number,footer span{font-size:11px;text-transform:uppercase;letter-spacing:.13em;font-weight:650}
-button,a{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:none;cursor:pointer}
+select,button,a{font:inherit;color:inherit;background:transparent;border:0;padding:0;text-decoration:none;cursor:pointer}
 button:hover,a:hover{text-decoration:underline;text-underline-offset:4px}
 :focus-visible{outline:3px solid #bc6127;outline-offset:2px}
 main{display:grid;grid-template-columns:minmax(0,1fr) clamp(350px,30vw,475px);gap:2.6vw;padding:26px 0;min-height:calc(100svh - 108px)}
@@ -29,9 +29,9 @@ p{line-height:1.45;color:var(--soft);margin-top:8px}
 #north{right:10px;top:12px;text-align:center;font-weight:bold;font-size:12px}
 #north i{display:block;margin-top:5px;width:22px;height:22px;clip-path:polygon(50% 0,83% 100%,50% 75%,17% 100%);background:var(--ink)}
 .mapkey,.ends,#sample,.guide,#key{color:var(--soft);font-size:12px}
-.mapkey{border-bottom:1px solid var(--line);padding:6px 0 12px}
+.mapkey{flex-wrap:wrap;gap:12px 20px;border-bottom:1px solid var(--line);padding:6px 0 12px}
 .mapkey span:before{content:"";display:inline-block;vertical-align:middle;width:25px;height:2px;background:#173f34;outline:2px solid white;margin:0 9px 0 2px}
-#places[aria-pressed=true],#all[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
+#contours[aria-pressed=true],#places[aria-pressed=true],#all[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;color:var(--ink)}
 .climb{justify-content:start;margin-top:14px}
 #play,#focus{padding:9px 15px;background:var(--ink);color:white;font-weight:550;font-size:14px}
 #all{margin-left:auto;font-size:13px}
@@ -82,7 +82,9 @@ form{float:right}
 .views{display:flex;align-items:center;margin-top:18px;font-size:13px;gap:4px}
 .views button{border:1px solid var(--line);padding:8px 13px;font-weight:550}
 .views button:hover,.views button[aria-pressed=true]{background:var(--ink);color:white;text-decoration:none}
-.views span{margin-left:auto;color:var(--soft);font-size:12px}
+.views label{margin-left:auto;color:var(--soft);font-size:12px}
+#scale{padding:7px 4px;border:1px solid var(--line);font-weight:600}
+.mapkey span{margin-right:auto}
 #pin{position:absolute;border:3px solid white;box-shadow:0 0 0 2px var(--ink);background:var(--rust);border-radius:50%;width:13px;height:13px;transform:translate(-50%,-50%);pointer-events:none}
 #reading{font-size:13px;color:var(--soft);margin:0 0 8px;min-height:18px}
 @media(max-width:940px){
@@ -110,13 +112,18 @@ form{float:right}
 @media(max-width:510px){
   .views{font-size:12px;flex-wrap:wrap}
   .views button{padding:9px}
-  .views span{font-size:10px}
+  .views label{font-size:11px}
+  .mapkey span{width:100%}
+  .mapkey{justify-content:start}
   #reading,.hint{font-size:11px;min-height:28px}
   .hint{bottom:0}
 }
+@media(max-width:450px){
+  .views label{margin-left:0}
+  .views:before{content:"";order:1;flex-basis:100%}
+  .views label,#scale{order:2}
+}
 @media(max-width:410px){
-  .views span{width:100%;margin-top:5px}
-
   :root{--track:102px}
   #ladder button,#axis{grid-template-columns:var(--track) 1fr 41px}
   #axis{font-size:10px}

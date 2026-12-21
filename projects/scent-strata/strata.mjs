@@ -41,7 +41,7 @@ const elevation = (i, j) => heights[j * w + i];
 
 const keys = ["river", "blackbrush", "saltsand", "rabbitbrush", "cottonwood", "slickrock", "pj", "sage", "mapleoak", "ponderosa", "fir", "bristlecone", "other"];
 const uniforms = {
-  palette: { value: colors }, chosen: { value: -1 }, band: { value: -1 }
+  palette: { value: colors }, contours: { value: false }, chosen: { value: -1 }, band: { value: -1 }
 };
 const fmt = v => v.toLocaleString("en-US");
 const level = $("#level");
@@ -99,7 +99,8 @@ function locate() {
 function positionLabels() {
   const used = [];
   const width = canvas.clientWidth, height = canvas.clientHeight;
-  const pin = new T.Vector3(x(probe), y(elevation(probe,+depth.value)), z(+depth.value)).project(camera);
+  const pin = new T.Vector3(x(probe), y(elevation(probe,+depth.value)), z(+depth.value));
+  pin.multiply(scene.scale).project(camera);
   $("#pin").hidden = !inspecting || Math.abs(pin.x) > 1 || Math.abs(pin.y) > 1;
   $("#pin").style.left = (1 + pin.x) * width / 2 + "px";
   $("#pin").style.top = (1 - pin.y) * height / 2 + "px";
@@ -108,7 +109,7 @@ function positionLabels() {
     return [(1+p.x)*width/2,(1-p.y)*height/2];
   });
   for (const { el, leader, point, row } of labels) {
-    const p = point.clone().project(camera);
+    const p = point.clone().multiply(scene.scale).project(camera);
     const x = (1+p.x)*width/2, y = (1-p.y)*height/2;
     el.hidden = true;
     leader.setAttribute("d","");
@@ -254,7 +255,7 @@ function draw() {
   // Fit the whole block at the base zoom, including end-on views.
   camera.updateMatrixWorld();
   const m = camera.matrixWorldInverse.elements;
-  const height = 96 * Math.abs(m[1]) + 9 * Math.abs(m[5]) + 30 * Math.abs(m[9]);
+  const height = 96 * Math.abs(m[1]) + 10 * scene.scale.y * Math.abs(m[5]) + 30 * Math.abs(m[9]);
   const scale = Math.max(102 / canvas.clientWidth, (height + 3) / canvas.clientHeight);
   camera.left = -canvas.clientWidth * scale / 2;
   camera.right = -camera.left;
@@ -311,6 +312,7 @@ function profile() {
   const reading = (probe*0.12).toFixed(1)+" km · "+fmt(ft)+" ft · "+shortNames[kind(probe,j)];
   chart.setAttribute("aria-valuenow",probe);
   chart.setAttribute("aria-valuetext",reading);
+  $(".hint").textContent = inspecting ? reading : "Drag to rotate · Select a patch or the cut face";
   $("#reading").textContent = inspecting ? reading : "Trace the profile to find a point on the cut face.";
   if (inspecting) {
     const px = 52 + probe * (width-52)/(w-1);
@@ -430,15 +432,23 @@ function build() {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = "varying float feet;\n" + shader.vertexShader.replace("#include <begin_vertex>",
       "#include <begin_vertex>\n feet = position.y / 0.0012192 + 6500.;");
-    shader.fragmentShader = "uniform vec3 palette[13]; uniform float chosen, band; varying float feet;\n" +
+    shader.fragmentShader = "uniform bool contours; uniform vec3 palette[13]; uniform float chosen, band; varying float feet;\n" +
       shader.fragmentShader.replace("#include <map_fragment>", `
         float key = floor(texture2D(map, vMapUv).r * 255. + .5);
         bool muted = (chosen >= 0. && key != chosen) || (band > 0. && (feet < band - 100. || feet >= band + 100.));
         diffuseColor.rgb = muted ? vec3(.68,.645,.55) : palette[int(key)];
+        if (contours) {
+          float interval = feet / 1000.;
+          float width = max(fwidth(interval), .0001);
+          float distanceToLine = abs(fract(interval + .5) - .5) / width;
+          float ink = (1. - smoothstep(.15, 1., distanceToLine)) * (1. - smoothstep(.35, 1., width));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.025,.042,.03), .76 * ink);
+        }
       `);
   };
   ground = new T.Mesh(geometry, material);
   walls = new T.Mesh(new T.BufferGeometry(), new T.ShaderMaterial({
+    uniforms: { band: uniforms.band },
     vertexColors: true, side: T.DoubleSide,
     vertexShader: `
       varying vec3 shade;
@@ -449,11 +459,15 @@ function build() {
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
+      uniform float band;
       varying vec3 shade;
       varying float level;
       void main() {
-        float line = abs(fract(level + .5) - .5) / fwidth(level);
-        gl_FragColor = vec4(shade * mix(.55, 1., smoothstep(.0, 1., line)), 1.);
+        float width = max(fwidth(level), .0001);
+        float line = abs(fract(level + .5) - .5) / width;
+        vec3 face = shade * mix(.42, 1., smoothstep(.0, 1., line));
+        float stripe = 1. - smoothstep(.1, .1 + width, abs(level - band / 1000.));
+        gl_FragColor = vec4(band > 0. ? mix(face, vec3(.49,.063,.014), stripe) : face, 1.);
         #include <colorspace_fragment>
       }`
   }));
@@ -485,6 +499,15 @@ function resize() {
 function bind() {
   buildLadder();
   views.forEach(button => button.onclick = () => setView(button.id));
+  $("#scale").onchange = () => {
+    scene.scale.y = +$("#scale").value / 4;
+    draw();
+  };
+  $("#contours").onclick = () => {
+    uniforms.contours.value = !uniforms.contours.value;
+    $("#contours").setAttribute("aria-pressed",String(uniforms.contours.value));
+    draw();
+  };
   $("#places").onclick = () => {
     $("#labels").hidden = !$("#labels").hidden;
     $("#places").setAttribute("aria-pressed",String(!$("#labels").hidden));
@@ -493,6 +516,10 @@ function bind() {
   $("#reset").onclick = () => {
     depth.value = 0;
     level.value = 8000;
+    $("#scale").value = "4";
+    scene.scale.y = 1;
+    uniforms.contours.value = false;
+    $("#contours").setAttribute("aria-pressed","false");
     $("#labels").hidden = false;
     $("#places").setAttribute("aria-pressed","true");
     focus = false;
@@ -551,7 +578,13 @@ function bind() {
     const ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2 * e.offsetX / canvas.clientWidth - 1, 1 - 2 * e.offsetY / canvas.clientHeight), camera);
     const hit = ray.intersectObjects([ground, walls])[0];
-    if (hit?.object === ground) select(cover[Math.floor(hit.uv.y * 750) * stride + Math.floor(hit.uv.x * stride)]);
+    if (hit?.object === ground) {
+      inspecting = false;
+      select(cover[Math.floor(hit.uv.y * 750) * stride + Math.floor(hit.uv.x * stride)]);
+    } else if (hit && Math.abs(hit.face.normal.z) > .99 && Math.abs(hit.point.z - z(+depth.value)) < .02) {
+      inspect(Math.round(hit.point.x / .12 + 398));
+      select(kind(probe,+depth.value));
+    }
   };
   canvas.onkeydown = e => {
     const s = new T.Spherical().setFromVector3(camera.position);
