@@ -88,7 +88,7 @@ input[type=range]{width:100%;accent-color:var(--orange);height:32px}
 <body>
 <div id="app">
  <div id="view">
-  <header><h1>Two ways into the Subway</h1><p>Left Fork of North Creek, Zion. Drag to turn, scroll or pinch to zoom, right-drag to pan, and double-click to fly in<span class="kb">; W, A, S, D move and R resets</span>. <a href="/notes/left-fork-light-and-dark/#day-17-bonus">Back to the Day 17 note</a> or <a href="/3d/#models">see all 3D maps</a>.</p></header>
+  <header><h1>Two ways into the Subway</h1><p>Left Fork of North Creek, Zion. Drag to turn, scroll or pinch to zoom, right-drag to pan, and double-click or double-tap to fly in<span class="kb">; W, A, S, D move and R resets</span>. <a href="/notes/left-fork-light-and-dark/#day-17-bonus">Back to the Day 17 note</a> or <a href="/3d/#models">see all 3D maps</a>.</p></header>
   <div id="load">Loading terrain…</div>
   <div id="labels"></div>
   <div id="lbx" hidden role="dialog" aria-label="Photo and video viewer">
@@ -182,6 +182,8 @@ const pickGround = ray => { const o = ray.ray.origin, d = ray.ray.direction;
 const nav = createNavControls(camera, renderer.domElement, {
   bounds, pick: pickGround, floor: groundAt, clearance: bounds.getSize(new THREE.Vector3()).length() * 0.005,
   minPolar: Math.PI / 2 - 0.35, keyFilter: () => lbx.hidden,
+  flyFilter: (x, y) => { if (!pins.visible) return true; const r = renderer.domElement.getBoundingClientRect(), rc = new THREE.Raycaster();
+    rc.setFromCamera(new THREE.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1), camera); return !rc.intersectObjects(pins.children).length; },
   home: () => { const [target, position] = fitView(); return {target, position}; },
   label: "3D terrain of the Left Fork. Drag to turn, scroll or pinch to zoom, double-click to fly to a spot, W A S D to move, R to reset."});
 const controls = nav.controls;
