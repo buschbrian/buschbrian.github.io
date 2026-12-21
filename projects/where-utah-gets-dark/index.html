@@ -50,8 +50,8 @@
   <div id="top" class="hud">
     <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/where-utah-gets-dark/">How it was made</a></div>
     <div id="nav" role="group" aria-label="View">
-      <button type="button" id="to-state" class="ground-only">Back to the state</button>
-      <button type="button" id="whole" class="state-only">Whole state</button>
+      <button type="button" id="to-state" class="ground-only"><span class="long">Back to the </span>state</button>
+      <button type="button" id="whole" class="state-only"><span class="long">Whole </span>state</button>
       <button type="button" id="towns" role="switch" aria-checked="true">Town lights <span id="towns-word">on</span></button>
     </div>
   </div>
@@ -75,7 +75,7 @@
       </details>
     </div>
     <div class="ground-only">
-      <h2 id="place-name" tabindex="-1"></h2>
+      <h2 id="place-name" tabindex="-1">Place</h2>
       <p id="place-kind"></p>
       <p id="place-light"></p>
       <h3 class="panel-h">Where the glow comes from</h3>
@@ -94,13 +94,13 @@
       </details>
     </div>
   </section>
-  <form id="clock" class="hud ground-only">
+  <div id="clock" class="hud ground-only" role="group" aria-label="Date and time">
     <label for="date">Night of</label>
     <input id="date" type="date" min="2000-01-01" max="2050-12-31" value="2024-06-07" required>
     <label for="hour" id="hour-label">Time</label>
     <input id="hour" type="range" min="0" max="1000" step="1" value="0">
     <output id="hour-word" for="date hour"></output>
-  </form>
+  </div>
   <p id="say" class="visually-hidden" role="status"></p>
 </div>
 <script type="module" src="/projects/where-utah-gets-dark/dark.js"></script>

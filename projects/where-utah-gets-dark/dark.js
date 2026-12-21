@@ -48,13 +48,20 @@ function run(data) {
   const state = createState(renderer, data, { light: small });
   const ground = createGround(renderer, data);
   let mode = "state", place = null, towns = 1, townsTo = 1, dirty = true, fade = 0, fadeTo = 0, busy = false, last = performance.now();
-  let glows = [], turn = null, size = [1, 1];
+  let glows = [], turn = null, size = [1, 1], open = [0, 0, 1, 1];
 
   function resize() {
     size = [box.clientWidth, box.clientHeight];
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mode === "state" ? 1.5 : 2));
     renderer.setSize(size[0], size[1], false);
-    for (const c of [state.camera, ground.camera]) { c.aspect = size[0] / size[1]; c.updateProjectionMatrix(); }
+    // Center both views in the open space beside the panel, or above it on a phone.
+    const [b, p, top] = [box, $("panel"), $("top")].map((e) => e.getBoundingClientRect());
+    const beside = p.width < b.width * 0.6;
+    open = beside ? [0, 0, p.left - b.left, size[1]] : [0, top.bottom - b.top, size[0], Math.max(120, p.top - top.bottom)];
+    for (const c of [state.camera, ground.camera]) {
+      c.aspect = open[2] / open[3];
+      c.setViewOffset(open[2], open[3], -open[0], -open[1], size[0], size[1]);
+    }
     ground.uniforms.uScale.value = renderer.getPixelRatio();
     dirty = true;
   }
@@ -87,11 +94,17 @@ function run(data) {
     const view = canvas.getBoundingClientRect();
     const taken = [$("panel"), $("top")].map((e) => { const r = e.getBoundingClientRect(); return [r.left - view.left, r.top - view.top, r.right - view.left, r.bottom - view.top]; });
     const free = (r) => r[0] > 0 && r[2] < size[0] && r[1] > 0 && r[3] < size[1] && !taken.some((q) => r[0] < q[2] + 2 && r[2] > q[0] - 2 && r[1] < q[3] && r[3] > q[1]);
+    const scale = open[3] / (2 * Math.tan(state.camera.fov * Math.PI / 360));
+    for (const p of state.places) {
+      spot.copy(p.at).project(state.camera);
+      const x = (spot.x + 1) / 2 * size[0], y = (1 - spot.y) / 2 * size[1], r = 6 * scale / state.camera.position.distanceTo(p.at);
+      taken.push([x - r, y - r * 0.6, x + r, y + r * 0.6]);
+    }
     for (const t of tags) {
       if (!t.w) { t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; }
       spot.copy(t.at).project(state.camera);
       const x = (spot.x + 1) / 2 * size[0], y = (1 - spot.y) / 2 * size[1];
-      const gap = t.p ? Math.max(8, 8.4 * size[1] / (2 * Math.tan(state.camera.fov * Math.PI / 360) * state.camera.position.distanceTo(t.at)) + 2) : 5;
+      const gap = t.p ? Math.max(8, 8.4 * scale / state.camera.position.distanceTo(t.at) + 3) : 5;
       const r = [[gap, -t.h / 2], [-gap - t.w, -t.h / 2], [-t.w / 2, gap * 0.7], [-t.w / 2, -gap * 0.7 - t.h]].map(([a, b]) => [x + a, y + b, x + a + t.w, y + b + t.h]).find(free);
       const ok = spot.z < 1 && r;
       t.el.style.visibility = ok ? "visible" : "hidden";
@@ -158,7 +171,6 @@ function run(data) {
   }
   $("date").addEventListener("change", setClock);
   $("hour").addEventListener("input", setClock);
-  $("clock").addEventListener("submit", (e) => e.preventDefault());
 
   function describe(p) {
     $("place-name").textContent = p.name;
@@ -218,7 +230,7 @@ function run(data) {
       setMode("ground");
       if (hours === null) {
         const h = darkHours($("date").value, p.lat, p.lon);
-        $("hour").value = Math.round((fromMountain("2024-06-07", 23, 28) - h.start) / (h.end - h.start) * 1000);
+        $("hour").value = Math.round((fromMountain("2024-06-07", 23, 37) + 30000 - h.start) / (h.end - h.start) * 1000);
       }
       setClock();
       nameGlows();
@@ -280,7 +292,7 @@ function run(data) {
     const from = held.get(e.pointerId);
     if (mode !== "ground" || !from) return;
     if (held.size === 1) {
-      const k = ground.camera.fov / size[1];
+      const k = ground.camera.fov / open[3];
       ground.view.heading -= (e.clientX - from[0]) * k / Math.max(0.35, Math.cos(ground.view.pitch * Math.PI / 180));
       ground.view.pitch += (e.clientY - from[1]) * k;
       clampView();

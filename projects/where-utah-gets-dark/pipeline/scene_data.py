@@ -62,7 +62,7 @@ def land():
     from scipy.ndimage import gaussian_filter
 
     z = np.load(ROOT / "work" / "print_light.npz")
-    step = 3
+    step = 2
     take = lambda a: a[: H // step * step, : W // step * step].reshape(H // step, step, W // step, step).mean((1, 3))
     natural = take(z["natural"])
     utah, water = masks(step)
@@ -126,7 +126,7 @@ def milky_way():
     a = cv2.imread(str(DATA / "milkyway_2020_4k.exr"), cv2.IMREAD_UNCHANGED)[..., :3][..., ::-1]
     for folder, w in ((OUT, 2048), (FILM, 4096)):
         b = cv2.resize(a, (w, w // 2), interpolation=cv2.INTER_AREA)
-        v = np.clip(b / np.percentile(b, 99.7), 0, 1) ** (1 / 2.2)
+        v = (1 - np.exp(-1.25 * b / np.percentile(b, 99.7))) ** (1 / 2.2)  # keeps detail in the bright center
         save((v * 255).round().astype("u1"), os.path.join(folder, "milkyway.webp"), quality=82)
 
 

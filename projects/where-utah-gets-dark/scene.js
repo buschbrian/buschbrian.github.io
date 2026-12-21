@@ -189,9 +189,9 @@ export function createState(renderer, data, options = {}) {
   scene.add(roses);
 
   const home = () => {
-    const wide = camera.aspect > 1;
-    const back = wide ? 760 : 1020 / Math.max(0.5, camera.aspect * 1.45);
-    return { target: new THREE.Vector3(wide ? 84 : 0, 0, wide ? 22 : 150), position: new THREE.Vector3(wide ? 84 : 0, back * 0.76, (wide ? 22 : 150) + back * 0.80) };
+    // Far enough back to fit the state in the open part of the window, which can be tall or wide.
+    const back = Math.max(715, 735 / camera.aspect);
+    return { target: new THREE.Vector3(0, 0, -34), position: new THREE.Vector3(0, back * 0.76, back * 0.80 - 34) };
   };
   return { scene, camera, places, roses, home, glow, land, uniforms: shared,
     controls(dom) {
@@ -236,11 +236,11 @@ export function createGround(renderer, data) {
       vec3 sky(vec3 d, float az, float alt) {
         float h = max(alt, 0.0), air = 1.0 / (sin(h / DEG) + 0.025 + 0.15 * exp(-0.2 * h));
         float dim = exp(-0.13 * (min(air, 30.0) - 1.0));
-        vec3 c = vec3(0.0072, 0.0098, 0.0190) * (0.85 + 0.75 * exp(-h / 16.0)) + vec3(0.0010, 0.0036, 0.0018) * exp(-pow((h - 9.0) / 9.0, 2.0));
+        vec3 c = vec3(0.0052, 0.0073, 0.0150) * (0.85 + 0.75 * exp(-h / 16.0)) + vec3(0.0010, 0.0036, 0.0018) * exp(-pow((h - 9.0) / 9.0, 2.0));
         vec3 q = uToStars * d;
         float ra = atan(q.y, q.x) / 6.2831853;
         vec2 uv = vec2(fract(0.5 - ra), asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5);
-        c += pow(textureLod(uMilky, uv, 0.0).rgb, vec3(1.3)) * vec3(0.165, 0.160, 0.170) * dim;
+        c += pow(textureLod(uMilky, uv, 0.0).rgb, vec3(1.45)) * vec3(0.180, 0.172, 0.184) * dim;
         float t = townLight(az, alt);
         return c + t * mix(vec3(0.0200, 0.0125, 0.0066), vec3(0.0150, 0.0125, 0.0110), smoothstep(4.0, 45.0, h));
       }
@@ -260,7 +260,7 @@ export function createGround(renderer, data) {
           float cliff = smoothstep(20.0, 34.0, alt);
           natural = mix(natural, 0.62, cliff);
           town = mix(town, min(town, 0.8 * uTowns), cliff);
-          vec3 ground = vec3(0.0036, 0.0043, 0.0068) * natural * natural * natural * 1.5 + min(town, 40.0) * vec3(0.0046, 0.0031, 0.0019);
+          vec3 ground = vec3(0.0050, 0.0058, 0.0086) * natural * natural * natural * 1.5 + min(town, 40.0) * vec3(0.0046, 0.0031, 0.0019);
           vec3 haze = sky(normalize(vec3(d.x, 0.02, d.z)), az, 1.0) * 0.62;
           ground = mix(ground, haze, 1.0 - exp(-km / 75.0));
           ground *= mix(0.35, 1.0, smoothstep(-42.0, -18.0, alt));
@@ -269,6 +269,7 @@ export function createGround(renderer, data) {
         c = 1.0 - exp(-c * 2.3 * uExposure);
         gl_FragColor = vec4(c * uFade, 1.0);
         #include <colorspace_fragment>
+        gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
       }`,
   }));
   back.frustumCulled = false;
@@ -328,7 +329,7 @@ export function createGround(renderer, data) {
       q.wrapS = THREE.RepeatWrapping; q.magFilter = q.minFilter = THREE.LinearFilter; q.unpackAlignment = 1; q.needsUpdate = true;
       u.uLine.value = l;
       u.uGlow.value = q;
-      u.uView.value = texture(p.img, false, { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
+      u.uView.value = texture(p.img, false, { format: THREE.RedFormat, unpackAlignment: 1, wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter });
     },
     setSky(m) {
       u.uToSky.value.set(...m);
