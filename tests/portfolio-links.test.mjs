@@ -41,6 +41,10 @@ test("Maps and models link back to the articles that describe them", () => {
   for (const [map, note] of [
     ["/projects/zion-subway/", "/notes/subway-gaussian-splat/"],
     ["/projects/grosvenor-arch/", "/atlas/#grosvenor-arch"],
+    ["/projects/beneath-japan/", "/notes/beneath-japan-one-prompt/"],
+    ["/projects/park-sound/", "/notes/the-mighty-five-by-decibel/"],
+    ["/projects/scent-strata/", "/notes/grand-staircase-scent-strata/"],
+    ["/projects/great-salt-lake-sculpture/", "/notes/great-salt-lake-1847-to-2025/"],
     ["/atlas/#white-rim", "/notes/white-rim-sunrise-skyline/"],
     ["/atlas/#canyon-overlook", "/notes/canyon-overlook-trail-viewshed/"],
     ["/projects/western-water-dashboard-atlas/", "/notes/utah-water-dashboard-rebuild/"],
@@ -53,5 +57,35 @@ test("Maps and models link back to the articles that describe them", () => {
   ]) {
     checkLink(map, note);
     checkLink(note, map);
+  }
+});
+
+test("Interactive maps and standalone 3D apps appear in the Projects catalog", () => {
+  for (const target of [
+    "/projects/beneath-japan/",
+    "/projects/lake-bonneville/",
+    "/projects/park-sound/",
+    "/projects/scent-strata/",
+    "/projects/great-salt-lake-sculpture/",
+    "/projects/western-water-dashboard-atlas/",
+    "/notes/utah-park-drive-times/map/",
+    "/notes/utah-wildfire-starts-by-cause/map/",
+    "/notes/western-reservoir-sources/map/",
+    "/notes/western-reservoir-absences/map/",
+    "/notes/where-utah-raindrops-end-up/rail-reach/"
+  ]) {
+    checkLink("/projects/", target);
+  }
+});
+
+test("Project categories lead to each collection and both galleries", () => {
+  const page = read("/projects/index.html");
+  const nav = page.match(/<nav class="section-nav"[^>]*>([\s\S]*?)<\/nav>/)[1];
+  for (const id of ["applications", "map-scenes-3d", "interactive-maps", "maps-analysis", "map-challenge-2026", "map-challenge-2024"]) {
+    assert.ok(nav.includes(`href="#${id}"`), id);
+    assert.ok(page.includes(`id="${id}"`), id);
+  }
+  for (const path of ["/3d/", "/atlas/"]) {
+    assert.ok(nav.includes(`href="${path}"`), path);
   }
 });
