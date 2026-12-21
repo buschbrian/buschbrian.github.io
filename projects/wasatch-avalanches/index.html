@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="Interactive 3D scene of 276 mapped avalanche paths in Utah's Little and Big Cottonwood Canyons over 1 m USGS 3DEP lidar terrain, with slope-angle shading, aspect, highway crossings, and elevation profiles.">
+    <meta name="description" content="276 mapped avalanche paths, 1,297 canyon buildings, and 36 ski lifts across Little and Big Cottonwood Canyons on 1 m USGS 3DEP lidar terrain and 3 m Eduard relief.">
     <meta name="theme-color" content="#0d141b">
     <title>Central Wasatch Avalanche Paths | Brian Busch</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -32,10 +32,10 @@
       <aside class="panel" aria-label="Avalanche path inspector">
         <div class="panel-head">
           <h1>Wasatch Avalanche Paths</h1>
-          <p class="lede">Of 276 mapped avalanche paths in Little and Big Cottonwood Canyons, 56 intersect a highway centerline.</p>
-          <p class="safety-note">For learning only. Never use this map for forecasts or route decisions.<br>
-            <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Avalanche forecast</a>
-            &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">Road conditions</a>
+          <p class="lede">276 mapped avalanche paths across Little and Big Cottonwood Canyons. Fifty-six cross SR-210 or SR-190, and 106 canyon buildings fall inside the historical path polygons.</p>
+          <p class="safety-note">Built for reading terrain and historical slide paths, not for live conditions or route decisions.<br>
+            <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
+            &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
           </p>
         </div>
 
@@ -124,6 +124,8 @@
               <summary>Layers</summary>
               <div class="toggles">
                 <button type="button" id="toggle-paths" aria-pressed="true">Avalanche paths</button>
+                <button type="button" id="toggle-buildings" aria-pressed="true">Canyon buildings</button>
+                <button type="button" id="toggle-lifts" aria-pressed="true">Ski lifts</button>
                 <button type="button" id="toggle-slope" aria-pressed="false">Slope angle</button>
                 <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
                 <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
@@ -176,7 +178,7 @@
     </main>
 
     <footer>
-      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS</span>
+      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS &middot; OSM</span>
       <div class="footer-links">
         <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
         <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
@@ -186,122 +188,132 @@
 
     <dialog id="notes-dialog" aria-labelledby="notes-heading">
       <form method="dialog"><button type="submit" aria-label="Close map notes">Close &times;</button></form>
-      <h2 id="notes-heading">Map notes &amp; safety disclaimer</h2>
+      <h2 id="notes-heading">Map notes &amp; sources</h2>
       <p class="dialog-safety">
-        This scene is a terrain and mapped-path visualization for learning and
-        exploration. It does not reflect current snowpack, weather, stability,
-        mitigation status, or road closures, and it must not be used for
-        backcountry route planning or avalanche decisions. For current
-        conditions, visit the
+        This map is a terrain study built from historical slide polygons and
+        public elevation data. It knows nothing about current snowpack,
+        stability, mitigation work, or road closures, so do not use it for
+        backcountry travel decisions. Check the
         <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
-        and
-        <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>.
+        for today&rsquo;s forecast and
+        <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
+        for road status.
       </p>
 
       <h3>Data sources</h3>
       <ul>
         <li>
           <strong>Avalanche path polygons:</strong> Utah DNR
-          <em>Updated_Avalanche_Paths</em> FeatureServer (EPSG:26912). The full
-          layer holds 319 polygons along the Wasatch Front. This scene keeps the
-          276 Central Wasatch polygons covering Little Cottonwood Canyon (150),
-          Big Cottonwood Canyon (126), and adjacent crests (matching the Salt
-          Lake County / UGRC extent). Forty-three Provo Canyon polygons south of
-          the terrain box are excluded. The DNR <code>name</code> (110
-          populated), <code>size_of_slidepath</code> (54 populated), and
-          <code>return_interval</code> (53 populated) values use title case for display.
-          Unnamed polygons have a canyon code and a map ID.
+          <em>Updated_Avalanche_Paths</em> (EPSG:26912). The service holds 319
+          polygons along the Wasatch Front, and this scene keeps the 276 in the
+          Central Wasatch covering Little Cottonwood Canyon (150) and Big
+          Cottonwood Canyon (126). Forty-three Provo Canyon polygons south of
+          the terrain box are left out. Where DNR populated <code>name</code>
+          (110 paths), <code>size_of_slidepath</code> (54), or
+          <code>return_interval</code> (53), those values carry over in title
+          case; unnamed paths take a canyon code and map ID instead of an
+          invented label.
+        </li>
+        <li>
+          <strong>Canyon buildings:</strong> 1,297 Salt Lake County footprints
+          above 1,620 m from UGRC <em>Utah Buildings</em>, excluding the valley
+          cities to the west. OpenStreetMap supplies names for 69 structures
+          (such as Cliff Lodge, Alta Lodge, and Brighton Resort) and tagged
+          heights or floor counts for 10; the remaining heights are schematic
+          estimates scaled from footprint area (5.5 m to 22.5 m) so buildings
+          read at canyon scale. Foundations extend 4 m below each footprint&rsquo;s
+          lowest corner to stay grounded on steep slopes. Exactly 106 canyon
+          footprints intersect a mapped historical avalanche polygon (shaded
+          warm rust on the roof), and another 55 sit within 30 m. Many sit in
+          mitigated resort bases or rare-return runout zones, so overlap marks
+          mapped geography rather than active closure status.
         </li>
         <li>
           <strong>Highway slide &amp; no-parking zones:</strong> UDOT
           <em>Avalanche_Slide_Paths_and_No_Parking_Zones</em> MapServer (16
-          slide-zone markers and 15 no-parking line segments along SR-210 and
-          SR-190).
+          slide-zone points and 15 no-parking segments along SR-210 and SR-190).
         </li>
         <li>
-          <strong>Elevation &amp; relief:</strong> USGS 3DEP 1 m lidar
-          (Utah Central QL1 2018, Utah Statewide North Central 2020, and USFS
-          2023 collections), exported in UTM Zone 12N and averaged to three
-          grids: 5 m for slope, aspect, sky view and path statistics; 3 m for
-          the relief, surface normals and path outlines (the slope layer is
-          shown at 6 m); and 12 m
-          (1,901 &times; 1,901 vertices) for the browser terrain mesh.
+          <strong>Elevation &amp; relief:</strong> USGS 3DEP 1 m lidar (Utah
+          Central QL1 2018, Utah Statewide North Central 2020, and USFS 2023
+          collections), projected to UTM Zone 12N and area-averaged into three
+          grids: 5 m for slope, aspect, sky view, and path statistics; 3 m
+          (7,600 px) for the shaded relief, normals, and path edge distance;
+          6 m for the slope overlay; and 12 m (1,901 &times; 1,901 vertices) for
+          the 3D mesh.
         </li>
         <li>
-          <strong>Forest:</strong> USFS NLCD Tree Canopy Cover 2025 (30 m,
-          v2025-6) sets where the terrain shows conifer cover. Snow and bare
-          rock come from elevation and slope rules. They do not show observed
-          snow cover.
+          <strong>Forest &amp; alpine water:</strong> USFS NLCD Tree Canopy
+          Cover 2025 (30 m, v2025-6) places conifer cover on the terrain, while
+          snow and bare granite come from elevation and slope rules rather than
+          observed snowpack. Thirty-six perennial alpine lakes and reservoirs of
+          at least 5,000 m&sup2; come from UGRC <em>Utah Lakes (NHD)</em>.
         </li>
         <li>
-          <strong>Highways, ski areas, and summits:</strong> UGRC
-          <em>UtahRoads</em> (SR-210 and SR-190 centerlines),
-          <em>SkiAreaBoundaries</em> (Alta, Snowbird, Solitude, Brighton), and
-          <em>UtahGNISPlaceNames</em> (21 summits, including Kessler Peak, listed
-          as &ldquo;Kesler Peak&rdquo; in GNIS). Summit elevations shown in
-          labels are sampled from the 5 m lidar grid.
+          <strong>Roads, resorts, lifts, and peaks:</strong> UGRC
+          <em>UtahRoads</em> (SR-210 and SR-190), <em>SkiAreaBoundaries</em> and
+          <em>UtahSkiLifts</em> (36 lifts across Alta, Snowbird, Solitude, and
+          Brighton), and <em>UtahGNISPlaceNames</em> (21 peaks, including
+          Kessler Peak, which GNIS spells &ldquo;Kesler Peak&rdquo;). Peak
+          elevations in the labels are sampled from the 5 m lidar grid.
         </li>
       </ul>
 
       <h3>How metrics are computed</h3>
       <p>
-        Starting-zone slope and aspect are computed from 5 m cells averaged
-        from the 1 m lidar, in
-        each polygon&rsquo;s upper third by elevation (mean and 90th-percentile
-        slope and circular mean of downslope aspect). P90 is the slope at the
-        90th percentile. Each polygon is grouped with the closer highway
-        corridor. The canyon groups are approximate.
+        Starting-zone slope (mean and 90th percentile, P90) and primary aspect
+        (circular mean) come from 5 m lidar cells in each polygon&rsquo;s upper
+        third by elevation. Canyon grouping assigns each path to whichever
+        highway corridor is closer, which is approximate along the divide.
       </p>
       <p>
-        A crossing means the original polygon intersects the mapped highway
-        centerline. There are 39 on SR-210 and 17 on SR-190. Another 15 polygons
-        come within 30 m. These show a proximity label in the inspector and
-        stay out of the crossing count. The lines on screen are simplified.
+        A highway crossing counts only polygons that intersect the unsimplified
+        SR-210 (39) or SR-190 (17) centerline. Another 15 polygons come within
+        30 m and show a proximity note in the inspector without entering the
+        crossing count.
       </p>
       <p>
-        The profile follows a modeled trace between high and low cells on
-        smoothed terrain. The algorithm favors steep descents inside the
-        polygon but can include short rises. The graph samples the original
-        elevations along that trace. Its endpoints can differ from the
-        polygon extremes. The angle uses the polygon drop and horizontal
-        distance along the trace. Neither the line nor the moving dot
-        represents an observed avalanche or its speed.
+        Each elevation profile follows a Dijkstra trace from the highest cell to
+        the lowest cell inside the polygon on smoothed terrain, favoring steep
+        descent. Elevations along the chart sample the raw 5 m grid, and the
+        reported alpha angle uses total polygon drop over horizontal trace
+        length. Neither the centerline nor the moving dot models real avalanche
+        velocity or debris behavior.
       </p>
       <p>
         The optional <strong>Slope angle</strong> layer shades terrain from
-        27&deg; up in five bands (27&ndash;30&deg;, 30&ndash;35&deg;, 35&ndash;40&deg;,
-        40&ndash;45&deg;, and 45&deg;+). The <strong>Start slope</strong> path colors use
-        the same bands. While the layer is on, paths show as outlines so the
-        slope shading stays readable. Turning off <strong>Avalanche paths</strong>
-        lets you compare raw slope angle against the mapped slide polygons directly.
+        27&deg; up in five bands (27&ndash;30&deg;, 30&ndash;35&deg;,
+        35&ndash;40&deg;, 40&ndash;45&deg;, and 45&deg;+) matching the
+        <strong>Start slope</strong> path ramp. When slope shading is on, paths
+        drop to dark outlines so you can read the underlying angles clearly.
       </p>
 
       <h3>Light and shadow</h3>
       <p>
-        The terrain is shaded with a relief made in
+        The default view drapes a 3 m relief rendered in
         <a href="https://eduard.earth/" target="_blank" rel="noreferrer">Eduard</a>
-        from the 1 m lidar at 3 m, lit from the northwest like a printed map. Turn on
-        <strong>Dec 21 sun &amp; shadow</strong> in Layers to light it with the
-        real sun over Little Cottonwood Canyon on December 21, the shortest day
-        of the year, and move the time slider to see which slopes get direct sun
-        and which stay in shadow. Those shadows come from the 12 m mesh.
+        from the 1 m lidar, lit from the northwest and color-toned with cool
+        shadow blues and warm sunlit snow. Switch on
+        <strong>Dec 21 sun &amp; shadow</strong> in Layers to light the mesh and
+        canyon buildings with the real winter solstice sun over Little
+        Cottonwood Canyon and scrub through the day.
       </p>
 
       <h3>Known omissions &amp; limits</h3>
       <p>
-        The source data did not include snowsheds or tunnels. Several historical slide
-        polygons overlap (for example, broad gully polygons layered over minor
-        chutes). The base raster renders smaller polygons on top for legibility,
-        and clicks select the smallest matching polygon first. Selecting any
-        path from the list draws its simplified outline regardless of overlap.
+        None of the queried road or OpenStreetMap layers included snowshed
+        geometry, so snowsheds are omitted rather than sketched by hand. Where
+        historical polygons overlap, the base layer draws smaller polygons on
+        top and clicks pick the smallest match first; choosing any path from
+        the index draws its full outline regardless of overlap.
       </p>
 
       <h3>Keyboard shortcuts</h3>
       <p>
-        Focus the 3D canvas to orbit with <strong>Arrow keys</strong>, zoom with
-        <strong>+</strong> / <strong>&minus;</strong>, cycle through the
-        filtered path list with <strong>[</strong> / <strong>]</strong>, and
-        reset the view, filters and layers with <strong>R</strong>.
+        Focus the canvas to orbit with <strong>Arrow keys</strong>, zoom with
+        <strong>+</strong> / <strong>&minus;</strong>, step through filtered
+        paths with <strong>[</strong> / <strong>]</strong>, and reset the view
+        and layers with <strong>R</strong>.
       </p>
 
       <p class="dialog-foot">

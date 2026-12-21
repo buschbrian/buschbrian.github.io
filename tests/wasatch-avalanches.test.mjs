@@ -32,3 +32,19 @@ test("Wasatch profiles retain cumulative distance along the full terrain trace",
     ), p.name);
   }
 });
+
+test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds", () => {
+  const { stats: bstats, buildings } = read("buildings");
+  const { lifts, lakes } = read("context");
+  const { counts } = read("sources");
+  assert.equal(buildings.length, counts.canyonBuildings);
+  assert.equal(bstats.in_path, counts.canyonBuildingsInPaths);
+  assert.equal(lifts.length, counts.cottonwoodSkiLifts);
+  assert.equal(lakes.length, counts.alpineLakes);
+  for (const b of buildings) {
+    assert.ok(b.r.length >= 3 && b.h >= 3 && b.h <= 60);
+    for (const [x, y] of b.r) {
+      assert.ok(x >= 0 && y >= 0 && x <= meta.spanM && y <= meta.spanM);
+    }
+  }
+});

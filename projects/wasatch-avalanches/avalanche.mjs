@@ -93,22 +93,22 @@ const PRESETS = {
   overview: {
     title: "Central Wasatch",
     sub: "22.8 × 22.8 km · UTM 12N",
-    pos: [-13.8, 21.2, 26.4],
-    target: [0.1, 0.85, 3.5],
+    pos: [-14.2, 20.4, 25.8],
+    target: [0.2, 0.85, 3.1],
     ortho: false
   },
   lcc: {
     title: "Little Cottonwood / SR-210",
     sub: "White Pine, Superior, Snowbird & Alta",
-    pos: [-12.2, 5.9, 7.8],
-    target: [1.0, 1.25, 3.2],
+    pos: [-11.8, 5.7, 7.6],
+    target: [1.2, 1.35, 3.2],
     ortho: false
   },
   superior: {
     title: "Mount Superior & Hellgate",
-    sub: "South-facing paths above SR-210",
-    pos: [1.2, 4.2, 5.55],
-    target: [0.55, 2.35, 2.35],
+    sub: "South-facing paths above SR-210 & Snowbird",
+    pos: [0.95, 3.9, 6.25],
+    target: [0.55, 2.0, 2.35],
     ortho: false
   },
   bcc: {
@@ -132,6 +132,8 @@ const state = {
   showPaths: true,
   showSlope: false,
   showZones: false,
+  showBuildings: true,
+  showLifts: true,
   showLabels: true,
   exagIndex: 1, // starts at 1.5x
   sunMinutes: SUN_DEFAULT_MIN,
@@ -150,7 +152,9 @@ const state = {
   filtered: [],
   matches: new Set(),
   elevations: null,
-  context: null
+  context: null,
+  buildings: null,
+  namedBuildings: []
 };
 
 const COMPASS_16 = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
@@ -168,12 +172,16 @@ let activeControls;
 let terrainMesh;
 let terrainUniforms;
 let sunLight;
+let hemiLight;
 let slopeRequested = false;
 let skirtMesh;
 let rimLine;
 let roadsGroup;
 let zonesGroup;
 let resortsGroup;
+let buildingsMesh;
+let liftsGroup;
+let lakesGroup;
 let selectedGroup;
 let pulseDot;
 let crownDot;
@@ -183,6 +191,7 @@ let paletteTexture;
 const overviewLabels = new Set(["Mount Superior", "Lone Peak", "Mount Olympus", "Alta", "Brighton", "SR-210", "SR-190"]);
 let labelEntries = [];
 let cameraAnim = null;
+let dampRaf = null;
 let pulseRaf = null;
 let pulsePhase = 0;
 let activeCenterlinePts = [];
@@ -369,6 +378,7 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
     uNx: { value: normalStub },
     uNz: { value: normalStubZ },
     uTexelM: { value: texelM },
+    uTexDim: { value: state.meta.texSize / (liteTextures ? state.meta.liteFactor : 1) },
     uRelief: { value: reliefTex },
     uSunMode: { value: state.sunMode ? 1 : 0 },
     uSlope: { value: slopeStub },
@@ -381,15 +391,15 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
     uHoveredId: { value: -1 },
     uIsOrtho: { value: 0 },
     uExag: { value: exag() },
-    // Applied after the sRGB conversion, so this is the page background in sRGB
-    uFogColor: { value: new T.Vector3(0.84, 0.89, 0.94) }
+    // Applied after sRGB conversion: subtle alpine slate horizon depth matching the dark stage
+    uFogColor: { value: new T.Vector3(0.11, 0.17, 0.24) }
   };
 
   const mat = new T.MeshStandardMaterial({
     map: albedoTex,
     aoMap: aoStub,
     aoMapIntensity: 1,
-    roughness: 0.94,
+    roughness: 0.92,
     metalness: 0
   });
   mat.customProgramCacheKey = () => "wasatch-terrain";
@@ -400,6 +410,7 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       uniform sampler2D uNx;
       uniform sampler2D uNz;
       uniform float uTexelM;
+      uniform float uTexDim;
       uniform sampler2D uRelief;
       uniform float uSunMode;
       uniform sampler2D uSlope;
@@ -426,58 +437,64 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
         return c;
       }`)
       .replace("#include <map_fragment>", `#include <map_fragment>
+      // Gently lift spruce canopy chroma so conifer cover separates cleanly from snow
+      float baseLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+      diffuseColor.rgb = mix(vec3(baseLum), diffuseColor.rgb, 1.28);
+
       // Overlays tint the terrain like transparent ink, so relief, snow and forest show through
       if (uShowSlope > 0.5) {
         float deg = texture2D(uSlope, vMapUv).r * 90.0;
         vec4 band = slopeBand(deg, max(fwidth(deg) * 0.75, 0.05));
-        // Tint against the terrain's brightness so forest green does not muddy the bands
         float lum = mix(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1.0, 0.5);
         diffuseColor.rgb = mix(diffuseColor.rgb, pow(band.rgb, vec3(2.2)) * lum, band.a);
       }
       if (uShowPaths > 0.5) {
         vec3 idTexel = texture2D(uPathId, vMapUv).rgb;
         float pid = floor(idTexel.r * 255.0 + 0.5) + floor(idTexel.g * 255.0 + 0.5) * 256.0;
-        // Signed distance to the nearest path outline in texture pixels (inside > 0)
+        // Signed distance to nearest path outline in texture pixels (inside > 0)
         float edgeSigned = (texture2D(uPathEdge, vMapUv).r * 255.0 - 128.0) / ${state.meta.edgePxScale}.0;
-        float edgePx = abs(edgeSigned);
-        // Outline widths are set in screen pixels so they stay crisp at every zoom
-        float pxPerScreen = max(fwidth(edgePx), 1e-4);
+        // Analytical screen-space texels per pixel avoids V-cusp stippling from fwidth(abs(edge))
+        float du = length(vec2(dFdx(vMapUv.x), dFdy(vMapUv.x)));
+        float dv = length(vec2(dFdx(vMapUv.y), dFdy(vMapUv.y)));
+        float pxPerScreen = max(max(du, dv) * uTexDim, 1e-4);
+        // Compensate for the 0.6 px Gaussian blur on the unsigned distance field in prepare.py
+        float edgePx = max(0.0, abs(edgeSigned) - 0.42);
         float edgeScreen = edgePx / pxPerScreen;
-        float aa = max(pxPerScreen, 0.05);
         if (pid > 0.5) {
-          float inside = step(0.0, edgeSigned);
+          float inside = smoothstep(-0.35 * pxPerScreen, 0.35 * pxPerScreen, edgeSigned);
           vec4 pal = texture2D(uPalette, vec2((pid + 0.5) / ${paletteSize}.0, 0.5));
           vec3 ink = pal.rgb;
           bool isSel = uSelectedId > 0.5 && abs(pid - uSelectedId) < 0.4;
           bool isHov = uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4;
-          // Watercolor fill: light in the middle, stronger toward the edge
-          float rim = 1.0 - smoothstep(0.0, 30.0, edgePx * uTexelM);
+          // Watercolor ink wash: crisp edges, light translucent center so Eduard chutes read through
+          float rim = 1.0 - smoothstep(0.0, 32.0, edgePx * uTexelM);
           bool slopeOn = uShowSlope > 0.5;
-          // With the slope layer on, paths become charcoal outlines so slope colors stay readable
-          float fill = slopeOn ? 0.0 : 0.42 + 0.3 * rim;
-          float lineW = slopeOn ? 1.1 : 0.8;
-          float line = 1.0 - smoothstep(lineW, lineW + 1.0, edgeScreen);
-          if (uSelectedId > 0.5 && !isSel) { fill *= 0.4; line *= 0.5; }
-          if (isSel && !slopeOn) { fill = 0.72 + 0.2 * rim; }
+          float fill = slopeOn ? 0.0 : 0.48 + 0.28 * rim;
+          // Cap outline width in texture pixels so wide views never flood narrow chutes dark
+          float lineTex = min((slopeOn ? 0.85 : 0.95) * pxPerScreen, slopeOn ? 3.2 : 5.5);
+          float aaTex = max(0.85 * pxPerScreen, 0.35);
+          float line = 1.0 - smoothstep(lineTex, lineTex + aaTex, edgePx);
+          if (uSelectedId > 0.5 && !isSel) { fill *= 0.45; line *= 0.5; }
+          if (isSel && !slopeOn) { fill = 0.76 + 0.18 * rim; }
           if (isHov) {
-            if (!slopeOn) fill = max(fill, 0.66);
-            line = max(line, 1.0 - smoothstep(1.8, 2.8, edgeScreen));
+            if (!slopeOn) fill = max(fill, 0.68);
+            line = max(line, 1.0 - smoothstep(1.6, 2.5, edgeScreen));
           }
           fill *= pal.a * inside;
           line *= pal.a;
           diffuseColor.rgb *= mix(vec3(1.0), ink, fill);
-          // Darker ink outline along every path edge; charcoal on a pale casing over slope colors
-          vec3 lineCol = slopeOn ? vec3(0.035, 0.045, 0.06) : ink * 0.55;
+          vec3 lineCol = slopeOn ? vec3(0.05, 0.07, 0.10) : ink * 0.48;
           if (slopeOn) {
-            float casing = (1.0 - smoothstep(2.2, 3.2, edgeScreen)) * pal.a;
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.95, 0.97), casing * 0.55);
+            float caseTex = min(1.8 * pxPerScreen, 5.2);
+            float casing = (1.0 - smoothstep(caseTex, caseTex + aaTex, edgePx)) * pal.a;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.96, 0.98), casing * 0.45);
           }
-          diffuseColor.rgb = mix(diffuseColor.rgb, lineCol, line * (slopeOn ? 0.75 : 0.9));
+          diffuseColor.rgb = mix(diffuseColor.rgb, lineCol, line * (slopeOn ? 0.72 : 0.88));
           if (isSel) {
-            float halo = (1.0 - inside) * (1.0 - smoothstep(2.6, 3.6, edgeScreen));
+            float halo = (1.0 - inside) * (1.0 - smoothstep(2.4, 3.3, edgeScreen));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), halo * (1.0 - line) * 0.9);
           }
-          pathGlow = ink * fill * 0.12;
+          pathGlow = ink * fill * 0.10;
         }
       }`)
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n      totalEmissiveRadiance += pathGlow;")
@@ -490,14 +507,19 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
         normal = normalize((viewMatrix * vec4(nObj, 0.0)).xyz);
       }`)
       .replace("#include <opaque_fragment>", `
-      // Default look: the baked relief is the only shading, so the terrain stays light
+      // Default look: Imhof-toned 3 m Eduard relief (cool alpine blue shadows, crisp warm ivory highlights)
       if (uSunMode < 0.5) {
-        outgoingLight = diffuseColor.rgb * texture2D(uRelief, vMapUv).r;
+        float rel = texture2D(uRelief, vMapUv).r;
+        float shade = clamp(pow(rel, 1.38) * 1.12, 0.0, 1.06);
+        vec3 shadowTint = vec3(0.74, 0.85, 0.99);
+        vec3 sunTint = vec3(1.03, 1.01, 0.97);
+        vec3 tint = mix(shadowTint, sunTint, smoothstep(0.30, 0.92, rel));
+        outgoingLight = diffuseColor.rgb * shade * tint;
       }
       #include <opaque_fragment>`)
       .replace("#include <fog_fragment>", `
-      // Pale winter haze on far ridges
-      float fogT = (1.0 - uIsOrtho) * smoothstep(24.0, 60.0, length(vViewPosition)) * 0.38;
+      // Subtle alpine depth matching the dark horizon (disabled in orthographic Map view)
+      float fogT = (1.0 - uIsOrtho) * smoothstep(32.0, 74.0, length(vViewPosition)) * 0.24;
       gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, fogT);`);
   };
 
@@ -547,12 +569,13 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       varying float vElev;
       varying float vNormX;
       void main() {
+        float elevFt = vElev * 3.28084;
         float t = clamp((vElev - 1050.0) / 2450.0, 0.0, 1.0);
-        vec3 base = mix(vec3(0.055, 0.082, 0.112), vec3(0.14, 0.19, 0.25), t);
-        // Subtle 500 m elevation strata bands on the plinth walls
-        float band = abs(fract(vElev / 500.0 + 0.5) - 0.5) / max(0.001, fwidth(vElev / 500.0));
-        float line = smoothstep(0.0, 1.2, band);
-        vec3 col = base * mix(1.38, 1.0, line) * mix(0.88, 1.04, vNormX);
+        vec3 base = mix(vec3(0.045, 0.072, 0.105), vec3(0.115, 0.165, 0.225), t);
+        // Subtle 1,000 ft strata lines on the plinth walls matching the map's elevation scale
+        float band = abs(fract(elevFt / 1000.0 + 0.5) - 0.5) / max(0.001, fwidth(elevFt / 1000.0));
+        float line = smoothstep(0.0, 1.15, band);
+        vec3 col = base * mix(1.42, 1.0, line) * mix(0.84, 1.06, vNormX);
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }
@@ -567,6 +590,255 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
   rimLine = new T.LineSegments(rimGeo, new T.LineBasicMaterial({ toneMapped: false, color: 0x3b536b, transparent: true, opacity: 0.7 }));
   rimLine.scale.y = exag();
   scene.add(rimLine);
+}
+
+function buildBuildings(f) {
+  if (buildingsMesh) {
+    buildingsMesh.geometry.dispose();
+    buildingsMesh.material.dispose();
+    scene.remove(buildingsMesh);
+    buildingsMesh = null;
+  }
+  if (!state.buildings?.length) return;
+
+  const pos = [];
+  const norm = [];
+  const col = [];
+  const hScale = Math.max(1, 0.5 + 0.5 * f);
+
+  // Architectural winter palette (linear RGB via T.Color)
+  const wallTop = new T.Color("#ddd5c9");
+  const wallBot = new T.Color("#8b837b");
+  const roofStd = new T.Color("#334354");
+  const roofPath = new T.Color("#e06d34");
+  const wallPathTop = new T.Color("#ebd6c4");
+
+  const pushTri = (ax, ay, az, bx, by, bz, cx, cy, cz, nx, ny, nz, ca, cb, cc) => {
+    pos.push(ax, ay, az, bx, by, bz, cx, cy, cz);
+    norm.push(nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    col.push(ca.r, ca.g, ca.b, cb.r, cb.g, cb.b, cc.r, cc.g, cc.b);
+  };
+
+  for (const b of state.buildings) {
+    const ring = b.r;
+    if (!ring || ring.length < 3) continue;
+    let minE = Infinity;
+    let maxE = -Infinity;
+    const pts2 = [];
+    const xz = [];
+    for (const [xm, ym] of ring) {
+      const e = sampleElevationM(xm, ym);
+      if (e < minE) minE = e;
+      if (e > maxE) maxE = e;
+      const [x, z] = toXZ(xm, ym);
+      xz.push([x, z]);
+      pts2.push(new T.Vector2(x, -z));
+    }
+
+    // Ensure CCW in (x, -z) for consistent outward wall normals and upward roofs
+    let area2 = 0;
+    for (let i = 0; i < pts2.length; i++) {
+      const a = pts2[i], c = pts2[(i + 1) % pts2.length];
+      area2 += a.x * c.y - c.x * a.y;
+    }
+    if (area2 < 0) {
+      pts2.reverse();
+      xz.reverse();
+    }
+
+    // Sink foundation 4 m below lowest corner so steep-slope buildings never float
+    const yBot = elevToY(minE - 4, f);
+    const yTop = elevToY(maxE, f) + b.h * SCALE * hScale;
+    const rCol = b.in ? roofPath : roofStd;
+    const wTop = b.in ? wallPathTop : wallTop;
+
+    // Triangulate flat roof
+    const tris = T.ShapeUtils.triangulateShape(pts2, []);
+    for (const [i0, i1, i2] of tris) {
+      const a = xz[i0], p1 = xz[i1], p2 = xz[i2];
+      pushTri(a[0], yTop, a[1], p1[0], yTop, p1[1], p2[0], yTop, p2[1], 0, 1, 0, rCol, rCol, rCol);
+    }
+
+    // Extrude vertical facades with outward normals
+    const n = xz.length;
+    for (let i = 0; i < n; i++) {
+      const [x0, z0] = xz[i];
+      const [x1, z1] = xz[(i + 1) % n];
+      const dx = x1 - x0;
+      const dz = z1 - z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 1e-6) continue;
+      // For CCW in (x, -z), outward normal in (x, z) is (-dz/len, dx/len)
+      const nx = -dz / len;
+      const nz = dx / len;
+      pushTri(x0, yBot, z0, x1, yBot, z1, x1, yTop, z1, nx, 0, nz, wallBot, wallBot, wTop);
+      pushTri(x0, yBot, z0, x1, yTop, z1, x0, yTop, z0, nx, 0, nz, wallBot, wTop, wTop);
+    }
+  }
+
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new T.Float32BufferAttribute(norm, 3));
+  geo.setAttribute("color", new T.Float32BufferAttribute(col, 3));
+  const mat = new T.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.74,
+    metalness: 0.05
+  });
+  buildingsMesh = new T.Mesh(geo, mat);
+  buildingsMesh.castShadow = true;
+  buildingsMesh.receiveShadow = true;
+  buildingsMesh.visible = state.showBuildings;
+  buildingsMesh.renderOrder = 3;
+  scene.add(buildingsMesh);
+}
+
+function buildLifts(f) {
+  if (liftsGroup) {
+    liftsGroup.traverse(o => {
+      if (o.isLineSegments2) disposeLineSegments2(o);
+      else if (o.geometry) { o.geometry.dispose(); o.material.dispose(); }
+    });
+    scene.remove(liftsGroup);
+    liftsGroup = null;
+  }
+  const lifts = state.context.lifts;
+  if (!lifts?.length) return;
+
+  liftsGroup = new T.Group();
+  const chairVerts = [];
+  const tramVerts = [];
+  const towerVerts = [];
+
+  for (const lift of lifts) {
+    const isTram = /tram/i.test(lift.type || lift.name || "");
+    const clearY = isTram ? 0.024 : 0.015;
+    for (const line of lift.lines) {
+      const target = isTram ? tramVerts : chairVerts;
+      for (let i = 1; i < line.length; i++) {
+        const a = line[i - 1];
+        const b = line[i];
+        const dist = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.ceil(dist / 35));
+        for (let s = 0; s < steps; s++) {
+          const t0 = s / steps;
+          const t1 = (s + 1) / steps;
+          const p0 = worldPoint(a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0, clearY, f);
+          const p1 = worldPoint(a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1, clearY, f);
+          target.push(p0.x, p0.y, p0.z, p1.x, p1.y, p1.z);
+        }
+        // Subtle tower verticals along chairlift spans
+        const towers = isTram ? 2 : Math.max(1, Math.floor(dist / 190));
+        for (let t = 0; t <= towers; t++) {
+          const u = t / Math.max(1, towers);
+          const xm = a[0] + (b[0] - a[0]) * u;
+          const ym = a[1] + (b[1] - a[1]) * u;
+          const g = worldPoint(xm, ym, 0.001, f);
+          towerVerts.push(g.x, g.y, g.z, g.x, g.y + clearY, g.z);
+        }
+      }
+    }
+  }
+
+  if (chairVerts.length) {
+    liftsGroup.add(makeLineSegments2(chairVerts, 0x20384f, 1.35, 0.78, 3));
+  }
+  if (tramVerts.length) {
+    liftsGroup.add(makeLineSegments2(tramVerts, 0x0f2030, 2.8, 0.9, 4));
+    liftsGroup.add(makeLineSegments2(tramVerts, 0xbde0ff, 1.4, 0.95, 4));
+  }
+  if (towerVerts.length) {
+    const tGeo = new T.BufferGeometry();
+    tGeo.setAttribute("position", new T.Float32BufferAttribute(towerVerts, 3));
+    const tObj = new T.LineSegments(
+      tGeo,
+      new T.LineBasicMaterial({ toneMapped: false, color: 0x1d3145, transparent: true, opacity: 0.75 })
+    );
+    tObj.renderOrder = 3;
+    liftsGroup.add(tObj);
+  }
+  liftsGroup.visible = state.showLifts;
+  scene.add(liftsGroup);
+}
+
+function buildLakes(f) {
+  if (lakesGroup) {
+    lakesGroup.traverse(o => { if (o.geometry) { o.geometry.dispose(); o.material.dispose(); } });
+    scene.remove(lakesGroup);
+    lakesGroup = null;
+  }
+  const lakes = state.context.lakes;
+  if (!lakes?.length) return;
+
+  const pos = [];
+  const norm = [];
+  const rimVerts = [];
+  for (const lake of lakes) {
+    for (const ring of lake.rings) {
+      if (ring.length < 4) continue;
+      const pts2 = [];
+      const xz = [];
+      let sumE = 0;
+      const m = ring.length - 1;
+      for (let i = 0; i < m; i++) {
+        const [xm, ym] = ring[i];
+        sumE += sampleElevationM(xm, ym);
+        const [x, z] = toXZ(xm, ym);
+        xz.push([x, z]);
+        pts2.push(new T.Vector2(x, -z));
+      }
+      let area2 = 0;
+      for (let i = 0; i < pts2.length; i++) {
+        const a = pts2[i], c = pts2[(i + 1) % pts2.length];
+        area2 += a.x * c.y - c.x * a.y;
+      }
+      if (area2 < 0) {
+        pts2.reverse();
+        xz.reverse();
+      }
+      // Lift lake plane slightly above averaged rim so the frozen basin never clips the mesh
+      const y = elevToY(Math.max(lake.elev_m, sumE / m) + 3.5, f);
+      const tris = T.ShapeUtils.triangulateShape(pts2, []);
+      for (const [i0, i1, i2] of tris) {
+        const a = xz[i0], b = xz[i1], c = xz[i2];
+        pos.push(a[0], y, a[1], b[0], y, b[1], c[0], y, c[1]);
+        norm.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+      }
+      for (let i = 0; i < xz.length; i++) {
+        const a = xz[i], b = xz[(i + 1) % xz.length];
+        rimVerts.push(a[0], y + 0.002, a[1], b[0], y + 0.002, b[1]);
+      }
+    }
+  }
+  if (!pos.length) return;
+
+  lakesGroup = new T.Group();
+  const geo = new T.BufferGeometry();
+  geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new T.Float32BufferAttribute(norm, 3));
+  const mesh = new T.Mesh(
+    geo,
+    new T.MeshStandardMaterial({
+      color: 0x89bad2,
+      roughness: 0.34,
+      metalness: 0.08,
+      polygonOffset: true,
+      polygonOffsetFactor: -1
+    })
+  );
+  mesh.receiveShadow = true;
+  mesh.renderOrder = 2;
+  lakesGroup.add(mesh);
+
+  const rimGeo = new T.BufferGeometry();
+  rimGeo.setAttribute("position", new T.Float32BufferAttribute(rimVerts, 3));
+  const rim = new T.LineSegments(
+    rimGeo,
+    new T.LineBasicMaterial({ toneMapped: false, color: 0x3b6782, transparent: true, opacity: 0.72 })
+  );
+  rim.renderOrder = 2;
+  lakesGroup.add(rim);
+  scene.add(lakesGroup);
 }
 
 function buildOverlays() {
@@ -584,6 +856,10 @@ function buildOverlays() {
   }
 
   const f = exag();
+
+  buildLakes(f);
+  buildBuildings(f);
+  buildLifts(f);
 
   // SR-210 and SR-190 highways with dark casing for contrast across snow & paths
   roadsGroup = new T.Group();
@@ -790,7 +1066,7 @@ function isOccluded(targetPoint) {
   const start = camera.position;
   const half = state.meta.spanM / 2;
   const f = exag();
-  const steps = 18;
+  const steps = 36;
   for (let i = 2; i < steps - 1; i++) {
     const t = i / steps;
     const x = start.x + (targetPoint.x - start.x) * t;
@@ -800,7 +1076,7 @@ function isOccluded(targetPoint) {
     const ym = half - z / SCALE;
     if (xm < 0 || xm > state.meta.spanM || ym < 0 || ym > state.meta.spanM) continue;
     const terrainY = elevToY(sampleElevationM(xm, ym), f);
-    if (terrainY > y + 0.18) return true;
+    if (terrainY > y + 0.035) return true;
   }
   return false;
 }
@@ -893,7 +1169,51 @@ function render() {
   renderer.render(scene, camera);
 }
 
+// Drive OrbitControls damping on demand so motion feels fluid with zero idle CPU
+function startDampingLoop() {
+  if (dampRaf || reducedMotion.matches) return;
+  const prevPos = camera.position.clone();
+  const prevTgt = activeControls.target.clone();
+  let stillFrames = 0;
+  function step() {
+    dampRaf = null;
+    if (!activeControls.enableDamping) return;
+    activeControls.update();
+    const moved = prevPos.distanceToSquared(camera.position) + prevTgt.distanceToSquared(activeControls.target);
+    prevPos.copy(camera.position);
+    prevTgt.copy(activeControls.target);
+    render();
+    if (moved > 1e-8) {
+      stillFrames = 0;
+      dampRaf = requestAnimationFrame(step);
+    } else if (++stillFrames < 3) {
+      dampRaf = requestAnimationFrame(step);
+    }
+  }
+  dampRaf = requestAnimationFrame(step);
+}
+
 function updateSun() {
+  if (!state.sunMode) {
+    // Match Eduard 3 m northwest lighting (az 315 deg, alt 45 deg) so 3D buildings align with relief
+    const az = 315 * Math.PI / 180;
+    const alt = 45 * Math.PI / 180;
+    sunLight.position.set(
+      Math.sin(az) * Math.cos(alt),
+      Math.sin(alt),
+      -Math.cos(az) * Math.cos(alt)
+    ).multiplyScalar(45);
+    sunLight.color.set("#fff7ec");
+    sunLight.intensity = 2.35;
+    if (hemiLight) {
+      hemiLight.color.set(0xd8ebff);
+      hemiLight.groundColor.set(0x526982);
+      hemiLight.intensity = 1.65;
+    }
+    renderer.shadowMap.needsUpdate = true;
+    return;
+  }
+
   const { az, alt } = sunPosition(state.sunMinutes);
   const lit = Math.max(alt, 0.035);
   sunLight.position.set(
@@ -903,7 +1223,12 @@ function updateSun() {
   ).multiplyScalar(45);
   const warmth = T.MathUtils.smoothstep(alt, 0.02, 0.42);
   sunLight.color.lerpColors(SUN_LOW, SUN_HIGH, warmth);
-  sunLight.intensity = 1.1 + 2.1 * warmth;
+  sunLight.intensity = 1.2 + 2.3 * warmth;
+  if (hemiLight) {
+    hemiLight.color.set(0xd4e8ff);
+    hemiLight.groundColor.set(0x49617d);
+    hemiLight.intensity = 1.55;
+  }
   renderer.shadowMap.needsUpdate = true;
 
   const deg = Math.round(T.MathUtils.radToDeg(alt));
@@ -945,7 +1270,7 @@ function setSunMode(on) {
   // Tone mapping only helps the lit view; the relief view keeps its whites
   renderer.toneMapping = on ? T.NeutralToneMapping : T.NoToneMapping;
   terrainMesh.material.needsUpdate = true;
-  renderer.shadowMap.needsUpdate = true;
+  updateSun();
   $("#sun-btn").setAttribute("aria-pressed", String(on));
   $("#sun-control").hidden = !on;
   render();
@@ -1108,6 +1433,7 @@ function updateLegend() {
   }
   items.push(["Highway", "#ffd166", true]);
   if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
+  if (state.showBuildings) items.push(["Building in path", "#d96b38"]);
   legend.replaceChildren(...items.map(([label, color, road]) => {
     const item = document.createElement("span");
     item.textContent = label;
@@ -1426,6 +1752,15 @@ function marchTerrain(ray) {
   return null;
 }
 
+function pickNamedBuildingAt(xm, ym) {
+  if (!state.showBuildings || !state.namedBuildings.length) return null;
+  for (const b of state.namedBuildings) {
+    if (xm < b.bbox[0] - 25 || xm > b.bbox[2] + 25 || ym < b.bbox[1] - 25 || ym > b.bbox[3] + 25) continue;
+    if (pointInRing(xm, ym, b.r)) return b;
+  }
+  return null;
+}
+
 function hitTestCanvas(clientX, clientY) {
   if (!terrainMesh) return null;
   const rect = canvas.getBoundingClientRect();
@@ -1441,7 +1776,12 @@ function hitTestCanvas(clientX, clientY) {
   const half = state.meta.spanM / 2;
   const xm = x / SCALE + half;
   const ym = half - z / SCALE;
-  return { id: pickPathAt(xm, ym), sx: clientX - rect.left, sy: clientY - rect.top };
+  return {
+    id: state.showPaths ? pickPathAt(xm, ym) : null,
+    building: pickNamedBuildingAt(xm, ym),
+    sx: clientX - rect.left,
+    sy: clientY - rect.top
+  };
 }
 
 function resize() {
@@ -1468,7 +1808,7 @@ function bindEvents() {
 
   // Coalesce pointer hover raycasts to one per animation frame
   canvas.addEventListener("pointermove", e => {
-    if (!state.showPaths || e.pointerType === "touch" || (downPos && e.buttons)) {
+    if ((!state.showPaths && !state.showBuildings) || e.pointerType === "touch" || (downPos && e.buttons)) {
       hoverTip.hidden = true;
       return;
     }
@@ -1481,6 +1821,7 @@ function bindEvents() {
       pendingPointer = null;
       const hit = hitTestCanvas(cx, cy);
       const id = hit?.id ?? null;
+      const bldg = hit?.building ?? null;
       if (id !== state.hoveredId) {
         state.hoveredId = id;
         terrainUniforms.uHoveredId.value = id ?? -1;
@@ -1503,10 +1844,24 @@ function bindEvents() {
         stats.textContent = `${fmtNum(p.drop_ft)} ft drop · ${p.start_slope_mean.toFixed(0)}° start · ${p.aspect}`;
         const hint = document.createElement("span");
         hint.className = "tip-hint";
-        hint.textContent = p.id === state.selectedId ? "Selected" : "Click for the profile";
+        hint.textContent = bldg ? `Near ${bldg.n} · Click for profile`
+          : p.id === state.selectedId ? "Selected" : "Click for profile";
         hoverTip.append(st, where, stats, hint);
         hoverTip.hidden = false;
-        // Keep the card inside the map: flip left near the right edge, clamp above the legend
+      } else if (bldg) {
+        hoverTip.replaceChildren();
+        hoverTip.style.setProperty("--sw", bldg.in ? "#d96b38" : "#6c8299");
+        const st = document.createElement("strong");
+        st.textContent = bldg.n;
+        const where = document.createElement("span");
+        where.className = "tip-where";
+        where.textContent = bldg.in ? "Inside a mapped avalanche path" : "Canyon building (UGRC / OSM)";
+        hoverTip.append(st, where);
+        hoverTip.hidden = false;
+      } else {
+        hoverTip.hidden = true;
+      }
+      if (!hoverTip.hidden && hit) {
         const tw = hoverTip.offsetWidth;
         const th = hoverTip.offsetHeight;
         const botSafe = ($(".hud-bottom")?.offsetHeight ?? 0) + 24;
@@ -1514,8 +1869,6 @@ function bindEvents() {
         const top = Math.min(canvas.clientHeight - botSafe - th / 2, Math.max(th / 2 + 8, hit.sy - 14));
         hoverTip.style.left = `${Math.max(8, left)}px`;
         hoverTip.style.top = `${top}px`;
-      } else {
-        hoverTip.hidden = true;
       }
     });
   });
@@ -1670,6 +2023,22 @@ function bindEvents() {
     render();
   };
 
+  $("#toggle-buildings").onclick = () => {
+    state.showBuildings = !state.showBuildings;
+    $("#toggle-buildings").setAttribute("aria-pressed", String(state.showBuildings));
+    if (buildingsMesh) buildingsMesh.visible = state.showBuildings;
+    renderer.shadowMap.needsUpdate = true;
+    updateLegend();
+    render();
+  };
+
+  $("#toggle-lifts").onclick = () => {
+    state.showLifts = !state.showLifts;
+    $("#toggle-lifts").setAttribute("aria-pressed", String(state.showLifts));
+    if (liftsGroup) liftsGroup.visible = state.showLifts;
+    render();
+  };
+
   // Path inspector & list controls
   $("#prev-path").onclick = () => cyclePath(-1);
   $("#next-path").onclick = () => cyclePath(1);
@@ -1704,8 +2073,16 @@ function bindEvents() {
 
   perspControls.addEventListener("change", render);
   orthoControls.addEventListener("change", render);
+  perspControls.addEventListener("end", startDampingLoop);
+  orthoControls.addEventListener("end", startDampingLoop);
+  canvas.addEventListener("wheel", startDampingLoop, { passive: true });
   new ResizeObserver(resize).observe(canvas);
-  reducedMotion.addEventListener("change", updatePulseVisibility);
+  reducedMotion.addEventListener("change", () => {
+    const damp = !reducedMotion.matches;
+    perspControls.enableDamping = damp;
+    orthoControls.enableDamping = damp;
+    updatePulseVisibility();
+  });
 }
 
 function resetAll() {
@@ -1721,6 +2098,8 @@ function resetAll() {
   selectPath(null);
   if (state.showSlope) $("#toggle-slope").click();
   if (state.showZones) $("#toggle-zones").click();
+  if (!state.showBuildings) $("#toggle-buildings").click();
+  if (!state.showLifts) $("#toggle-lifts").click();
   if (!state.showLabels) $("#labels-btn").click();
   if (state.exagIndex !== 1) setExaggeration(1);
   if (state.sunMode) setSunMode(false);
@@ -1761,8 +2140,9 @@ async function init() {
   // Shadows only change with the sun or relief, so the map renders on demand
   renderer.shadowMap.autoUpdate = false;
 
-  scene.add(new T.HemisphereLight(0xe2ecf7, 0x66707a, 1.9));
-  sunLight = new T.DirectionalLight(0xffffff, 3);
+  hemiLight = new T.HemisphereLight(0xd8ebff, 0x526982, 1.65);
+  scene.add(hemiLight);
+  sunLight = new T.DirectionalLight(0xfff7ec, 2.35);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(4096, 4096);
   Object.assign(sunLight.shadow.camera, { left: -16.5, right: 16.5, top: 16.5, bottom: -16.5, near: 1, far: 95 });
@@ -1776,16 +2156,18 @@ async function init() {
   camera = perspCam;
 
   perspControls = new OrbitControls(perspCam, canvas);
-  perspControls.enableDamping = false;
+  perspControls.enableDamping = !reducedMotion.matches;
+  perspControls.dampingFactor = 0.09;
   perspControls.maxPolarAngle = Math.PI * 0.485;
-  perspControls.minDistance = 2.0;
+  perspControls.minDistance = 1.6;
   perspControls.maxDistance = 48.0;
 
   orthoControls = new OrbitControls(orthoCam, canvas);
   orthoControls.enableRotate = false;
   orthoControls.mouseButtons.LEFT = T.MOUSE.PAN;
   orthoControls.touches.ONE = T.TOUCH.PAN;
-  orthoControls.enableDamping = false;
+  orthoControls.enableDamping = !reducedMotion.matches;
+  orthoControls.dampingFactor = 0.1;
   orthoControls.minZoom = 0.75;
   orthoControls.maxZoom = 10;
   orthoControls.enabled = false;
@@ -1794,9 +2176,10 @@ async function init() {
   const maxTex = renderer.capabilities.maxTextureSize;
   liteTextures = maxTex < 7600 || new URLSearchParams(location.search).has("lite");
   const loader = new T.TextureLoader();
-  const [pathsData, contextData, meshRes, albedoTex, reliefTex, idTex, edgeTex] = await Promise.all([
+  const [pathsData, contextData, buildingsData, meshRes, albedoTex, reliefTex, idTex, edgeTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),
     fetch("context.json").then(r => { if (!r.ok) throw Error("context.json failed"); return r.json(); }),
+    fetch("buildings.json").then(r => (r.ok ? r.json() : { buildings: [] })),
     fetch("terrain-mesh.bin").then(r => { if (!r.ok) throw Error("terrain-mesh.bin failed"); return r; }),
     loader.loadAsync("terrain-albedo.webp"),
     loader.loadAsync(texName("terrain-relief.webp")),
@@ -1825,6 +2208,17 @@ async function init() {
   state.paths = pathsData.paths;
   state.byDrop = [...state.paths].sort((a, b) => b.drop_m - a.drop_m);
   state.context = contextData;
+  state.buildings = buildingsData.buildings || [];
+  state.namedBuildings = state.buildings.filter(b => b.n).map(b => {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const [x, y] of b.r) {
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+    }
+    return { ...b, bbox: [minX, minY, maxX, maxY] };
+  });
   state.byId = new Map(state.paths.map(p => [p.id, p]));
   if (state.elevations.length !== state.meta.meshSize * state.meta.meshSize) {
     throw Error("Terrain heightfield dimension mismatch");

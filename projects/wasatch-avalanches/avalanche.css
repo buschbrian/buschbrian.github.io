@@ -598,7 +598,7 @@ button[aria-pressed="false"]:hover {
   min-width: 0;
   min-height: calc(100svh - 96px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 40%, #344c63, #142537 62%, #0a121c);
+  background: radial-gradient(ellipse at 52% 38%, #253b52 0%, #132131 58%, #09111a 100%);
 }
 
 #scene-canvas {

@@ -89,6 +89,22 @@ URLS = {
     "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
     "UtahGNISPlaceNames/FeatureServer/0"
   ),
+  "buildings_ugrc": (
+    "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
+    "Buildings/FeatureServer/0"
+  ),
+  "buildings_osm": (
+    "https://services6.arcgis.com/Do88DoK2xjTUCXd1/arcgis/rest/services/"
+    "OSM_NA_Buildings/FeatureServer/0"
+  ),
+  "ski_lifts_ugrc": (
+    "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
+    "UtahSkiLifts/FeatureServer/0"
+  ),
+  "lakes_ugrc": (
+    "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
+    "UtahLakesNHD/FeatureServer/0"
+  ),
 }
 
 HIGHWAY_BUFFER_M = 30.0
@@ -904,6 +920,249 @@ def fetch_peaks(dem_5m: np.ndarray) -> list[dict[str, Any]]:
   return peaks
 
 
+def fetch_json_paged(base: str, params: dict[str, Any], timeout: int = 45) -> list[dict[str, Any]]:
+  feats: list[dict[str, Any]] = []
+  offset = 0
+  while True:
+    batch_params = {**params, "resultOffset": offset, "resultRecordCount": 2000, "f": "json"}
+    data = fetch_json(base, batch_params, timeout=timeout)
+    batch = data.get("features", [])
+    feats.extend(batch)
+    if not data.get("exceededTransferLimit") or not batch:
+      break
+    offset += len(batch)
+  return feats
+
+
+def parse_height_m(raw_height: Any, raw_levels: Any, area_m2: float) -> tuple[float, int]:
+  """Return (height_m, from_osm_flag). Uses OSM height/levels when numeric; else footprint area."""
+  if raw_height is not None:
+    text = str(raw_height).strip().lower()
+    if text:
+      try:
+        if text.endswith("ft") or text.endswith("'"):
+          val = float(text.rstrip("ft' ").strip()) * 0.3048
+        else:
+          val = float(text.rstrip("m ").strip())
+        if 2.5 <= val <= 60.0:
+          return round(val, 1), 1
+      except ValueError:
+        pass
+  if raw_levels is not None:
+    text = str(raw_levels).strip()
+    if text:
+      try:
+        lvl = float(text.split(";")[0])
+        if 1.0 <= lvl <= 18.0:
+          return round(min(45.0, max(3.8, lvl * 3.4)), 1), 1
+      except ValueError:
+        pass
+  # Deterministic schematic height estimate from footprint area (documented in Map notes)
+  if area_m2 < 90:
+    return 5.5, 0
+  if area_m2 < 220:
+    return 8.0, 0
+  if area_m2 < 550:
+    return 11.5, 0
+  if area_m2 < 1300:
+    return 16.0, 0
+  return 22.5, 0
+
+
+def fetch_buildings(
+  bbox_geom: Polygon,
+  dem_5m: np.ndarray,
+  avalanche_polys: list[Polygon | MultiPolygon],
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+  """Fetch Salt Lake County canyon building footprints from UGRC and enrich with OSM names/heights."""
+  print("Fetching UGRC canyon building footprints and OSM attributes...")
+  suburbs = {"SANDY", "COTTONWOOD HEIGHTS", "DRAPER", "MILLCREEK", "HOLLADAY"}
+  canyon_env = f"434800,{SOUTH},{EAST},{NORTH}"
+  ugrc_feats = fetch_json_paged(
+    f"{URLS['buildings_ugrc']}/query",
+    {
+      "where": "COUNTY='SALT LAKE'",
+      "geometry": canyon_env,
+      "geometryType": "esriGeometryEnvelope",
+      "inSR": 26912,
+      "outSR": 26912,
+      "outFields": "OBJECTID,NAME,TYPE,CITY,Shape__Area",
+      "returnGeometry": "true",
+    },
+  )
+  osm_feats = fetch_json_paged(
+    f"{URLS['buildings_osm']}/query",
+    {
+      "where": "name IS NOT NULL OR height IS NOT NULL OR building_levels IS NOT NULL",
+      "geometry": canyon_env,
+      "geometryType": "esriGeometryEnvelope",
+      "inSR": 26912,
+      "outSR": 26912,
+      "outFields": "name,height,building_levels,building",
+      "returnGeometry": "true",
+    },
+  )
+
+  osm_index: list[tuple[tuple[float, float, float, float], Polygon | MultiPolygon, dict[str, Any]]] = []
+  for f in osm_feats:
+    poly = arcgis_poly_to_shapely(f.get("geometry") or {})
+    if poly and not poly.is_empty:
+      osm_index.append((poly.bounds, poly, f.get("attributes") or {}))
+
+  av_union = unary_union(avalanche_polys)
+  av_buf = av_union.buffer(30.0)
+
+  buildings: list[dict[str, Any]] = []
+  stats = {"total": 0, "in_path": 0, "within_30m": 0, "osm_heights": 0, "osm_named": 0}
+  for f in ugrc_feats:
+    attrs = f.get("attributes") or {}
+    city = (attrs.get("CITY") or "").strip().upper()
+    if city in suburbs:
+      continue
+    poly = arcgis_poly_to_shapely(f.get("geometry") or {})
+    if not poly or poly.is_empty:
+      continue
+    poly = poly.intersection(bbox_geom)
+    if poly.is_empty or poly.area < 24.0:
+      continue
+    rep = poly.representative_point()
+    elev = sample_dem_point(dem_5m, rep.x, rep.y)
+    # Exclude low valley bench structures below the canyon mouths
+    if elev < 1620.0:
+      continue
+
+    # Match overlapping OSM building for height/levels/name
+    bbounds = poly.bounds
+    osm_name = None
+    osm_height = None
+    osm_levels = None
+    best_ov = 0.0
+    for ob, op, oa in osm_index:
+      if ob[2] < bbounds[0] or ob[0] > bbounds[2] or ob[3] < bbounds[1] or ob[1] > bbounds[3]:
+        continue
+      ov = poly.intersection(op).area
+      if ov > best_ov:
+        best_ov = ov
+        osm_name = (oa.get("name") or "").strip() or None
+        osm_height = oa.get("height")
+        osm_levels = oa.get("building_levels")
+
+    h_m, from_osm = parse_height_m(osm_height, osm_levels, poly.area)
+    in_path = bool(poly.intersects(av_union))
+    near_path = (not in_path) and bool(poly.intersects(av_buf))
+
+    geoms = list(poly.geoms) if isinstance(poly, MultiPolygon) else [poly]
+    main_g = max(geoms, key=lambda g: g.area).simplify(0.6, preserve_topology=True)
+    if main_g.is_empty or not isinstance(main_g, Polygon):
+      continue
+    pts = [[round(x - WEST, 1), round(y - SOUTH, 1)] for x, y in main_g.exterior.coords[:-1]]
+    dedup = [pts[0]]
+    for pt in pts[1:]:
+      if pt != dedup[-1]:
+        dedup.append(pt)
+    if len(dedup) < 3:
+      continue
+
+    rec: dict[str, Any] = {
+      "r": dedup,
+      "h": h_m,
+      "in": 1 if in_path else 0,
+    }
+    if from_osm:
+      rec["s"] = 1
+      stats["osm_heights"] += 1
+    if osm_name:
+      rec["n"] = osm_name
+      stats["osm_named"] += 1
+    buildings.append(rec)
+    stats["total"] += 1
+    if in_path:
+      stats["in_path"] += 1
+    elif near_path:
+      stats["within_30m"] += 1
+
+  print(
+    f"  Canyon buildings: {stats['total']} (in paths: {stats['in_path']}, within 30 m: {stats['within_30m']}, "
+    f"OSM heights/levels: {stats['osm_heights']}, named: {stats['osm_named']})"
+  )
+  return buildings, stats
+
+
+def fetch_lifts(bbox_geom: Polygon) -> list[dict[str, Any]]:
+  print("Fetching UGRC Cottonwood ski lifts...")
+  data = fetch_json(
+    f"{URLS['ski_lifts_ugrc']}/query",
+    {
+      "where": "RESORT IN ('Alta Ski Area','Snowbird Ski and Summer Resort','Solitude Mountain Resort','Brighton Ski Resort')",
+      "geometry": f"{WEST},{SOUTH},{EAST},{NORTH}",
+      "geometryType": "esriGeometryEnvelope",
+      "inSR": 26912,
+      "outSR": 26912,
+      "outFields": "RESORT,LIFT_NAME,TYPE",
+      "returnGeometry": "true",
+      "f": "json",
+    },
+  )
+  lifts = []
+  for feat in data.get("features", []):
+    a = feat.get("attributes") or {}
+    paths = feat.get("geometry", {}).get("paths", [])
+    if not paths:
+      continue
+    ml = unary_union([LineString([(p[0], p[1]) for p in path]) for path in paths if len(path) >= 2])
+    clipped = clip_linestring_to_box(ml, bbox_geom, simplify_m=3.0)
+    if clipped:
+      lifts.append({
+        "name": (a.get("LIFT_NAME") or "").strip(),
+        "resort": (a.get("RESORT") or "").strip(),
+        "type": (a.get("TYPE") or "").strip(),
+        "lines": clipped,
+      })
+  print(f"  Cottonwood ski lifts: {len(lifts)}")
+  return lifts
+
+
+def fetch_lakes(bbox_geom: Polygon, dem_5m: np.ndarray) -> list[dict[str, Any]]:
+  print("Fetching UGRC NHD alpine lakes...")
+  feats = fetch_json_paged(
+    f"{URLS['lakes_ugrc']}/query",
+    {
+      "where": "FType_Text='Lake/Pond'",
+      "geometry": f"{WEST},{SOUTH},{EAST},{NORTH}",
+      "geometryType": "esriGeometryEnvelope",
+      "inSR": 26912,
+      "outSR": 26912,
+      "outFields": "GNIS_Name,FCode_Text,Shape__Area",
+      "returnGeometry": "true",
+    },
+  )
+  lakes = []
+  for f in feats:
+    a = f.get("attributes") or {}
+    if (a.get("Shape__Area") or 0) < 5000:
+      continue
+    if "Intermittent" in (a.get("FCode_Text") or ""):
+      continue
+    poly = arcgis_poly_to_shapely(f.get("geometry") or {})
+    if not poly or poly.is_empty:
+      continue
+    poly = poly.intersection(bbox_geom)
+    if poly.is_empty or poly.area < 4000:
+      continue
+    rings = polygon_to_local_rings(poly, simplify_m=4.0)
+    if not rings:
+      continue
+    rep = poly.representative_point()
+    elev = sample_dem_point(dem_5m, rep.x, rep.y)
+    lakes.append({
+      "name": (a.get("GNIS_Name") or "").strip() or None,
+      "elev_m": round(elev, 1),
+      "rings": rings,
+    })
+  print(f"  Perennial alpine lakes >= 5,000 m^2: {len(lakes)}")
+  return lakes
+
+
 def fetch_avalanche_polygons(bbox_geom: Polygon) -> tuple[list[dict[str, Any]], int]:
   print("Fetching Utah DNR Updated_Avalanche_Paths...")
   data = fetch_json(
@@ -938,12 +1197,80 @@ def fetch_avalanche_polygons(bbox_geom: Polygon) -> tuple[list[dict[str, Any]], 
   return kept, excluded_outside
 
 
-def main(eduard_relief: pathlib.Path | None = None) -> None:
+def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) -> None:
   OUT_DIR.mkdir(parents=True, exist_ok=True)
   bbox_geom = box(WEST, SOUTH, EAST, NORTH)
 
   print("Loading the 1 m 3DEP lidar surface (downloads once into the local cache)...")
   dem_5m = load_lidar_dem(DEM_RES_M)
+
+  if context_only:
+    # Preserve existing lidar/Eduard textures and avalanche path metrics; refresh buildings, lifts, lakes
+    raw_paths, _ = fetch_avalanche_polygons(bbox_geom)
+    av_polys = [rec["geom"] for rec in raw_paths]
+    buildings, bstats = fetch_buildings(bbox_geom, dem_5m, av_polys)
+    lifts = fetch_lifts(bbox_geom)
+    lakes = fetch_lakes(bbox_geom, dem_5m)
+
+    bpath = OUT_DIR / "buildings.json"
+    bpath.write_text(json.dumps({"stats": bstats, "buildings": buildings}, separators=(",", ":")), encoding="utf-8")
+    print(f"Wrote {bpath.name}: {bpath.stat().st_size/1024:.1f} KB")
+
+    ctx_path = OUT_DIR / "context.json"
+    ctx = json.loads(ctx_path.read_text(encoding="utf-8"))
+    ctx["lifts"] = lifts
+    ctx["lakes"] = lakes
+    ctx_path.write_text(json.dumps(ctx, separators=(",", ":")), encoding="utf-8")
+    print(f"Updated {ctx_path.name}: {ctx_path.stat().st_size/1024:.1f} KB")
+
+    src_path = OUT_DIR / "sources.json"
+    src = json.loads(src_path.read_text(encoding="utf-8"))
+    src["counts"]["canyonBuildings"] = bstats["total"]
+    src["counts"]["canyonBuildingsInPaths"] = bstats["in_path"]
+    src["counts"]["canyonBuildingsWithin30m"] = bstats["within_30m"]
+    src["counts"]["canyonBuildingsOsmHeight"] = bstats["osm_heights"]
+    src["counts"]["cottonwoodSkiLifts"] = len(lifts)
+    src["counts"]["alpineLakes"] = len(lakes)
+    existing_names = {s["name"] for s in src["sources"]}
+    extra_sources = [
+      {
+        "name": "UGRC Utah Buildings (Salt Lake County canyons)",
+        "url": URLS["buildings_ugrc"],
+        "notes": (
+          f"{bstats['total']} canyon building footprints in Salt Lake County above 1,620 m elevation "
+          f"(excluding valley cities); {bstats['in_path']} intersect mapped avalanche path polygons and "
+          f"{bstats['within_30m']} sit within 30 m."
+        ),
+      },
+      {
+        "name": "OpenStreetMap North America Buildings (names and heights)",
+        "url": URLS["buildings_osm"],
+        "notes": (
+          f"Cross-referenced by footprint overlap to supply building names ({bstats['osm_named']}) and "
+          f"tagged heights or floor counts ({bstats['osm_heights']}). Remaining buildings use schematic "
+          "heights scaled from footprint area."
+        ),
+      },
+      {
+        "name": "UGRC Utah Ski Lifts",
+        "url": URLS["ski_lifts_ugrc"],
+        "notes": f"{len(lifts)} lifts across Alta, Snowbird, Solitude, and Brighton.",
+      },
+      {
+        "name": "UGRC Utah Lakes (NHD)",
+        "url": URLS["lakes_ugrc"],
+        "notes": f"{len(lakes)} perennial lakes and reservoirs of at least 5,000 m^2.",
+      },
+    ]
+    src["sources"] = [s for s in src["sources"] if s["name"] not in {e["name"] for e in extra_sources}] + extra_sources
+    src_path.write_text(json.dumps(src, indent=2), encoding="utf-8")
+    print(f"Updated {src_path.name}")
+    for p in sorted(OUT_DIR.iterdir()):
+      if p.is_file() and p.name != "prepare.py":
+        assert p.stat().st_size < 5 * 1024 * 1024, f"{p.name} exceeds 5 MB"
+    print("CONTEXT-ONLY UPDATE PASSED.")
+    return
+
   slope_deg_5m, aspect_deg_5m = compute_slope_aspect(dem_5m)
   dem_smooth = ndimage.gaussian_filter(dem_5m, sigma=1.4)
   canopy_30m = fetch_canopy()
@@ -953,6 +1280,9 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   resorts = fetch_resorts(bbox_geom)
   peaks = fetch_peaks(dem_5m)
   raw_paths, excluded_count = fetch_avalanche_polygons(bbox_geom)
+  buildings, bstats = fetch_buildings(bbox_geom, dem_5m, [rec["geom"] for rec in raw_paths])
+  lifts = fetch_lifts(bbox_geom)
+  lakes = fetch_lakes(bbox_geom, dem_5m)
 
   print("Computing deterministic DEM metrics and steepest-descent paths...")
   records: list[dict[str, Any]] = []
@@ -1220,6 +1550,11 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
   paths_json.write_text(json.dumps(paths_payload, separators=(",", ":")), encoding="utf-8")
   print(f"Wrote {paths_json.name}: {paths_json.stat().st_size/1024:.1f} KB")
 
+  # Write buildings.json
+  bpath = OUT_DIR / "buildings.json"
+  bpath.write_text(json.dumps({"stats": bstats, "buildings": buildings}, separators=(",", ":")), encoding="utf-8")
+  print(f"Wrote {bpath.name}: {bpath.stat().st_size/1024:.1f} KB")
+
   # Write context.json (strip utm coords from slide zones)
   public_zones = [{k: v for k, v in z.items() if k in ("name", "x", "y")} for z in slide_zones]
   context_payload = {
@@ -1228,6 +1563,8 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
     "noParking": no_parking,
     "resorts": resorts,
     "peaks": peaks,
+    "lifts": lifts,
+    "lakes": lakes,
   }
   context_json = OUT_DIR / "context.json"
   context_json.write_text(json.dumps(context_payload, separators=(",", ":")), encoding="utf-8")
@@ -1262,6 +1599,12 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
       "udotNoParkingZones": len(no_parking),
       "skiResorts": len(resorts),
       "gnisPeaks": len(peaks),
+      "canyonBuildings": bstats["total"],
+      "canyonBuildingsInPaths": bstats["in_path"],
+      "canyonBuildingsWithin30m": bstats["within_30m"],
+      "canyonBuildingsOsmHeight": bstats["osm_heights"],
+      "cottonwoodSkiLifts": len(lifts),
+      "alpineLakes": len(lakes),
     },
     "highwayIntersectionStats": dist_stats,
     "reliefShading": relief_source,
@@ -1307,6 +1650,34 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
         "url": URLS["gnis_ugrc"],
         "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 5 m lidar grid.",
       },
+      {
+        "name": "UGRC Utah Buildings (Salt Lake County canyons)",
+        "url": URLS["buildings_ugrc"],
+        "notes": (
+          f"{bstats['total']} canyon building footprints in Salt Lake County above 1,620 m elevation "
+          f"(excluding valley cities); {bstats['in_path']} intersect mapped avalanche path polygons and "
+          f"{bstats['within_30m']} sit within 30 m."
+        ),
+      },
+      {
+        "name": "OpenStreetMap North America Buildings (names and heights)",
+        "url": URLS["buildings_osm"],
+        "notes": (
+          f"Cross-referenced by footprint overlap to supply building names ({bstats['osm_named']}) and "
+          f"tagged heights or floor counts ({bstats['osm_heights']}). Remaining buildings use schematic "
+          "heights scaled from footprint area."
+        ),
+      },
+      {
+        "name": "UGRC Utah Ski Lifts",
+        "url": URLS["ski_lifts_ugrc"],
+        "notes": f"{len(lifts)} lifts across Alta, Snowbird, Solitude, and Brighton.",
+      },
+      {
+        "name": "UGRC Utah Lakes (NHD)",
+        "url": URLS["lakes_ugrc"],
+        "notes": f"{len(lakes)} perennial lakes and reservoirs of at least 5,000 m^2.",
+      },
     ],
     "knownOmissions": [
       "No snowshed polygon or tunnel vector was available from UGRC UtahRoads or reachable Overpass API mirrors; none were fabricated."
@@ -1335,9 +1706,14 @@ if __name__ == "__main__":
     type=pathlib.Path,
     help="8-bit grey Eduard export on the 7600 x 7600 (3 m) surface grid; replaces the computed relief",
   )
+  parser.add_argument(
+    "--context-only",
+    action="store_true",
+    help="Refresh canyon buildings, ski lifts, and alpine lakes without rebuilding lidar/Eduard textures",
+  )
   args = parser.parse_args()
   try:
-    main(args.eduard_relief)
+    main(args.eduard_relief, args.context_only)
   except Exception as exc:
     print(f"ERROR: {exc}", file=sys.stderr)
     raise

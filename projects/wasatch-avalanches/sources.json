@@ -30,7 +30,13 @@
     "udotSlideZones": 16,
     "udotNoParkingZones": 15,
     "skiResorts": 4,
-    "gnisPeaks": 21
+    "gnisPeaks": 21,
+    "canyonBuildings": 1297,
+    "canyonBuildingsInPaths": 106,
+    "canyonBuildingsWithin30m": 55,
+    "canyonBuildingsOsmHeight": 10,
+    "cottonwoodSkiLifts": 36,
+    "alpineLakes": 36
   },
   "highwayIntersectionStats": {
     "sr210_0m": 39,
@@ -74,6 +80,26 @@
       "name": "UGRC Utah GNIS Place Names",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahGNISPlaceNames/FeatureServer/0",
       "notes": "Summit locations (TYPE='Summit'). GNIS spells Kessler Peak as 'Kesler Peak'; elevations in the scene are sampled from the 5 m lidar grid."
+    },
+    {
+      "name": "UGRC Utah Buildings (Salt Lake County canyons)",
+      "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/Buildings/FeatureServer/0",
+      "notes": "1297 canyon building footprints in Salt Lake County above 1,620 m elevation (excluding valley cities); 106 intersect mapped avalanche path polygons and 55 sit within 30 m."
+    },
+    {
+      "name": "OpenStreetMap North America Buildings (names and heights)",
+      "url": "https://services6.arcgis.com/Do88DoK2xjTUCXd1/arcgis/rest/services/OSM_NA_Buildings/FeatureServer/0",
+      "notes": "Cross-referenced by footprint overlap to supply building names (69) and tagged heights or floor counts (10). Remaining buildings use schematic heights scaled from footprint area."
+    },
+    {
+      "name": "UGRC Utah Ski Lifts",
+      "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahSkiLifts/FeatureServer/0",
+      "notes": "36 lifts across Alta, Snowbird, Solitude, and Brighton."
+    },
+    {
+      "name": "UGRC Utah Lakes (NHD)",
+      "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahLakesNHD/FeatureServer/0",
+      "notes": "36 perennial lakes and reservoirs of at least 5,000 m^2."
     }
   ],
   "knownOmissions": [
