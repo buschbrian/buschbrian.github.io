@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A 3D night scene of Utah. Pick one of 28 certified dark-sky places, stand on the ground and see which towns light its sky.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>Where Utah gets dark in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/where-utah-gets-dark/">
+  <meta property="og:title" content="Where Utah gets dark in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Pick one of 28 certified dark-sky places in Utah, stand on the ground and see which towns light its sky.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/where-utah-gets-dark-scene.jpg">
+  <meta property="og:image:alt" content="A 3D map of Utah at night with light rising over the Wasatch Front and small towns">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/where-utah-gets-dark/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/where-utah-gets-dark/dark.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-scene-480.webp 480w, /assets/images/r/where-utah-gets-dark-scene-960.webp 960w, /assets/images/r/where-utah-gets-dark-scene-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/where-utah-gets-dark-scene.jpg" alt="A 3D map of Utah at night with light rising over the Wasatch Front and small towns" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>Where Utah gets dark</h1>
+    <p>Utah has 28 certified dark-sky places. Pick one, drop to the ground and look around. The skyline is real, the stars are right for the date, and each glow has the name of its town. Then turn the towns off.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/where-utah-gets-dark/">Watch the film</a>
+    </div>
+    <p class="hint">The scene downloads about 3 MB. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="dark" data-mode="state" hidden>
+  <canvas id="view"></canvas>
+  <div id="labels"></div>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/where-utah-gets-dark/">How it was made</a></div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" id="to-state" class="ground-only">Back to the state</button>
+      <button type="button" id="whole" class="state-only">Whole state</button>
+      <button type="button" id="towns" role="switch" aria-checked="true">Town lights <span id="towns-word">on</span></button>
+    </div>
+  </div>
+  <section id="panel" class="hud" aria-label="Places and light">
+    <div class="state-only">
+      <h2 class="panel-h">28 certified places</h2>
+      <p class="lead">Pick a place to stand on the ground there. Each rose points toward the light.</p>
+      <ul id="place-list"></ul>
+      <h3 class="panel-h">Town light compared with a natural night sky</h3>
+      <div id="ramp" aria-hidden="true"></div>
+      <div id="ramp-ticks"><span>1/100</span><span>1/10</span><span>equal</span><span>10</span><span>50 times</span></div>
+      <details>
+        <summary>About this scene</summary>
+        <ul class="about">
+          <li>The amount of glow comes from a published model and satellite night lights. The model fits measurements of the sky by the National Park Service.</li>
+          <li>The height and shape of each glow are partly an illustration.</li>
+          <li>The model separates dark places from bright ones. It cannot rank the darkest places, so this scene does not try to.</li>
+          <li>Land in this view stands five times as tall as it is.</li>
+        </ul>
+        <p class="credit">Night lights: VIIRS Day/Night Band, World Bank Light Every Night. Terrain: AWS Terrain Tiles. Places: Utah Office of Tourism.</p>
+      </details>
+    </div>
+    <div class="ground-only">
+      <h2 id="place-name" tabindex="-1"></h2>
+      <p id="place-kind"></p>
+      <p id="place-light"></p>
+      <h3 class="panel-h">Where the glow comes from</h3>
+      <ol id="sources"></ol>
+      <p id="place-far"></p>
+      <p class="hint">Pick a town to turn toward it. These shares are modeled, not measured.</p>
+      <details>
+        <summary>About this view</summary>
+        <ul class="about">
+          <li>The skyline comes from terrain data. It leaves out trees and buildings.</li>
+          <li>The stars are the ones a person can see with the naked eye, placed for the date and time you pick.</li>
+          <li>The view leaves out the Moon, planets, clouds and smoke.</li>
+          <li>The land is brighter here than the eye sees it at night.</li>
+        </ul>
+        <p class="credit">Stars: Yale Bright Star Catalog. Milky Way: NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.</p>
+      </details>
+    </div>
+  </section>
+  <form id="clock" class="hud ground-only">
+    <label for="date">Night of</label>
+    <input id="date" type="date" min="2000-01-01" max="2050-12-31" value="2024-06-07" required>
+    <label for="hour" id="hour-label">Time</label>
+    <input id="hour" type="range" min="0" max="1000" step="1" value="0">
+    <output id="hour-word" for="date hour"></output>
+  </form>
+  <p id="say" class="visually-hidden" role="status"></p>
+</div>
+<script type="module" src="/projects/where-utah-gets-dark/dark.js"></script>
+</body>
+</html>
