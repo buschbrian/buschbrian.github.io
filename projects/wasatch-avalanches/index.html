@@ -128,8 +128,9 @@
                 <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
                 <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
                 <button type="button" id="relief-btn">Relief 1.5&times;</button>
-                <div class="sun-control">
-                  <label for="sun-time">Sun on Dec 21</label>
+                <button type="button" id="sun-btn" aria-pressed="false">Dec 21 sun &amp; shadow</button>
+                <div class="sun-control" id="sun-control" hidden>
+                  <label for="sun-time">Time of day</label>
                   <input type="range" id="sun-time" min="480" max="1005" step="15" value="690">
                   <output id="sun-label" for="sun-time">11:30 AM</output>
                 </div>
@@ -273,11 +274,12 @@
 
       <h3>Light and shadow</h3>
       <p>
-        The sun follows its real path over Little Cottonwood Canyon on
-        December 21, the shortest day of the year. Move the
-        <strong>Sun on Dec 21</strong> slider in Layers to see which slopes get
-        direct sun and which stay in shadow. Shadows come from the 30 m mesh.
-        Open ridges get more sky light than enclosed canyon floors.
+        The terrain is shaded with a soft relief made from the 10 m DEM, lit
+        from the northwest like a printed map. Turn on
+        <strong>Dec 21 sun &amp; shadow</strong> in Layers to light it with the
+        real sun over Little Cottonwood Canyon on December 21, the shortest day
+        of the year, and move the time slider to see which slopes get direct sun
+        and which stay in shadow. Those shadows come from the 30 m mesh.
       </p>
 
       <h3>Known omissions &amp; limits</h3>

@@ -118,6 +118,7 @@ const state = {
   showLabels: true,
   exagIndex: 1, // starts at 1.5x
   sunMinutes: SUN_DEFAULT_MIN,
+  sunMode: false,
   preset: "overview",
   canyon: "all",
   hwOnly: false,
@@ -302,7 +303,7 @@ function disposeLineSegments2(obj) {
   obj.material.dispose();
 }
 
-function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
+function buildTerrain(albedoTex, reliefTex, idTex) {
   const { spanM, meshSize } = state.meta;
   const spanKm = spanM * SCALE;
   const segs = meshSize - 1;
@@ -319,18 +320,23 @@ function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   albedoTex.colorSpace = T.SRGBColorSpace;
   albedoTex.anisotropy = aniso;
-  normalTex.colorSpace = T.NoColorSpace;
-  normalTex.anisotropy = aniso;
-  aoTex.colorSpace = T.NoColorSpace;
+  reliefTex.colorSpace = T.NoColorSpace;
+  reliefTex.anisotropy = aniso;
 
   idTex.colorSpace = T.NoColorSpace;
   idTex.minFilter = T.NearestFilter;
   idTex.magFilter = T.NearestFilter;
   idTex.generateMipmaps = false;
 
-  // The slope texture loads on first use of the slope layer
-  const slopeStub = new T.DataTexture(new Uint8Array(4), 1, 1, T.RGBAFormat);
-  slopeStub.needsUpdate = true;
+  // Slope, normal and sky-view textures load on first use; flat stand-ins until then
+  const stub = rgba => {
+    const tex = new T.DataTexture(new Uint8Array(rgba), 1, 1, T.RGBAFormat);
+    tex.needsUpdate = true;
+    return tex;
+  };
+  const slopeStub = stub([0, 0, 0, 255]);
+  const normalStub = stub([128, 128, 128, 255]);
+  const aoStub = stub([255, 255, 255, 255]);
 
   const paletteSize = state.paths.length + 1;
   paletteData = new Uint8Array(paletteSize * 4);
@@ -342,7 +348,9 @@ function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
   updatePaletteTexture();
 
   terrainUniforms = {
-    uNormalHalves: { value: normalTex },
+    uNormalHalves: { value: normalStub },
+    uRelief: { value: reliefTex },
+    uSunMode: { value: state.sunMode ? 1 : 0 },
     uSlope: { value: slopeStub },
     uPathId: { value: idTex },
     uPalette: { value: paletteTexture },
@@ -358,7 +366,7 @@ function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
 
   const mat = new T.MeshStandardMaterial({
     map: albedoTex,
-    aoMap: aoTex,
+    aoMap: aoStub,
     aoMapIntensity: 1,
     roughness: 0.94,
     metalness: 0
@@ -369,6 +377,8 @@ function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
       uniform sampler2D uNormalHalves;
+      uniform sampler2D uRelief;
+      uniform float uSunMode;
       uniform sampler2D uSlope;
       uniform sampler2D uPathId;
       uniform sampler2D uPalette;
@@ -431,6 +441,12 @@ function buildTerrain(albedoTex, normalTex, aoTex, idTex) {
         vec3 nObj = normalize(vec3(nx, ny / uExag, nz));
         normal = normalize((viewMatrix * vec4(nObj, 0.0)).xyz);
       }`)
+      .replace("#include <opaque_fragment>", `
+      // Default look: the baked relief is the only shading, so the terrain stays light
+      if (uSunMode < 0.5) {
+        outgoingLight = diffuseColor.rgb * texture2D(uRelief, vMapUv).r;
+      }
+      #include <opaque_fragment>`)
       .replace("#include <fog_fragment>", `
       float fogT = (1.0 - uIsOrtho) * smoothstep(32.0, 62.0, length(vViewPosition)) * 0.28;
       gl_FragColor.rgb = mix(gl_FragColor.rgb, uFogColor, fogT);`);
@@ -845,6 +861,39 @@ function updateSun() {
   $("#sun-label").textContent = `${time} · ${deg}° ${bearing}`;
   $("#sun-time").value = String(state.sunMinutes);
   $("#sun-time").setAttribute("aria-valuetext", `${time}, sun ${deg} degrees above the horizon to the ${bearing}`);
+}
+
+let sunTexturesRequested = false;
+
+function ensureSunTextures() {
+  if (sunTexturesRequested) return;
+  sunTexturesRequested = true;
+  const loader = new T.TextureLoader();
+  Promise.all([loader.loadAsync("terrain-normal.webp"), loader.loadAsync("terrain-ao.webp")]).then(([normalTex, aoTex]) => {
+    const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    normalTex.colorSpace = T.NoColorSpace;
+    normalTex.anisotropy = aniso;
+    aoTex.colorSpace = T.NoColorSpace;
+    terrainUniforms.uNormalHalves.value = normalTex;
+    terrainMesh.material.aoMap = aoTex;
+    render();
+  }).catch(err => {
+    console.error(err);
+    sunTexturesRequested = false;
+  });
+}
+
+function setSunMode(on) {
+  state.sunMode = on;
+  if (on) ensureSunTextures();
+  terrainUniforms.uSunMode.value = on ? 1 : 0;
+  // Tone mapping only helps the lit view; the relief view keeps its whites
+  renderer.toneMapping = on ? T.NeutralToneMapping : T.NoToneMapping;
+  terrainMesh.material.needsUpdate = true;
+  renderer.shadowMap.needsUpdate = true;
+  $("#sun-btn").setAttribute("aria-pressed", String(on));
+  $("#sun-control").hidden = !on;
+  render();
 }
 
 function ensureSlopeTexture() {
@@ -1445,6 +1494,7 @@ function bindEvents() {
   });
 
   $("#relief-btn").onclick = () => setExaggeration((state.exagIndex + 1) % EXAG_STEPS.length);
+  $("#sun-btn").onclick = () => setSunMode(!state.sunMode);
   $("#sun-time").addEventListener("input", e => {
     state.sunMinutes = Number(e.target.value);
     updateSun();
@@ -1554,6 +1604,7 @@ function resetAll() {
   if (state.showZones) $("#toggle-zones").click();
   if (!state.showLabels) $("#labels-btn").click();
   if (state.exagIndex !== 1) setExaggeration(1);
+  if (state.sunMode) setSunMode(false);
   if (state.sunMinutes !== SUN_DEFAULT_MIN) {
     state.sunMinutes = SUN_DEFAULT_MIN;
     updateSun();
@@ -1585,13 +1636,13 @@ async function init() {
   renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: false });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.NeutralToneMapping;
+  renderer.toneMapping = T.NoToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   // Shadows only change with the sun or relief, so the map renders on demand
   renderer.shadowMap.autoUpdate = false;
 
-  scene.add(new T.HemisphereLight(0xd4e3f3, 0x39424c, 1.45));
+  scene.add(new T.HemisphereLight(0xe2ecf7, 0x66707a, 1.9));
   sunLight = new T.DirectionalLight(0xffffff, 3);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(4096, 4096);
@@ -1622,13 +1673,12 @@ async function init() {
   activeControls = perspControls;
 
   const loader = new T.TextureLoader();
-  const [pathsData, contextData, meshRes, albedoTex, normalTex, aoTex, idTex] = await Promise.all([
+  const [pathsData, contextData, meshRes, albedoTex, reliefTex, idTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),
     fetch("context.json").then(r => { if (!r.ok) throw Error("context.json failed"); return r.json(); }),
     fetch("terrain-mesh.bin").then(r => { if (!r.ok) throw Error("terrain-mesh.bin failed"); return r; }),
     loader.loadAsync("terrain-albedo.webp"),
-    loader.loadAsync("terrain-normal.webp"),
-    loader.loadAsync("terrain-ao.webp"),
+    loader.loadAsync("terrain-relief.webp"),
     loader.loadAsync("paths-id.png")
   ]);
 
@@ -1644,7 +1694,7 @@ async function init() {
   }
   computeBBoxes();
 
-  buildTerrain(albedoTex, normalTex, aoTex, idTex);
+  buildTerrain(albedoTex, reliefTex, idTex);
   updateSun();
   buildOverlays();
   bindEvents();

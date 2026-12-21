@@ -304,12 +304,46 @@ def smoothstep(e0: float, e1: float, x: np.ndarray) -> np.ndarray:
   return t * t * (3.0 - 2.0 * t)
 
 
+def build_relief_shade(dem_10m: np.ndarray, svf: np.ndarray) -> np.ndarray:
+  """Soft, light shaded relief (0..1) for a winter look: flats near white, shadows lifted."""
+  z = ndimage.gaussian_filter(dem_10m, sigma=0.8)
+  dz_dsouth, dz_deast = np.gradient(z, DEM_RES_M)
+  norm = np.sqrt(1.0 + dz_deast * dz_deast + dz_dsouth * dz_dsouth)
+
+  def shade(az_deg: float, alt_deg: float) -> np.ndarray:
+    az, alt = math.radians(az_deg), math.radians(alt_deg)
+    east, north, up = math.sin(az) * math.cos(alt), math.cos(az) * math.cos(alt), math.sin(alt)
+    # Surface normal is (-dz/deast, -dz/dnorth, 1) / norm, and dz/dnorth = -dz/dsouth
+    return np.clip((-dz_deast * east + dz_dsouth * north + up) / norm, 0.0, 1.0)
+
+  light = 0.62 * shade(315.0, 45.0) + 0.18 * shade(250.0, 35.0) + 0.20 / norm
+  flat = 0.62 * math.sin(math.radians(45.0)) + 0.18 * math.sin(math.radians(35.0)) + 0.20
+  tone = np.clip(light / flat, 0.0, 1.1)
+  # Canyon floors sink a little so the 3D form reads without dark shadows
+  tone *= 0.86 + 0.14 * np.clip((svf - 0.5) / 0.45, 0.0, 1.0)
+  return np.clip(0.26 + 0.76 * tone ** 1.1, 0.0, 1.0)
+
+
+def load_eduard_relief(path: pathlib.Path) -> np.ndarray:
+  """An Eduard 8-bit grey export on the DEM's pixel grid, as 0..1."""
+  img = Image.open(path)
+  arr = np.array(img.convert("L"), dtype=np.float32) / 255.0
+  assert arr.shape == (DEM_SIZE, DEM_SIZE), f"Eduard export must be {DEM_SIZE} x {DEM_SIZE}, got {arr.shape}"
+  print(f"  Eduard relief {path.name}: mean {arr.mean() * 255:.0f} / 255")
+  return arr
+
+
 def build_surface_textures(
-  dem_10m: np.ndarray, slope_deg_10m: np.ndarray, canopy_30m: np.ndarray, out_dir: pathlib.Path
-) -> None:
+  dem_10m: np.ndarray,
+  slope_deg_10m: np.ndarray,
+  canopy_30m: np.ndarray,
+  out_dir: pathlib.Path,
+  eduard_relief: pathlib.Path | None = None,
+) -> str:
   """Write the lighting inputs for the browser: normals, sky view, albedo, and slope.
 
-  The browser lights the terrain live, so none of these textures holds a sun direction.
+  The relief texture is the default shading. The other textures serve the optional live sun.
+  Returns a short description of the relief source for sources.json.
   """
   # 1) Object-space normal components (x = east, z = south) from the 10 m DEM, stacked as
   # two grayscale halves (east on top) so lossy WebP never mixes them. The shader rebuilds y.
@@ -330,18 +364,31 @@ def build_surface_textures(
   Image.fromarray(ao_u8, mode="L").save(ao_path, format="WEBP", quality=82, method=6)
   print(f"Wrote {ao_path.name}: {ao_path.stat().st_size/1024:.1f} KB (sky view {svf.min():.2f}..{svf.max():.2f})")
 
-  # 3) Albedo: snow, conifer canopy, wind-scoured rock, and the valley floor
+  # 3) Baked relief: an Eduard export when given, otherwise the computed soft relief
+  if eduard_relief:
+    relief = load_eduard_relief(eduard_relief)
+    relief_source = f"Eduard export {eduard_relief.name}"
+  else:
+    relief = build_relief_shade(dem_10m, svf)
+    relief_source = "Computed soft relief (prepare.py build_relief_shade)"
+  relief_u8 = np.clip(np.rint(relief * 255.0), 0, 255).astype(np.uint8)
+  relief_path = out_dir / "terrain-relief.webp"
+  Image.fromarray(relief_u8, mode="L").save(relief_path, format="WEBP", quality=90, method=6)
+  print(f"Wrote {relief_path.name}: {relief_path.stat().st_size/1024:.1f} KB (mean {relief_u8.mean():.0f}, {relief_source})")
+
+  # 4) Albedo: snow, conifer canopy, wind-scoured rock, and the valley floor
   canopy = ndimage.zoom(canopy_30m, DEM_SIZE / canopy_30m.shape[0], order=1)
   canopy = ndimage.gaussian_filter(canopy, sigma=1.3)
   forest = smoothstep(6.0, 55.0, canopy)[..., None]
   # Smoothed slope keeps 3DEP resampling ripples out of the rock mask
   rock = smoothstep(40.0, 54.0, ndimage.gaussian_filter(slope_deg_10m, sigma=1.5))[..., None]
   valley = smoothstep(1720.0, 1480.0, dem_10m)[..., None]
-  snow = np.array([0.93, 0.95, 0.98], dtype=np.float32)
-  conifer = np.array([0.19, 0.26, 0.23], dtype=np.float32)
-  granite = np.array([0.46, 0.46, 0.47], dtype=np.float32)
-  bench = np.array([0.62, 0.60, 0.56], dtype=np.float32)
-  rgb = snow + (conifer - snow) * forest * 0.84
+  # Light winter palette: frosted conifers read as soft sage, not black
+  snow = np.array([0.97, 0.98, 1.0], dtype=np.float32)
+  conifer = np.array([0.55, 0.62, 0.62], dtype=np.float32)
+  granite = np.array([0.70, 0.71, 0.73], dtype=np.float32)
+  bench = np.array([0.84, 0.82, 0.78], dtype=np.float32)
+  rgb = snow + (conifer - snow) * forest * 0.72
   rgb = rgb + (granite - rgb) * rock * (1.0 - forest) * 0.78
   rgb = rgb + (bench - rgb) * valley * 0.5
   albedo_u8 = np.clip(np.rint(rgb * 255.0), 0, 255).astype(np.uint8)
@@ -349,11 +396,12 @@ def build_surface_textures(
   Image.fromarray(albedo_u8, mode="RGB").save(albedo_path, format="WEBP", quality=88, method=6)
   print(f"Wrote {albedo_path.name}: {albedo_path.stat().st_size/1024:.1f} KB (forest share {float((forest > 0.5).mean()):.2f})")
 
-  # 4) Slope angle in whole degrees, lossless so the shader's band edges stay exact
+  # 5) Slope angle in whole degrees, lossless so the shader's band edges stay exact
   slope_u8 = np.clip(np.rint(slope_deg_10m), 0, 90).astype(np.uint8)
   slope_path = out_dir / "slope-deg.webp"
   Image.fromarray(slope_u8, mode="L").save(slope_path, format="WEBP", lossless=True, method=6)
   print(f"Wrote {slope_path.name}: {slope_path.stat().st_size/1024:.1f} KB")
+  return relief_source
 
 
 def compute_slope_aspect(dem_10m: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -765,7 +813,7 @@ def fetch_avalanche_polygons(bbox_geom: Polygon) -> tuple[list[dict[str, Any]], 
   return kept, excluded_outside
 
 
-def main() -> None:
+def main(eduard_relief: pathlib.Path | None = None) -> None:
   OUT_DIR.mkdir(parents=True, exist_ok=True)
   bbox_geom = box(WEST, SOUTH, EAST, NORTH)
 
@@ -925,7 +973,7 @@ def main() -> None:
   print(f"Wrote {mesh_path.name}: {len(mesh_bytes)/1024:.1f} KB ({MESH_SIZE}x{MESH_SIZE})")
 
   # 2) Build the surface textures the browser lights live
-  build_surface_textures(dem_10m, slope_deg_10m, canopy_30m, OUT_DIR)
+  relief_source = build_surface_textures(dem_10m, slope_deg_10m, canopy_30m, OUT_DIR, eduard_relief)
 
   # 4) Build paths-id.png (2048 x 2048 lossless RGB PNG: R=id_lo, G=id_hi, B=overlap_depth)
   # Draw largest-area polygons first so smaller overlapping polygons sit on top.
@@ -1050,6 +1098,7 @@ def main() -> None:
       "gnisPeaks": len(peaks),
     },
     "highwayIntersectionStats": dist_stats,
+    "reliefShading": relief_source,
     "sources": [
       {
         "name": "Utah DNR Updated Avalanche Paths",
@@ -1112,8 +1161,17 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+  import argparse
+
+  parser = argparse.ArgumentParser(description=__doc__)
+  parser.add_argument(
+    "--eduard-relief",
+    type=pathlib.Path,
+    help="8-bit grey Eduard export on the 2280 x 2280 DEM grid; replaces the computed relief",
+  )
+  args = parser.parse_args()
   try:
-    main()
+    main(args.eduard_relief)
   except Exception as exc:
     print(f"ERROR: {exc}", file=sys.stderr)
     raise

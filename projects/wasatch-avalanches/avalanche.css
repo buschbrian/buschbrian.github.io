@@ -799,7 +799,8 @@ button[aria-pressed="false"]:hover {
   border-color: var(--ice);
 }
 
-#relief-btn {
+#relief-btn,
+#sun-btn {
   border-top: 1px solid var(--line);
   color: var(--ice);
 }
@@ -813,10 +814,13 @@ button[aria-pressed="false"]:hover {
   grid-template-columns: 1fr auto;
   align-items: center;
   gap: 4px 8px;
-  padding: 10px;
-  border-top: 1px solid var(--line);
+  padding: 4px 10px 10px;
   font-size: 13px;
   color: #cfdfed;
+}
+
+.sun-control[hidden] {
+  display: none;
 }
 
 .sun-control input {
