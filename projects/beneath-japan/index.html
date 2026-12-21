@@ -4,7 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Beneath Japan | Brian Busch</title>
-  <meta name="description" content="Explore 26 years of earthquakes beneath Japan in 3D. Cut through the seafloor relief to see where earthquakes began and how the Pacific plate sinks under Japan.">
+  <meta name="description" content="26 years of earthquakes beneath Japan in 3D. Lift the land, cut the block in any direction, and see how the Pacific plate sinks under Japan.">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/beneath-japan/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Beneath Japan">
+  <meta property="og:description" content="26 years of earthquakes and the two plates that sink under Japan, as a 3D block you can lift, cut and play.">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/beneath-japan/">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/beneath-japan-card.jpg">
   <link rel="stylesheet" href="japan.css">
   <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
   <script type="module" src="japan.mjs"></script>
@@ -12,54 +18,39 @@
 <body>
   <header>
     <a href="/3d/">← 3D maps</a>
-    <a href="/projects/beneath-japan/videos/">Videos</a>
-    <button type="button" id="notes">Map notes</button>
+    <span><a href="/projects/beneath-japan/videos/">Videos</a><button type="button" id="reset">Reset<span class="long"> the map</span></button><button type="button" id="notes"><span class="long">Map </span>notes</button></span>
   </header>
   <main>
-    <div class="mast">
-      <h1>Beneath Japan</h1>
-      <p>Earthquakes of magnitude 4.5 and above, 2000–2025, at the depth where each one began</p>
+    <div id="stage">
+      <canvas tabindex="0" aria-label="Three-dimensional block of the ground below Japan with its earthquakes. Drag to turn it and scroll to zoom. With the keyboard: arrow keys move, Q and E go down and up, plus and minus zoom, Home resets the view, and the bracket keys step through large earthquakes."></canvas>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="pin" aria-hidden="true" hidden><span></span></div>
+      <div id="tip" aria-hidden="true" hidden></div>
+      <div id="grip" aria-hidden="true" title="Drag to move the cut" hidden></div>
+      <div id="compass" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M20 5 27 31 20 26 13 31Z"/></svg><span>N</span></div>
+      <div id="scalebar" aria-hidden="true" hidden><i></i><span></span></div>
+      <div id="status" role="status"><span>Loading the earthquakes…</span><i><b></b></i></div>
     </div>
-    <figure>
-      <div id="space">
-        <canvas tabindex="0" aria-label="Three-dimensional view of earthquakes below Japan. Drag or use the arrow keys to rotate, plus and minus to zoom, and brackets to browse large earthquakes."></canvas>
-        <div id="labels" aria-hidden="true"></div>
-        <div id="pin" hidden><span></span></div>
-        <div id="status" role="status">Loading the catalog…</div>
+
+    <section id="story" aria-label="Guided story">
+      <div class="mast">
+        <h1>Beneath Japan</h1>
+        <p>Earthquakes of magnitude 4.5 and above, 2000–2025, at the depth where each one began</p>
       </div>
-      <figcaption>
-        <div id="views" role="group" aria-label="Camera">
-          <button type="button" data-view="oblique" aria-pressed="true">3D</button>
-          <button type="button" data-view="section" aria-pressed="false">Section</button>
-          <button type="button" data-view="map" aria-pressed="false">Map</button>
-        </div>
-        <div id="cutter">
-          <label for="cut" id="cutlabel">Cut at 38.2° N</label>
-          <input type="range" id="cut" min="29" max="46" step="0.1" value="38.2" autocomplete="off">
-        </div>
-        <div class="toggles">
-          <button type="button" id="slab" aria-pressed="true">Slab2 model</button>
-          <button type="button" id="depthscale" aria-pressed="false">Depth ×2</button>
-          <button type="button" id="reset">Reset</button>
-        </div>
-      </figcaption>
-    </figure>
-    <aside>
-      <h2>Shallow in the east, deep in the west</h2>
-      <p id="lead"></p>
-      <div id="legend">
-        <div class="row"><b>Depth below sea level</b><span id="legendnote">Events shown</span></div>
-        <div id="classes"></div>
-        <div id="sizes"><b>Magnitude</b><span><i></i>4.5</span><span><i></i>6</span><span><i></i>7</span><span><i></i>9.1</span></div>
-        <div id="slabkey"><i></i>Slab2 top of the sinking plate, contours every 50 km</div>
+      <div id="chapter" aria-live="polite">
+        <h2>Shallow in the east, deep in the west</h2>
+        <p></p>
       </div>
-      <div id="stories" role="group" aria-label="Places to look">
-        <button type="button" data-story="tohoku">Tohoku, 11 March 2011 <span>M 9.1</span></button>
-        <button type="button" data-story="two">Two plates under western Japan <span>34.6° N</span></button>
-        <button type="button" data-story="deep">The deepest earthquakes <span>≥ 300 km</span></button>
-        <button type="button" data-story="aomori">Off Aomori, 8 December 2025 <span>M 7.6</span></button>
+      <div id="rupture" hidden>
+        <button type="button" id="ruptureplay">Replay the rupture</button>
+        <output id="ruptureclock"></output>
+        <input type="range" id="ruptureseek" min="0" max="160" step="1" value="160" autocomplete="off" aria-label="Seconds after the rupture began">
       </div>
-      <p id="storytext" aria-live="polite"></p>
+      <nav id="steps" aria-label="Chapters">
+        <button type="button" id="back" aria-label="Previous chapter">←</button>
+        <span id="dots"></span>
+        <button type="button" id="forward" aria-label="Next chapter">→</button>
+      </nav>
       <article aria-live="polite">
         <div class="row"><time id="when"></time><span class="arrows">
           <button type="button" id="prev" aria-label="Previous large earthquake">←</button>
@@ -69,33 +60,89 @@
         <p id="facts"></p>
         <a id="source" href="https://earthquake.usgs.gov/earthquakes/search/">USGS event page</a>
       </article>
-    </aside>
-    <div id="timeline">
+    </section>
+
+    <section id="panel" aria-label="Map controls">
+      <div id="views" class="segments" role="group" aria-label="View">
+        <button type="button" data-view="3d" aria-pressed="true">3D</button>
+        <button type="button" data-view="section" aria-pressed="false">Section</button>
+        <button type="button" data-view="map" aria-pressed="false">Map</button>
+      </div>
+      <div class="slider">
+        <label for="lift">Lift the surface</label><output id="liftout" for="lift"></output>
+        <input type="range" id="lift" min="0" max="500" step="10" value="0" autocomplete="off">
+      </div>
+      <div class="slider">
+        <label for="cutpos">Cut</label><output id="cutout" for="cutpos"></output>
+        <input type="range" id="cutpos" min="-900" max="900" step="5" value="900" autocomplete="off">
+      </div>
+      <div class="slider" id="turnrow">
+        <label for="cutaz">Direction of the cut</label><output id="azout" for="cutaz"></output>
+        <input type="range" id="cutaz" min="0" max="175" step="1" value="90" autocomplete="off">
+      </div>
+      <details id="more" open>
+        <summary>Layers and legend</summary>
+        <div id="layers" class="chips" role="group" aria-label="Layers">
+          <button type="button" data-layer="land" aria-pressed="true">Land</button>
+          <button type="button" data-layer="plates" aria-pressed="true">Plates</button>
+          <button type="button" data-layer="volcanoes" aria-pressed="true">Volcanoes</button>
+          <button type="button" data-layer="mechanisms" aria-pressed="false">Fault types</button>
+          <button type="button" data-layer="boundaries" aria-pressed="true">Boundaries</button>
+          <button type="button" data-layer="labels" aria-pressed="true">Labels</button>
+          <button type="button" id="depthscale" aria-pressed="false">Depth ×2</button>
+        </div>
+        <div id="legend">
+          <div class="row"><b>Depth below sea level</b><span>Earthquakes</span></div>
+          <div id="classes" role="group" aria-label="Show or hide depths"></div>
+          <div id="sizes"><b>Magnitude</b></div>
+          <div id="minmag" class="segments small" role="group" aria-label="Smallest magnitude shown">
+            <button type="button" data-min="0" aria-pressed="true">4.5+</button>
+            <button type="button" data-min="5" aria-pressed="false">5+</button>
+            <button type="button" data-min="6" aria-pressed="false">6+</button>
+            <button type="button" data-min="7" aria-pressed="false">7+</button>
+          </div>
+          <div id="kindkey" hidden></div>
+          <div id="slipkey" hidden><b>Slip on the fault</b><i></i><span>0 m</span><span id="slipmax"></span></div>
+          <div id="platekey">
+            <p><b>Plates</b><i class="pacific"></i>Pacific<i class="philippine"></i>Philippine Sea</p>
+            <p class="fine">Slab2 model, with a line every 50 km of depth. Hatched where the plate is a sketch.</p>
+          </div>
+          <p id="volcanokey" class="fine"><i></i>Volcano active in the last 11,700 years</p>
+        </div>
+      </details>
+    </section>
+
+    <section id="timeline" aria-label="Time">
       <div class="row">
-        <button type="button" id="play">Play 2000–2025</button>
-        <output id="count" for="month"></output>
-        <span id="span" role="group" aria-label="Years">
-          <button type="button" data-span="all" aria-pressed="true">All years</button>
-          <button type="button" data-span="2025" aria-pressed="false">2025 only</button>
+        <button type="button" id="play">Play</button>
+        <output id="count" for="time"></output>
+        <span id="spans" class="segments small" role="group" aria-label="Period">
+          <button type="button" data-span="all" aria-pressed="true">2000–2025</button>
+          <button type="button" data-span="tohoku" aria-pressed="false">March 2011</button>
+          <button type="button" data-span="2025" aria-pressed="false">2025</button>
         </span>
       </div>
       <div id="track">
-        <div id="bars" aria-hidden="true"></div>
-        <input type="range" id="month" min="1" max="312" value="312" autocomplete="off" aria-label="Show earthquakes through this month">
+        <svg class="bars all" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        <svg class="bars past" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        <div id="big" aria-hidden="true"></div>
+        <input type="range" id="time" min="1" max="312" value="312" autocomplete="off" aria-label="Show earthquakes through this date">
       </div>
-      <div class="row" id="years" aria-hidden="true"><span>2000</span><span>2005</span><span>2010</span><span>2015</span><span>2020</span><span>2025</span></div>
-    </div>
+      <div id="ticks" aria-hidden="true"></div>
+    </section>
   </main>
-  <footer><span>USGS earthquake catalog · GMRT relief · USGS Slab2</span><a href="/notes/beneath-japan-one-prompt/">The original Day 10 maps</a></footer>
-  <dialog>
+  <footer><span>USGS earthquake catalog, Slab2 and finite fault model · GMRT relief · Smithsonian Global Volcanism Program · Bird (2003) plate boundaries</span><a href="/notes/beneath-japan-one-prompt/">The original Day 10 maps</a></footer>
+  <dialog aria-labelledby="notestitle">
     <form method="dialog"><button type="submit">Close ×</button></form>
-    <h2>How to read the map</h2>
-    <p>Each point marks where an earthquake began: its epicenter, at its hypocentral depth. Color shows depth below sea level. Size shows reported magnitude. The catalog mixes magnitude types (mb, Mww, Mwc, Mwr and others). We did not convert them.</p>
-    <p>The USGS catalog lists <span id="total">12,311</span> reviewed earthquakes of magnitude 4.5 or higher from 2000 through 2025 inside 29–46° N and 128–147° E. Dates use UTC. More than a quarter of them are from 2011, the year of the Tohoku earthquake.</p>
-    <p>The surface is GMRT land and seafloor relief, exaggerated six times so that the trenches show. Depth below it is at true scale, or twice true scale with Depth ×2. Points hang below the exaggerated surface by their depth below the real one, so shallow earthquakes stay under the seafloor. Depth labels refer to sea level.</p>
-    <p>The cut removes everything south of the chosen latitude. Points fade with distance behind the cut, so the section reads like a slice. Section looks north at the cut. Map looks straight down with north up. The grid is flat: longitude is scaled at 37.5° N, which stretches the east and west edges by up to 12%.</p>
-    <p>Slab2 is a USGS model of the top of each sinking plate. It is built from earthquakes, seismic imaging and other data. It is an interpretation, not a measurement. Turn it off to see the earthquakes alone, as on the original map.</p>
-    <p>Sources: U.S. Geological Survey ANSS Comprehensive Catalog, retrieved <span id="retrieved">20 December 2026</span>. Global Multi-Resolution Topography (Ryan et al., 2009, <a href="https://doi.org/10.1029/2008GC002332">doi:10.1029/2008GC002332</a>). Slab2 (Hayes et al., 2018, <a href="https://doi.org/10.1126/science.aat4723">doi:10.1126/science.aat4723</a>; data at <a href="https://doi.org/10.5066/F7PV6JNV">doi:10.5066/F7PV6JNV</a>).</p>
+    <h2 id="notestitle">How to read the map</h2>
+    <p>Each ball marks where an earthquake began: its epicenter, at its hypocentral depth. Color shows depth below sea level and changes smoothly, so each dot in the legend is the color at the middle of its range. Size shows reported magnitude and has nothing to do with the size of the fault. The balls are in perspective, so near ones look larger. The catalog mixes magnitude types (mb, Mww, Mwc, Mwr and others). We did not convert them.</p>
+    <p>The USGS catalog lists <span id="total">12,311</span> reviewed earthquakes of magnitude 4.5 or higher from 2000 through 2025 inside 29–46° N and 128–147° E. Dates use UTC. More than a quarter of them are from 2011, the year of the Tohoku earthquake. <span id="fixed"></span></p>
+    <p>The surface is GMRT land and seafloor relief, exaggerated six times so that the trenches show. The ripples on the water are only texture, not real waves. Depth below it is at true scale, or twice true scale with Depth ×2. The first 100 km ease from one scale to the other, so that shallow earthquakes stay under the seafloor. Depth labels refer to sea level. Lifting the surface moves only the land and seafloor. The earthquakes and the plates stay where they are, and a coastline stays behind at sea level. Land turns the surface off and leaves the coastline. The volcano symbols are not to scale, and their glow does not mean that a volcano is erupting.</p>
+    <p>The cut takes away everything on one side of a vertical plane. Its face shows the plates in cross-section, with the earthquakes from the 150 km behind it in full color and farther ones dimmed. The grid lines are 100 km apart in depth and 200 km apart along the cut. Section looks straight at the cut. Map looks straight down with north up. The grid is flat: longitude is scaled at 37.5° N, which stretches the east and west edges by up to 12%.</p>
+    <p>Slab2 is a USGS model of the top and thickness of each sinking plate. It is built from earthquakes, seismic imaging and other data. It is an interpretation, not a measurement, and it uses many of the earthquakes shown here, so some agreement between the two is built in. Slab2 starts at the trenches. The hatched part on the ocean side is a sketch: it starts at the seafloor and keeps the thickness that Slab2 gives at the trench. The outlines are smoothed by about 10 km.</p>
+    <p>The balls under Fault types show moment tensors from the USGS catalog for earthquakes of magnitude 6 and above. The colored parts of a ball were pushed outward first and the pale parts were pulled inward. Printed beach balls show the lower half of this pattern from above. Here the whole ball is drawn. The types follow Frohlich (1992).</p>
+    <p>The 2011 rupture is the USGS finite fault model, with three flat fault segments. Each patch lights up at the time the model gives for the start of its slip. Other published models differ, most of all in how far the fault moved near the trench.</p>
+    <p>Sources: U.S. Geological Survey ANSS Comprehensive Catalog, retrieved <span id="retrieved">20 December 2026</span>, with moment tensors and the finite fault model for <a href="https://earthquake.usgs.gov/earthquakes/eventpage/official20110311054624120_30/finite-fault">the 2011 event</a> retrieved 21 December 2026. Global Multi-Resolution Topography (Ryan et al., 2009, <a href="https://doi.org/10.1029/2008GC002332">doi:10.1029/2008GC002332</a>). Slab2 (Hayes et al., 2018, <a href="https://doi.org/10.1126/science.aat4723">doi:10.1126/science.aat4723</a>; data at <a href="https://doi.org/10.5066/F7PV6JNV">doi:10.5066/F7PV6JNV</a>). Plate boundaries from Bird (2003, <a href="https://doi.org/10.1029/2001GC000252">doi:10.1029/2001GC000252</a>), as <a href="https://github.com/fraxen/tectonicplates">GeoJSON by Hugo Ahlenius</a>, ODC-BY. Volcanoes from the <a href="https://volcano.si.edu/">Global Volcanism Program</a>, Smithsonian Institution. Fault types after Frohlich (1992, <a href="https://doi.org/10.1016/0031-9201(92)90130-N">doi:10.1016/0031-9201(92)90130-N</a>).</p>
     <a href="/notes/beneath-japan-one-prompt/">Read the original map brief →</a>
   </dialog>
 </body>
