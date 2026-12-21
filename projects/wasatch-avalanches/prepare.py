@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 import gzip
+import hashlib
 import heapq
 import io
 import json
@@ -367,7 +368,8 @@ def build_surface_textures(
   # 3) Baked relief: an Eduard export when given, otherwise the computed soft relief
   if eduard_relief:
     relief = load_eduard_relief(eduard_relief)
-    relief_source = f"Eduard export {eduard_relief.name}"
+    digest = hashlib.sha256(eduard_relief.read_bytes()).hexdigest()
+    relief_source = f"Eduard export {eduard_relief.name} (sha256 {digest})"
   else:
     relief = build_relief_shade(dem_10m, svf)
     relief_source = "Computed soft relief (prepare.py build_relief_shade)"
