@@ -1540,7 +1540,7 @@ function updateLegend() {
       items.push(...Object.entries(ASPECT_COLORS));
     }
   }
-  items.push(["State highway", "#ffd166", true]);
+  items.push(["State highway", "#ffd166", true], ["Mill Creek road", "#f4f1e8", true]);
   if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
   if (state.showBuildings) items.push(["Building overlap", "#d96b38"]);
   legend.replaceChildren(...items.map(([label, color, road]) => {
