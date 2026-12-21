@@ -56,13 +56,13 @@
     </div>
   </main>
   <footer><span>NPS sound model &nbsp; / &nbsp; USGS terrain</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
-  <dialog>
-    <form method="dialog"><button type="submit">Close ×</button></form>
-    <h2>Reading the layers</h2>
+  <dialog aria-labelledby="notes-title">
+    <form method="dialog"><button type="submit">Close <span aria-hidden="true">×</span></button></form>
+    <h2 id="notes-title">Reading the layers</h2>
     <p>The National Park Service modeled a typical summer daytime hour in calm weather. Each park cell measures 270 m on each side.</p>
     <p>Existing includes human activity. Natural minimizes it. Rise subtracts natural from existing in each cell.</p>
     <p>The park bars run from 0% to 12%. The outer circle represents natural listening area. The inner disk shows the fraction left at the selected cell. A 3 dB rise roughly halves the area. A 10 dB rise leaves a tenth. This comparison does not predict a hearing distance.</p>
-    <p>Color shows each cell. Each segmented meter marks the largest rise in a group of up to 7 × 7 cells. Each full segment represents 1 dB. Select a meter to inspect its peak.</p>
+    <p>Color shows each cell. Each segmented meter marks the largest rise in a group of up to 7 × 7 cells. Each full segment represents 1 dB. Select a meter to inspect its peak. While meters show, the ground dims so they stand out from the cells below.</p>
     <p>USGS 3DEP elevations form a 90 m mesh with shaded relief at 30 m. Relief starts at twice the vertical scale. Switch to 1× for equal horizontal and vertical scales. The white line follows the NPS boundary. The sound model retains its 270 m cells, so color can cross that line. Map view puts grid north at the top and shows a distance scale.</p>
     <p>The model estimates the level exceeded half the time (L50). A-weighted decibels (dBA) account for human hearing. Differences use decibels (dB).</p>
     <p>These estimates have uncertainty. Small differences cannot reliably rank parks. The median describes the middle rise across the park. The 6 dB threshold is not a significance test.</p>
