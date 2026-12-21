@@ -27,7 +27,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from shapely.geometry import LineString, MultiLineString, MultiPolygon, Point, Polygon, box, shape
-from shapely.ops import linemerge, unary_union
+from shapely.ops import linemerge, substring, unary_union
 
 OUT_DIR = pathlib.Path(__file__).resolve().parent
 USER_AGENT = "buschbrian-wasatch-avalanches/1.0 (https://buschbrian.github.io)"
@@ -806,6 +806,68 @@ def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], L
   )
 
 
+def build_drive(paths: list[tuple[int, Polygon | MultiPolygon]]) -> dict[str, Any]:
+  """SR-210 as one line from the canyon mouth to its end at Alta, with every path crossing measured on it.
+
+  The mouth is the SR-209 junction. The Bypass Road at Snowbird also carries the SR-210 tag; the
+  drive stays on the main road, so paths that only reach the bypass are not on it.
+  """
+  print("Building the Little Cottonwood drive...")
+  data = fetch_json(
+    f"{URLS['roads_ugrc']}/query",
+    {
+      "where": "DOT_RTNAME IN ('0210P','0209P')",
+      "geometry": f"{WEST},{SOUTH},{EAST},{NORTH}",
+      "geometryType": "esriGeometryEnvelope",
+      "inSR": 26912,
+      "outSR": 26912,
+      "outFields": "FULLNAME,DOT_RTNAME",
+      "returnGeometry": "true",
+      "f": "json",
+    },
+  )
+  lines: dict[str, list[LineString]] = {"0210P": [], "0209P": []}
+  for feat in data.get("features", []):
+    if feat["attributes"].get("FULLNAME") == "BYPASS RD":
+      continue
+    for path in feat["geometry"]["paths"]:
+      lines[feat["attributes"]["DOT_RTNAME"]].append(LineString([(p[0], p[1]) for p in path]))
+  main = linemerge(unary_union(lines["0210P"]))
+  assert isinstance(main, LineString), "SR-210 without the bypass is not one continuous line"
+  junction = main.intersection(unary_union(lines["0209P"]))
+  assert isinstance(junction, Point), f"Expected one SR-209 junction, got {junction.geom_type}"
+  # Alta is the east end of SR-210
+  if main.coords[0][0] > main.coords[-1][0]:
+    main = LineString(list(main.coords)[::-1])
+  route = substring(main, main.project(junction), main.length)
+
+  crossings = []
+  for path_id, poly in paths:
+    hit = route.intersection(poly)
+    parts = [g for g in getattr(hit, "geoms", [hit]) if isinstance(g, LineString) and g.length > 0]
+    merged = linemerge(parts) if len(parts) > 1 else (parts[0] if parts else None)
+    for part in getattr(merged, "geoms", [merged] if merged is not None else []):
+      a, b = sorted((route.project(Point(part.coords[0])), route.project(Point(part.coords[-1]))))
+      crossings.append([path_id, round(a, 1), round(b, 1)])
+  crossings.sort(key=lambda c: (c[1], c[2], c[0]))
+  inside, reach = 0.0, 0.0
+  for _, a, b in crossings:
+    inside += max(0.0, b - max(a, reach))
+    reach = max(reach, b)
+
+  display = route.simplify(1.0, preserve_topology=True)
+  drive = {
+    "highway": "SR-210",
+    "canyon": "Little Cottonwood",
+    "length_m": round(route.length, 1),
+    "inside_m": round(inside, 1),
+    "points": [[round(x - WEST, 1), round(y - SOUTH, 1), round(route.project(Point(x, y)), 1)] for x, y in display.coords],
+    "crossings": crossings,
+  }
+  print(f"  {route.length:.0f} m, {len({c[0] for c in crossings})} paths crossed, {inside:.0f} m inside a mapped path")
+  return drive
+
+
 def fetch_canyons() -> dict[str, Polygon | MultiPolygon]:
   """USGS HUC12 watersheds that hold mapped paths, keyed by the canyon name on the map."""
   print("Fetching USGS HUC12 watersheds...")
@@ -896,6 +958,7 @@ def refresh_canyons(bbox_geom: Polygon) -> None:
   ctx_path = OUT_DIR / "context.json"
   ctx = json.loads(ctx_path.read_text(encoding="utf-8"))
   ctx["roads"] = roads
+  ctx["drive"] = build_drive([(p["id"], polys[p["source_xid"]]) for p in paths])
   ctx_path.write_text(json.dumps(ctx, separators=(",", ":")), encoding="utf-8")
 
   src_path = OUT_DIR / "sources.json"
@@ -1694,6 +1757,7 @@ def main(
   public_zones = [{k: v for k, v in z.items() if k in ("name", "x", "y")} for z in slide_zones]
   context_payload = {
     "roads": sr_roads,
+    "drive": build_drive([(r["id"], r["_poly"]) for r in records]),
     "slideZones": public_zones,
     "noParking": no_parking,
     "resorts": resorts,

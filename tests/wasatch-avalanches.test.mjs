@@ -49,6 +49,35 @@ test("Wasatch SR-190 follows the Brighton loop and leaves out Guardsman Pass Roa
   assert.ok(roads["Mill Creek Canyon Road"].length);
 });
 
+test("The canyon drive passes every SR-210 crossing except those only on the bypass", () => {
+  const { drive } = read("context");
+  const page = readFileSync(new URL("../projects/wasatch-avalanches/index.html", import.meta.url), "utf8");
+  const { points, crossings } = drive;
+  assert.equal(points[0][2], 0);
+  assert.equal(points.at(-1)[2], drive.length_m);
+  assert.ok(points.every(([x, y, d], i) =>
+    x >= 0 && y >= 0 && x <= meta.spanM && y <= meta.spanM && (!i || d > points[i - 1][2])
+  ));
+  // From the canyon mouth east to Alta
+  assert.ok(points.at(-1)[0] - points[0][0] > 12000);
+
+  const crossed = new Set(crossings.map(([id]) => id));
+  const mapped = paths.filter(p => p.highway === "SR-210" && p.intersects_highway);
+  assert.ok([...crossed].every(id => mapped.some(p => p.id === id)));
+  const missed = mapped.filter(p => !crossed.has(p.id)).map(p => p.name);
+  assert.deepEqual(missed, ["Blackjack", "Lower Blackjack"]);
+  assert.ok(missed.every(name => page.includes(name)));
+
+  let inside = 0;
+  let reach = 0;
+  for (const [id, from, to] of crossings) {
+    assert.ok(from >= 0 && from < to && to <= drive.length_m, String(id));
+    inside += Math.max(0, to - Math.max(from, reach));
+    reach = Math.max(reach, to);
+  }
+  assert.ok(Math.abs(inside - drive.inside_m) < 5);
+});
+
 test("Wasatch profiles retain cumulative distance along the full terrain trace", () => {
   assert.equal(paths.length, meta.count);
   for (const [index, p] of paths.entries()) {

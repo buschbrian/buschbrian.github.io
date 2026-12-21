@@ -33,6 +33,10 @@
         <div class="panel-head">
           <h1>Wasatch Avalanche Paths</h1>
           <p class="lede">276 mapped avalanche paths in and around Little Cottonwood, Big Cottonwood, and Mill Creek canyons. Fifty-six cross SR-210 or SR-190, and 106 building footprints overlap mapped paths.</p>
+          <button type="button" id="start-drive">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2 10.5 6 2.5 10.8Z"/></svg>
+            Drive up Little Cottonwood
+          </button>
           <p class="safety-note">Built for reading terrain and historical slide paths, not for live conditions or route decisions.<br>
             <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
             &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
@@ -173,6 +177,33 @@
         </div>
 
         <div class="hud-bottom">
+          <section id="drive" aria-label="Canyon drive" hidden>
+            <div class="drive-top">
+              <div id="drive-now">
+                <strong id="drive-name"></strong>
+                <span id="drive-detail"></span>
+              </div>
+              <div class="drive-controls">
+                <button type="button" id="drive-play">Pause</button>
+                <button type="button" id="drive-prev" aria-label="Previous path">Previous</button>
+                <button type="button" id="drive-next" aria-label="Next path">Next</button>
+                <button type="button" id="drive-exit" aria-label="Exit the drive">Exit</button>
+              </div>
+            </div>
+            <div class="drive-track">
+              <svg id="drive-strip" viewBox="0 0 1000 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <i id="drive-head"></i>
+              <input type="range" id="drive-range" min="0" max="100" step="10" value="0" aria-label="Position along SR-210">
+            </div>
+            <div class="drive-foot">
+              <p id="drive-key"></p>
+              <div class="drive-stats">
+                <span id="drive-mile"></span>
+                <span id="drive-elev"></span>
+                <span id="drive-count"></span>
+              </div>
+            </div>
+          </section>
           <div class="dock">
             <div class="dock-row">
               <div class="modes" role="group" aria-label="Path color mode">
@@ -312,6 +343,16 @@
         35&ndash;40&deg;, 40&ndash;45&deg;, and 45&deg;+) matching the
         <strong>Start slope</strong> path ramp. When slope shading is on, paths
         drop to dark outlines so you can read the underlying angles clearly.
+      </p>
+
+      <h3>The canyon drive</h3>
+      <p>
+        The drive follows SR-210 from its junction with SR-209 at the canyon
+        mouth to the end of the highway at Alta. Pink on the strip marks road that
+        lies inside a mapped path, and overlapping stretches count once. The drive
+        stays on the main road, so Blackjack and Lower Blackjack, which cross only
+        the Bypass Road, are not part of it. The share of road inside mapped paths
+        describes the source polygons, not how often a slide reaches the pavement.
       </p>
 
       <h3>Light and shadow</h3>

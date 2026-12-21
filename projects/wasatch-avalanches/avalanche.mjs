@@ -3,6 +3,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
 import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+import { createDrive } from "./drive.mjs";
 
 const $ = sel => document.querySelector(sel);
 const canvas = $("#scene-canvas");
@@ -161,6 +162,7 @@ const state = {
   hwOnly: false,
   search: "",
   selectedId: null,
+  driveLit: null, // path IDs the canyon drive has reached, or null when it is off
   popup: null, // { xm, ym }: the ground point the open card is attached to
   hoveredId: null,
   ortho: false,
@@ -214,6 +216,10 @@ let dampRaf = null;
 let pulseRaf = null;
 let pulsePhase = 0;
 let activeCenterlinePts = [];
+let drive = null;
+let driveGroup = null;
+let driveLine = null;
+let driveDot = null;
 const lineMaterials = [];
 
 // Convert local UTM meters [0..SPAN_M] to Three.js world coordinates (km)
@@ -297,7 +303,8 @@ function updatePaletteTexture() {
     data[idx] = parseInt(hex.slice(1, 3), 16);
     data[idx + 1] = parseInt(hex.slice(3, 5), 16);
     data[idx + 2] = parseInt(hex.slice(5, 7), 16);
-    data[idx + 3] = state.matches.has(p.id) ? 255 : 0;
+    // During the drive, paths wait as faint outlines until the road reaches them
+    data[idx + 3] = !state.matches.has(p.id) ? 0 : !state.driveLit || state.driveLit.has(p.id) ? 255 : 56;
   }
   paletteTexture.needsUpdate = true;
 }
@@ -925,6 +932,100 @@ function buildOverlays() {
   rebuildHoveredHighlight();
   rebuildSelectedHighlight();
   buildLabels();
+  buildDriveOverlay();
+  drive?.rebuild();
+}
+
+// The part of the road already driven, and a marker at the current point
+function buildDriveOverlay() {
+  if (driveGroup) {
+    driveGroup.traverse(o => {
+      if (o.isLineSegments2) disposeLineSegments2(o);
+      else if (o.geometry) { o.geometry.dispose(); o.material.dispose(); }
+    });
+    scene.remove(driveGroup);
+    driveGroup = null;
+  }
+  if (!drive?.active) return;
+  driveGroup = new T.Group();
+  // One segment per route sample, so the instance count is the distance driven
+  const verts = buildDrapedPositions([drive.samples], DRAPE_LIFT * 1.6, Infinity);
+  driveLine = makeLineSegments2(verts, 0xffffff, 5, 1, 7);
+  driveLine.geometry.instanceCount = 0;
+  const dot = (radius, color, order) => {
+    const mesh = new T.Mesh(
+      new T.SphereGeometry(radius, 20, 14),
+      new T.MeshBasicMaterial({ toneMapped: false, color, transparent: true, depthTest: false })
+    );
+    mesh.renderOrder = order;
+    return mesh;
+  };
+  driveDot = new T.Group();
+  driveDot.add(dot(0.042, 0x0a121b, 14), dot(0.029, 0xffd166, 15));
+  driveGroup.add(driveLine, driveDot);
+  scene.add(driveGroup);
+}
+
+function setupDrive() {
+  drive = createDrive(state.context.drive, state.byId, {
+    reducedMotion,
+    worldPoint: (xm, ym) => worldPoint(xm, ym, 0.02),
+    elevationM: sampleElevationM,
+    terrainY: (x, z) => terrainHeightAt(x, z, exag()),
+    aspectWord: aspect => ASPECT_WORDS[aspect],
+    markerAngle() {
+      const h = canvas.clientHeight || 1;
+      const open = (h - $(".hud-bottom").offsetHeight - 16) / h;
+      return Math.atan((2 * 0.86 * open - 1) * Math.tan(T.MathUtils.degToRad(perspCam.fov / 2)) / perspCam.zoom);
+    },
+    getCamera: () => ({ eye: camera.position.clone(), target: activeControls.target.clone() }),
+    moveCamera(eye, target, ground, driven) {
+      camera.position.copy(eye);
+      activeControls.target.copy(target);
+      driveDot.position.copy(ground);
+      driveLine.geometry.instanceCount = driven;
+      // OrbitControls renders through its change event when the view moved
+      if (!activeControls.update()) render();
+    },
+    setLit(lit, now) {
+      state.driveLit = lit;
+      terrainUniforms.uHoveredId.value = now ?? -1;
+      updatePaletteTexture();
+    },
+    // Moving along the road takes the camera back from any path the reader opened
+    onMove() {
+      stopCameraAnim();
+      if (state.selectedId) selectPath(null);
+    },
+    onStart() {
+      stopCameraAnim();
+      switchCamera(false);
+      clearFilters();
+      if (!state.showPaths) $("#toggle-paths").click();
+      $("[data-mode=highway]").click();
+      markView("custom");
+      $("#view-title").textContent = "Driving up Little Cottonwood on SR-210";
+      $("#layers").open = false;
+      $("#stage").classList.add("driving");
+      buildDriveOverlay();
+      if (matchMedia("(max-width: 960px)").matches) $("#stage").scrollIntoView({ block: "start" });
+    },
+    onStop() {
+      $("#stage").classList.remove("driving");
+      buildDriveOverlay();
+      render();
+    }
+  });
+  $("#start-drive").onclick = () => {
+    drive.stop();
+    selectPath(null);
+    drive.start();
+    (reducedMotion.matches ? $("#drive-next") : $("#drive-play")).focus({ preventScroll: true });
+  };
+  $("#drive-exit").onclick = () => {
+    applyPreset("lcc");
+    $("#start-drive").focus({ preventScroll: true });
+  };
 }
 
 // Hover is drawn in the terrain shader from the edge texture; nothing to rebuild here
@@ -1212,9 +1313,10 @@ function positionLabels() {
   const placed = [];
   const card = $("#path-popup");
   const cardShown = !card.hidden && card.style.visibility !== "hidden";
-  const underCard = (x, y, halfW) => cardShown &&
-    x + halfW > card.offsetLeft && x - halfW < card.offsetLeft + card.offsetWidth &&
-    y + 12 > card.offsetTop && y - 12 < card.offsetTop + card.offsetHeight;
+  const covered = (cardShown ? [card, $("#north")] : [$("#north")])
+    .map(el => [el.offsetLeft, el.offsetTop, el.offsetLeft + el.offsetWidth, el.offsetTop + el.offsetHeight]);
+  const isCovered = (x, y, halfW) => covered.some(([left, top, right, bottom]) =>
+    x + halfW > left && x - halfW < right && y + 12 > top && y - 12 < bottom);
   const tmp = new T.Vector3();
   const trace = activeCenterlinePts.map(pt => {
     tmp.copy(pt).project(camera);
@@ -1244,7 +1346,7 @@ function positionLabels() {
     for (const dy of offsets) {
       const lx = T.MathUtils.clamp(sx, halfW + 8, w - halfW - 8);
       const ly = sy + dy;
-      if (ly < topSafe || ly > h - botSafe || underCard(lx, ly, halfW)) continue;
+      if (ly < topSafe || ly > h - botSafe || isCovered(lx, ly, halfW)) continue;
       if (item.cls !== "selected" && trace.some(([x, y]) => Math.abs(x - lx) < halfW + 9 && Math.abs(y - ly) < 21)) continue;
       if (placed.some(([px, py, pw]) => Math.abs(px - lx) < pw + halfW + 4 && Math.abs(py - ly) < 30)) continue;
       hit = [lx, ly];
@@ -1288,6 +1390,8 @@ function updateCompassAndScale() {
 
 function render() {
   if (!renderer || !camera) return;
+  // Labels and the card project through the camera, which three.js only refreshes on draw
+  camera.updateMatrixWorld();
   positionPopup();
   positionLabels();
   updateCompassAndScale();
@@ -1498,6 +1602,7 @@ function applyPreset(key, instant = false) {
   clearHover();
   const preset = PRESETS[key];
   if (!preset) return;
+  drive?.stop();
   markView(key);
   $("#view-title").textContent = `${preset.title}. ${preset.sub}`;
   $("#layers").open = false;
@@ -1707,6 +1812,7 @@ function selectPath(id, shouldFrame = false, at = null) {
   if (id && !state.showPaths) $("#toggle-paths").click();
   state.selectedId = id;
   if (id) {
+    drive?.pause();
     const [xm, ym] = state.byId.get(id).centerline[0];
     state.popup = at || { xm, ym };
   } else {
@@ -1939,13 +2045,18 @@ function resize() {
   perspCam.updateProjectionMatrix();
   updateOrthoFrustum();
   for (const mat of lineMaterials) mat.resolution.set(w, h);
+  drive?.refresh();
   render();
 }
 
 function bindEvents() {
   let downPos = null;
-  canvas.addEventListener("wheel", clearHover, { passive: true });
+  canvas.addEventListener("wheel", () => {
+    drive.pause();
+    clearHover();
+  }, { passive: true });
   canvas.addEventListener("pointerdown", e => {
+    drive.pause();
     clearHover();
     stopCameraAnim();
     downPos = [e.clientX, e.clientY];
@@ -1953,7 +2064,7 @@ function bindEvents() {
 
   // Coalesce pointer hover raycasts to one per animation frame
   canvas.addEventListener("pointermove", e => {
-    if ((!state.showPaths && !state.showBuildings) || e.pointerType === "touch" || (downPos && e.buttons)) {
+    if (drive.playing || (!state.showPaths && !state.showBuildings) || e.pointerType === "touch" || (downPos && e.buttons)) {
       hoverTip.hidden = true;
       return;
     }
@@ -2090,6 +2201,7 @@ function bindEvents() {
     }
     if (!handled) return;
     e.preventDefault();
+    drive.pause();
     stopCameraAnim();
     if (!state.ortho) {
       markView("custom");
@@ -2112,8 +2224,10 @@ function bindEvents() {
     if ($("#layers").open) {
       $("#layers").open = false;
       $("#layers summary").focus();
-    } else {
+    } else if (state.popup) {
       closePopup();
+    } else if (drive.active) {
+      $("#drive-exit").click();
     }
   });
 
@@ -2250,8 +2364,7 @@ function bindEvents() {
   });
 }
 
-function resetAll() {
-  clearHover();
+function clearFilters() {
   state.search = "";
   state.canyon = "all";
   state.hwOnly = false;
@@ -2260,6 +2373,11 @@ function resetAll() {
   for (const btn of document.querySelectorAll("[data-canyon]")) {
     btn.setAttribute("aria-pressed", String(btn.dataset.canyon === "all"));
   }
+}
+
+function resetAll() {
+  clearHover();
+  clearFilters();
   selectPath(null);
   if (state.showSlope) $("#toggle-slope").click();
   if (state.showZones) $("#toggle-zones").click();
@@ -2393,6 +2511,7 @@ async function init() {
   buildTerrain(albedoTex, reliefTex, idTex, edgeTex);
   updateSun();
   buildOverlays();
+  setupDrive();
   bindEvents();
   updateInspector();
   rebuildPathList();
