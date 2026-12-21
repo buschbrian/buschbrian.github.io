@@ -23,8 +23,8 @@
     "avalanchePathsCentralWasatch": 276,
     "avalanchePathsExcludedProvoCanyon": 43,
     "namedPaths": 110,
-    "littleCottonwoodPaths": 150,
-    "bigCottonwoodPaths": 126,
+    "littleCottonwoodPaths": 133,
+    "bigCottonwoodPaths": 109,
     "within30mSr210": 41,
     "within30mSr190": 30,
     "udotSlideZones": 16,
@@ -36,7 +36,10 @@
     "canyonBuildingsWithin30m": 55,
     "canyonBuildingsOsmHeight": 10,
     "cottonwoodSkiLifts": 36,
-    "alpineLakes": 36
+    "alpineLakes": 36,
+    "millCreekPaths": 23,
+    "neffsCanyonPaths": 9,
+    "parleysCanyonPaths": 2
   },
   "highwayIntersectionStats": {
     "sr210_0m": 39,
@@ -67,11 +70,6 @@
       "notes": "Percent tree canopy cover at 30 m, exported in EPSG:26912 on the mesh grid. It sets where the terrain shows forest. Snow and bare rock in the scene are drawn from elevation and slope rules, not observed snow cover."
     },
     {
-      "name": "UGRC Utah Roads (SR-210 and SR-190)",
-      "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahRoads/FeatureServer/0",
-      "notes": "State route centerlines filtered by DOT_RTNAME IN ('0210P','0190P'). Overpass API mirrors timed out or returned 502 during acquisition; UGRC statewide roads and GNIS provide authoritative Utah coverage."
-    },
-    {
       "name": "UGRC Utah Ski Area Boundaries",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/SkiAreaBoundaries/FeatureServer/0",
       "notes": "Alta, Snowbird, Solitude, and Brighton resort boundaries."
@@ -100,6 +98,16 @@
       "name": "UGRC Utah Lakes (NHD)",
       "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahLakesNHD/FeatureServer/0",
       "notes": "36 perennial lakes and reservoirs of at least 5,000 m^2."
+    },
+    {
+      "name": "UGRC Utah Roads (SR-210, SR-190 and Mill Creek Canyon Road)",
+      "url": "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/UtahRoads/FeatureServer/0",
+      "notes": "Centerlines filtered by DOT_RTNAME IN ('0210P','0190P','2192P'). UGRC tags Guardsman Pass Road as SR-190; it is left out because no mapped path crosses it and it closes at the winter gate. Mill Creek Canyon Road is drawn for orientation and is not part of the highway crossing counts."
+    },
+    {
+      "name": "USGS Watershed Boundary Dataset (HUC12)",
+      "url": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
+      "notes": "Each path takes the canyon of the HUC12 watershed that holds most of its area. The nine paths in Outlet Big Cottonwood Creek are labeled Neffs Canyon, and the two in Headwaters Parleys Creek are labeled Parleys Canyon."
     }
   ],
   "knownOmissions": [

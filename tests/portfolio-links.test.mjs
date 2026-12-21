@@ -45,6 +45,7 @@ test("Maps and models link back to the articles that describe them", () => {
     ["/projects/park-sound/", "/notes/the-mighty-five-by-decibel/"],
     ["/projects/scent-strata/", "/notes/grand-staircase-scent-strata/"],
     ["/projects/wasatch-avalanches/", "/notes/utah-avalanche-paths/"],
+    ["/projects/wasatch-avalanches/", "/notes/wasatch-avalanche-paths/"],
     ["/projects/great-salt-lake-sculpture/", "/notes/great-salt-lake-1847-to-2025/"],
     ["/atlas/#white-rim", "/notes/white-rim-sunrise-skyline/"],
     ["/atlas/#canyon-overlook", "/notes/canyon-overlook-trail-viewshed/"],

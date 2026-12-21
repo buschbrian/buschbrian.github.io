@@ -12,7 +12,14 @@
     <atom:link href="https://buschbrian.github.io/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Notes on cartography, spatial analysis, and GIS applications by Brian Busch, GISP.</description>
     <language>en-us</language>
-    <lastBuildDate>Sat, 19 Dec 2026 00:00:00 -0600</lastBuildDate>
+    <lastBuildDate>Mon, 21 Dec 2026 00:00:00 -0600</lastBuildDate>
+    <item>
+      <title>Avalanche Paths on the Road to Alta</title>
+      <link>https://buschbrian.github.io/notes/wasatch-avalanche-paths/</link>
+      <guid isPermaLink="true">https://buschbrian.github.io/notes/wasatch-avalanche-paths/</guid>
+      <description>A 3D map and 30-second film of 276 mapped avalanche paths in the central Wasatch. On the drive up Little Cottonwood Canyon, 4.4 of 8.6 miles lie inside one.</description>
+      <pubDate>Mon, 21 Dec 2026 00:00:00 -0600</pubDate>
+    </item>
     <item>
       <title>Great Salt Lake, 1847 to 2025</title>
       <link>https://buschbrian.github.io/notes/great-salt-lake-1847-to-2025/</link>
