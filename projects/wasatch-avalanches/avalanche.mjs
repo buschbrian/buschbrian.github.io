@@ -257,6 +257,11 @@ function updatePaletteTexture() {
   paletteTexture.needsUpdate = true;
 }
 
+// Draped lines sit 10 m above the mesh, split into 15 m pieces (half a mesh cell)
+// so chords across terrain creases stay above the surface
+const DRAPE_LIFT = 0.010;
+const DRAPE_SEG_M = 15;
+
 // Subdivide a polyline so draped segments hug terrain curvature without dipping
 function buildDrapedPositions(lines, lift = 0.025, maxSegM = 60, factor = exag()) {
   const verts = [];
@@ -415,7 +420,9 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
       if (uShowSlope > 0.5) {
         float deg = texture2D(uSlope, vMapUv).r * 255.0;
         vec4 band = slopeBand(deg, max(fwidth(deg) * 0.75, 0.05));
-        diffuseColor.rgb *= mix(vec3(1.0), pow(band.rgb, vec3(2.2)), band.a);
+        // Tint against the terrain's brightness so forest green does not muddy the bands
+        float lum = mix(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 1.0, 0.5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, pow(band.rgb, vec3(2.2)) * lum, band.a);
       }
       if (uShowPaths > 0.5) {
         vec3 idTexel = texture2D(uPathId, vMapUv).rgb;
@@ -431,16 +438,27 @@ function buildTerrain(albedoTex, reliefTex, idTex, edgeTex) {
           bool isHov = uHoveredId > 0.5 && abs(pid - uHoveredId) < 0.4;
           // Watercolor fill: light in the middle, stronger toward the edge
           float rim = 1.0 - smoothstep(0.0, 7.0, edgePx);
-          float fill = uShowSlope > 0.5 ? 0.06 : 0.42 + 0.3 * rim;
-          float line = 1.0 - smoothstep(0.75, 0.75 + aa * 1.5, edgePx);
+          bool slopeOn = uShowSlope > 0.5;
+          // With the slope layer on, paths become charcoal outlines so slope colors stay readable
+          float fill = slopeOn ? 0.0 : 0.42 + 0.3 * rim;
+          float lineW = slopeOn ? 0.95 : 0.75;
+          float line = 1.0 - smoothstep(lineW, lineW + aa * 1.5, edgePx);
           if (uSelectedId > 0.5 && !isSel) { fill *= 0.4; line *= 0.5; }
-          if (isSel) { fill = uShowSlope > 0.5 ? 0.18 : 0.72 + 0.2 * rim; }
-          if (isHov) { fill = max(fill, 0.66); line = max(line, 1.0 - smoothstep(1.2, 1.2 + aa * 1.5, edgePx)); }
+          if (isSel && !slopeOn) { fill = 0.72 + 0.2 * rim; }
+          if (isHov) {
+            if (!slopeOn) fill = max(fill, 0.66);
+            line = max(line, 1.0 - smoothstep(1.2, 1.2 + aa * 1.5, edgePx));
+          }
           fill *= pal.a * inside;
           line *= pal.a;
           diffuseColor.rgb *= mix(vec3(1.0), ink, fill);
-          // Darker ink outline along every path edge
-          diffuseColor.rgb = mix(diffuseColor.rgb, ink * 0.55, line * 0.85);
+          // Darker ink outline along every path edge; charcoal on a pale casing over slope colors
+          vec3 lineCol = slopeOn ? vec3(0.035, 0.045, 0.06) : ink * 0.55;
+          if (slopeOn) {
+            float casing = (1.0 - smoothstep(1.6, 1.6 + aa * 1.5, edgePx)) * pal.a;
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.95, 0.97), casing * 0.55);
+          }
+          diffuseColor.rgb = mix(diffuseColor.rgb, lineCol, line * (slopeOn ? 0.75 : 0.9));
           if (isSel) {
             float halo = (1.0 - inside) * (1.0 - smoothstep(2.0, 2.0 + aa * 1.5, edgePx));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0), halo * (1.0 - line) * 0.9);
@@ -556,16 +574,16 @@ function buildOverlays() {
   // SR-210 and SR-190 highways with dark casing for contrast across snow & paths
   roadsGroup = new T.Group();
   const roadLines = [...state.context.roads["SR-210"], ...state.context.roads["SR-190"]];
-  const casingVerts = buildDrapedPositions(roadLines, 0.022, 45, f);
-  const topVerts = buildDrapedPositions(roadLines, 0.030, 45, f);
-  roadsGroup.add(makeLineSegments2(casingVerts, 0x091017, 4.6, 0.95, 3));
-  roadsGroup.add(makeLineSegments2(topVerts, 0xffd166, 2.3, 1.0, 4));
+  // Casing and centerline share one drape, so they cannot separate at low angles
+  const roadVerts = buildDrapedPositions(roadLines, DRAPE_LIFT, DRAPE_SEG_M, f);
+  roadsGroup.add(makeLineSegments2(roadVerts, 0x091017, 4.6, 0.95, 3));
+  roadsGroup.add(makeLineSegments2(roadVerts, 0xffd166, 2.3, 1.0, 4));
   scene.add(roadsGroup);
 
   // UDOT official No Parking Zones
   zonesGroup = new T.Group();
   const zoneLines = state.context.noParking.flatMap(z => z.lines);
-  const zoneVerts = buildDrapedPositions(zoneLines, 0.038, 35, f);
+  const zoneVerts = buildDrapedPositions(zoneLines, DRAPE_LIFT * 1.2, DRAPE_SEG_M, f);
   zonesGroup.add(makeLineSegments2(zoneVerts, 0x1e0808, 6.2, 0.85, 5));
   zonesGroup.add(makeLineSegments2(zoneVerts, 0xff6b6b, 3.6, 0.98, 6));
   zonesGroup.visible = state.showZones;
@@ -573,7 +591,7 @@ function buildOverlays() {
 
   // Subtle ski resort boundaries
   resortsGroup = new T.Group();
-  const resortVerts = buildDrapedPositions(state.context.resorts.flatMap(r => r.rings), 0.018, 70, f);
+  const resortVerts = buildDrapedPositions(state.context.resorts.flatMap(r => r.rings), DRAPE_LIFT * 0.8, DRAPE_SEG_M * 2, f);
   const rGeo = new T.BufferGeometry();
   rGeo.setAttribute("position", new T.Float32BufferAttribute(resortVerts, 3));
   // Dashed slate boundaries read on white snow without competing with the paths
@@ -619,16 +637,15 @@ function rebuildSelectedHighlight() {
   selectedGroup = new T.Group();
 
   // Outer dark halo + crisp luminous ring outline (visible even for overlapped paths)
-  const vertsHalo = buildDrapedPositions(p.rings, 0.044, 40, f);
-  const vertsCore = buildDrapedPositions(p.rings, 0.050, 40, f);
-  selectedGroup.add(makeLineSegments2(vertsHalo, 0x091119, 5.2, 0.9, 9));
-  selectedGroup.add(makeLineSegments2(vertsCore, 0xffffff, 2.6, 1.0, 10));
+  const vertsRing = buildDrapedPositions(p.rings, DRAPE_LIFT * 1.3, DRAPE_SEG_M, f);
+  selectedGroup.add(makeLineSegments2(vertsRing, 0x091119, 5.2, 0.9, 9));
+  selectedGroup.add(makeLineSegments2(vertsRing, 0xffffff, 2.6, 1.0, 10));
 
   // Steepest-descent centerline ribbon
   const cl = p.centerline;
   if (cl.length >= 2) {
-    activeCenterlinePts = cl.map(pt => worldPoint(pt[0], pt[1], 0.062, f));
-    const clVerts = buildDrapedPositions([cl.map(pt => [pt[0], pt[1]])], 0.060, 35, f);
+    activeCenterlinePts = cl.map(pt => worldPoint(pt[0], pt[1], DRAPE_LIFT * 2, f));
+    const clVerts = buildDrapedPositions([cl.map(pt => [pt[0], pt[1]])], DRAPE_LIFT * 1.6, DRAPE_SEG_M, f);
     selectedGroup.add(makeLineSegments2(clVerts, 0x091119, 4.4, 0.78, 10));
     selectedGroup.add(makeLineSegments2(clVerts, 0x8be2ff, 2.2, 0.96, 11));
 
@@ -1012,7 +1029,7 @@ function markView(key) {
 }
 
 function applyPreset(key, instant = false) {
-  hoverTip.hidden = true;
+  clearHover();
   const preset = PRESETS[key];
   if (!preset) return;
   markView(key);
@@ -1198,7 +1215,24 @@ function updateInspector() {
   renderProfileSvg(p);
 }
 
+// Clears the hover card, any queued hover pick, and the shader hover state together
+let pendingPointer = null;
+let hoverRaf = null;
+function clearHover() {
+  if (hoverRaf) cancelAnimationFrame(hoverRaf);
+  hoverRaf = null;
+  pendingPointer = null;
+  hoverTip.hidden = true;
+  if (state.hoveredId !== null) {
+    state.hoveredId = null;
+    if (terrainUniforms) terrainUniforms.uHoveredId.value = -1;
+    canvas.style.cursor = "grab";
+    render();
+  }
+}
+
 function selectPath(id, shouldFrame = false) {
+  clearHover();
   if (id && !state.showPaths) $("#toggle-paths").click();
   state.selectedId = id;
   if (terrainUniforms) terrainUniforms.uSelectedId.value = id ?? -1;
@@ -1367,14 +1401,14 @@ function resize() {
 
 function bindEvents() {
   let downPos = null;
+  canvas.addEventListener("wheel", clearHover, { passive: true });
   canvas.addEventListener("pointerdown", e => {
+    clearHover();
     stopCameraAnim();
     downPos = [e.clientX, e.clientY];
   });
 
   // Coalesce pointer hover raycasts to one per animation frame
-  let pendingPointer = null;
-  let hoverRaf = null;
   canvas.addEventListener("pointermove", e => {
     if (!state.showPaths || e.pointerType === "touch" || (downPos && e.buttons)) {
       hoverTip.hidden = true;
@@ -1414,23 +1448,21 @@ function bindEvents() {
         hint.textContent = p.id === state.selectedId ? "Selected" : "Click for the profile";
         hoverTip.append(st, where, stats, hint);
         hoverTip.hidden = false;
-        hoverTip.style.left = `${Math.min(canvas.clientWidth - hoverTip.offsetWidth - 8, hit.sx + 12)}px`;
-        hoverTip.style.top = `${Math.max(24, hit.sy - 14)}px`;
+        // Keep the card inside the map: flip left near the right edge, clamp above the legend
+        const tw = hoverTip.offsetWidth;
+        const th = hoverTip.offsetHeight;
+        const botSafe = ($(".hud-bottom")?.offsetHeight ?? 0) + 24;
+        const left = hit.sx + 14 + tw > canvas.clientWidth - 8 ? hit.sx - tw - 14 : hit.sx + 14;
+        const top = Math.min(canvas.clientHeight - botSafe - th / 2, Math.max(th / 2 + 8, hit.sy - 14));
+        hoverTip.style.left = `${Math.max(8, left)}px`;
+        hoverTip.style.top = `${top}px`;
       } else {
         hoverTip.hidden = true;
       }
     });
   });
 
-  canvas.addEventListener("pointerleave", () => {
-    hoverTip.hidden = true;
-    if (state.hoveredId !== null) {
-      state.hoveredId = null;
-      terrainUniforms.uHoveredId.value = -1;
-      rebuildHoveredHighlight();
-      render();
-    }
-  });
+  canvas.addEventListener("pointerleave", clearHover);
 
   canvas.addEventListener("click", e => {
     if (!downPos || Math.hypot(e.clientX - downPos[0], e.clientY - downPos[1]) > 5) return;
@@ -1541,8 +1573,10 @@ function bindEvents() {
   document.querySelectorAll("[data-mode]").forEach(btn => {
     btn.onclick = () => {
       state.mode = btn.dataset.mode;
+      clearHover();
       if (!state.showPaths) $("#toggle-paths").click();
       rebuildPathList();
+      syncSelectedLabel();
       if (state.selectedId) renderProfileSvg(state.byId.get(state.selectedId));
       render();
     };
@@ -1553,11 +1587,7 @@ function bindEvents() {
     state.showPaths = !state.showPaths;
     $("#toggle-paths").setAttribute("aria-pressed", String(state.showPaths));
     terrainUniforms.uShowPaths.value = state.showPaths ? 1 : 0;
-    if (!state.showPaths) {
-      hoverTip.hidden = true;
-      state.hoveredId = null;
-      terrainUniforms.uHoveredId.value = -1;
-    }
+    if (!state.showPaths) clearHover();
     rebuildHoveredHighlight();
     rebuildSelectedHighlight();
     updateLegend();
@@ -1566,6 +1596,7 @@ function bindEvents() {
 
   $("#toggle-slope").onclick = () => {
     state.showSlope = !state.showSlope;
+    clearHover();
     if (state.showSlope) ensureSlopeTexture();
     $("#toggle-slope").setAttribute("aria-pressed", String(state.showSlope));
     terrainUniforms.uShowSlope.value = state.showSlope ? 1 : 0;
@@ -1620,7 +1651,7 @@ function bindEvents() {
 }
 
 function resetAll() {
-  hoverTip.hidden = true;
+  clearHover();
   state.search = "";
   state.canyon = "all";
   state.hwOnly = false;

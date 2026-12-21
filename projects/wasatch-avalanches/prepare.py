@@ -608,6 +608,46 @@ def clip_linestring_to_box(geom: LineString | MultiLineString, bbox_geom: Polygo
   return out
 
 
+def local_rings_to_geom(rings: list[list[list[int]]]) -> Polygon | MultiPolygon:
+  parts = [Polygon([(x + WEST, y + SOUTH) for x, y in ring]).buffer(0) for ring in rings if len(ring) >= 4]
+  return unary_union(parts)
+
+
+def local_lines_to_geom(lines: list[list[list[int]]]) -> MultiLineString:
+  return MultiLineString([[(x + WEST, y + SOUTH) for x, y in line] for line in lines if len(line) >= 2])
+
+
+def reconcile_display_crossings(records: list[dict], sr_roads: dict, source_roads: dict) -> int:
+  """Make the simplified display rings agree with the source crossing result.
+
+  A recorded crossing whose display ring misses the display road gains a sliver along the
+  road where the source polygon reaches it; a path that does not cross loses a 1.5 m strip
+  along the display road. Returns the number of rings adjusted.
+  """
+  display_roads = {hw: local_lines_to_geom(lines) for hw, lines in sr_roads.items()}
+  adjusted = 0
+  for r in records:
+    poly = r["_poly"]
+    for hw, road in display_roads.items():
+      crosses_src = poly.distance(source_roads[hw]) == 0
+      disp = local_rings_to_geom(r["rings"])
+      if disp.intersects(road) == crosses_src:
+        continue
+      if crosses_src:
+        disp = disp.union(poly.buffer(3.0).intersection(road.buffer(1.5)))
+      else:
+        disp = disp.difference(road.buffer(1.5))
+      r["rings"] = polygon_to_local_rings(disp, simplify_m=0.5)
+      adjusted += 1
+  for r in records:
+    disp = local_rings_to_geom(r["rings"])
+    for hw, road in display_roads.items():
+      assert disp.intersects(road) == (r["_poly"].distance(source_roads[hw]) == 0), (
+        f"display crossing mismatch: path {r.get('id')} {hw}"
+      )
+  return adjusted
+
+
 def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], LineString | MultiLineString, LineString | MultiLineString]:
   print("Fetching UGRC SR-210 and SR-190 road centerlines...")
   data = fetch_json(
@@ -640,8 +680,8 @@ def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], L
   print(f"  SR-210 segments: {len(sr210_lines)}, SR-190 segments: {len(sr190_lines)}")
   return (
     {
-      "SR-210": clip_linestring_to_box(sr210_union, bbox_geom, simplify_m=8.0),
-      "SR-190": clip_linestring_to_box(sr190_union, bbox_geom, simplify_m=8.0),
+      "SR-210": clip_linestring_to_box(sr210_union, bbox_geom, simplify_m=1.0),
+      "SR-190": clip_linestring_to_box(sr190_union, bbox_geom, simplify_m=1.0),
     },
     sr210_union,
     sr190_union,
@@ -937,6 +977,9 @@ def main(eduard_relief: pathlib.Path | None = None) -> None:
       "centerline": centerline,
       "_poly": poly,
     })
+
+  adjusted = reconcile_display_crossings(records, sr_roads, {"SR-210": sr210_geom, "SR-190": sr190_geom})
+  print(f"Display rings adjusted to match source highway crossings: {adjusted}")
 
   # Sort deterministically: nearby named paths first, then descending vertical drop
   records.sort(
