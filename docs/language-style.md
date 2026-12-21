@@ -1,96 +1,62 @@
 # Language style
 
-## Decision
+## Voice and approach
 
-Use an ASD-STE100-aligned house style for all new and changed text. Use the official name, **ASD-STE100 Simplified Technical English**.
+Write like a working GIS analyst and cartographer talking directly to another smart reader—plain, grounded, and specific, without hype or robotic filler.
 
-This repository does not claim full ASD-STE100 conformance. Full conformance requires the official Issue 9 writing rules and controlled dictionary. The portfolio also contains marketing copy, which is outside the standard's original purpose.
+This guide replaces the earlier ASD-STE100 short-sentence pass, which left pages sounding choppy and over-explained. Keep the plain language and precision; drop the staccato rhythm and boilerplate.
 
-## Required rules
+## Writing rules
 
-1. Use American English spelling.
-2. Use active voice when the actor is important.
-3. Put one main topic in each sentence.
-4. Keep sentences short. Use 20 words or fewer when the meaning permits it.
-5. Use one term for one item or concept.
-6. Use the same technical term throughout a page.
-7. Use short, common words when they keep the correct meaning.
-8. Explain a GIS term when a general reader might not know it.
-9. Use lists for sequences and sets of three or more items.
-10. Use direct instructions in contribution guides and templates.
-11. Do not use slang, idioms, or decorative jargon.
-12. Do not join independent ideas with an em dash.
+1. **Use American English and everyday words.** Say "uses" instead of "utilizes", "helps" instead of "enables", and "shows" instead of "visualizes" when the simpler word fits.
+2. **Vary sentence length.** Let related clauses sit together when that reads more naturally. Do not chop one clear thought into three five-word fragments.
+3. **Use active voice when the actor matters.** Lead with what the map, tool, or data actually does rather than abstract framing.
+4. **Be consistent with technical terms.** Use the same term for the same concept on a page.
+5. **Explain unfamiliar GIS terms in context, not by reflex.** General readers do not need everyday or standard acronyms expanded (`AI`, `GIS`, `SQL`, `3D`, `GPS`, `lidar`, `GNSS`, `RTK`, `USGS`, `NPS`, `MOOC`, `CEU`, `ISO`). Briefly explain genuinely specialized or local terms on first use when needed (for example, Wildland-Urban Interface or MS4 stormwater rules).
+6. **Keep caveats proportionate.** Put method limits where they belong (in notes, dialogs, or dedicated limits sections)—do not crowd a project card's one-sentence pitch with disclaimers.
+
+## Patterns to avoid
+
+Avoid common LLM writing habits ("claudities"):
+
+- **Choppy dramatic contrasts:** "The tests passed. The dashboard failed." or "The code was good. The failures were about meaning."
+- **Question-as-headline overload:** Do not turn every card title into a rhetorical question ("What did X miss?", "Who measures Y?", "Which Z are missing?"). Use a question only when it genuinely fits the piece.
+- **Museum-placard command openers:** Do not start every card blurb with an imperative verb ("Explore…", "Compare…", "Move through…", "Follow…", "Choose…"). Describe what the project is and why it's interesting.
+- **UI meta-narration:** Do not write paragraphs explaining what link labels mean ("In the lists below, 'Read' opens a note…") or telling readers that "the most useful notes come first."
+- **Repeated agent boilerplate:** Do not repeat stock phrases like "written by AI agents under written rules" across multiple pages. Say it naturally once where it adds context.
+- **Over-hedging and filler:** Skip throat-clearing, empty praise, and decorative jargon.
 
 ## Voice and stance
 
-Added on 2026-08-17 at the owner's direction. The owner works as a
-collaborator and a member of a community. He does not own or force. Write
-every public sentence that way.
+Brian works as a collaborator and community member—never someone who "owns" or forces public programs.
 
-1. Do not write that the owner owns a system, a board asset, or a program.
-   Use "manage", "help maintain", "help define", "contribute", or
-   "helped host".
-2. Name the other people and organizations in the work. Give their role.
-3. Do not compare the owner favorably against other people.
-4. Use a solo verb like "I built" only for solo personal work. Most
-   municipal work is shared.
-5. Prefer joining and contributing verbs. Do not use "led the charge",
-   "drove adoption", or "forced alignment".
-
-Example. Do not use this:
-
-> As Technology Coordinator I own the UGEM Hub. I also own the member
-> database.
-
-Use this:
-
-> As Technology Coordinator I manage the UGEM Hub. I also help maintain the
-> member database.
-
-## Technical terms
-
-Technical nouns can include product names, standards, job titles, place names, and GIS terms. Examples include ArcGIS Online, MapLibre GL JS, GISP, GNSS, and Wildland-Urban Interface.
-
-Use a technical term only when it gives necessary information. Define it on first use if a general reader might not know it.
+1. Do not write that Brian owns a city system, board asset, or community program. Use "manage", "help maintain", "help define", "contribute", or "helped host".
+2. Name collaborators and partner organizations with their role.
+3. Do not compare Brian favorably against other people.
+4. Use solo verbs like "I built" for personal projects. Most municipal work is shared with planners and city staff.
+5. Skip heroic leadership clichés ("led the charge", "drove adoption", "forced alignment").
 
 ## Examples
 
-Use this:
+Prefer:
 
-> The dashboard gets reservoir data from the RISE API. GitHub Actions refreshes the data each day.
+> I'm a Senior GIS Analyst at the City of Millcreek, where the work splits between cartography and the data systems underneath it.
 
-Do not use this:
+Avoid:
 
-> A live dashboard tracking drought across 28 Utah reservoirs, with data refreshed daily via GitHub Actions.
+> I am a Senior GIS Analyst. I make maps. I also manage geographic information system (GIS) data.
 
-Use this:
+Prefer:
 
-> The script gives a different color to each adjacent polygon. This method makes district boundaries easier to read.
+> Daily Python pipelines pull reservoir storage from nine agencies, snow data from NRCS, and U.S. Drought Monitor layers for eleven western states.
 
-Do not use this:
+Avoid:
 
-> The script utilizes a graph-coloring approach to automatically assign unique colors to neighboring polygons.
+> A live dashboard leveraging a daily automated pipeline to visualize drought conditions across eleven western states.
 
 ## GitHub text
 
 - Start a commit subject with an action verb.
 - Keep a commit subject to one change.
 - State the problem and result in a pull request description.
-- Use short checklist items.
 - Put commands, file names, and identifiers in code formatting.
-- Use the official project terms from the site.
-
-## Review checklist
-
-- Does each sentence have one main topic?
-- Can you replace a long word with a short word without changing the meaning?
-- Does each technical term have one meaning?
-- Does the text explain necessary GIS terms?
-- Does the text use American English?
-- Did you remove unnecessary em dashes and parenthetical text?
-
-## Official sources
-
-- [ASD-STE100 home page](https://www.asd-ste100.org/)
-- [About ASD-STE100 Issue 9](https://www.asd-ste100.org/about_STE.html)
-- [ASD-STE100 frequently asked questions](https://www.asd-ste100.org/STE_faq.html)
