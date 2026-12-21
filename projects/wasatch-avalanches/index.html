@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="276 mapped avalanche paths, 1,297 canyon buildings, and 36 ski lifts across Little and Big Cottonwood Canyons on 1 m USGS 3DEP lidar terrain and 3 m Eduard relief.">
+    <meta name="description" content="276 mapped avalanche paths, 1,297 canyon buildings, and 36 ski lifts across Little Cottonwood, Big Cottonwood, and Mill Creek canyons on 1 m USGS 3DEP lidar terrain and 3 m Eduard relief.">
     <meta name="theme-color" content="#0d141b">
     <title>Central Wasatch Avalanche Paths | Brian Busch</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -32,7 +32,7 @@
       <aside class="panel" aria-label="Avalanche path inspector">
         <div class="panel-head">
           <h1>Wasatch Avalanche Paths</h1>
-          <p class="lede">276 mapped avalanche paths across Little and Big Cottonwood Canyons. Fifty-six cross SR-210 or SR-190, and 106 building footprints overlap mapped paths.</p>
+          <p class="lede">276 mapped avalanche paths in and around Little Cottonwood, Big Cottonwood, and Mill Creek canyons. Fifty-six cross SR-210 or SR-190, and 106 building footprints overlap mapped paths.</p>
           <p class="safety-note">Built for reading terrain and historical slide paths, not for live conditions or route decisions.<br>
             <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
             &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
@@ -81,9 +81,11 @@
           <label class="sr-only" for="path-search">Search by path name, canyon or ID</label>
           <input id="path-search" type="search" placeholder="Find a path by name, canyon or ID" autocomplete="off">
           <div class="filter-row" role="group" aria-label="Filter by canyon">
-            <button type="button" data-canyon="all" aria-pressed="true">Both</button>
-            <button type="button" data-canyon="Little Cottonwood" aria-pressed="false">Little Cottonwood</button>
-            <button type="button" data-canyon="Big Cottonwood" aria-pressed="false">Big Cottonwood</button>
+            <button type="button" data-canyon="all" aria-pressed="true">All <small>276</small></button>
+            <button type="button" data-canyon="Mill Creek" aria-pressed="false">Mill Creek <small>23</small></button>
+            <button type="button" data-canyon="Big Cottonwood" aria-pressed="false">Big Cottonwood <small>109</small></button>
+            <button type="button" data-canyon="Little Cottonwood" aria-pressed="false">Little Cottonwood <small>133</small></button>
+            <button type="button" data-canyon="other" aria-pressed="false">Neffs &amp; Parleys <small>11</small></button>
           </div>
           <div class="list-key">
             <label><input type="checkbox" id="hw-only"> Highway crossings only</label>
@@ -95,7 +97,7 @@
       </aside>
 
       <div id="stage">
-        <canvas id="scene-canvas" tabindex="0" aria-label="3D terrain of Little and Big Cottonwood Canyons with mapped avalanche paths. Drag or use arrow keys to rotate, plus and minus to zoom, brackets to cycle paths, and R to reset the view."></canvas>
+        <canvas id="scene-canvas" tabindex="0" aria-label="3D terrain of Little Cottonwood, Big Cottonwood, and Mill Creek canyons with mapped avalanche paths. Drag or use arrow keys to rotate, plus and minus to zoom, brackets to cycle paths, Escape to close the path card, and R to reset the view."></canvas>
 
         <div id="status" role="status">Loading terrain and avalanche paths&hellip;</div>
 
@@ -109,6 +111,7 @@
             <button type="button" data-preset="lcc" aria-pressed="false">Little Cottonwood</button>
             <button type="button" data-preset="superior" aria-pressed="false">Mt. Superior</button>
             <button type="button" data-preset="bcc" aria-pressed="false">Big Cottonwood</button>
+            <button type="button" data-preset="millcreek" aria-pressed="false">Mill Creek</button>
             <button type="button" data-preset="map" aria-pressed="false">Map view</button>
           </div>
           <select id="place" aria-label="Places to look">
@@ -117,6 +120,7 @@
             <option value="lcc">Little Cottonwood</option>
             <option value="superior">Mt. Superior</option>
             <option value="bcc">Big Cottonwood</option>
+            <option value="millcreek">Mill Creek</option>
             <option value="map">Map view</option>
           </select>
           <div class="tools">
@@ -146,6 +150,23 @@
 
         <div id="hover-tip" hidden aria-hidden="true"></div>
 
+        <i id="popup-anchor" aria-hidden="true" hidden></i>
+        <section id="path-popup" aria-labelledby="popup-title" hidden>
+          <button type="button" id="popup-close" aria-label="Close path card">&times;</button>
+          <h2 id="popup-title" tabindex="-1">Selected path</h2>
+          <p id="popup-where"></p>
+          <dl>
+            <div><dt>Vertical drop</dt><dd id="popup-drop">&mdash;</dd></div>
+            <div><dt>Start slope</dt><dd id="popup-slope">&mdash;</dd></div>
+            <div><dt>Faces</dt><dd id="popup-aspect">&mdash;</dd></div>
+          </dl>
+          <p id="popup-source"></p>
+          <div class="popup-actions">
+            <button type="button" id="popup-zoom">Zoom to path</button>
+            <button type="button" id="popup-profile">Full profile</button>
+          </div>
+        </section>
+
         <div id="scale-bar" hidden>
           <span id="scale-label"></span>
           <i id="scale-rule"></i>
@@ -155,7 +176,7 @@
           <div class="dock">
             <div class="dock-row">
               <div class="modes" role="group" aria-label="Path color mode">
-                <button type="button" data-mode="highway" aria-pressed="true">Highway crossings</button>
+                <button type="button" data-mode="highway" aria-pressed="true">Canyon &amp; crossings</button>
                 <button type="button" data-mode="slope" aria-pressed="false">Start slope</button>
                 <button type="button" data-mode="aspect" aria-pressed="false">Aspect</button>
               </div>
@@ -172,7 +193,7 @@
               </div>
             </div>
           </div>
-          <p class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Select a path for its profile</p>
+          <p class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Select a path for details</p>
         </div>
       </div>
     </main>
@@ -206,13 +227,12 @@
           <strong>Avalanche path polygons:</strong> Utah DNR
           <em>Updated_Avalanche_Paths</em> (EPSG:26912). The service holds 319
           polygons along the Wasatch Front, and this scene keeps the 276 in the
-          Central Wasatch covering Little Cottonwood Canyon (150) and Big
-          Cottonwood Canyon (126). Forty-three Provo Canyon polygons south of
+          Central Wasatch. Forty-three Provo Canyon polygons south of
           the terrain box are left out. Where DNR populated <code>name</code>
           (110 paths), <code>size_of_slidepath</code> (54), or
           <code>return_interval</code> (53), those values carry over in title
-          case; unnamed paths take a canyon code and map ID instead of an
-          invented label.
+          case; unnamed paths take a map ID instead of an invented label. Most
+          of the Mill Creek paths have no name in the source.
         </li>
         <li>
           <strong>Canyon buildings:</strong> 1,297 Salt Lake County footprints
@@ -251,7 +271,9 @@
         </li>
         <li>
           <strong>Roads, resorts, lifts, and peaks:</strong> UGRC
-          <em>UtahRoads</em> (SR-210 and SR-190), <em>SkiAreaBoundaries</em> and
+          <em>UtahRoads</em> (SR-210, SR-190 around the Brighton loop, and Mill
+          Creek Canyon Road; Guardsman Pass Road is left out because it closes in
+          winter and no mapped path crosses it), <em>SkiAreaBoundaries</em> and
           <em>UtahSkiLifts</em> (36 lifts across Alta, Snowbird, Solitude, and
           Brighton), and <em>UtahGNISPlaceNames</em> (21 peaks, including
           Kessler Peak, which GNIS spells &ldquo;Kesler Peak&rdquo;). Peak
@@ -263,14 +285,16 @@
       <p>
         Starting-zone slope (mean and 90th percentile, P90) and primary aspect
         (circular mean) come from 5 m lidar cells in each polygon&rsquo;s upper
-        third by elevation. Canyon grouping assigns each path to whichever
-        highway corridor is closer, which is approximate along the divide.
+        third by elevation. Each path belongs to the canyon whose USGS watershed
+        (HUC12) holds most of its area: 133 in Little Cottonwood, 109 in Big
+        Cottonwood, 23 in Mill Creek, 9 in Neffs Canyon, and 2 on the Parleys
+        Canyon side.
       </p>
       <p>
         A highway crossing counts only polygons that intersect the unsimplified
         SR-210 (39) or SR-190 (17) centerline. Another 15 polygons come within
         30 m and show a proximity note in the inspector without entering the
-        crossing count.
+        crossing count. No mapped path crosses Mill Creek Canyon Road.
       </p>
       <p>
         Each elevation profile follows a Dijkstra trace from the highest cell to
@@ -312,7 +336,8 @@
       <p>
         Focus the canvas to orbit with <strong>Arrow keys</strong>, zoom with
         <strong>+</strong> / <strong>&minus;</strong>, step through filtered
-        paths with <strong>[</strong> / <strong>]</strong>, and reset the view
+        paths with <strong>[</strong> / <strong>]</strong>, close the path card
+        with <strong>Escape</strong>, and reset the view
         and layers with <strong>R</strong>.
       </p>
 

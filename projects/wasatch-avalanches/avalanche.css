@@ -23,7 +23,6 @@
   --ice: #7fd4ff;
   --sr210: #d6336c;
   --sr190: #1f78d1;
-  --backcountry: #7c80b4;
   --highway: #ffd166;
   --nopark: #ff6b6b;
   --radius: 6px;
@@ -272,7 +271,7 @@ main {
   border: 1px solid rgba(31, 120, 209, 0.6);
 }
 
-.badge.backcountry {
+.badge.no-crossing {
   background: rgba(124, 128, 180, 0.22);
   color: #c9cbeb;
   border: 1px solid rgba(124, 128, 180, 0.45);
@@ -459,9 +458,19 @@ main {
   color: #b4c9da;
 }
 
+.filter-row {
+  flex-wrap: wrap;
+}
+
 .filter-row button {
-  padding: 8px 2px;
+  padding: 7px 6px;
   font-size: 11.5px;
+}
+
+.filter-row small {
+  margin-left: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
 button[aria-pressed="true"] {
@@ -676,6 +685,14 @@ button[aria-pressed="false"]:hover {
   background: #ffd166;
   border-color: #ffe399;
   font-weight: 700;
+  font-size: 10.5px;
+  padding: 1px 5px;
+}
+
+#labels span.road {
+  color: #14202b;
+  background: #f4f1e8;
+  border-color: #ffffff;
   font-size: 10.5px;
   padding: 1px 5px;
 }
@@ -897,6 +914,128 @@ button[aria-pressed="false"]:hover {
 #hover-tip .tip-hint {
   color: var(--dim);
   font-size: 10.5px;
+}
+
+/* Path card opened by a click on the map */
+#path-popup {
+  position: absolute;
+  z-index: 6;
+  width: 272px;
+  padding: 12px 14px 13px;
+  border: 1px solid #3b5063;
+  border-top: 3px solid var(--sw, var(--ice));
+  border-radius: 8px;
+  background: #0c1825;
+  box-shadow: 0 10px 28px rgba(2, 10, 20, 0.5);
+}
+
+#path-popup h2 {
+  margin: 0;
+  padding-right: 30px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+#path-popup h2:focus {
+  outline: 0;
+}
+
+#path-popup p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #c3d5e4;
+}
+
+#path-popup p:empty {
+  display: none;
+}
+
+#path-popup dl {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 4px 16px;
+  margin: 11px 0 0;
+}
+
+#path-popup dt {
+  font-size: 11px;
+  color: var(--dim);
+}
+
+#path-popup dd {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 620;
+}
+
+#path-popup #popup-source {
+  margin-top: 9px;
+}
+
+#popup-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+  font-size: 19px;
+  line-height: 1;
+  color: var(--muted);
+}
+
+#popup-close:hover {
+  background: #1d344a;
+  color: var(--ink);
+}
+
+.popup-actions button {
+  padding: 6px 9px;
+  border: 1px solid #3b5063;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 560;
+  color: var(--ink);
+}
+
+.popup-actions button:hover {
+  border-color: var(--ice);
+  background: #1d344a;
+}
+
+.popup-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 12px;
+}
+
+.popup-actions button {
+  flex: 1;
+}
+
+/* The side panel already shows the profile on wide screens */
+#popup-profile {
+  display: none;
+}
+
+#path-popup.docked {
+  left: 8px;
+  right: 8px;
+  width: auto;
+}
+
+#popup-anchor {
+  position: absolute;
+  z-index: 5;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #0c1825, inset 0 0 0 2px #0c1825;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 /* Scale bar */
@@ -1134,6 +1273,10 @@ dialog code {
 }
 
 @media (max-width: 960px) {
+  #popup-profile {
+    display: block;
+  }
+
   main {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: "heading" "map" "detail" "list";

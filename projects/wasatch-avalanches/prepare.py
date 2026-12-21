@@ -77,6 +77,7 @@ URLS = {
     "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
     "UtahRoads/FeatureServer/0"
   ),
+  "watersheds_usgs": "https://hydro.nationalmap.gov/arcgis/rest/services/wbd/MapServer/6",
   "ski_areas_ugrc": (
     "https://services1.arcgis.com/99lidPhWCzftIe9K/arcgis/rest/services/"
     "SkiAreaBoundaries/FeatureServer/0"
@@ -108,6 +109,21 @@ URLS = {
 }
 
 HIGHWAY_BUFFER_M = 30.0
+
+# UGRC tags Guardsman Pass Road as SR-190. No mapped path crosses it and it closes at the
+# winter gate, so the scene follows SR-190 around the Brighton loop instead.
+SR190_EXCLUDED_ROADS = {"GUARDSMAN PASS RD"}
+MILL_CREEK_ROAD = "Mill Creek Canyon Road"
+
+# Canyons follow USGS watersheds, not the nearest highway. The two outlet units take the name
+# of the side canyon that holds their mapped paths.
+CANYON_BY_HUC12 = {
+  "160202040202": "Little Cottonwood",
+  "160202040201": "Big Cottonwood",
+  "160202040301": "Mill Creek",
+  "160202040205": "Neffs Canyon",
+  "160202040302": "Parleys Canyon",
+}
 M_TO_FT = 3.28084
 
 CURATED_PEAKS = [
@@ -721,7 +737,7 @@ def reconcile_display_crossings(records: list[dict], sr_roads: dict, source_road
   road where the source polygon reaches it; a path that does not cross loses a 1.5 m strip
   along the display road. Returns the number of rings adjusted.
   """
-  display_roads = {hw: local_lines_to_geom(lines) for hw, lines in sr_roads.items()}
+  display_roads = {hw: local_lines_to_geom(sr_roads[hw]) for hw in source_roads}
   adjusted = 0
   for r in records:
     poly = r["_poly"]
@@ -746,11 +762,11 @@ def reconcile_display_crossings(records: list[dict], sr_roads: dict, source_road
 
 
 def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], LineString | MultiLineString, LineString | MultiLineString]:
-  print("Fetching UGRC SR-210 and SR-190 road centerlines...")
+  print("Fetching UGRC SR-210, SR-190 and Mill Creek Canyon Road centerlines...")
   data = fetch_json(
     f"{URLS['roads_ugrc']}/query",
     {
-      "where": "DOT_RTNAME IN ('0210P','0190P')",
+      "where": "DOT_RTNAME IN ('0210P','0190P','2192P')",
       "geometry": f"{WEST},{SOUTH},{EAST},{NORTH}",
       "geometryType": "esriGeometryEnvelope",
       "inSR": 26912,
@@ -762,6 +778,7 @@ def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], L
   )
   sr210_lines: list[LineString] = []
   sr190_lines: list[LineString] = []
+  mill_creek_lines: list[LineString] = []
   for feat in data.get("features", []):
     rt = feat["attributes"].get("DOT_RTNAME")
     for path in feat.get("geometry", {}).get("paths", []):
@@ -769,20 +786,130 @@ def fetch_roads(bbox_geom: Polygon) -> tuple[dict[str, list[list[list[int]]]], L
         ls = LineString([(p[0], p[1]) for p in path])
         if rt == "0210P":
           sr210_lines.append(ls)
-        elif rt == "0190P":
+        elif rt == "2192P":
+          mill_creek_lines.append(ls)
+        elif feat["attributes"].get("FULLNAME") not in SR190_EXCLUDED_ROADS:
           sr190_lines.append(ls)
   sr210_union = unary_union(sr210_lines)
   sr190_union = unary_union(sr190_lines)
-  assert not sr210_union.is_empty and not sr190_union.is_empty
+  mill_creek_union = unary_union(mill_creek_lines)
+  assert not sr210_union.is_empty and not sr190_union.is_empty and not mill_creek_union.is_empty
   print(f"  SR-210 segments: {len(sr210_lines)}, SR-190 segments: {len(sr190_lines)}")
   return (
     {
       "SR-210": clip_linestring_to_box(sr210_union, bbox_geom, simplify_m=1.0),
       "SR-190": clip_linestring_to_box(sr190_union, bbox_geom, simplify_m=1.0),
+      MILL_CREEK_ROAD: clip_linestring_to_box(mill_creek_union, bbox_geom, simplify_m=1.0),
     },
     sr210_union,
     sr190_union,
   )
+
+
+def fetch_canyons() -> dict[str, Polygon | MultiPolygon]:
+  """USGS HUC12 watersheds that hold mapped paths, keyed by the canyon name on the map."""
+  print("Fetching USGS HUC12 watersheds...")
+  codes = ",".join(f"'{c}'" for c in CANYON_BY_HUC12)
+  data = fetch_json(
+    f"{URLS['watersheds_usgs']}/query",
+    {"where": f"huc12 IN ({codes})", "outSR": 26912, "outFields": "huc12", "returnGeometry": "true", "f": "json"},
+  )
+  canyons = {
+    CANYON_BY_HUC12[f["attributes"]["huc12"]]: arcgis_poly_to_shapely(f["geometry"]).buffer(0)
+    for f in data.get("features", [])
+  }
+  assert set(canyons) == set(CANYON_BY_HUC12.values()), f"Missing watersheds: {sorted(canyons)}"
+  return canyons
+
+
+def canyon_for(poly: Polygon | MultiPolygon, canyons: dict[str, Polygon | MultiPolygon]) -> str:
+  """The watershed that holds most of the polygon."""
+  shares = {name: poly.intersection(basin).area / poly.area for name, basin in canyons.items()}
+  best = max(shares, key=shares.get)
+  assert shares[best] > 0.5, f"No watershed holds most of this path: {shares}"
+  return best
+
+
+def path_name(source_name: str | None, path_id: int) -> str:
+  return source_name or f"Unnamed path {path_id}"
+
+
+def canyon_counts(paths: list[dict[str, Any]]) -> dict[str, int]:
+  return {
+    "littleCottonwoodPaths": sum(p["canyon"] == "Little Cottonwood" for p in paths),
+    "bigCottonwoodPaths": sum(p["canyon"] == "Big Cottonwood" for p in paths),
+    "millCreekPaths": sum(p["canyon"] == "Mill Creek" for p in paths),
+    "neffsCanyonPaths": sum(p["canyon"] == "Neffs Canyon" for p in paths),
+    "parleysCanyonPaths": sum(p["canyon"] == "Parleys Canyon" for p in paths),
+  }
+
+
+def road_and_canyon_sources() -> list[dict[str, str]]:
+  return [
+    {
+      "name": "UGRC Utah Roads (SR-210, SR-190 and Mill Creek Canyon Road)",
+      "url": URLS["roads_ugrc"],
+      "notes": (
+        "Centerlines filtered by DOT_RTNAME IN ('0210P','0190P','2192P'). UGRC tags Guardsman Pass Road "
+        "as SR-190; it is left out because no mapped path crosses it and it closes at the winter gate. "
+        "Mill Creek Canyon Road is drawn for orientation and is not part of the highway crossing counts."
+      ),
+    },
+    {
+      "name": "USGS Watershed Boundary Dataset (HUC12)",
+      "url": URLS["watersheds_usgs"],
+      "notes": (
+        "Each path takes the canyon of the HUC12 watershed that holds most of its area. The nine paths in "
+        "Outlet Big Cottonwood Creek are labeled Neffs Canyon, and the two in Headwaters Parleys Creek "
+        "are labeled Parleys Canyon."
+      ),
+    },
+  ]
+
+
+def refresh_canyons(bbox_geom: Polygon) -> None:
+  """Update roads, canyon names and highway distances in place, without lidar or textures.
+
+  Path IDs are baked into paths-id.png, so this keeps the ID of every source polygon.
+  """
+  roads, sr210_geom, sr190_geom = fetch_roads(bbox_geom)
+  canyons = fetch_canyons()
+  raw_paths, _ = fetch_avalanche_polygons(bbox_geom)
+  polys = {int(rec["attrs"]["xid"]): rec["geom"] for rec in raw_paths}
+
+  paths_file = OUT_DIR / "paths.json"
+  payload = json.loads(paths_file.read_text(encoding="utf-8"))
+  paths = payload["paths"]
+  assert len(polys) == len(raw_paths) and set(polys) == {p["source_xid"] for p in paths}, "Source paths changed"
+  for p in paths:
+    poly = polys[p["source_xid"]]
+    assert abs(poly.area / 10000.0 - p["area_ha"]) < 0.011, f"Source polygon changed: path {p['id']}"
+    d210, d190 = float(poly.distance(sr210_geom)), float(poly.distance(sr190_geom))
+    near = min(d210, d190)
+    p["canyon"] = canyon_for(poly, canyons)
+    p["name"] = path_name(p["source_name"], p["id"])
+    p["highway"] = ("SR-210" if d210 <= d190 else "SR-190") if near <= HIGHWAY_BUFFER_M else None
+    p["intersects_highway"] = near == 0
+    p["dist_hw_m"] = round(near, 2)
+  paths_file.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+
+  ctx_path = OUT_DIR / "context.json"
+  ctx = json.loads(ctx_path.read_text(encoding="utf-8"))
+  ctx["roads"] = roads
+  ctx_path.write_text(json.dumps(ctx, separators=(",", ":")), encoding="utf-8")
+
+  src_path = OUT_DIR / "sources.json"
+  src = json.loads(src_path.read_text(encoding="utf-8"))
+  src["counts"].update(canyon_counts(paths))
+  for road in ("210", "190"):
+    near_road = [p for p in paths if p["highway"] == f"SR-{road}"]
+    src["counts"][f"within30mSr{road}"] = len(near_road)
+    src["highwayIntersectionStats"][f"sr{road}_30m"] = len(near_road)
+    src["highwayIntersectionStats"][f"sr{road}_0m"] = sum(p["intersects_highway"] for p in near_road)
+  kept = [s for s in src["sources"] if not s["name"].startswith(("UGRC Utah Roads", "USGS Watershed"))]
+  src["sources"] = kept + road_and_canyon_sources()
+  src_path.write_text(json.dumps(src, indent=2), encoding="utf-8")
+  print(f"CANYON UPDATE PASSED: {canyon_counts(paths)} {src['highwayIntersectionStats']}")
 
 
 def fetch_udot_layers(bbox_geom: Polygon) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -1197,9 +1324,15 @@ def fetch_avalanche_polygons(bbox_geom: Polygon) -> tuple[list[dict[str, Any]], 
   return kept, excluded_outside
 
 
-def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) -> None:
+def main(
+  eduard_relief: pathlib.Path | None = None, context_only: bool = False, canyons_only: bool = False
+) -> None:
   OUT_DIR.mkdir(parents=True, exist_ok=True)
   bbox_geom = box(WEST, SOUTH, EAST, NORTH)
+
+  if canyons_only:
+    refresh_canyons(bbox_geom)
+    return
 
   print("Loading the 1 m 3DEP lidar surface (downloads once into the local cache)...")
   dem_5m = load_lidar_dem(DEM_RES_M)
@@ -1276,6 +1409,7 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
   canopy_30m = fetch_canopy()
 
   sr_roads, sr210_geom, sr190_geom = fetch_roads(bbox_geom)
+  canyons = fetch_canyons()
   slide_zones, no_parking = fetch_udot_layers(bbox_geom)
   resorts = fetch_resorts(bbox_geom)
   peaks = fetch_peaks(dem_5m)
@@ -1337,7 +1471,8 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
     if d190 <= HIGHWAY_BUFFER_M:
       dist_stats["sr190_30m"] += 1
 
-    canyon = "Little Cottonwood" if d210 <= d190 else "Big Cottonwood"
+    # The nearest highway only orders the IDs, so they stay stable; the watershed names the canyon
+    corridor = "Little Cottonwood" if d210 <= d190 else "Big Cottonwood"
     highway = None
     if min(d210, d190) <= HIGHWAY_BUFFER_M:
       highway = "SR-210" if d210 <= d190 else "SR-190"
@@ -1361,7 +1496,8 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
       "source_xid": int(attrs.get("xid") or 0),
       "source_name": clean_name or None,
       "named": bool(clean_name),
-      "canyon": canyon,
+      "canyon": canyon_for(poly, canyons),
+      "_corridor": corridor,
       "highway": highway,
       "intersects_highway": min(d210, d190) == 0,
       "dist_hw_m": round(min(d210, d190), 2),
@@ -1398,7 +1534,7 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
     key=lambda r: (
       0 if r["highway"] else 1,
       0 if r["named"] else 1,
-      r["canyon"],
+      r["_corridor"],
       -r["drop_m"],
       r["source_xid"],
     )
@@ -1407,11 +1543,10 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
   # Assign stable IDs 1..N and clean display names
   for idx, r in enumerate(records, start=1):
     r["id"] = idx
-    code = "LCC" if r["canyon"] == "Little Cottonwood" else "BCC"
-    r["name"] = r["source_name"] if r["source_name"] else f"Unnamed path {code}-{idx}"
+    r["name"] = path_name(r["source_name"], idx)
 
   print(f"  Highway intersections: {dist_stats}")
-  print(f"  Total paths: {len(records)} | LCC: {sum(r['canyon']=='Little Cottonwood' for r in records)} | BCC: {sum(r['canyon']=='Big Cottonwood' for r in records)}")
+  print(f"  Total paths: {len(records)} | {canyon_counts(records)}")
   print(f"  Within 30 m of SR-210: {sum(r['highway']=='SR-210' for r in records)} | SR-190: {sum(r['highway']=='SR-190' for r in records)}")
   print(f"  Named: {sum(r['named'] for r in records)} | With DNR size_class: {sum(bool(r['size_class']) for r in records)}")
 
@@ -1510,7 +1645,7 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
   public_paths = []
   for r in records:
     assert r["_poly"].is_valid and not r["_poly"].is_empty
-    p = {k: v for k, v in r.items() if k not in ("_poly", "area_m2")}
+    p = {k: v for k, v in r.items() if k not in ("_poly", "_corridor", "area_m2")}
     # Sanity checks required by specification
     assert len(p["rings"]) > 0, f"Empty rings for path {p['id']}"
     assert len(p["centerline"]) >= 2, f"Short centerline for path {p['id']}"
@@ -1591,8 +1726,7 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
       "avalanchePathsCentralWasatch": len(public_paths),
       "avalanchePathsExcludedProvoCanyon": excluded_count,
       "namedPaths": sum(p["named"] for p in public_paths),
-      "littleCottonwoodPaths": sum(p["canyon"] == "Little Cottonwood" for p in public_paths),
-      "bigCottonwoodPaths": sum(p["canyon"] == "Big Cottonwood" for p in public_paths),
+      **canyon_counts(public_paths),
       "within30mSr210": sum(p["highway"] == "SR-210" for p in public_paths),
       "within30mSr190": sum(p["highway"] == "SR-190" for p in public_paths),
       "udotSlideZones": len(public_zones),
@@ -1635,11 +1769,7 @@ def main(eduard_relief: pathlib.Path | None = None, context_only: bool = False) 
         "url": URLS["canopy_usfs"],
         "notes": "Percent tree canopy cover at 30 m, exported in EPSG:26912 on the mesh grid. It sets where the terrain shows forest. Snow and bare rock in the scene are drawn from elevation and slope rules, not observed snow cover.",
       },
-      {
-        "name": "UGRC Utah Roads (SR-210 and SR-190)",
-        "url": URLS["roads_ugrc"],
-        "notes": "State route centerlines filtered by DOT_RTNAME IN ('0210P','0190P'). Overpass API mirrors timed out or returned 502 during acquisition; UGRC statewide roads and GNIS provide authoritative Utah coverage.",
-      },
+      *road_and_canyon_sources(),
       {
         "name": "UGRC Utah Ski Area Boundaries",
         "url": URLS["ski_areas_ugrc"],
@@ -1711,9 +1841,14 @@ if __name__ == "__main__":
     action="store_true",
     help="Refresh canyon buildings, ski lifts, and alpine lakes without rebuilding lidar/Eduard textures",
   )
+  parser.add_argument(
+    "--canyons-only",
+    action="store_true",
+    help="Refresh roads, canyon names, and highway distances without lidar or textures",
+  )
   args = parser.parse_args()
   try:
-    main(args.eduard_relief, args.context_only)
+    main(args.eduard_relief, args.context_only, args.canyons_only)
   except Exception as exc:
     print(f"ERROR: {exc}", file=sys.stderr)
     raise
