@@ -420,6 +420,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
 }`;
 export const volcanoFragment = `
+uniform float uFlat;
 varying vec3 vN, vAt;
 varying float vUp, vHot;
 ` + light + `
@@ -437,6 +438,8 @@ void main() {
   // Glow in the crater, on its rim and in a few streaks below it.
   float lava = max(vHot, smoothstep(0.62, 0.86, fine + (vUp - 0.92) * 0.9) * smoothstep(0.45, 0.95, vUp) * 0.6);
   color = mix(color, mix(vec3(0.95, 0.10, 0.015), vec3(1.0, 0.52, 0.12), vHot * vHot), lava);
+  // On the map the symbols are only a few pixels high, so they get plain, strong colors.
+  if (uFlat > 0.5) color = mix(vec3(0.105, 0.016, 0.012), vec3(1.0, 0.16, 0.035), smoothstep(0.30, 0.72, vUp));
   gl_FragColor = vec4(color, 1.0);` + finish + `}`;
 
 // Soft shade on the ground around the foot, a little longer on the side away from the light.

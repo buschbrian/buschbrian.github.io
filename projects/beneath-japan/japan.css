@@ -100,6 +100,7 @@ summary{cursor:pointer;font-weight:600;padding:3px 0;list-style-position:inside}
 #platekey .philippine{background:#3fae8e}
 #kindkey span{margin-left:auto;color:var(--muted)}
 #kindkey i{width:13px;height:13px;border-radius:50%;flex:none;background:linear-gradient(115deg,#dfe1da 28%,var(--tint) 29% 71%,#dfe1da 72%)}
+#volcanokey{white-space:normal}
 #volcanokey i{width:16px;height:12px;clip-path:polygon(38% 0,62% 0,74% 46%,100% 100%,0 100%,26% 46%);background:linear-gradient(#ff8a3c 0 20%,#a8371c 34%,#8b7069 78%);flex:none}
 #slipkey{display:grid;grid-template-columns:1fr 1fr;gap:3px;color:var(--soft);font-size:12px}
 #slipkey b,#slipkey i{grid-column:1/-1}
@@ -170,6 +171,7 @@ dialog form button{padding:4px}
   #dots button::after{inset:8.5px 7px}
   #dots button[aria-current]::after{inset:6.5px 5px}
   #legend .row{gap:6px;font-size:12px}
+  #platekey p{gap:5px;font-size:12px}
   #sizes,#legend .row span,#sizes span{font-size:11px;gap:2px}
 }
 @media(max-width:520px){
