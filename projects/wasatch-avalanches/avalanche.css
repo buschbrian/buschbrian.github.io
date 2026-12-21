@@ -718,7 +718,7 @@ button[aria-pressed="false"]:hover {
   align-items: flex-start;
   gap: 12px;
   pointer-events: none;
-  z-index: 4;
+  z-index: 7;
 }
 
 #north {
@@ -793,6 +793,9 @@ button[aria-pressed="false"]:hover {
   box-shadow: 0 8px 26px #020b1680;
   display: grid;
   width: 188px;
+  max-height: calc(100svh - 172px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   gap: 3px;
 }
 
@@ -1168,6 +1171,10 @@ dialog code {
     height: clamp(420px, 56svh, 600px);
   }
 
+  .toggles {
+    max-height: calc(clamp(420px, 56svh, 600px) - 74px);
+  }
+
   .inspector {
     grid-area: detail;
     margin: 12px auto 0;
@@ -1249,6 +1256,17 @@ dialog code {
   }
 
   .toggles {
-    right: -48px;
+    right: -54px;
+    width: min(360px, 94vw);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toggles button {
+    font-size: 12px;
+    padding: 9px 4px;
+  }
+
+  .sun-control {
+    grid-column: 1 / -1;
   }
 }

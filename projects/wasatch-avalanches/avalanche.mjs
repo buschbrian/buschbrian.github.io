@@ -1433,7 +1433,7 @@ function updateLegend() {
   }
   items.push(["Highway", "#ffd166", true]);
   if (state.showZones) items.push(["UDOT no-parking", "#ff6b6b", true]);
-  if (state.showBuildings) items.push(["Building in path", "#d96b38"]);
+  if (state.showBuildings) items.push(["Building overlap", "#d96b38"]);
   legend.replaceChildren(...items.map(([label, color, road]) => {
     const item = document.createElement("span");
     item.textContent = label;
@@ -1855,7 +1855,7 @@ function bindEvents() {
         st.textContent = bldg.n;
         const where = document.createElement("span");
         where.className = "tip-where";
-        where.textContent = bldg.in ? "Inside a mapped avalanche path" : "Canyon building (UGRC / OSM)";
+        where.textContent = bldg.in ? "Overlaps a mapped avalanche path" : "Canyon building (UGRC / OSM)";
         hoverTip.append(st, where);
         hoverTip.hidden = false;
       } else {

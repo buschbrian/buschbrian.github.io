@@ -39,8 +39,15 @@ test("Wasatch canyon buildings, ski lifts, and lakes stay inside terrain bounds"
   const { counts } = read("sources");
   assert.equal(buildings.length, counts.canyonBuildings);
   assert.equal(bstats.in_path, counts.canyonBuildingsInPaths);
+  assert.equal(buildings.filter(b => b.in === 1).length, bstats.in_path);
   assert.equal(lifts.length, counts.cottonwoodSkiLifts);
   assert.equal(lakes.length, counts.alpineLakes);
+  for (const line of [...lifts.flatMap(l => l.lines), ...lakes.flatMap(l => l.rings)]) {
+    assert.ok(line.length >= 2);
+    for (const [x, y] of line) {
+      assert.ok(x >= 0 && y >= 0 && x <= meta.spanM && y <= meta.spanM);
+    }
+  }
   for (const b of buildings) {
     assert.ok(b.r.length >= 3 && b.h >= 3 && b.h <= 60);
     for (const [x, y] of b.r) {
