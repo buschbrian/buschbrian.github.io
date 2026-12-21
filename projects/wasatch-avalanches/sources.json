@@ -38,7 +38,7 @@
     "sr190_0m": 17,
     "sr190_30m": 30
   },
-  "reliefShading": "Computed soft relief from 1 m lidar at 3 m (prepare.py build_relief_shade)",
+  "reliefShading": "Eduard export wasatch-3m-1221.tiff (sha256 c75e947a58cc9e77b8c32ffc8b077f8a8b4c1eb442761760ef70494ab6aef782)",
   "sources": [
     {
       "name": "Utah DNR Updated Avalanche Paths",
