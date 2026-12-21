@@ -433,7 +433,7 @@ function restoreShot() {
 function fillLegend() {
   $("#classes").replaceChildren(...classNames.map((name, k) => {
     const dot = element("i"), button = element("button", { type: "button" }, dot, element("span", { textContent: name }), element("span"));
-    dot.style.background = depthColors[k];
+    dot.style.backgroundColor = depthColors[k];
     press(button, true);
     button.onclick = () => {
       const on = map.uniforms.uOn.value;

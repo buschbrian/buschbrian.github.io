@@ -1,7 +1,7 @@
 // Builds and draws the 3D block. japan.mjs tells it what to show; this file knows how.
 import * as T from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
-import { X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthColors, depthClass } from "./data.mjs";
+import { X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass } from "./data.mjs";
 import * as S from "./shaders.mjs";
 
 export const plateTint = { pacific: "#2f8fc4", philippine: "#3fae8e" };
@@ -171,12 +171,15 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   });
   const q = {
     uT0: { value: 0 }, uT1: { value: 1e10 }, uGlow: { value: 0 }, uPx: { value: 1 }, uMinPx: { value: 1.25 }, uMinMag: { value: 0 },
-    uSlice: { value: 150 }, uMute: { value: 0 }, uGrow: { value: 1 }, uRamp: { value: depthColors.map(c => new T.Color(c)) }, uOn: { value: [1, 1, 1, 1, 1] }
+    uSlice: { value: 150 }, uMute: { value: 0 }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
   };
   const solid = { alphaToCoverage: true };
   const far = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 0 }, uGhost: { value: 0 } }, solid)), 2);
   const near = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 1 }, uGhost: { value: 0 } }, solid)), 2);
   const ghost = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 2 }, uGhost: { value: 0.18 } }, { ...clear, depthFunc: T.GreaterDepth })), 1);
+  // Plates tint whatever is behind them, and the depth colors would no longer match the legend.
+  // This pass puts part of each ball's own color back on top.
+  const veil = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 1 }, uGhost: { value: 0.62 } }, clear)), 5.5);
   const halo = add(new T.Points(quakes, material(S.quakeVertex, S.haloFragment, { ...q, uPass: { value: 3 } }, { ...clear, depthTest: false, blending: T.AdditiveBlending })), 10);
 
   const m = data.mechanisms;
@@ -247,15 +250,60 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   const boundaries = add(new T.Mesh(geometry({ position: [ribbon, 3], aDepth: [new Float32Array(ribbon.length / 3).fill(-1), 1] }, ribbonIndex),
     material(S.drapeVertex, S.drapeFragment, { uTint: color("#f3ead2"), uOpacity: { value: 0.9 }, uRaise: { value: 5 } }, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })), 1);
 
-  // ---- volcanoes: a cone on the land and a line down to the plate
-  const cone = new T.ConeGeometry(10, 30, 20, 1);
-  cone.translate(0, 15, 0);
-  const cones = add(new T.InstancedMesh(cone, new T.MeshBasicMaterial({ color: "#ffffff" }), data.volcanoes.length), 1);
-  cones.material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vN; varying float vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvN = normal; vUp = position.y / 30.0;");
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vN; varying float vUp;")
-      .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.30, 0.10, 0.07), vec3(1.0, 0.26, 0.12), smoothstep(0.1, 0.8, vUp)) * (0.6 + 0.8 * clamp(dot(normalize(vN), normalize(vec3(-0.6, 0.6, -0.4))), 0.0, 1.0));");
-  };
+  // ---- volcanoes: a mountain with gullies and a crater, and a line down to the plate
+  const cones = new T.Group();
+  {
+    const around = 44, up = 15, rows = up + 5, shape = [], hot = [], index = [];
+    const gully = a => 0.5 * Math.sin(a * 7 + 0.6) + 0.3 * Math.sin(a * 11 + 2.1) + 0.2 * Math.sin(a * 17 + 4.0);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < around; i++) {
+      const a = i / around * 2 * Math.PI, t = Math.min(j / up, 1), rim = 19 + 0.7 * Math.sin(a + 1) + 0.2 * Math.sin(a * 5);
+      // The flanks are steep near the top and flatten toward the foot, as on a stratovolcano.
+      let r = 3.3 + 6 * (1 - t) + 6 * (1 - t) ** 2.4, y = rim * t, h = t > 0.95 ? 0.18 : 0;
+      r *= 1 + 0.15 * gully(a) * Math.sin(Math.PI * Math.min(t * 0.95 + 0.05, 1)) ** 0.8;
+      if (j === 0) y = 0.9;
+      if (j > up) {
+        // Over the rim and down into the crater.
+        const d = (j - up) / 4;
+        r = 3.3 * (1 - d) + 0.02;
+        y = rim - 4 * Math.sin(d * Math.PI / 2);
+        h = 0.55 + 0.45 * d;
+      }
+      shape.push(Math.cos(a) * r, y, Math.sin(a) * r);
+      hot.push(h);
+      const k = j * around, n = (i + 1) % around;
+      if (j < rows - 1) index.push(k + i, k + around + i, k + n, k + n, k + around + i, k + around + n);
+    }
+    const mountain = geometry({ position: [shape, 3], aHot: [hot, 1] }, index);
+    mountain.computeVertexNormals();
+    const foot = [], footIndex = [];
+    // The second number is not a height here: it runs from 0 at the foot to 1 where the shade ends.
+    for (let j = 0; j < 7; j++) for (let i = 0; i < 40; i++) {
+      const a = i / 40 * 2 * Math.PI, r = 13.5 + 11 * j / 6, k = j * 40, n = (i + 1) % 40;
+      foot.push(Math.cos(a) * r, j / 6, Math.sin(a) * r);
+      if (j < 6) footIndex.push(k + i, k + 40 + i, k + n, k + n, k + 40 + i, k + 40 + n);
+    }
+    const spots = new T.InstancedBufferAttribute(new Float32Array(data.volcanoes.flatMap((v, i) => [X(v.lon), Z(v.lat), i * 2.4])), 3);
+    const many = g => {
+      const copy = new T.InstancedBufferGeometry();
+      copy.index = g.index;
+      for (const name of Object.keys(g.attributes)) copy.setAttribute(name, g.attributes[name]);
+      copy.setAttribute("iAt", spots);
+      copy.instanceCount = data.volcanoes.length;
+      return copy;
+    };
+    const shared = { uFlat: { value: 0 }, uReach: { value: 1e5 } };
+    for (const [g, vertex, fragment, order, options] of [
+      [mountain, S.volcanoVertex, S.volcanoFragment, 1, { polygonOffset: true, polygonOffsetUnits: -40 }],
+      [geometry({ position: [foot, 3] }, footIndex), S.footVertex, S.footFragment, 0.5, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }]
+    ]) {
+      const mesh = new T.Mesh(many(g), material(vertex, fragment, shared, options));
+      mesh.renderOrder = order;
+      mesh.frustumCulled = false;
+      cones.add(mesh);
+    }
+    cones.shared = shared;
+    scene.add(cones);
+  }
   const drops = [], dropDepth = [];
   for (const v of data.volcanoes) if (v.slab) {
     drops.push(X(v.lon), 0, Z(v.lat), X(v.lon), 0, Z(v.lat));
@@ -441,19 +489,15 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       wall.visible = outward && !flat;
       rim.visible = !flat;
     }
-    for (const [i, v] of data.volcanoes.entries()) {
-      const c = u.uCut.value, past = c.w > 0.5 ? c.x * X(v.lon) + c.y * Z(v.lat) - c.z : -1, hidden = past > 0 || (past < -150 && !view3d());
-      const ground = (data.elevation(v.lon, v.lat) * RELIEF + state.lift) * land;
-      // From straight above a cone looks like a ball, so on the map the cones lie down as triangles.
-      if (flat) matrix.makeRotationX(-Math.PI / 2).scale(size.set(1.15, 0.8, 1)).setPosition(X(v.lon), ground + 14, Z(v.lat) + 12);
-      else matrix.makeScale(1, hidden ? 0 : 1, 1).setPosition(X(v.lon), hidden ? -5000 : ground, Z(v.lat));
-      cones.setMatrixAt(i, matrix);
-    }
-    cones.instanceMatrix.needsUpdate = true;
+    cones.shared.uFlat.value = flat ? 1 : 0;
+    cones.shared.uReach.value = view3d() ? 1e5 : q.uSlice.value;
+    // On a cut the near earthquakes already lie on top, so the veil is for the far ones.
+    veil.renderOrder = far.visible ? 7.5 : 5.5;
+    veil.material.uniforms.uPass.value = far.visible ? 0 : 1;
+    veil.visible = !flat && plates.value > 0 && !mechanisms.visible;
     renderer.render(scene, camera);
     onDraw();
   }
-  const matrix = new T.Matrix4(), size = new T.Vector3();
 
   // Draw only when something changed. If frames are slow while things move, use fewer pixels.
   let slow = 0, last = 0;
@@ -498,7 +542,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
         plates: () => { for (const mesh of plateMeshes) mesh.visible = on; plates.value = on ? 1 : 0; },
         volcanoes: () => { cones.visible = on; },
         drops: () => { dropLines.visible = on; },
-        mechanisms: () => { mechanisms.visible = on; q.uMute.value = on ? 0.82 : 0; },
+        mechanisms: () => { mechanisms.visible = on; q.uMute.value = on ? 0.93 : 0; },
         boundaries: () => { boundaries.visible = on; },
         slip: () => { slip.visible = on; },
         halo: () => { halo.visible = on; }

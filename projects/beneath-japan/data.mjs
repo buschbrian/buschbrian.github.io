@@ -19,7 +19,10 @@ export const toDate = t => new Date(EPOCH + t * 1000);
 export const breaks = [70, 150, 300, 450, Infinity];
 export const classNames = ["0–70 km", "70–150 km", "150–300 km", "300–450 km", "450 km and deeper"];
 // One hue from dark to light. The deepest earthquakes are the fewest, so they get the brightest step.
-export const depthColors = ["#b5632a", "#dc8534", "#f3aa4a", "#ffd07a", "#fff0c8"];
+export const depthColors = ["#cc5b22", "#ec8734", "#fbad58", "#ffd08c", "#fff1de"];
+// Each color belongs to the middle of its range, and the colors in between are blended.
+// The first pair is the color at sea level.
+export const depthRamp = [[0, "#a53f1a"], ...[35, 110, 225, 375, 525].map((d, k) => [d, depthColors[k]])];
 export const depthClass = d => breaks.findIndex(b => d < b);
 
 export const TOHOKU = "official20110311054624120_30";

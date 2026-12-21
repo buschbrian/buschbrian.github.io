@@ -222,10 +222,10 @@ void main() {
 export const quakeVertex = `
 attribute float aMag, aTime, aClass;
 uniform float uT0, uT1, uGlow, uPx, uMinPx, uMinMag, uPass, uSlice, uMute, uGrow;
-uniform vec3 uRamp[5];
-uniform float uOn[5];
+uniform vec3 uRamp[6];
+uniform float uOn[5], uDepth[6];
 varying vec3 vColor;
-varying float vHot, vR, vViewZ;
+varying float vHot, vR, vViewZ, vPx, vSeed;
 void main() {
   vec2 xz = position.xz;
   float behind = uCut.z - dot(uCut.xy, xz);
@@ -244,12 +244,54 @@ void main() {
   if (uPass > 2.5) r *= 3.2;
   vR = r;
   vViewZ = mv.z;
-  vColor = uRamp[k];
+  // The color changes smoothly with depth, so the slope of a plate also shows inside a cluster.
+  vColor = uRamp[0];
+  for (int i = 1; i < 6; i++) vColor = mix(vColor, uRamp[i], clamp((position.y - uDepth[i - 1]) / (uDepth[i] - uDepth[i - 1]), 0.0, 1.0));
   if (uCut.w > 0.5) vColor *= mix(1.0, 0.45, smoothstep(uSlice, 700.0, behind));
-  vColor = mix(vColor, vec3(0.05, 0.06, 0.07), uMute);
+  // Behind the fault types the earthquakes are only context: dark, with no grain or highlight.
+  vColor = mix(vColor, vec3(0.030, 0.045, 0.058), uMute);
+  vPx = r / pixel * (1.0 - uMute);
+  vSeed = fract(position.x * 0.137 + position.z * 0.071) * 40.0;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = 2.0 * r / pixel;
 }`;
+// Light for the balls. n points out of the ball toward the viewer's side, in camera axes, so the
+// key light stays at the upper left of the screen from every angle.
+const light = `
+float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+float noise(vec3 p) {
+  vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
+float grain(vec3 p) { return noise(p) * 0.6 + noise(p * 2.7) * 0.28 + noise(p * 6.1) * 0.12; }
+
+vec3 shadeBall(vec3 base, vec3 n, float px, float seed) {
+  // Big balls get a fine stone grain. It is fixed to the map, so it turns with the block.
+  float close = smoothstep(9.0, 26.0, px);
+  if (close > 0.0) {
+    vec3 at = (vec4(n, 0.0) * viewMatrix).xyz * 3.4 + seed;
+    float g = grain(at), e = 0.07;
+    vec3 slope = vec3(grain(at + vec3(e, 0, 0)), grain(at + vec3(0, e, 0)), grain(at + vec3(0, 0, e))) - g;
+    slope = (viewMatrix * vec4(slope / e, 0.0)).xyz;
+    n = normalize(n - (slope - n * dot(slope, n)) * 0.10 * close);
+    base *= mix(1.0, 0.80 + 0.40 * g, close);
+  }
+  float key = clamp(dot(n, normalize(vec3(-0.45, 0.72, 0.55))) * 0.88 + 0.12, 0.0, 1.0);
+  float sky = 0.5 + 0.5 * n.y;
+  // Shadows keep their color: a darker, richer version of the base instead of gray.
+  vec3 color = mix(base * (0.20 + 0.22 * base), base * 1.34, key) * (0.62 + 0.38 * sky);
+  // A thin dark edge keeps balls apart where they overlap.
+  float edge = 1.0 - n.z;
+  color *= 1.0 - 0.62 * smoothstep(0.52, 0.94, edge) * smoothstep(1.6, 4.0, px);
+  // Blue light from the plates and the deep on the lower right.
+  color += vec3(0.020, 0.075, 0.120) * pow(edge, 2.0) * clamp(dot(n, vec3(0.62, -0.68, 0.38)), 0.0, 1.0);
+  float shine = clamp(dot(n, normalize(vec3(-0.29, 0.47, 0.83))), 0.0, 1.0);
+  color += (pow(shine, 70.0) * 0.42 + pow(shine, 14.0) * 0.07) * mix(base, vec3(1.0, 0.90, 0.74), 0.60) * smoothstep(2.0, 7.0, px);
+  return color;
+}
+`;
 const ball = `
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   p.y = -p.y;
@@ -257,21 +299,22 @@ const ball = `
   if (rr > 1.0) discard;
   vec3 n = vec3(p, sqrt(1.0 - rr));
   // Write the depth of the ball, not of the flat point, so balls cut into each other.
-  float vz = vViewZ + n.z * vR;
+  float vz = vViewZ + (n.z + NUDGE) * vR;
   gl_FragDepth = 0.5 + 0.5 * (projectionMatrix[2][2] * vz + projectionMatrix[3][2]) / -vz;
   float cover = clamp((1.0 - sqrt(rr)) / max(fwidth(sqrt(rr)), 1e-4), 0.0, 1.0);
-  float diffuse = clamp(dot(n, normalize(vec3(-0.45, 0.72, 0.55))), 0.0, 1.0);
-  float shine = pow(clamp(dot(n, normalize(vec3(-0.30, 0.48, 0.90))), 0.0, 1.0), 24.0);
 `;
+// uGhost above zero draws the balls a second time, faintly, over something that covers them.
 export const quakeFragment = `
+#define NUDGE (uGhost > 0.0 ? 0.03 : 0.0)
 uniform mat4 projectionMatrix;
 uniform float uGhost;
 varying vec3 vColor;
-varying float vHot, vR, vViewZ;
+varying float vHot, vR, vViewZ, vPx, vSeed;
+` + light + `
 void main() {` + ball + `
-  vec3 color = vColor * (0.42 + 1.05 * diffuse) + shine * 0.16;
+  vec3 color = shadeBall(vColor, n, vPx, vSeed);
   color = mix(color, vec3(1.0, 0.97, 0.90), vHot * 0.75);
-  gl_FragColor = vec4(color, uGhost > 0.0 ? uGhost : cover);` + finish + `}`;
+  gl_FragColor = vec4(color, cover * (uGhost > 0.0 ? uGhost : 1.0));` + finish + `}`;
 export const haloFragment = `
 varying vec3 vColor;
 varying float vHot, vR, vViewZ;
@@ -288,7 +331,7 @@ attribute vec3 aDiag, aOff;
 uniform float uT0, uT1, uPx, uMinMag, uGrow;
 uniform vec3 uKinds[4];
 varying vec3 vColor, vDiag, vOff;
-varying float vR, vViewZ;
+varying float vR, vViewZ, vPx;
 void main() {
   vec2 xz = position.xz;
   if (aTime < uT0 || aTime > uT1 || aMag < uMinMag || cutAway(xz)) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
@@ -296,6 +339,7 @@ void main() {
   float pixel = -mv.z / uPx;
   vR = max(5.6 * pow(10.0, 0.235 * (aMag - 4.5)) * uGrow, 4.0 * pixel);
   vViewZ = mv.z;
+  vPx = vR / pixel;
   vColor = uKinds[int(aKind + 0.5)];
   vDiag = aDiag;
   vOff = aOff;
@@ -303,14 +347,16 @@ void main() {
   gl_PointSize = 2.0 * vR / pixel;
 }`;
 export const mechFragment = `
+#define NUDGE 0.0
 uniform mat4 projectionMatrix;
 varying vec3 vColor, vDiag, vOff;
-varying float vR, vViewZ;
+varying float vR, vViewZ, vPx;
+` + light + `
 void main() {` + ball + `
   vec3 w = (vec4(n, 0.0) * viewMatrix).xyz; // view direction back to map axes
   float push = dot(vDiag, w * w) + 2.0 * (vOff.x * w.x * w.y + vOff.y * w.y * w.z + vOff.z * w.x * w.z);
   float out1 = smoothstep(-1.0, 1.0, push / max(fwidth(push), 1e-4));
-  vec3 color = mix(vec3(0.86, 0.87, 0.84), vColor, out1) * (0.34 + 0.80 * diffuse) + shine * 0.12;
+  vec3 color = shadeBall(mix(vec3(0.74, 0.75, 0.72), vColor, out1), n, min(vPx, 9.0), 0.0);
   gl_FragColor = vec4(color, cover);` + finish + `}`;
 
 // The 2011 Tohoku rupture: fault patches that light up when the slip model says they moved.
@@ -338,6 +384,74 @@ void main() {
   vec3 color = s < 0.5 ? mix(uSlipLow, uSlipMid, s * 2.0) : mix(uSlipMid, uSlipHigh, s * 2.0 - 1.0);
   color = mix(color, vec3(1.0), vFront * 0.35);
   gl_FragColor = vec4(color, clamp(smoothstep(0.0, 0.08, s) * 0.92 + vFront * 0.35, 0.0, 0.95) * uFade);` + finish + `}`;
+
+// Volcanoes. One mountain is drawn many times, each turned by its own angle. The foot follows the
+// ground, so a cone sits in the hills instead of on top of them. The cones are symbols, not to scale.
+const place = `
+attribute vec3 iAt; // x, z, turn
+uniform float uFlat, uReach;
+vec2 turned(vec2 v) { return vec2(cos(iAt.z) * v.x - sin(iAt.z) * v.y, sin(iAt.z) * v.x + cos(iAt.z) * v.y); }
+bool gone() {
+  float past = dot(uCut.xy, iAt.xy) - uCut.z;
+  return uCut.w > 0.5 && uFlat < 0.5 && (past > 0.0 || past < -uReach);
+}
+`;
+export const volcanoVertex = place + `
+attribute float aHot;
+varying vec3 vN, vAt;
+varying float vUp, vHot;
+void main() {
+  if (gone()) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vUp = clamp(position.y / 19.0, 0.0, 1.0);
+  vHot = aHot;
+  vAt = position + iAt.z * 9.0;
+  vec3 at;
+  if (uFlat > 0.5) {
+    // From straight above a cone is a circle, like an earthquake. On the map it lies down.
+    at = vec3(iAt.x + position.x, elevation(iAt.xy) * uRelief + 20.0 + position.z * 0.4, iAt.y + 11.0 - position.y);
+    vN = normalize(vec3(normal.x * 0.45, 1.0, -normal.y));
+  } else {
+    vec2 xz = iAt.xy + turned(position.xz);
+    float ground = mix(elevation(xz), elevation(iAt.xy), smoothstep(0.0, 0.45, vUp)) * uRelief;
+    at = vec3(xz.x, (ground + uLift) * uLand + position.y, xz.y);
+    vec2 side = turned(normal.xz);
+    vN = normalize(vec3(side.x, normal.y, side.y));
+  }
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+}`;
+export const volcanoFragment = `
+varying vec3 vN, vAt;
+varying float vUp, vHot;
+` + light + `
+void main() {
+  float g = grain(vAt * 0.42), fine = grain(vAt * 1.3 + 7.0);
+  vec3 n = normalize(vN + (vec3(g, fine, g * fine) - 0.35) * 0.35);
+  // The same northwest light as the baked relief.
+  float sun = clamp(dot(n, normalize(vec3(-0.58, 0.62, -0.46))) * 0.9 + 0.1, 0.0, 1.0);
+  float sky = 0.5 + 0.5 * n.y;
+  vec3 rock = mix(vec3(0.050, 0.038, 0.040), vec3(0.155, 0.108, 0.092), g);
+  rock = mix(rock, vec3(0.300, 0.060, 0.034), smoothstep(0.42, 0.95, vUp + (g - 0.5) * 0.45));
+  // A second, weaker light from the viewer's upper left keeps the shaded side readable.
+  float fill = clamp(dot(normalize((viewMatrix * vec4(n, 0.0)).xyz), normalize(vec3(-0.62, 0.45, 0.42))), 0.0, 1.0);
+  vec3 color = rock * (vec3(0.26, 0.32, 0.40) * sky + vec3(3.3, 3.0, 2.6) * sun * sun + vec3(1.9, 1.7, 1.6) * fill * fill);
+  // Glow in the crater, on its rim and in a few streaks below it.
+  float lava = max(vHot, smoothstep(0.62, 0.86, fine + (vUp - 0.92) * 0.9) * smoothstep(0.45, 0.95, vUp) * 0.6);
+  color = mix(color, mix(vec3(0.95, 0.10, 0.015), vec3(1.0, 0.52, 0.12), vHot * vHot), lava);
+  gl_FragColor = vec4(color, 1.0);` + finish + `}`;
+
+// Soft shade on the ground around the foot, a little longer on the side away from the light.
+export const footVertex = place + `
+varying float vEdge;
+void main() {
+  if (gone() || uFlat > 0.5) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vEdge = position.y;
+  vec2 xz = iAt.xy + position.xz + vec2(0.62, 0.50) * position.y * 7.0;
+  gl_Position = projectionMatrix * viewMatrix * vec4(xz.x, (elevation(xz) * uRelief + uLift) * uLand + 0.8, xz.y, 1.0);
+}`;
+export const footFragment = `
+varying float vEdge;
+void main() {
+  gl_FragColor = vec4(0.012, 0.016, 0.022, pow(1.0 - vEdge, 1.6) * 0.62 * uLand);` + finish + `}`;
 
 // Coastline and a faint fill at sea level. They stay behind when the land is lifted, cut or hidden.
 export const traceVertex = `
