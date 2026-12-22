@@ -1,5 +1,5 @@
 import { load } from "./model.js";
-import { presets, fly, tourShot } from "./tour.js";
+import { presets, fly, tourShot, stills, LENGTH } from "./tour.js";
 
 const get = id => document.getElementById(id);
 const buttons = [...document.querySelectorAll("nav button")];
@@ -25,7 +25,8 @@ get("about").onclick = () => get("details").closest("dialog").showModal();
 get("close").onclick = () => get("details").closest("dialog").close();
 
 async function start() {
-  const [{ map }, data] = await Promise.all([import("./scene.js"), load()]);
+  const [{ map }, data] = await Promise.all([import("./scene.js"),
+    load(part => get("bar").style.setProperty("--part", part * .8))]);
   const { levels, steps, points } = data.info;
   const view = map(get("map"), data, inspect, interrupt);
   const xy = steps.map(([, , L], i) => i + "," + (65 - (L - 1278) * .214).toFixed(2));
@@ -60,16 +61,17 @@ async function start() {
     const date = dateLabel = formatAge(age);
     const test = stored !== undefined;
     get("age").textContent = test ? "Model plane" : date;
-    get("event").textContent = test ? "Stored lake level" : mode === "deep" ? "Deep Time" : title;
+    get("event").textContent = test ? "Stored lake level" : mode === "deep" ? "Deep Time" : mode === "weight" ? "The weight of the lake" : title;
     get("summary").textContent = test ? "Select a stage to return to the timeline." :
       mode === "deep" ? "Each layer marks where the lake covered the ground. The rust band marks the flood. Drag the timeline to lower the top layer." :
+      mode === "weight" ? "The sheet under the block is the modeled sag of the ground, stretched 800 times. Its lines are 10 m apart. Drag the timeline to load and unload the lake." :
       summary + (illustrative && !summary.includes("illustrative") ? " This interval is illustrative." : "");
     get("level").textContent = fmt(stored ?? L);
     get("feet").textContent = fmt((stored ?? L) / .3048) + " ft";
     get("area").textContent = fmt(current.area_km2);
     get("volume").textContent = fmt(current.volume_km3);
-    get("rebound").textContent = "The model puts that rise at " +
-      (current.maxRise < 1 ? "less than 1" : "up to " + fmt(current.maxRise)) + " m beneath the lake.";
+    get("rebound").textContent = "In the model, this lake pushes it down by " +
+      (current.maxRise < 1 ? "less than 1" : "up to " + fmt(current.maxRise)) + "\xa0m.";
     timeline.value = frame;
     timeline.setAttribute("aria-valuetext", date + ", " + title);
     get("mark").setAttribute("d", "M" + frame + " 0V68");
@@ -87,13 +89,14 @@ async function start() {
     cancelAnimationFrame(transition);
     transition = 0;
     touring = false;
-    get("tour").textContent = tourTime === null ? "▶  Guided tour · 90 s" : "▶  Resume tour";
+    get("tour").textContent = tourTime === null ? "▶  Guided tour" : "▶  Resume tour";
     play.setAttribute("aria-label", tourTime === null ? "Play history" : "Resume tour");
     play.querySelector("path").setAttribute("d", "M6 3 21 12 6 21Z");
   }
   function outletPose() {
     const shot = tourShot(51).shot;
     if (mode === "view") Object.assign(shot, { yaw: 180, pitch: 89.999 });
+    if (mode === "weight") return { ...presets.weight };
     return shot;
   }
   function run(last, follow = false) {
@@ -135,7 +138,7 @@ async function start() {
   }
   function inspect(x, y, name = "") {
     interrupt();
-    if (mode === "deep") return;
+    if (mode === "deep" || mode === "weight") return;
     location = data.probe(x, y);
     if (!location) return clear();
     const { years, maximum, intervals, profile } = location;
@@ -150,6 +153,7 @@ async function start() {
     const line = profile.map(([age, d]) => (350 * (35000 - age) / 35076).toFixed(2) + "," +
       (58 - 55 * d / Math.max(1, maximum)).toFixed(2)).join("L");
     get("depth").setAttribute("d", "M0 58L" + line + "L350 58Z");
+    get("pin").firstElementChild.textContent = years ? "Up to " + fmt(maximum) + " m of water" : "";
     view.select(location);
     updateLocal();
   }
@@ -159,26 +163,31 @@ async function start() {
     if (!name) return clear();
     const [x, y] = data.info.sites[name];
     inspect(x, y, name);
-    const dist = name in data.outlet.sites || name === "Red Rock Pass" ? .11 : .48;
-    move({ ...presets[mode], dx: x - data.info.cols / 2, dy: y - data.info.rows / 2, dist });
+    // Look toward the Wasatch from the west, close enough to read the depth pole.
+    const outlet = name in data.route.sites || name === "Red Rock Pass";
+    const close = outlet ? { dist: .11 } : { dist: .03, yaw: 248, pitch: 21 };
+    move({ ...presets[mode], ...(mode === "view" ? { dist: .2 } : close), dx: x - data.info.cols / 2, dy: y - data.info.rows / 2 });
   };
   get("clear").onclick = clear;
 
   function setMode(next) {
     mode = next;
-    const deep = mode === "deep";
+    const deep = mode === "deep", weight = mode === "weight";
     for (const id of Object.keys(presets)) get(id).setAttribute("aria-pressed", String(mode === id));
     view.mode(mode === "view");
     get("section").hidden = !deep;
     get("outline").hidden = deep;
-    get("sites").hidden = deep || tourTime !== null;
-    document.querySelector(".hint").textContent = deep ? "Height shows time · Drag to rotate" :
+    get("sagkey").hidden = !weight;
+    get("sites").hidden = deep || weight || tourTime !== null;
+    document.body.classList.toggle("touring", tourTime !== null);
+    document.querySelector(".hint").textContent = deep ? "Height shows time · Drag to rotate" : weight ? "Drag to rotate" :
       (mode === "view" ? "Drag to pan" : "Drag to rotate") + " · Click for water history";
     if (!deep && get("slice").checked) {
       get("slice").checked = false;
       section();
     }
-    if (deep && location) clear();
+    if ((deep || weight) && location) clear();
+    get("explain").hidden = weight || deep || Boolean(location);
   }
   function interrupt() {
     const wasTour = tourTime !== null;
@@ -186,8 +195,10 @@ async function start() {
     tourTime = null;
     stop();
     get("exit").hidden = true;
-    get("sites").hidden = mode === "deep";
-    if (Math.abs(view.currentPose().lift - presets[mode].lift) > .001) {
+    document.body.classList.remove("touring");
+    get("sites").hidden = mode === "deep" || mode === "weight";
+    const now = view.currentPose();
+    if (Math.abs(now.lift - presets[mode].lift) + Math.abs(now.raise - presets[mode].raise) > .001) {
       show(frame, undefined, presets[mode]);
     } else if (wasTour || moving) view.finish();
   }
@@ -206,6 +217,7 @@ async function start() {
   function choose(id) {
     interrupt();
     if (id === "deep" && mode !== "deep") frame = 1055;
+    if (id === "weight" && mode !== "weight") frame = 384;
     initial = false;
     setMode(id);
     move(presets[id]);
@@ -233,9 +245,9 @@ async function start() {
   }
   function tourAt(seconds) {
     followingOutlet = false;
-    tourTime = Math.min(90, Math.max(0, seconds));
+    tourTime = Math.min(LENGTH, Math.max(0, seconds));
     const { shot, age } = tourShot(tourTime);
-    const next = shot.lift > .01 ? "deep" : "lake";
+    const next = shot.lift > .01 ? "deep" : shot.raise > .01 ? "weight" : "lake";
     if (next !== mode) setMode(next);
     const exact = data.at(age);
     show(frameFor(age), undefined, shot, exact);
@@ -243,8 +255,12 @@ async function start() {
       get("event").textContent = "Red Rock Pass";
       get("summary").textContent = "Just north of the pass, the lake spilled over a low divide near Zenda. Blue marks the approximate route down Marsh Creek valley.";
     }
-    if (tourTime >= 70) get("event").textContent = "35,000 years in one solid";
-    if (touring) get("tour").textContent = "Ⅱ  Pause · " + Math.floor(tourTime) + " / 90 s";
+    if (tourTime >= 82 && next === "weight") {
+      get("event").textContent = "The ground springs back";
+      get("summary").textContent = "As the water left, the land rose. It rose most where the lake was deepest, so the old shoreline is no longer level.";
+    }
+    if (tourTime >= 94) get("event").textContent = "35,000 years in one solid";
+    if (touring) get("tour").textContent = "Ⅱ  Pause · " + Math.floor(tourTime) + " / " + LENGTH + " s";
   }
   function beginTour() {
     if (touring) { stop(); view.finish(); return; }
@@ -263,18 +279,19 @@ async function start() {
     let previous = -1;
     function tick(now) {
       const t = Math.max(0, (now - start) / 1000);
-      const still = [90,85,70,65,60,52,47,42,35,20,18,10,0].find(s => s <= t);
+      const still = stills.find(s => s <= t);
       const time = reduced.matches ? still : t;
       if (time !== previous) {
         tourAt(time);
         if (reduced.matches) view.finish();
       }
       previous = time;
-      if (t < 90) animation = requestAnimationFrame(tick);
+      if (t < LENGTH) animation = requestAnimationFrame(tick);
       else {
         tourTime = null;
         stop();
         get("exit").hidden = true;
+        document.body.classList.remove("touring");
         view.finish();
       }
     }
@@ -307,7 +324,7 @@ async function start() {
     get("labels").setAttribute("aria-pressed", String(!off));
     view.finish();
   };
-  get("compare").onchange = event => view.compare(event.target.checked);
+  get("compare").onchange = event => view.lines(event.target.checked);
   get("in").onclick = () => view.zoom(1.3);
   get("out").onclick = () => view.zoom(.77);
   get("reset").onclick = () => choose(mode);
@@ -330,13 +347,17 @@ async function start() {
       stop();
       show(frame, levels[i]);
     },
+    view,
     stats() {
       const { H, cells, area_km2, volume_km3 } = current;
       return { H, cells, area_km2, volume_km3 };
     }
   };
   setMode("lake");
+  await view.ready;
   show(frame, undefined, presets.lake);
+  view.draw();
+  document.body.classList.add("ready");
   get("status").hidden = true;
   get("tour").disabled = get("sites").disabled = false;
   timeline.disabled = play.disabled = false;
@@ -350,5 +371,6 @@ start().catch(error => {
   image.alt = "Lake Bonneville at its highstand across western Utah and into Idaho and Nevada";
   get("map").replaceChildren(image);
   document.querySelector(".actions").hidden = document.querySelector(".views").hidden = true;
+  document.body.classList.add("ready");
   document.querySelector(".timeline").textContent = "Still view of the highstand. The interactive map needs WebGL 2 and the basin data.";
 });

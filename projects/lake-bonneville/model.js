@@ -4,23 +4,32 @@ function modelLevel(L) {
   return L + 8.3 - 6.88 * (L - 1445) / 107;
 }
 
-export function basin(info, north, south, mask, mm, shade, connection, west, westLight) {
-  const { cols, rows, nx, ny, cell, levels } = info;
-  const n = rows * cols;
-  const dem = new Uint16Array(n);
-  if (connection.length !== n || west.length !== info.region[0] * info.region[1] || westLight.length !== west.length ||
-      north.length + south.length !== n || mask.length !== n || shade.length !== n ||
-      mm.length !== nx * ny * levels.length) throw Error("Incomplete basin grids");
-  dem.set(north);
-  dem.set(south, north.length);
-  for (let row = 0; row < west.length; row += info.region[0]) {
-    let h = 0;
-    for (let i = row; i < row + info.region[0]; i++) {
-      h += 2 * west[i];
-      west[i] = h;
+// Undo save_grid in export.py: rebuild each number from its neighbors and a stored error.
+export function unpack(bytes, cols, rows, layers = 1) {
+  const size = cols * rows, n = size * layers;
+  if (bytes.length !== n * 2) throw Error("Incomplete grid");
+  const out = new Int32Array(n), down = new Int32Array(cols);
+  for (let i = 0; i < n;) {
+    if (i % size === 0) down.fill(0);
+    // One row: add the error to the sum of its column, then add the columns from left to right.
+    for (let c = 0, across = 0; c < cols; c++, i++) {
+      const code = bytes[i] << 8 | bytes[n + i];
+      down[c] += code >>> 1 ^ -(code & 1);
+      across += down[c];
+      out[i] = i < size ? across : across + out[i - size];
     }
   }
-  const uplift = Float32Array.from(mm, value => value / 1000);
+  return out;
+}
+
+export function basin(info, ground, mask, mm, connection) {
+  const { cols, rows, nx, ny, cell, levels } = info;
+  const n = rows * cols;
+  if (connection.length !== n || ground.length !== n || mask.length !== n ||
+      mm.length !== nx * ny * levels.length) throw Error("Incomplete basin grids");
+  const dem = new Uint16Array(ground);
+  const uplift = new Float32Array(mm);
+  for (let i = 0; i < uplift.length; i++) uplift[i] /= 1000;
   const counts = new Uint32Array(levels.length);
   for (const index of mask) if (index !== 255) counts[index]++;
   const wet = new Uint32Array(counts.reduce((a, b) => a + b));
@@ -61,8 +70,10 @@ export function basin(info, north, south, mask, mm, shade, connection, west, wes
   }
 
   // Between reference planes, count the connected cells as the native atlas does.
-  const sorted = connection.filter(h => h > 0).sort();
+  // Sorting takes a moment and the first view does not need it, so it waits for the first call.
+  let sorted;
   function connected(H) {
+    sorted ??= connection.filter(h => h > 0).sort();
     let low = 0, high = sorted.length;
     const plane = Math.fround(H);
     while (low < high) {
@@ -147,29 +158,33 @@ export function basin(info, north, south, mask, mm, shade, connection, west, wes
     }
     return { x, y, threshold, depth, profile, intervals, years, maximum };
   }
-  return { info, dem, mask, uplift, shade, sample, connection, west, westLight, probe, at };
+  return { info, dem, mask, uplift, sample, connection, probe, at };
 }
 
-export async function load() {
-  async function read(name, Type) {
+// Files that the first view needs. The sharp 90 m pictures load after it, in scene.js.
+const FIRST = ["lake.json", "ground.gz", "threshold.gz", "uplift.gz", "connection.gz", "west.gz", "route.json", "route.gz"];
+
+export async function load(progress = () => {}) {
+  let done = 0;
+  async function read(name) {
     const response = await fetch(new URL("./data/" + name, import.meta.url));
     if (!response.ok) throw Error(name);
-    if (!Type) return response.json();
-    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-    return new Type(await new Response(stream).arrayBuffer());
+    const result = name.endsWith(".json") ? await response.json() :
+      await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+    progress(++done / FIRST.length);
+    return result;
   }
-  const [info, outlet, planes, ...grids] = await Promise.all([
-    read("lake.json"), read("outlet.json"), read("outlet.gz", Uint8Array),
-    read("north.gz", Uint16Array), read("south.gz", Uint16Array),
-    read("threshold.gz", Uint8Array), read("uplift.gz", Int32Array), read("shade.gz", Uint8Array),
-    read("connection.gz", Float32Array), read("west.gz", Int16Array), read("west-light.gz", Uint8Array)
-  ]);
-  const cells = outlet.cols * outlet.rows;
-  if (planes.length !== cells * 4) throw Error("Incomplete outlet relief");
-  const detail = new Uint8Array(planes.length);
-  for (let i = 0; i < cells; i++) {
-    for (let k = 0; k < 4; k++) detail[i * 4 + k] = planes[k * cells + i];
-  }
-  Object.assign(info.sites, outlet.sites);
-  return { ...basin(info, ...grids), outlet, detail };
+  const [info, ground, mask, mm, connection, west, route, flood] = await Promise.all(FIRST.map(read));
+  const { cols, rows, nx, ny, levels, region } = info;
+  // The route file holds two pictures one after the other: distance downstream, then width.
+  const planes = new Uint8Array(flood), size = route.cols * route.rows;
+  if (planes.length !== size * 2) throw Error("Incomplete flood route");
+  const routeGrid = new Uint8Array(size * 2);
+  for (let i = 0; i < size; i++) routeGrid.set([planes[i], planes[size + i]], i * 2);
+  Object.assign(info.sites, route.sites);
+  return {
+    ...basin(info, unpack(new Uint8Array(ground), cols, rows), new Uint8Array(mask),
+      unpack(new Uint8Array(mm), nx, ny, levels.length), new Float32Array(connection)),
+    west: unpack(new Uint8Array(west), region[0], region[1]), route, routeGrid
+  };
 }
