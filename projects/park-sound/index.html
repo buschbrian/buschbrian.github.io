@@ -27,7 +27,10 @@
 <body>
   <header>
     <a href="/3d/">← &nbsp; 3D maps</a>
-    <button type="button" id="about">Map notes</button>
+    <div class="links">
+      <a href="#compare">Compare parks</a>
+      <button type="button" id="about">Map notes</button>
+    </div>
   </header>
   <main>
     <div class="intro">
@@ -57,6 +60,7 @@
         <div id="tip" aria-hidden="true" hidden></div>
         <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
         <div id="scale" hidden></div>
+        <div id="hint" aria-hidden="true"></div>
         <div id="status" role="status">Loading park data…</div>
       </div>
       <div class="dock">
@@ -133,7 +137,7 @@
     <h3>Reading the map</h3>
     <p>Muted color shows the same model outside the park boundary, which is the pale line. Meters mark the highest rise in each block of 7 × 7 park cells. Terrain is a 90 m USGS 3DEP mesh with 30 m shading, drawn at twice its real height unless you switch to Relief ×1. Roads are interstates, highways and main roads, paved or not, from the Utah Geospatial Resource Center (UGRC). Place names and positions come from the USGS Geographic Names Information System, NPS and UGRC.</p>
     <h3>Getting around</h3>
-    <p>Drag to turn, scroll or pinch to zoom toward the pointer, and double-click to fly closer. Shift-drag or two fingers slide the map. With the map focused, arrow keys move, Shift and arrow keys turn, + and − zoom, [ and ] step through the places, and R resets the view.</p>
+    <p>With a mouse, drag to turn, hold Ctrl or ⌘ and scroll to zoom toward the pointer, and Shift-drag to slide the map. On a touch screen, swipe sideways to turn, pinch to zoom, and drag with two fingers to slide. Double-click or double-tap to fly closer. With the map focused, arrow keys move, Shift and arrow keys turn, + and − zoom, [ and ] step through the places, and R resets the view.</p>
     <a href="/notes/the-mighty-five-by-decibel/">Methods, sources and uncertainty →</a>
   </dialog>
 </body>
