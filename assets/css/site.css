@@ -172,7 +172,7 @@ p { line-height: 1.6; color: var(--body); }
 .band-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-top: 16px; }
 .band-count { margin: 0; font-size: 13px; color: #bdccdf; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .band-count strong { color: var(--teal); font-weight: 600; font-size: 15px; }
-#top a:focus-visible { outline-color: var(--teal); }
+.band a:focus-visible { outline-color: var(--teal); }
 
 .band-feature { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
 .band-art {

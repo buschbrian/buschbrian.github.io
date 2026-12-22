@@ -22,13 +22,14 @@ The preview command `python3 -m http.server` can send `.mjs` files with the wron
 - Each 2024 note lists the other 11 maps. Each of 17 standalone notes lists three related notes.
 - Links inside paragraphs on the Projects and Notes pages have an underline (axe: link-in-text-block).
 - The 404 page links to the notes.
+- The keyboard focus outline on the home and Involvement pages is dark again. A rule for the old challenge band made it pale teal.
 
 ## Decisions for the owner
 
 | Item | Facts |
 | --- | --- |
-| Published size | The files total 1,064 MB. GitHub states a limit of 1 GB for a Pages site. The total was 710 MB on December 1. The deploy file was 962 MB on December 21. |
-| What can move to Cloudflare R2 | The two 4K films are 93 MB. The first Subway model is stored two times, 60 MB and 72 MB. The fallback parts of the second Subway model are 42 MB. |
+| Published size | The files total 1,064 MB, which is at the 1 GB limit that GitHub states for a Pages site. The total was 710 MB on December 1. Deploys still work. The deploy file was 962 MB on December 21. |
+| What can move to Cloudflare R2 | The two 4K films are 93 MB. The first Subway model has one copy for the note, 60 MB, and one for the explorer, 72 MB. Both are in use. The fallback parts of the second Subway model are 42 MB. |
 | Two color themes | The index pages use the paper and ink colors. The notes, the Involvement page, and the 404 page use the older blue colors. |
 | Bristlecone page | It has a home page card, but `noindex` keeps it out of search results. |
 | Where Utah gets dark | It has no card on the home page. |
