@@ -17,7 +17,7 @@ This note records the decisions and checks behind the shaking, fault slip and ts
 
 | Check | Result |
 |---|---|
-| Earthquakes of magnitude 6 or more | 276, of which 195 have a ShakeMap, 88 have PAGER exposure and 12 have a usable fault model |
+| Earthquakes of magnitude 6 or more | 276, of which 195 have a ShakeMap, 88 have a PAGER estimate (in two of them it counts nobody) and 12 have a usable fault model |
 | Direction of the ShakeMap grids | The coastline fits as read in 146 of the 154 maps with enough coast to tell |
 | Highest USGS intensity on land against the packed grid | Median 0.19 lower in the grid, at most 1.52 lower |
 | Seafloor movement against the USGS file for the same slip model | Up 5.32 m and 5.28 m, east 20.45 m and 20.04 m, north 14.55 m and 14.85 m |

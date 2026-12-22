@@ -110,6 +110,7 @@ summary{cursor:pointer;font-weight:600;padding:3px 0;list-style-position:inside}
 #shakekey div{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin:4px 0 5px}
 #shakekey span{text-align:center;color:var(--soft);font-size:12px}
 #shakekey i{display:block;height:9px;border-radius:2px;margin-bottom:2px}
+#legend.sea>:is(.row,#classes,#sizes,#minmag){display:none}
 #wavekey>i{display:block;height:9px;border-radius:2px;margin:4px 0 2px;background:linear-gradient(90deg,#2a0f57,#3b3f8f,#1d6f93,#63cfdc,#f4feff)}
 #wavekey .ticks{display:grid;grid-template-columns:repeat(4,1fr) 0;color:var(--soft);font-size:11.5px;line-height:1.35}
 #wavekey .ticks span{white-space:nowrap;width:0;display:flex;justify-content:center}

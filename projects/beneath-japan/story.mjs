@@ -109,7 +109,7 @@ export function buildStory(data) {
     },
     {
       key: "near", title: "Magnitude " + data.mag[city].toFixed(1) + ", " + Math.round(miles(depth[city])) + " miles down", select: city, more: ["shaking", "fault"],
-      text: "In April 2016 an earthquake began " + both(Math.round(depth[city])) + " near the city of Kumamoto, on Kyushu. The colors on the land are the USGS ShakeMap, which estimates how hard the ground shook. It reached " + level(city) + ", on a scale that runs from I to X. By the USGS estimate about " + crowd(city) + " people were in shaking of VI, strong, or more. Below, the fault model shows up to " + tall(data.fault(city).slip) + " of slip. The most is about " + both(near(most, 1)) + " down, above the point where it began.",
+      text: "In April 2016 an earthquake began " + both(Math.round(depth[city])) + " down, near the city of Kumamoto on Kyushu. The colors on the land are the USGS ShakeMap, which estimates how hard the ground shook. It reached " + level(city) + ", on the Modified Mercalli scale. By the USGS estimate about " + crowd(city) + " people were in shaking of VI, strong, or more. Below, the fault model shows up to " + tall(data.fault(city).slip) + " of slip. The most is about " + both(near(most, 1)) + " down, above the point where it began.",
       shot: "close", lift: 0, layers: { plates: false, volcanoes: false }
     },
     {

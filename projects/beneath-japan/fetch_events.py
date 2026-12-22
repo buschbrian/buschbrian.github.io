@@ -6,6 +6,7 @@ earthquake of magnitude 6 or more this saves the ShakeMap, PAGER and finite faul
 DATA_DIR/products. Files that are already there stay as they are.
 """
 import concurrent.futures as cf
+import http.client
 import json
 import struct
 import sys
@@ -58,7 +59,7 @@ def get(job):
                 data = r.read()
             path.write_bytes(data)
             return len(data)
-        except OSError as e:
+        except (OSError, http.client.HTTPException) as e:
             err = e
             time.sleep(2 + 3 * k)
     print("FAILED", url, err)

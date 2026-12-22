@@ -89,6 +89,7 @@ function stopPlay() {
 }
 function startPlay(from = span.t0) {
   stopPlay();
+  endWave();
   if (reduced.matches) { setTime(span.t1 - 1); return; }
   playing = { last: performance.now(), rate: (span.t1 - span.t0) / span.seconds };
   map.uniforms.uGlow.value = playing.rate * 0.5;
@@ -115,16 +116,23 @@ function playRupture(then, end = RUPTURE_END, rate = 16) {
 
 // ---------------------------------------------------------------- the 2011 tsunami
 const WAVE_END = 111, WAVE_STILL = 20, WAVE_RATE = 3; // minutes, minutes, and minutes a second
-let waving = null, waveTime = 0;
+let waving = null, waveTime = 0, waveOn = false;
 function setWaveClock(minutes) {
   if (span.key !== "tohoku") setSpan("tohoku");
   waveTime = Math.min(Math.max(minutes, 0), WAVE_END);
+  waveOn = true;
   map.showWave(waveTime * 60 / data.tsunami.step);
   $("#ruptureseek").value = waveTime;
   $("#ruptureclock").textContent = Math.round(waveTime) + " min after the start";
   $("#ruptureseek").setAttribute("aria-valuetext", $("#ruptureclock").textContent);
   $("#buoys").style.setProperty("--at", waveTime / WAVE_END);
   setTime(data.time[data.index(TOHOKU)] + waveTime * 60);
+}
+// The wave has its own clock, so it goes away when the catalog runs or another period opens.
+function endWave() {
+  waving = null;
+  waveOn = false;
+  map.showWave(null);
 }
 async function playWave() {
   const wanted = chapter;
@@ -291,8 +299,8 @@ function openChapter(k, instant) {
   $("#chapter p").textContent = c.text;
   for (const [i, dot] of all("#dots button").entries()) { if (i === chapter) dot.setAttribute("aria-current", "step"); else dot.removeAttribute("aria-current"); }
   if (!instant || location.hash) history.replaceState(null, "", chapter ? "#" + c.key : location.pathname);
-  rupturePlay = waving = null;
-  map.showWave(null);
+  rupturePlay = null;
+  endWave();
   setSpan(c.span || "all");
   setMinMag(c.minMag || 0);
   for (const name of ["plates", "volcanoes", "boundaries"]) setLayer(name, c.layers[name] !== false);
@@ -388,10 +396,9 @@ function showMore(fly) {
   }
   setLayer("slip", Boolean(shown));
   // The wave belongs to one earthquake.
-  if (c.wave && map.hasWave) {
-    const mine = !some || selected === tohoku;
-    if (!mine) waving = null;
-    map.showWave(mine ? waveTime * 60 / data.tsunami.step : null);
+  if (waveOn) {
+    if (!some || selected === tohoku) setWaveClock(waveTime);
+    else { waving = null; map.showWave(null); }
   }
   $("#shakekey").hidden = !shake;
   const wanted = selected;
@@ -462,6 +469,8 @@ const places = [
 const plateNames = [["Pacific plate", "kur", 135.6, 41.4, ["kur"]], ["Pacific plate", "izu", 138.0, 31.0, ["izu"]], ["Philippine Sea plate", "ryu", 132.6, 33.6, ["ryu"]]];
 
 function drawLabels() {
+  // Under the wave no earthquakes show, so their part of the key makes room for the buoys.
+  $("#legend").classList.toggle("sea", map.underWave);
   const w = stage.clientWidth, h = stage.clientHeight, { inset, state } = map, view = state.view, out = [], boxes = [];
   const narrow = w < 700;
   const fits = (x, y, text, align, kind) => {
@@ -693,7 +702,7 @@ function connect() {
     moveCut({ on: true, az, offset: middle ? Math.max(-900, Math.min(880, nx * middle[0] + nz * middle[1])) : 0 });
   });
   for (const b of all("#views button")) b.onclick = () => { touched = false; setView(b.dataset.view); };
-  for (const b of all("#spans button")) b.onclick = () => setSpan(b.dataset.span);
+  for (const b of all("#spans button")) b.onclick = () => { endWave(); setSpan(b.dataset.span); };
   for (const b of all("#minmag button")) b.onclick = () => setMinMag(+b.dataset.min);
   for (const b of all("[data-layer]")) b.onclick = () => setLayer(b.dataset.layer, !layers[b.dataset.layer]);
   $("#depthscale").onclick = () => {
@@ -701,7 +710,7 @@ function connect() {
     press($("#depthscale"), scale === 2);
     map.go(map.state.view === "section" ? faceShot(map.state.cut, scale) : map.state.view === "map" || touched ? null : chapterShot(scale), { scale }, 900);
   };
-  $("#time").addEventListener("input", e => { stopPlay(); setTime(span.at(+e.target.value) - 1); });
+  $("#time").addEventListener("input", e => { stopPlay(); endWave(); setTime(span.at(+e.target.value) - 1); });
   $("#play").onclick = () => { if (rupturePlay) { rupturePlay = null; setClock(RUPTURE_END); } if (playing) stopPlay(); else startPlay(now < span.t1 - DAY ? now : span.t0); };
   $("#ruptureplay").onclick = () => {
     if (story[chapter].wave) { select(data.index(TOHOKU), !close); playWave(); return; }
