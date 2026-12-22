@@ -18,7 +18,7 @@ const element = (tag, props = {}, ...children) => {
 };
 
 let data, map, story, facts;
-let chapter = -1, selected = -1, hover = -1, playing = null, rupturePlay = null, now = 0, span = null;
+let chapter = -1, selected = -1, volcano = -1, playing = null, rupturePlay = null, now = 0, span = null;
 const layers = { land: true, plates: true, volcanoes: true, mechanisms: false, boundaries: true, labels: true, drops: false, slip: false };
 // What the card of the selected earthquake adds to the map. The choice stays on from one earthquake to the next.
 const more = { shaking: false, fault: false };
@@ -55,6 +55,7 @@ function setSpan(key) {
     dot.dataset.t = data.time[i];
     return dot;
   }));
+  drawEruptions();
   setTime(span.t1 - 1);
 }
 
@@ -69,13 +70,52 @@ function setTime(t) {
   const shown = counts.reduce((sum, c, k) => sum + (uOn.value[k] ? c : 0), 0);
   const label = span.key === "tohoku" ? dateText(now + 1, true) : span.key === "2025" ? dateText(now) : toDate(now - DAY).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
   const least = uMinMag.value ? " of magnitude " + uMinMag.value + " or more" : "";
-  $("#count").textContent = "Through " + label + ": " + fmt(shown) + " earthquakes" + least;
-  $("#time").setAttribute("aria-valuetext", label + ", " + fmt(shown) + " earthquakes");
+  const quakes = fmt(shown) + (shown === 1 ? " earthquake" : " earthquakes");
+  $("#count").textContent = "Through " + label + ": " + quakes + least;
+  $("#time").setAttribute("aria-valuetext", label + ", " + quakes);
   const part = (now + 1 - span.t0) / (span.t1 - span.t0) * 100;
   $("#track").style.setProperty("--at", part + "%");
   $("#time").value = Math.max(1, Math.round(part / 100 * span.steps));
-  for (const dot of $("#big").children) dot.classList.toggle("on", +dot.dataset.t <= now);
+  for (const dot of [...$("#big").children, ...$("#eruptions").children]) dot.classList.toggle("on", +dot.dataset.t <= now);
+  showEruptions();
   map.redraw();
+}
+
+// ---------------------------------------------------------------- eruptions
+// A volcano counts as erupting when an eruption reaches into the last step of the slider. While the years
+// play, a one-day eruption would only blink, so it fades out over a second.
+function showEruptions() {
+  const step = (span.t1 - span.t0) / span.steps, fade = playing ? playing.rate : 0, values = [], counts = [0, 0];
+  for (const v of data.volcanoes) {
+    let heat = 0, vei = 0, since = 0;
+    for (const e of v.eruptions) {
+      if (e.from > now) continue;
+      since = 1;
+      const past = now - step - e.to, on = past <= 0 ? 1 : fade ? Math.max(1 - past / fade, 0) : 0;
+      if (on > heat || on && on === heat && e.vei > vei) { heat = on; vei = e.vei; }
+    }
+    v.erupting = heat > 0.5;
+    if (v.erupting) counts[0]++;
+    else if (since) counts[1]++;
+    values.push(heat, 44 + 24 * vei, since);
+  }
+  map.setEruptions(values, (now - span.t0) / (span.t1 - span.t0) * span.seconds * 1.1);
+  for (const [k, count] of [...counts, data.volcanoes.length - counts[0] - counts[1]].entries()) all("#volcanokey p span")[k].textContent = count;
+}
+// Marks over the bars: the start of every eruption, or the whole length of those of the selected volcano.
+function drawEruptions() {
+  const place = t => (Math.min(Math.max(t, span.t0), span.t1) - span.t0) / (span.t1 - span.t0) * 100, one = volcano >= 0;
+  const list = (one ? data.volcanoes[volcano].eruptions : data.volcanoes.flatMap(v => v.eruptions)).filter(e => e.from < span.t1 && (one ? e.to > span.t0 : e.from >= span.t0));
+  $("#eruptions").classList.toggle("one", one);
+  $("#eruptions").hidden = !layers.volcanoes;
+  $("#eruptions").replaceChildren(...list.map(e => {
+    const mark = element("i");
+    mark.style.left = place(e.from) + "%";
+    if (one) mark.style.width = place(e.to) - place(e.from) + "%";
+    mark.dataset.t = Math.max(e.from, span.t0);
+    mark.classList.toggle("on", e.from <= now);
+    return mark;
+  }));
 }
 
 function stopPlay() {
@@ -205,7 +245,7 @@ function setLayer(name, on) {
   if (name === "land") map.fadeLand(on ? 1 : 0);
   else if (name !== "labels") map.show(name, on);
   $("#platekey").hidden = !layers.plates;
-  $("#volcanokey").hidden = !layers.volcanoes;
+  $("#volcanokey").hidden = $("#eruptions").hidden = !layers.volcanoes;
   $("#kindkey").hidden = !layers.mechanisms;
   $("#slipkey").hidden = !layers.slip;
   map.redraw();
@@ -331,25 +371,41 @@ function openChapter(k, instant) {
     else { setTime(data.time[data.index(TOHOKU)]); playRupture(() => startPlay(data.time[data.index(TOHOKU)])); }
   }
   if (c.wave) playWave();
+  if (c.erupt && !reduced.matches) startPlay();
 }
 
-// ---------------------------------------------------------------- selected earthquake
+// ---------------------------------------------------------------- selected earthquake or volcano
+// The card holds one or the other. The arrows step through whichever kind is on it.
+const onVolcanoes = () => volcano >= 0 || selected < 0 && Boolean(story[Math.max(chapter, 0)].erupt);
+const position = (lat, lon) => element("span", { textContent: lat.toFixed(2) + "° N, " + lon.toFixed(2) + "° E" });
+function setCard() {
+  const kind = onVolcanoes() ? "volcano that erupted since 2000" : "large earthquake";
+  $("#prev").setAttribute("aria-label", "Previous " + kind);
+  $("#next").setAttribute("aria-label", "Next " + kind);
+  $("#volcanolist").value = volcano < 0 ? "" : volcano;
+  $("#legend").classList.toggle("volcanic", onVolcanoes());
+  drawEruptions();
+  map.redraw();
+}
 function select(i, quiet) {
   selected = i;
-  map.setStem(i);
+  volcano = -1;
+  if (i < 0) map.setStem(null);
+  else map.setStem(data.lon[i], data.lat[i], data.depth[i]);
   if (i < 0) {
-    $("#name").textContent = "Select an earthquake";
+    $("#name").textContent = onVolcanoes() ? "Select a volcano" : "Select an earthquake or a volcano";
     $("#when").textContent = "";
-    $("#facts").textContent = "Click a ball, or step through the " + data.large.length + " earthquakes of magnitude 7 or more.";
-    $("#source").hidden = true;
-    $("#felt").hidden = $("#closer").hidden = true;
+    $("#facts").textContent = onVolcanoes()
+      ? "Click a cone, or step through the " + active().length + " that erupted from 2000 through 2025."
+      : "Click a ball or a cone, or step through the " + data.large.length + " earthquakes of magnitude 7 or more.";
+    $("#source").hidden = $("#beach").hidden = $("#felt").hidden = $("#closer").hidden = true;
   } else {
-    $("#when").textContent = dateText(data.time[i], true);
+    $("#when").replaceChildren(dateText(data.time[i], true) + " · ", element("span", { textContent: japanTime(data.time[i]) }));
     $("#name").textContent = data.name(i);
-    const where = element("span", { textContent: data.lat[i].toFixed(2) + "° N, " + data.lon[i].toFixed(2) + "° E" });
-    $("#facts").replaceChildren(data.magLabel(i) + " · " + both(Math.round(data.depth[i])) + " deep · ", where);
+    $("#facts").replaceChildren(...placeText(i) ? [placeText(i), element("br")] : [], data.magLabel(i) + " · " + both(Math.round(data.depth[i])) + " deep · ", position(data.lat[i], data.lon[i]));
     $("#source").hidden = false;
     $("#source").href = "https://earthquake.usgs.gov/earthquakes/eventpage/" + data.ids[i];
+    $("#source").textContent = "USGS event page";
     describe(i);
     // Move the cut if it hides the earthquake.
     if (!quiet && !(more.shaking || more.fault) && map.hidden(X(data.lon[i]), Z(data.lat[i]))) {
@@ -357,7 +413,69 @@ function select(i, quiet) {
       map.go(null, { cut: { offset: offsetFor(data.lon[i], data.lat[i], az) + 15 } }, 700);
     }
   }
+  setCard();
   showMore(!quiet);
+}
+// The hour in Japan, with the date where it is another day there.
+function japanTime(t) {
+  const there = toDate(t + 9 * 3600), hour = there.toISOString().slice(11, 16);
+  return hour + (there.getUTCDate() === toDate(t).getUTCDate() ? "" : " on " + there.toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "short" })) + " in Japan";
+}
+// The place in the USGS catalog, with miles first. Far from any town the catalog names only a region, and
+// a few famous earthquakes have no place at all.
+function placeText(i, short) {
+  const { name, km, way } = data.place(i), text = way ? (short ? mi(km) : both(km)) + " " + way + " of " + name : name.slice(0, 1).toUpperCase() + name.slice(1);
+  return short ? text.replace(/, Japan$/, "") : text;
+}
+
+// Volcanoes with a dated eruption in the period of the map, from north to south.
+const active = () => data.volcanoes.filter(v => v.eruptions.length).sort((a, b) => b.lat - a.lat);
+const plateOf = arc => ["Ryukyu", "Nankai"].includes(arc) ? "Philippine Sea" : "Pacific";
+const yearText = y => y < 0 ? -y + " BCE" : y < 1000 ? y + " CE" : String(y);
+const dayText = ([y, m, d], year = true) => (d ? d + " " : "") + (m ? new Date(Date.UTC(2000, m - 1, 1)).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short" }) + (year ? " " : "") : "") + (year ? yearText(y) : "");
+function lastEruption({ last }) {
+  if (!last) return "";
+  const { going, exact } = last;
+  // Both dates get the precision of the less certain one.
+  const [from, to] = [last.from, last.to].map(d => last.to[0] && !(last.from[2] && last.to[2]) ? [d[0], d[1], 0] : d);
+  if (going) return "Erupting since " + dayText(from);
+  if (!exact) return "Last eruption about " + yearText(from[0]);
+  return "Last eruption " + (!to[0] || String(from) === String(to) ? dayText(from) : dayText(from, from[0] !== to[0]) + " to " + dayText(to));
+}
+// VEI is the volcanic explosivity index, from 0 to 8. Many old eruptions have none.
+function strongest({ top, known }) {
+  if (!top) return "";
+  const [vei, year, exact, ties] = top;
+  if (known === 1) return " It was VEI " + vei + " of 8.";
+  return " The strongest " + (ties > 1 ? "were" : "was") + " VEI " + vei + " of 8, " + (ties > 1 ? "the latest " : "") + (exact ? "in " : "about ") + yearText(year) + ".";
+}
+function selectVolcano(k, quiet) {
+  if (selected >= 0) select(-1, quiet);
+  volcano = k;
+  const v = data.volcanoes[k], text = [];
+  $("#when").textContent = v.type + ", " + (v.arc.includes("Province") ? v.country.replace("-", " and ") : v.arc + " arc");
+  $("#name").textContent = v.full;
+  $("#facts").replaceChildren(...v.elevation === null ? [] : [v.elevation < 0 ? "Top " + tall(-v.elevation) + " below sea level · " : tall(v.elevation) + " high · "], position(v.lat, v.lon));
+  if (v.last) {
+    text.push(lastEruption(v) + (v.last.area ? " (" + v.last.area + ")" : "") + (v.last.going ? ". It was still going on " + dayText(v.last.to) + ", the latest date on the list." : "."));
+    text.push("The Smithsonian lists " + (v.known === 1 ? "one confirmed eruption" : fmt(v.known) + " confirmed eruptions") + " in the last 11,700 years." + strongest(v));
+  } else text.push("The Smithsonian lists no confirmed eruption in the last 11,700 years" + (v.evidence === "dated" ? ", but it files this one under dated eruptions." : ". It rates the evidence of activity as " + v.evidence + "."));
+  if (v.slab) text.push("The top of the " + plateOf(v.arc) + " plate is about " + both(v.slab) + " below.");
+  $("#felt").textContent = text.join(" ");
+  $("#felt").hidden = false;
+  $("#beach").hidden = $("#closer").hidden = true;
+  $("#source").hidden = false;
+  $("#source").href = "https://volcano.si.edu/volcano.cfm?vn=" + v.id;
+  $("#source").textContent = "Smithsonian page";
+  map.setStem(v.slab ? v.lon : null, v.lat, v.slab);
+  if (!layers.volcanoes) setLayer("volcanoes", true);
+  setCard();
+  if (quiet || map.state.view === "map") return;
+  // Fly to it, and close the cut if the cut took it away.
+  const { lift } = map.state, reach = lift ? lift + (v.slab || 0) : 0;
+  if (map.state.view !== "3d") { map.state.view = "3d"; for (const b of all("#views button")) press(b, b.dataset.view === "3d"); }
+  touched = true;
+  map.go({ at: [X(v.lon), lift ? (lift - (v.slab || 0)) / 2 + reach * 0.09 : 30, Z(v.lat)], turn: 24, tilt: lift ? 70 : 58, size: Math.max(420, reach * 1.6), wide: 520 }, map.hidden(X(v.lon), Z(v.lat)) ? { cut: { on: false } } : {}, 1300);
 }
 
 // ---------------------------------------------------------------- shaking and slip of one earthquake
@@ -367,16 +485,48 @@ const people = v => {
   const step = 10 ** Math.max(Math.floor(Math.log10(v)) - 1, 0), n = Math.round(v / step) * step;
   return n >= 1e6 ? (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace(".0", "") + " million" : fmt(n);
 };
+// How far above or below the nearest modeled plate top an earthquake began, straight up or down.
+function plateNote(i) {
+  const tops = [["kur", "Pacific"], ["izu", "Pacific"], ["ryu", "Philippine Sea"]].map(([key, name]) => [data.slabDepth(key, data.lon[i], data.lat[i]), name]).filter(p => p[0] !== null);
+  if (!tops.length) return "";
+  const [top, name] = tops.reduce((a, b) => Math.abs(b[0] - data.depth[i]) < Math.abs(a[0] - data.depth[i]) ? b : a), gap = Math.round((data.depth[i] - top) / 5) * 5;
+  return "It began " + (Math.abs(gap) < 10 ? "close to" : "about " + both(Math.abs(gap)) + (gap > 0 ? " below" : " above")) + " the top of the " + name + " plate in Slab2.";
+}
+const kindText = ["Reverse fault: one side was pushed up over the other.", "Normal fault: the two sides pulled apart.", "Strike-slip fault: the two sides slid past each other.", "Mixed fault type."];
+// The usual beach ball: the lower half of the ball seen from above, with equal areas and north up.
+function drawBeach(i) {
+  const m = data.mechanisms.find(m => m[0] === i);
+  $("#beach").hidden = !m;
+  if (!m) return "";
+  const plot = $("#beach"), size = plot.width, image = new ImageData(size, size), [, kind, xx, yy, zz, xy, yz, xz] = m;
+  const [tint, pale] = [kindTint[kind], "#eceee8"].map(c => [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16)));
+  const sign = (px, py) => {
+    const s = Math.sqrt(2 - px * px - py * py), x = px * s, y = px * px + py * py - 1, z = py * s;
+    return xx * x * x + yy * y * y + zz * z * z + 2 * (xy * x * y + yz * y * z + xz * x * z);
+  };
+  for (let row = 0; row < size; row++) for (let col = 0; col < size; col++) {
+    const px = (col + 0.5) / size * 2 - 1, py = (row + 0.5) / size * 2 - 1, r = Math.hypot(px, py), at = (row * size + col) * 4;
+    if (r >= 1) continue;
+    const color = sign(px, py) > 0 ? tint : pale, rim = r > 0.93 ? 0.35 : 1;
+    image.data.set([...color.map(c => c * rim), Math.min((1 - r) * size / 2, 1) * 255], at);
+  }
+  plot.getContext("2d").putImageData(image, 0, 0);
+  return kindText[kind];
+}
 function describe(i) {
-  const d = data.detail(i), fault = data.fault(i), text = [];
+  const d = data.detail(i), fault = data.fault(i), text = [drawBeach(i)], level = Math.round(data.depth[i] * 100) / 100, large = data.mag[i] >= 5.95;
+  // A small earthquake at one of these depths most likely has a default depth, so its distance to a plate means nothing.
+  if (!large && [10, 33, 35].includes(level)) text.push("Its depth is exactly " + both(level) + ", a common default for when the recordings cannot settle one.");
+  else text.push(plateNote(i));
+  if (large && data.depthAssigned(i)) text.push("An analyst assigned the depth.");
   if (d.mmi) text.push("Strongest shaking on land: " + shakeName(d.mmi) + ".");
   if (d.people) {
     const above = k => d.people.slice(k - 1).reduce((a, b) => a + b, 0), k = [6, 5, 4].find(level => above(level) > 0);
-    if (k) text.push("About " + people(above(k)) + " people were in shaking of " + shakeStep(k)[1] + " or more, by the USGS estimate.");
+    if (k) text.push("USGS estimates that about " + people(above(k)) + " people were in shaking of " + shakeStep(k)[1] + " or more.");
   }
   if (fault && Math.abs(fault.start[2] - data.depth[i]) >= 8) text.push("The fault model starts " + (fault.start[2] > data.depth[i] ? "deeper" : "shallower") + " than the catalog, at " + both(Math.round(fault.start[2])) + ".");
-  $("#felt").textContent = text.join(" ");
-  $("#felt").hidden = !text.length;
+  $("#felt").textContent = text.filter(Boolean).join(" ");
+  $("#felt").hidden = !$("#felt").textContent;
   $('[data-more="shaking"]').hidden = !d.shake;
   $('[data-more="fault"]').hidden = !fault;
   $("#closer").hidden = !d.shake && !fault;
@@ -445,7 +595,36 @@ function pick(x, y, reach) {
   }
   return best;
 }
+// The cone under the pointer. A cone is drawn on top of the land, so it wins over an earthquake below it.
+function pickVolcano(x, y, reach) {
+  const { view, lift } = map.state;
+  if (!layers.volcanoes || map.camera.position.y < lift) return -1;
+  let best = -1, score = reach;
+  for (const [k, v] of data.volcanoes.entries()) {
+    const past = view === "section" ? -distanceToCut(v.lon, v.lat) : 0;
+    if (map.hidden(X(v.lon), Z(v.lat)) || past > map.uniforms.uSlice.value) continue;
+    const [a, b] = map.cone(v).map(p => map.screen(...p));
+    if (a[2] > 1) continue;
+    // Distance to the line from the foot to the top, less half the width of the cone there.
+    const dx = b[0] - a[0], dy = b[1] - a[1], long = Math.hypot(dx, dy) || 1, t = Math.min(Math.max(((x - a[0]) * dx + (y - a[1]) * dy) / long ** 2, 0), 1);
+    const s = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y) - Math.max(long * (0.55 - 0.4 * t), 2);
+    if (s < score) { score = s; best = k; }
+  }
+  return best;
+}
+// What is under the pointer: ["volcano" or "quake", its number], or null.
+function find(x, y, reach) {
+  const v = pickVolcano(x, y, Math.min(reach, 8));
+  if (v >= 0) return ["volcano", v];
+  const i = pick(x, y, reach);
+  return i < 0 ? null : ["quake", i];
+}
 function browse(dir) {
+  if (onVolcanoes()) {
+    const list = active(), at = list.indexOf(data.volcanoes[volcano]);
+    selectVolcano(data.volcanoes.indexOf(list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length) % list.length]));
+    return;
+  }
   const list = data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1);
   if (!list.length) return;
   const at = list.indexOf(selected);
@@ -484,14 +663,15 @@ function drawLabels() {
   const spot = (lon, lat, depth) => map.screen(X(lon), map.height(lon, lat, depth), Z(lat));
   const above = map.camera.position.y > state.lift;
 
-  for (const [i, node] of [[selected, $("#pin")]]) {
-    node.hidden = i < 0 || !visible(i);
-    if (node.hidden) continue;
-    const p = spot(data.lon[i], data.lat[i], data.depth[i]);
-    node.style.transform = "translate(" + p[0] + "px," + p[1] + "px)";
+  const pin = $("#pin"), chosen = data.volcanoes[volcano];
+  pin.hidden = chosen ? !layers.volcanoes || !above || map.hidden(X(chosen.lon), Z(chosen.lat)) : selected < 0 || !visible(selected);
+  if (!pin.hidden) {
+    const [foot, top] = chosen ? map.cone(chosen).map(q => map.screen(...q)) : [];
+    const p = chosen ? [(foot[0] + top[0]) / 2, (foot[1] + top[1]) / 2] : spot(data.lon[selected], data.lat[selected], data.depth[selected]);
+    pin.style.transform = "translate(" + p[0] + "px," + p[1] + "px)";
     const flip = p[0] > w - inset.right - 185;
-    node.classList.toggle("flip", flip);
-    node.firstChild.textContent = "M " + data.mag[i].toFixed(1) + " · " + both(Math.round(data.depth[i]));
+    pin.classList.toggle("flip", flip);
+    pin.firstChild.textContent = chosen ? chosen.name : "M " + data.mag[selected].toFixed(1) + " · " + both(Math.round(data.depth[selected]));
     boxes.push(flip ? [p[0] - 175, p[1] - 36, p[0] + 16, p[1] + 16] : [p[0] - 16, p[1] - 36, p[0] + 175, p[1] + 16]);
   }
 
@@ -523,6 +703,11 @@ function drawLabels() {
       put("axis", fmt(Math.round(miles(km))) + (km ? "" : " mi"), p[0], p[1] + 12);
       put("axis dim", fmt(km) + (km ? "" : " km"), p[0], p[1] + 27);
     }
+  }
+  if (layers.labels && layers.volcanoes && above) for (const v of data.volcanoes) {
+    if (!v.erupting || v === chosen || map.hidden(X(v.lon), Z(v.lat)) || view === "section" && -distanceToCut(v.lon, v.lat) > map.uniforms.uSlice.value) continue;
+    const p = map.screen(...map.cone(v)[0]);
+    put("volcano", v.name, p[0], p[1] + 12);
   }
   if (layers.labels) {
     if (above || !layers.land) for (const [text, kind, lo, la] of places) {
@@ -632,6 +817,9 @@ function fillLegend() {
     dot.style.setProperty("--tint", kindTint[k]);
     return element("p", {}, dot, text, element("span", { textContent: facts.kinds[k] }));
   }));
+  const option = v => element("option", { value: data.volcanoes.indexOf(v), textContent: v.full }), byName = (a, b) => a.full.localeCompare(b.full);
+  const recent = active().sort(byName), others = data.volcanoes.filter(v => !v.eruptions.length).sort(byName);
+  $("#volcanolist").append(element("optgroup", { label: "Erupted 2000–2025" }, ...recent.map(option)), element("optgroup", { label: "Others" }, ...others.map(option)));
   drawBuoys();
   $("#shakekey div").replaceChildren(...shakeSteps.map(([, roman, word, tint]) => {
     const step = element("span", { title: roman + ", " + word }, element("i"), roman);
@@ -655,8 +843,8 @@ function connect() {
   canvas.addEventListener("pointerdown", e => { down = [e.offsetX, e.offsetY]; $("#tip").hidden = true; });
   canvas.addEventListener("pointerup", e => {
     if (down && Math.hypot(e.offsetX - down[0], e.offsetY - down[1]) < 5) {
-      const i = pick(e.offsetX, e.offsetY, e.pointerType === "touch" ? 16 : 7);
-      if (i >= 0) select(i, true);
+      const hit = find(e.offsetX, e.offsetY, e.pointerType === "touch" ? 16 : 7);
+      if (hit) (hit[0] === "volcano" ? selectVolcano : select)(hit[1], true);
     }
     down = null;
   });
@@ -665,12 +853,15 @@ function connect() {
     if (!pointer) requestAnimationFrame(() => {
       const [x, y] = pointer, tip = $("#tip");
       pointer = null;
-      hover = map.moving ? -1 : pick(x, y, 4);
-      canvas.style.cursor = hover >= 0 ? "pointer" : "";
-      tip.hidden = hover < 0 || hover === selected;
+      const [kind, i] = map.moving ? [] : find(x, y, 4) || [];
+      canvas.style.cursor = kind ? "pointer" : "";
+      tip.hidden = !kind || i === (kind === "volcano" ? volcano : selected);
       if (tip.hidden) return;
-      tip.textContent = "M " + data.mag[hover].toFixed(1) + " · " + both(Math.round(data.depth[hover])) + " · " + dateText(data.time[hover]);
-      tip.style.transform = "translate(" + Math.min(x + 14, stage.clientWidth - tip.offsetWidth - 8) + "px," + (y - 30) + "px)";
+      const v = data.volcanoes[i];
+      tip.replaceChildren(...kind === "volcano"
+        ? [element("b", { textContent: v.full }), lastEruption(v) || "No confirmed eruption"]
+        : [element("b", { textContent: "M " + data.mag[i].toFixed(1) + " · " + both(Math.round(data.depth[i])) + " deep" }), [placeText(i, true) || data.name(i), dateText(data.time[i])].join(" · ")]);
+      tip.style.transform = "translate(" + Math.min(x + 14, stage.clientWidth - tip.offsetWidth - 8) + "px," + Math.max(y - tip.offsetHeight - 10, 4) + "px)";
     });
     pointer = [e.offsetX, e.offsetY];
   });
@@ -720,6 +911,7 @@ function connect() {
     if (story[chapter].wave) { waving = null; stopPlay(); if (map.hasWave) setWaveClock(+e.target.value); return; }
     rupturePlay = null; setClock(+e.target.value >= 160 ? RUPTURE_END : +e.target.value); });
   for (const b of all("[data-more]")) b.onclick = () => { more[b.dataset.more] = !more[b.dataset.more]; showMore(true); };
+  $("#volcanolist").onchange = e => { if (e.target.value) selectVolcano(+e.target.value); };
   $("#prev").onclick = () => browse(-1);
   $("#next").onclick = () => browse(1);
   $("#back").onclick = () => step(-1);
@@ -782,7 +974,7 @@ async function start() {
   $("#status").hidden = true;
   document.body.classList.add("ready");
   // For automated checks and the video capture.
-  window.beneathJapan = { map, data, facts, get chapter() { return chapter; }, openChapter, setView, setTime, setSpan, setClock, setWaveClock, pick, select };
+  window.beneathJapan = { map, data, facts, get chapter() { return chapter; }, openChapter, setView, setTime, setSpan, setClock, setWaveClock, pick, select, find, selectVolcano };
 }
 
 start().catch(error => {

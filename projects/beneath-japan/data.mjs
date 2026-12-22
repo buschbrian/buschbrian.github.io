@@ -60,6 +60,8 @@ const named = {
   [FAR]: "Deep earthquake south of Honshu"
 };
 
+const compassPoints = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+
 async function get(url, type) {
   const response = await fetch(url);
   if (!response.ok) throw new Error(url + " did not load (" + response.status + ")");
@@ -85,9 +87,9 @@ async function loadWave(meta) {
 }
 
 export async function loadData(progress) {
-  const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"], ["events.json", "json"], ["tsunami.json", "json"]];
+  const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"], ["events.json", "json"], ["tsunami.json", "json"], ["volcanoes.json", "json"], ["places.json", "json"], ["places.bin", "arrayBuffer"]];
   let done = 0;
-  const [meta, qb, sb, tb, pb, layers, products, tsunami] = await Promise.all(files.map(async ([url, type]) => {
+  const [meta, qb, sb, tb, pb, layers, products, tsunami, cards, places, nb] = await Promise.all(files.map(async ([url, type]) => {
     const value = await get(url, type);
     progress(++done / (files.length + 1));
     return value;
@@ -99,7 +101,13 @@ export async function loadData(progress) {
     mag: new Float32Array(qb, 12 * n, n), time: new Uint32Array(qb, 16 * n, n), kind: new Uint8Array(qb, 20 * n, n),
     ids: meta.ids.split(","), kinds: meta.kinds, retrieved: meta.retrieved,
     terrain: { ...layers.terrain, heights: new Int16Array(tb) },
-    volcanoes: layers.volcanoes.map(([name, lon, lat, elevation, last, slab, arc]) => ({ name, lon, lat, elevation, last, slab, arc })),
+    // Some volcanoes are on the Smithsonian's list under the name of an old caldera. Those have two names here.
+    volcanoes: layers.volcanoes.map(([listed, lon, lat, elevation, , slab, arc], k) => {
+      const { name, recent, ...rest } = cards.volcanoes[k], plain = listed.replace("[", "(").replace("]", ")");
+      return { ...rest, name: name || plain.replace(/ \(.*/, ""), full: name ? name + " (" + listed + ")" : plain, lon, lat, elevation, slab, arc,
+        // The last day of an eruption belongs to it.
+        eruptions: recent.map(([from, to, vei, going]) => ({ from, to: to + 86400, vei, going })) };
+    }),
     mechanisms: layers.mechanisms, rupture: layers.rupture, boundaries: layers.boundaries, coast: layers.coast
   };
 
@@ -147,6 +155,12 @@ export async function loadData(progress) {
     const w = Math.min(Math.max(1 - below / 100, 0), 1);
     return -(below - e) * depthScale + e * (relief - depthScale) * w;
   };
+
+  // Where the USGS catalog says each earthquake was: a town with a distance and a direction, or only a region.
+  const town = new Uint16Array(nb, 0, n), away = new Uint16Array(nb, 2 * n, n), way = new Uint8Array(nb, 4 * n, n);
+  data.place = i => ({ name: places.names[town[i]], km: away[i], way: compassPoints[way[i]] });
+  const assigned = new Set(places.assigned);
+  data.depthAssigned = i => assigned.has(i);
 
   // What USGS publishes about each large earthquake: shaking, the people in it and slip on the fault.
   data.products = products;
