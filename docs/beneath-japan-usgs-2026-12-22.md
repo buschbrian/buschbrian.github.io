@@ -42,4 +42,4 @@ The scripts are in `projects/beneath-japan/`. Each takes a working folder outsid
 
 ## Not done
 
-The films and stills on [the videos page](/projects/beneath-japan/videos/) were recorded before this change. They show none of the new layers.
+The films and stills on [the videos page](/projects/beneath-japan/videos/) were recorded before this change and show none of the new layers. The page says so.
