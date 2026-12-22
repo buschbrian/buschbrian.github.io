@@ -115,7 +115,3 @@ if (document.querySelector("[data-image-viewer], .post-hero-image img, .post-gal
     console.warn("The image viewer is unavailable.", error);
   });
 }
-
-import("./challenge-reading.mjs").then(({ initChallengeReading }) => initChallengeReading()).catch(error => {
-  console.warn("The reading controls are unavailable.", error);
-});

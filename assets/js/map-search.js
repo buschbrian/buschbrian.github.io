@@ -2,28 +2,27 @@ const search = document.querySelector(".map-search");
 if (search) {
   const query = search.querySelector("input");
   const status = search.querySelector("[role=status]");
-  const isProjects = document.body.dataset.searchScope === "projects";
+  const isCatalog = Boolean(document.body.dataset.searchScope);
 
-  if (isProjects) {
-    const groups = [...document.querySelectorAll(".project-group")].map(group => {
+  if (isCatalog) {
+    // A group on the Notes page can have no details element.
+    const groups = [...document.querySelectorAll(".project-group, .note-group")].map(group => {
       const details = group.querySelector("details.fa-collection");
-      const summary = details.querySelector("summary");
+      const summary = details?.querySelector("summary");
       const category = group.querySelector("h2").textContent;
-      const items = [...group.querySelectorAll(".project-feature, .map-card")].map(item => ({
+      const items = [...group.querySelectorAll(".project-feature, .map-card, .note-entry")].map(item => ({
         item,
         text: (category + " " + item.textContent).toLowerCase()
       }));
-      return { group, details, summary, label: summary.textContent, items };
+      return { group, details, summary, label: summary?.textContent, items };
     });
-    const nav = document.querySelector(".section-nav");
-    const dayNav = document.querySelector(".day-nav");
-    const challengeFilm = document.querySelector(".challenge-film");
+    const browseOnly = document.querySelectorAll(".section-nav, .day-nav, .challenge-film, .fa-start, .fa-topics");
     const savedOpen = new Map();
     let wasActive = false;
 
     const matchLabel = count => count === 1 ? "1 match" : count + " matches";
 
-    const filterProjects = () => {
+    const filterCatalog = () => {
       const raw = query.value.toLowerCase().trim();
       const words = raw ? raw.split(/\s+/) : [];
       const active = words.length > 0;
@@ -37,15 +36,14 @@ if (search) {
         }
         count += matches;
         group.hidden = active && !matches;
+        if (!details) continue;
         if (active && !wasActive) savedOpen.set(details, details.open);
         if (active) details.open = matches > 0;
         else if (wasActive) details.open = savedOpen.get(details);
         summary.textContent = active ? matchLabel(matches) : label;
       }
 
-      if (nav) nav.hidden = active;
-      if (dayNav) dayNav.hidden = active;
-      if (challengeFilm) challengeFilm.hidden = active;
+      for (const section of browseOnly) section.hidden = active;
       wasActive = active;
 
       status.textContent = active
@@ -54,8 +52,8 @@ if (search) {
     };
 
     search.hidden = false;
-    query.addEventListener("input", filterProjects);
-    window.addEventListener("pageshow", filterProjects);
+    query.addEventListener("input", filterCatalog);
+    window.addEventListener("pageshow", filterCatalog);
   } else {
     const items = document.querySelectorAll(".threed-hero, .threed-grid article, #film");
     const sections = document.querySelectorAll(".threed-section:not(#film)");

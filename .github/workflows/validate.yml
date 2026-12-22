@@ -26,7 +26,6 @@ jobs:
           node --check assets/js/site.js
           node --check assets/js/image-viewer.mjs
           node --check assets/js/image-geometry.mjs
-          node --check assets/js/challenge-reading.mjs
 
       - name: Check image navigation geometry
         run: node --test tests/*.test.mjs

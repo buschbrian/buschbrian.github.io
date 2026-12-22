@@ -172,7 +172,7 @@ p { line-height: 1.6; color: var(--body); }
 .band-foot { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; margin-top: 16px; }
 .band-count { margin: 0; font-size: 13px; color: #bdccdf; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .band-count strong { color: var(--teal); font-weight: 600; font-size: 15px; }
-#top a:focus-visible { outline-color: var(--teal); }
+.band a:focus-visible { outline-color: var(--teal); }
 
 .band-feature { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(20px, 3vw, 40px); align-items: center; }
 .band-art {
@@ -420,7 +420,7 @@ dd { margin: 10px 0 0; font-size: var(--fs-heading-sm); line-height: 1.1; font-w
 .map-card > .project-meta ~ .project-meta { margin-top: auto; padding-top: 14px; }
 .map-card h3 { font-size: var(--fs-subheading); line-height: 1.2; margin: 0 0 10px; }
 .map-card:hover h3 { color: var(--indigo); }
-.map-card p:last-child { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
+.map-card p:last-child:not(.project-meta) { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
 
 .tag-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
 .tag-row span {
@@ -711,9 +711,13 @@ body.lightbox-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .lightbox[open] { animation: none; } }
 
 /* --- challenge reading --- */
-.series-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; max-width: var(--measure); margin-bottom: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--line); font-size: 13px; }
-.series-bar a { display: inline-flex; align-items: center; min-height: 44px; }
-.series-steps { display: flex; gap: 20px; flex-wrap: wrap; }
+.series-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; max-width: var(--measure); margin-bottom: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.series-bar a, .series-steps a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
+.series-steps { display: flex; gap: 0 20px; flex-wrap: wrap; }
+.read-next { margin-top: 48px; border-top: 1px solid var(--line); }
+.post-content .read-next h2 { margin-top: 28px; }
+.series-end { justify-content: space-between; margin-top: 40px; border-top: 1px solid var(--line); padding-top: 12px; }
+.series-end + .challenge-links { margin-top: 12px; }
 .series-steps a { color: var(--muted); }
 .post-details { margin-top: 24px; border-block: 1px solid var(--line); }
 .post-details summary { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; cursor: pointer; font-size: 14px; color: var(--cosmic); }
@@ -725,7 +729,7 @@ body.lightbox-open { overflow: hidden; }
 .code-details pre { border: 0; border-top: 1px solid var(--line); border-radius: 0; }
 .is-challenge-2026 .post-header h1 { font-size: clamp(2rem, 5.4vw, 3.75rem); text-wrap: balance; }
 .collection-2026 .map-card img { padding: 0; object-fit: cover; }
-.map-card-action { display: block; margin-top: 14px; font-size: 13px; color: var(--cerulean-text); }
+.collection-2026 .map-card::after { content: "View map and method →"; margin-top: 14px; font-size: 13px; color: var(--cerulean-text); }
 .post-hero-image figcaption a, .post-gallery figcaption a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 480px) { .series-bar { margin-bottom: 20px; } .series-steps { gap: 16px; } }
 @media (max-width: 1024px) { .map-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -769,6 +773,7 @@ body.lightbox-open { overflow: hidden; }
 .project-group, .section-heading[id], #contact { scroll-margin-top: 104px; }
 .project-group + .project-group { margin-top: 32px; }
 .project-group .section-heading { padding-top: 0; }
+.section-heading p a, .note-entry p a, .fa-topics > p a { text-decoration: underline; text-underline-offset: 3px; }
 .collection-callout { margin: 32px 0 48px; }
 .collection-callout a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 .day-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }

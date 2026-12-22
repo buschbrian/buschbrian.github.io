@@ -63,7 +63,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/utah-urban-and-rural/" rel="prev" aria-label="Previous: Day 9: Urban-rural">&larr; Day 9: Urban-rural</a><a href="/notes/beneath-japan-seven-more-maps/" rel="next" aria-label="Next: Day 10: Prompting, part 2">Day 10: Prompting, part 2 &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 10: Prompting</p>
           <h1>One Prompt, Six Maps of Japan</h1>
@@ -73,14 +74,17 @@
             <a href="/projects/beneath-japan/videos/">Watch the 3D video tours</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=10">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 10: Prompting</strong></div>
-            <div><span>Subject</span><strong>2025 earthquakes around Japan</strong></div>
-            <div><span>Models</span><strong>Claude Opus 5.5, GPT-6.1 Sol, GPT-6.1 Terra, Claude Sonnet 5.5, Claude Haiku 5.5, and GPT-6 Luna</strong></div>
-            <div><span>Reviewer</span><strong>Claude Fable 5.1, which made none of the maps</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-10">November 10, 2026</time></strong></div>
-            <div><span>Part 2</span><strong><a href="/notes/beneath-japan-seven-more-maps/">Seven more runs, and a reader’s DeepSeek run</a></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 10: Prompting</strong></div>
+              <div><span>Subject</span><strong>2025 earthquakes around Japan</strong></div>
+              <div><span>Models</span><strong>Claude Opus 5.5, GPT-6.1 Sol, GPT-6.1 Terra, Claude Sonnet 5.5, Claude Haiku 5.5, and GPT-6 Luna</strong></div>
+              <div><span>Reviewer</span><strong>Claude Fable 5.1, which made none of the maps</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-10">November 10, 2026</time></strong></div>
+              <div><span>Part 2</span><strong><a href="/notes/beneath-japan-seven-more-maps/">Seven more runs, and a reader’s DeepSeek run</a></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/day-10-six-maps-480.webp 480w, /assets/images/r/day-10-six-maps-960.webp 960w, /assets/images/r/day-10-six-maps-1440.webp 1440w, /assets/images/r/day-10-six-maps-2400.webp 2400w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/day-10-six-maps.jpg" alt="Six original earthquake posters in two rows of three, each titled Beneath Japan and labeled with its model. Top row: Opus 5.5, a pale map of Japan with orange, red, and purple circles and a dense explanation column; Sol 6.1, a dark navy map with pink dots; Terra 6.1, a dark green map on cream with a white legend column. Bottom row: Sonnet 5.5, a pale map with yellow to purple circles and two numbered findings; Haiku 5.5, a pale blue and tan map with mostly dark purple dots under a large subtitle; Luna 6, a wide cream map with small purple dots and a legend column. Every poster has a depth profile below the map." width="2400" height="2088" fetchpriority="high"></picture>
@@ -104,7 +108,7 @@
           <p>The brief fixed the question and evidence. Each model chose its tools, visual hierarchy, colors, and supporting context.</p>
           <details>
             <summary>Read the exact prompt</summary>
-            <figure class="code-excerpt"><pre tabindex="0"><code>Create a finished, professional cartographic poster for Day 10,
+            <figure class="code-excerpt"><details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>Create a finished, professional cartographic poster for Day 10,
 “Prompting,” of the 2026 #30DayMapChallenge.
 
 This is a one-shot assignment. Make the map autonomously from this brief,
@@ -256,7 +260,7 @@ Save everything in a new output folder:
 
 Prioritize a complete, accurate, visually resolved map over additional
 features. Finish by displaying the map and linking to the deliverables.
-Keep your final explanation under 150 words.</code></pre><figcaption>The same prompt went to all six models. Astra wrote it for two models, so its text says “the two results”. The four later runs received it unchanged. <a href="/assets/data/day-10-prompting/prompt.txt" download>Download the prompt</a>.</figcaption></figure>
+Keep your final explanation under 150 words.</code></pre></details><figcaption>The same prompt went to all six models. Astra wrote it for two models, so its text says “the two results”. The four later runs received it unchanged. <a href="/assets/data/day-10-prompting/prompt.txt" download>Download the prompt</a>.</figcaption></figure>
           </details>
           <h2>The runs</h2>
           <section class="post-chart-scroll" aria-label="Run times table" tabindex="0">
@@ -445,6 +449,7 @@ Keep your final explanation under 150 words.</code></pre><figcaption>The same pr
               <li>November 22: GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Neon, Gemini 4 Argon, and Gemini 4 Hydrogen.</li>
             </ul>
           </section>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/utah-urban-and-rural/" rel="prev" aria-label="Previous: Day 9: Urban-rural">&larr; Day 9: Urban-rural</a><a href="/notes/beneath-japan-seven-more-maps/" rel="next" aria-label="Next: Day 10: Prompting, part 2">Day 10: Prompting, part 2 &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>
@@ -482,7 +487,7 @@ Keep your final explanation under 150 words.</code></pre><figcaption>The same pr
       </article>
     </main>
 
-    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; GIS Applications</p><div class="footer-right"><nav class="social-links" aria-label="Social links"><a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer" aria-label="Dust and Starlight photography"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.4 3h5.2l1.3 2.4H20A2 2 0 0 1 22 7.4V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h4.1zM12 8.4a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2zm0 2.1a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></a><a href="https://www.linkedin.com/in/brian-busch1/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.5c0-1.3-.02-3-1.9-3-1.9 0-2.2 1.4-2.2 2.9V21H9z"/></svg></a><a href="https://github.com/buschbrian" target="_blank" rel="noreferrer" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a href="https://x.com/brianjbusch" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://www.instagram.com/brianbusch1/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a></nav><a href="/projects/#map-challenge-2026">Back to projects</a></div></footer>
+    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; Cartography</p><div class="footer-right"><nav class="social-links" aria-label="Social links"><a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer" aria-label="Dust and Starlight photography"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.4 3h5.2l1.3 2.4H20A2 2 0 0 1 22 7.4V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h4.1zM12 8.4a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2zm0 2.1a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></a><a href="https://www.linkedin.com/in/brian-busch1/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.5c0-1.3-.02-3-1.9-3-1.9 0-2.2 1.4-2.2 2.9V21H9z"/></svg></a><a href="https://github.com/buschbrian" target="_blank" rel="noreferrer" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a href="https://x.com/brianjbusch" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://www.instagram.com/brianbusch1/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a></nav><a href="/about/#contact">Get in touch</a><a href="/projects/#map-challenge-2026">Back to projects</a></div></footer>
     <script src="/assets/js/site.js"></script>
   </body>
 </html>
