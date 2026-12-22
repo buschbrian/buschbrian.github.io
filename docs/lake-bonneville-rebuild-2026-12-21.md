@@ -67,5 +67,4 @@ All paths start at `projects/lake-bonneville/`.
 - The full tour ran twice in Chrome on Intel Iris Xe graphics at 1440 × 900. An earlier build ran at 41 to 82 frames
   per second by chapter. The final code ran at 66 to 93, and its longest frame was 67 ms.
 - Checked at 320, 390, 768, 1024, 1440 and 1920 px, with a keyboard, with reduced motion, and with the cutaway and places.
-- Not checked: a physical phone, a second graphics card, Safari or Firefox. At 320 px the Deep Time scale was moved
-  below the compass at the end, and that last move was not looked at in a browser.
+- Not checked: a physical phone, a second graphics card, Safari or Firefox.
