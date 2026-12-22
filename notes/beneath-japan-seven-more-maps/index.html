@@ -34,7 +34,7 @@
   "description": "The Day 10 brief, run by seven more models from four companies. Times, tokens, list-price costs, all seven posters, and what the checks found.",
   "image": "https://buschbrian.github.io/assets/images/day-10-seven-more-maps.jpg",
   "datePublished": "2026-11-22",
-  "dateModified": "2026-11-22",
+  "dateModified": "2026-12-21",
   "mainEntityOfPage": {
     "@type": "WebPage",
     "@id": "https://buschbrian.github.io/notes/beneath-japan-seven-more-maps/"
@@ -81,7 +81,7 @@
               <div><span>Models</span><strong>Claude Fable 5.2, Grok 4.7, GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Neon, Gemini 4 Argon, and Gemini 4 Hydrogen</strong></div>
               <div><span>Run dates</span><strong><time datetime="2026-11-09">November 9</time> and <time datetime="2026-11-22">November 22, 2026</time></strong></div>
               <div><span>Part 1</span><strong><a href="/notes/beneath-japan-one-prompt/">The brief, the first six maps, and their review</a></strong></div>
-              <div><span>Also here</span><strong><a href="#reader-run-deepseek">A reader’s DeepSeek run</a></strong></div>
+              <div><span>Also here</span><strong><a href="#reader-run-deepseek">A reader’s DeepSeek run</a>, <a href="#later-run-carbon">Gemini 4 Carbon</a>, and <a href="#later-runs-december">four more runs on December 21</a></strong></div>
             </div>
           </details>
         </header>
@@ -302,19 +302,77 @@
             <li>The depth colors run from light at the surface to dark at depth, the usual order.</li>
           </ul>
           <p>Like the other Gemini posters, it sets most text small. In the <a href="/assets/images/day-10-gemini-carbon-preview.png">540-pixel preview</a>, the two text boxes are about 4 px.</p>
+          <h2 id="later-runs-december">Four more runs on December 21</h2>
+          <p>On December 21, I ran the unchanged brief with four more models: Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.3 Astra, and Gemini Helium. All four ran in terminal apps on Extra High, one attempt each, and all four finished within 30 minutes. These runs are not in the tables above.</p>
+          <section class="post-chart-scroll" aria-label="December 21 runs table" tabindex="0">
+            <table>
+              <caption>Four runs on December 21, in the order they ran, with the API list-price equivalent</caption>
+              <thead><tr><th scope="col">Model</th><th scope="col">App</th><th scope="col">Elapsed time</th><th scope="col">Requests</th><th scope="col">Tokens</th><th scope="col">Output tokens</th><th scope="col">API equivalent</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Claude Opus 5.6</th><td>Claude Code</td><td>13&nbsp;min 14&nbsp;s</td><td>22</td><td>1.36 million</td><td>48,546</td><td>$2.04</td></tr>
+                <tr><th scope="row">Claude Sonnet 5.6</th><td>Claude Code</td><td>13&nbsp;min 22&nbsp;s</td><td>41</td><td>4.34 million</td><td>89,162</td><td>$1.92</td></tr>
+                <tr><th scope="row">GPT-6.3 Astra</th><td>Codex CLI</td><td>23&nbsp;min 18&nbsp;s</td><td>75</td><td>6.13 million</td><td>42,064</td><td>$5.21</td></tr>
+                <tr><th scope="row">Gemini Helium</th><td>Antigravity CLI</td><td>13&nbsp;min 41&nbsp;s</td><td>33</td><td>3.18 million</td><td>108,450</td><td>$1.49</td></tr>
+              </tbody>
+            </table>
+          </section>
+          <p>The runs went one at a time on a Windows laptop that was also doing other work. Elapsed time runs from the start of each terminal command to its exit. The costs use list prices from December 21, 2026, and I paid for the runs through subscriptions, as before.</p>
+          <p>The setups were not equal:</p>
+          <ul>
+            <li>Opus and Sonnet started without my saved instructions. Astra and Helium loaded my general instruction file. Astra also ran a setup check from my settings folder and read two of my saved skills, which are short instruction files for common tasks.</li>
+            <li>Helium ran in a sandbox without network access, so its downloads went through a separate step. The sandbox added roughly 10 to 24 seconds to each command.</li>
+            <li>When Opus opened USGS pages for quotes, Claude Code used a smaller model, Claude Haiku 5.5, to read them. That added 74,973 tokens and about $0.03, which the table leaves out. Haiku did no work on the map.</li>
+          </ul>
+        </div>
+        <section class="post-gallery is-portrait" aria-label="The four posters from December 21">
+          <div class="post-gallery-intro">
+            <h2>The December posters</h2>
+            <p>The original outputs, in the order they ran. Text sizes are type sizes at the 540-pixel preview width.</p>
+          </div>
+          <div class="post-gallery-grid">
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-10-opus-5-6-480.webp 480w, /assets/images/r/day-10-opus-5-6-960.webp 960w, /assets/images/r/day-10-opus-5-6-1440.webp 1440w, /assets/images/r/day-10-opus-5-6-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-10-opus-5-6-original.png" src="/assets/images/day-10-opus-5-6.jpg" alt="Claude Opus 5.6 poster titled Beneath Japan, on pale paper. A white and blue map of Japan with shaded seafloor and named trenches shows earthquakes as circles, from yellow for shallow to dark purple for deep. A legend with counts sits on the map, and a side view of the 36 to 40 degrees north band sits below it on the same longitude axis." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>Claude Opus 5.6, Extra High.</strong> The map and the side view share one longitude axis, so a reader can look straight down from a circle to its depth. One note points out two earthquakes near Kyoto and Nagoya that began 360 and 337 km down. The annotations are about 7 px, and the credits do not read at phone size. <a href="/assets/images/day-10-opus-5-6-original.png">Open the original PNG</a> or <a href="/assets/images/day-10-opus-5-6-preview.png">the 540-pixel preview</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-10-sonnet-5-6-480.webp 480w, /assets/images/r/day-10-sonnet-5-6-960.webp 960w, /assets/images/r/day-10-sonnet-5-6-1440.webp 1440w, /assets/images/r/day-10-sonnet-5-6-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-10-sonnet-5-6-original.png" src="/assets/images/day-10-sonnet-5-6.jpg" alt="Claude Sonnet 5.6 poster titled Beneath Japan, on pale paper. A blue and cream map shows Japan inside a dashed data limit, with named trenches and a shaded band from 36 to 40 degrees north. Circles run from yellow for shallow earthquakes to dark navy for deep ones. Boxes describe the deepest earthquakes and the Tokara Islands swarm. A globe sits at top right, and a depth section with three labeled deep events sits below the map." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>Claude Sonnet 5.6, Extra High.</strong> It measures how far the deep earthquakes sit from the trenches: all 14 that were 300 km or deeper struck at least 300 km west of them. It places the deepest one “near the Russia–China border”, which is correct. The annotations are 7 to 8 px, and the credits are 6 px. <a href="/assets/images/day-10-sonnet-5-6-original.png">Open the original PNG</a> or <a href="/assets/images/day-10-sonnet-5-6-preview.png">the 540-pixel preview</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-10-astra-6-3-480.webp 480w, /assets/images/r/day-10-astra-6-3-960.webp 960w, /assets/images/r/day-10-astra-6-3-1440.webp 1440w, /assets/images/r/day-10-astra-6-3-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-10-astra-6-3-original.png" src="/assets/images/day-10-astra-6-3.jpg" alt="GPT-6.3 Astra poster titled Beneath Japan, on a near-black navy page. Gray-green shaded relief shows Japan, Korea, and Russia against dark seafloor. Circles run from pale yellow for shallow earthquakes to violet for deep ones. A gold box marks 109 earthquakes at the southwest corner, and dashed lines mark the 36 to 40 degrees north band. A wide depth plot with two short annotations sits below the map." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>GPT-6.3 Astra, Extra High.</strong> Shaded relief on land and seafloor, little text, and the largest annotations of the four at about 9 px. The largest circles are drawn on top, so they hide smaller earthquakes in the dense clusters. The poster does not mention that 229 depths are fixed at 10 km; its documentation does. <a href="/assets/images/day-10-astra-6-3-original.png">Open the original PNG</a> or <a href="/assets/images/day-10-astra-6-3-preview.png">the 540-pixel preview</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/day-10-gemini-helium-480.webp 480w, /assets/images/r/day-10-gemini-helium-960.webp 960w, /assets/images/r/day-10-gemini-helium-1440.webp 1440w, /assets/images/r/day-10-gemini-helium-2160.webp 2160w" sizes="(max-width: 640px) 100vw, 448px"><img data-full="/assets/images/day-10-gemini-helium-original.png" src="/assets/images/day-10-gemini-helium.jpg" alt="Gemini Helium poster titled Beneath Japan, on pale paper. A blue and cream map shows Japan inside a heavy study-area frame with dashed plate boundaries. Circles run from yellow for shallow earthquakes to dark purple for deep ones. A column at right holds a globe, a color scale, a size legend, summary counts, and two numbered text blocks. A depth profile sits below the map." width="2160" height="2700" loading="lazy"></picture>
+              <figcaption><strong>Gemini Helium, Extra High.</strong> The most information of the four, with labeled observations and interpretation in a side column. That column puts the deepest earthquake “beneath Russia”; the epicenter is in China. A rule cuts through the second line of the subtitle, and the scale-bar box covers a few earthquakes. The column text is about 5 px. <a href="/assets/images/day-10-gemini-helium-original.png">Open the original PNG</a> or <a href="/assets/images/day-10-gemini-helium-preview.png">the 540-pixel preview</a>.</figcaption>
+            </figure>
+          </div>
+        </section>
+        <div class="post-content">
+          <h3>What the December checks found</h3>
+          <p>Claude Opus 5.6 did the checking, which means it checked its own poster along with the other three. For that reason, these posters have no scores or ranking. It compared the printed numbers with a new download of the same USGS query and rendered each poster again from a copy of its files.</p>
+          <ul>
+            <li>All four runs used the same 515 earthquake records as the earlier runs.</li>
+            <li>Every printed number that was recomputed matches the catalog, including Sonnet’s 300 km distance and the counts for the southwest swarm on Sonnet, Astra, and Helium.</li>
+            <li>All four posters render again pixel for pixel. Helium’s script reads its basemap from a fixed folder outside its deliverables, so a copy on another computer needs that path changed and the basemap downloaded again. Its documentation says so.</li>
+            <li>All four run from light at the surface to dark at depth, the usual order, and all four set their geological context apart from the observations.</li>
+            <li>Helium is the only one of the four that misplaces the deepest earthquake. Opus and Astra label the point without naming a place.</li>
+          </ul>
+          <p>Opus and Sonnet came to nearly the same cost by different routes. Sonnet used about three times the tokens at half the price for each one. Astra cost the most because it made 75 requests at the highest prices of the four.</p>
+          <p>The prices are from the <a href="https://platform.claude.com/docs/en/about-claude/pricing">Anthropic</a>, <a href="https://developers.openai.com/api/docs/pricing">OpenAI</a>, and <a href="https://aistudio.google.com/docs/pricing">Google</a> pricing pages.</p>
           <h2>What the later runs showed</h2>
-          <p>Fourteen runs of one brief used the same 515 earthquakes, and every number I could recompute held. The arithmetic was never the weak point. Most errors were in the sentences around the numbers, along with one projection defect and text too small to read on a phone.</p>
-          <p>The later runs also showed that cost does not follow tokens. Two runs with almost the same tokens differed in cost by four times, and the run with the most tokens was among the cheapest. A strong brief reduced the work needed after delivery. It did not remove the need for review.</p>
+          <p>Eighteen runs of one brief used the same 515 earthquakes, and every number I could recompute held. The arithmetic was never the weak point. Most errors were in the sentences around the numbers, along with one projection defect and text too small to read on a phone.</p>
+          <p>The later runs also showed that cost does not follow tokens. Two November runs with almost the same tokens differed in cost by four times, and the run with the most tokens was among the cheapest. A strong brief reduced the work needed after delivery. It did not remove the need for review.</p>
           <h2>Sources and scope</h2>
           <p>This is a selected earthquake catalog, not a hazard forecast or a map of every earthquake. The magnitude threshold, geographic bounds, year, and profile band limit the story.</p>
           <ul>
-            <li><a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS earthquake catalog and query service</a>. All seven runs saved the source records used in their maps.</li>
-            <li><a href="https://www.usgs.gov/publications/seismicity-earth-1900-2007-japan-and-vicinity">Rhea et al. (2010), Seismicity of the Earth 1900–2007, Japan and vicinity</a>. USGS Open-File Report 2010–1083–D. Cited by Fable, Grok, Astra, and Sol.</li>
+            <li><a href="https://earthquake.usgs.gov/fdsnws/event/1/">USGS earthquake catalog and query service</a>. Every run I made saved the source records used in its map.</li>
+            <li><a href="https://www.usgs.gov/publications/seismicity-earth-1900-2007-japan-and-vicinity">Rhea et al. (2010), Seismicity of the Earth 1900–2007, Japan and vicinity</a>. USGS Open-File Report 2010–1083–D. Cited by Fable, Grok, both Astra versions, Sol, Sonnet 5.6, and Helium. Opus 5.6 cites the <a href="https://earthquake.usgs.gov/earthquakes/eventpage/official20110311054624120_30">USGS summary of the 2011 Tohoku earthquake</a>.</li>
             <li><a href="https://doi.org/10.1126/science.aat4723">Hayes et al. (2018), Slab2, a comprehensive subduction zone geometry model</a>. Cited by Argon and Hydrogen.</li>
-            <li><a href="https://doi.org/10.1029/2001GC000252">Bird (2003), An updated digital model of plate boundaries</a>. The source of the PB2002 boundaries that Neon, Argon, and Hydrogen draw.</li>
-            <li><a href="https://www.naturalearthdata.com/">Natural Earth</a> provides the basemap data for all seven posters.</li>
+            <li><a href="https://doi.org/10.1029/2001GC000252">Bird (2003), An updated digital model of plate boundaries</a>. The source of the PB2002 boundaries that Neon, Argon, Hydrogen, Sonnet 5.6, and Helium draw.</li>
+            <li><a href="https://www.naturalearthdata.com/">Natural Earth</a> provides basemap data for all of these posters. GPT-6.3 Astra adds relief from <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen terrain tiles</a>.</li>
           </ul>
-          <p>The original PNG downloads preserve all seven results, including the documented errors. Raw chat transcripts remain private.</p>
+          <p>The original PNG downloads preserve every result, including the documented errors. Raw chat transcripts remain private.</p>
           <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/beneath-japan-one-prompt/" rel="prev" aria-label="Previous: Day 10: Prompting">&larr; Day 10: Prompting</a><a href="/notes/the-mighty-five-by-decibel/" rel="next" aria-label="Next: Day 11: Sound">Day 11: Sound &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
