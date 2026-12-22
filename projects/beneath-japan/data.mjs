@@ -103,7 +103,7 @@ export async function loadData(progress) {
     terrain: { ...layers.terrain, heights: new Int16Array(tb) },
     // Some volcanoes are on the Smithsonian's list under the name of an old caldera. Those have two names here.
     volcanoes: layers.volcanoes.map(([listed, lon, lat, elevation, , slab, arc], k) => {
-      const { name, recent, ...rest } = cards.volcanoes[k], plain = listed.replace("[", "(").replace("]", ")");
+      const { name, recent, ...rest } = cards.volcanoes[k], plain = listed.replaceAll("[", "(").replaceAll("]", ")");
       return { ...rest, name: name || plain.replace(/ \(.*/, ""), full: name ? name + " (" + listed + ")" : plain, lon, lat, elevation, slab, arc,
         // The last day of an eruption belongs to it.
         eruptions: recent.map(([from, to, vei, going]) => ({ from, to: to + 86400, vei, going })) };
