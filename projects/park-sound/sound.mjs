@@ -669,6 +669,32 @@ function hover(e) {
   if (was !== i) play();
 }
 
+// Leave a plain scroll to the page. Ctrl or ⌘ zooms the map, and a trackpad pinch arrives with Ctrl set.
+const view = $(".view"), hint = $("#hint");
+let hinting;
+hint.textContent = "Hold " + (/Mac/.test(navigator.platform) ? "⌘" : "Ctrl") + " and scroll to zoom the map";
+view.addEventListener("wheel", e => {
+  const zoom = e.ctrlKey || e.metaKey;
+  hint.classList.toggle("on", !zoom);
+  clearTimeout(hinting);
+  if (zoom) return;
+  e.stopPropagation();
+  hinting = setTimeout(() => hint.classList.remove("on"), 1200);
+}, { capture: true, passive: true });
+
+// One finger scrolls the page up and down or turns the map sideways. Two fingers always move the map.
+for (const type of ["touchstart", "touchmove"]) {
+  canvas.addEventListener(type, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
+}
+let wasHome = true;
+view.addEventListener("pointerdown", () => { wasHome = home; }, { capture: true });
+canvas.addEventListener("pointercancel", () => {
+  // The browser took the touch to scroll the page, so the map should not keep spinning.
+  nav.setEnabled(false);
+  nav.setEnabled(true);
+  home = wasHome;
+});
+
 let down;
 canvas.addEventListener("pointerdown", e => {
   down = [e.clientX, e.clientY];
@@ -786,6 +812,7 @@ try {
     home: () => homeView(),
     keyFilter: e => !e.shiftKey
   });
+  canvas.style.touchAction = ""; // OrbitControls turns off page scrolling. The stylesheet sets it instead.
   nav.controls.addEventListener("change", redraw);
   nav.controls.addEventListener("start", () => { home = false; });
   canvas.addEventListener("wheel", () => { home = false; }, { passive: true });
