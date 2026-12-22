@@ -47,17 +47,22 @@ h1{font-size:34px;font-weight:680;letter-spacing:-.022em;line-height:1.08}
 #steps{display:flex;align-items:center;gap:8px}
 #steps>button{flex:none;width:34px;height:34px;border:1px solid #ffffff3a;border-radius:50%;font-size:15px;line-height:1}
 #steps>button:hover{background:#ffffff14}
-#dots{display:flex}
-#dots button{width:24px;height:24px;position:relative}
-#dots button::after{content:"";position:absolute;inset:8.5px;border-radius:50%;background:#ffffff48}
+#dots{display:flex;flex:1;justify-content:center;min-width:0}
+#dots button{flex:0 1 20px;min-width:0;height:24px;position:relative}
+#dots button::after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;transform:translate(-50%,-50%);border-radius:50%;background:#ffffff48}
 #dots button:hover::after{background:#fff}
-#dots button[aria-current]::after{inset:6.5px;background:var(--accent)}
+#dots button[aria-current]::after{width:11px;height:11px;background:var(--accent)}
 article{margin-top:auto;border-top:1px solid var(--line);padding-top:11px;font-size:13px}
 article time{color:var(--muted)}
 .arrows{display:flex;gap:4px}
 .arrows button{width:28px;height:24px}
 article h3{font-size:15px;font-weight:620;margin:1px 0}
-#facts{color:var(--soft)}
+#facts,#felt{color:var(--soft)}
+#facts span{white-space:nowrap}
+#felt{margin-top:3px}
+article .chips{margin:7px 0 3px}
+article .chips button{padding:4px 12px}
+article .chips button[aria-pressed=true]{color:#1c1406;background:var(--accent);border-color:var(--accent);font-weight:600}
 #source{display:inline-block;margin-top:3px}
 
 #panel{grid-area:panel;display:flex;flex-direction:column;gap:9px;padding:0 14px 8px 0;margin-top:62px;font-size:13px;min-height:0;overflow:hidden auto;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
@@ -102,6 +107,27 @@ summary{cursor:pointer;font-weight:600;padding:3px 0;list-style-position:inside}
 #kindkey i{width:13px;height:13px;border-radius:50%;flex:none;background:linear-gradient(115deg,#dfe1da 28%,var(--tint) 29% 71%,#dfe1da 72%)}
 #volcanokey{white-space:normal}
 #volcanokey i{width:16px;height:12px;clip-path:polygon(38% 0,62% 0,74% 46%,100% 100%,0 100%,26% 46%);background:linear-gradient(#ff8a3c 0 20%,#a8371c 34%,#8b7069 78%);flex:none}
+#shakekey div{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;margin:4px 0 5px}
+#shakekey span{text-align:center;color:var(--soft);font-size:12px}
+#shakekey i{display:block;height:9px;border-radius:2px;margin-bottom:2px}
+#legend.sea>:is(.row,#classes,#sizes,#minmag){display:none}
+#wavekey>i{display:block;height:9px;border-radius:2px;margin:4px 0 2px;background:linear-gradient(90deg,#2a0f57,#3b3f8f,#1d6f93,#63cfdc,#f4feff)}
+#wavekey .ticks{display:grid;grid-template-columns:repeat(4,1fr) 0;color:var(--soft);font-size:11.5px;line-height:1.35}
+#wavekey .ticks span{white-space:nowrap;width:0;display:flex;justify-content:center}
+#wavekey .ticks span:nth-child(5n+1){justify-content:flex-start}
+#wavekey .ticks span:nth-child(5n){justify-content:flex-end}
+#wavekey .ticks span:nth-child(n+6){color:var(--muted)}
+#wavekey .fine{margin:5px 0 8px;line-height:1.4}
+#wavekey .fine i{display:inline-block;width:14px;height:2px;margin-right:5px;vertical-align:3px;background:#f1f3ef}
+#wavekey .fine i.model{background:#35b6cc;margin-left:6px}
+#buoys{position:relative;margin-top:4px;--at:0}
+#buoys::after{content:"";position:absolute;inset:0 auto 0 calc(var(--at)*100%);width:1px;background:#ffffff80}
+#buoys p{display:flex;justify-content:space-between;gap:6px;color:var(--soft);font-size:11.5px;line-height:1.5;white-space:nowrap}
+#buoys svg{display:block;width:100%;overflow:visible;margin-bottom:3px}
+#buoys path{fill:none;stroke:#f1f3ef;stroke-width:1.25;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#buoys .early{opacity:.35}
+#buoys .model{stroke:#35b6cc;stroke-width:2}
+#buoys .level{stroke:#ffffff2e;stroke-width:1}
 #slipkey{display:grid;grid-template-columns:1fr 1fr;gap:3px;color:var(--soft);font-size:12px}
 #slipkey b,#slipkey i{grid-column:1/-1}
 #slipkey i{height:8px;border-radius:2px;background:linear-gradient(90deg,#5b1f4a,#ec5fa8,#fff0f7)}
@@ -137,6 +163,7 @@ summary{cursor:pointer;font-weight:600;padding:3px 0;list-style-position:inside}
 #labels .plate{font-size:13px;font-weight:620;color:#c4e6fa}
 #labels .plate.ryu{color:#c5f3e2}
 #labels .axis{color:var(--muted);font-size:11px}
+#labels .axis:not(.dim){color:var(--soft)}
 #labels .end{font-weight:600;color:var(--soft)}
 #pin{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 #pin::before{content:"";position:absolute;inset:-13px;width:26px;height:26px;border:1.5px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #0008}
@@ -150,7 +177,10 @@ summary{cursor:pointer;font-weight:600;padding:3px 0;list-style-position:inside}
 #compass svg{display:block;fill:#f1f3ef}
 #compass span{display:block;margin-top:-6px}
 #scalebar{position:absolute;left:384px;bottom:134px;font-size:11px;color:var(--soft);pointer-events:none}
-#scalebar i{display:block;height:6px;border:1.5px solid #dfe5e5;border-top:0}
+#scalebar i{display:block;height:7px;border:1.5px solid #dfe5e5;border-top:0;position:relative;font-style:normal}
+#scalebar i+i{border:1.5px solid #dfe5e5;border-bottom:0;margin-top:-1.5px}
+#scalebar span{position:absolute;left:0;bottom:7px;white-space:nowrap}
+#scalebar i+i span{bottom:auto;top:6px}
 #status{position:absolute;inset:auto 0 46%;display:grid;justify-items:center;gap:10px;color:var(--soft);pointer-events:none}
 #status i{width:180px;height:3px;border-radius:2px;background:#ffffff24;overflow:hidden}
 #status b{display:block;width:0;height:100%;background:var(--accent);transition:width .25s}
@@ -167,9 +197,6 @@ dialog form button{padding:4px}
   h1{font-size:29px}
   #compass{right:256px}
   #scalebar{left:332px}
-  #dots button{width:21px}
-  #dots button::after{inset:8.5px 7px}
-  #dots button[aria-current]::after{inset:6.5px 5px}
   #legend .row{gap:6px;font-size:12px}
   #platekey p{gap:5px;font-size:12px}
   #sizes,#legend .row span,#sizes span{font-size:11px;gap:2px}
@@ -181,6 +208,7 @@ dialog form button{padding:4px}
   header>span{gap:18px}
 }
 @media(max-height:800px) and (min-width:861px){
+  #story{gap:11px}
   #chapter p{font-size:13.5px}
   .mast p{display:none}
   #legend{gap:7px}

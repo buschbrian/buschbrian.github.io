@@ -12,12 +12,20 @@ export const lonAt = x => x / EAST + 137.5;
 export const latAt = z => 37.5 - z / KM;
 export const FLOOR = 660; // depth of the bottom of the block, in km
 
+// The data are metric. The page gives US units first, with the metric value beside them.
+export const miles = km => km / 1.609344;
+export const feet = m => m / 0.3048;
+const short = v => v < 9.95 ? String(Math.round(v * 10) / 10) : fmt(Math.round(v));
+export const mi = km => (miles(km) < 2.95 ? short(miles(km)) : fmt(Math.round(miles(km)))) + " mi";
+export const both = km => mi(km) + " (" + short(km) + " km)";
+export const tall = m => (feet(m) < 9.5 ? short(feet(m)) : fmt(Math.round(feet(m)))) + " ft (" + short(m) + " m)";
+
 const EPOCH = Date.UTC(2000, 0, 1);
 export const secs = (y, m = 0, d = 1, h = 0) => (Date.UTC(y, m, d, h) - EPOCH) / 1000;
 export const toDate = t => new Date(EPOCH + t * 1000);
 
 export const breaks = [70, 150, 300, 450, Infinity];
-export const classNames = ["0–70 km", "70–150 km", "150–300 km", "300–450 km", "450 km and deeper"];
+export const classNames = [0, 70, 150, 300, 450].map((d, k) => breaks[k] < Infinity ? Math.round(miles(d)) + "–" + Math.round(miles(breaks[k])) + " mi (" + d + "–" + breaks[k] + " km)" : Math.round(miles(d)) + " mi (" + d + " km) or more");
 // One hue from dark to light. The deepest earthquakes are the fewest, so they get the brightest step.
 export const depthColors = ["#cc5b22", "#ec8734", "#fbad58", "#ffd08c", "#fff1de"];
 // Each color belongs to the middle of its range, and the colors in between are blended.
@@ -25,8 +33,18 @@ export const depthColors = ["#cc5b22", "#ec8734", "#fbad58", "#ffd08c", "#fff1de
 export const depthRamp = [[0, "#a53f1a"], ...[35, 110, 225, 375, 525].map((d, k) => [d, depthColors[k]])];
 export const depthClass = d => breaks.findIndex(b => d < b);
 
+// Modified Mercalli intensity from 4 up, with the words USGS uses. It is light to dark, and each
+// step covers the values that round to it.
+export const shakeSteps = [
+  [4, "IV", "light", "#f5eca0"], [5, "V", "moderate", "#f6cb4c"], [6, "VI", "strong", "#ee9633"],
+  [7, "VII", "very strong", "#da5730"], [8, "VIII", "severe", "#a9253c"], [9, "IX", "violent", "#641138"]
+];
+export const shakeStep = mmi => shakeSteps[Math.min(Math.max(Math.round(mmi), 4), 9) - 4];
+
 export const TOHOKU = "official20110311054624120_30";
 export const AOMORI = "us6000rtdt";
+export const KUMAMOTO = "us20005iis";
+export const FAR = "usp000h04j"; // magnitude 7.1, 292 km down
 const named = {
   [TOHOKU]: "2011 Tohoku earthquake",
   "official20030925195006360_27": "2003 Tokachi-oki earthquake",
@@ -34,11 +52,12 @@ const named = {
   "usp000hvpg": "Off Iwate, 40 minutes after Tohoku",
   [AOMORI]: "Off Aomori",
   "us6000m0xl": "Noto Peninsula",
+  [KUMAMOTO]: "2016 Kumamoto earthquake",
   "usp000b73z": "Deep earthquake under Dongning, China",
   "us6000h519": "Off Fukushima",
   "us6000dher": "Off Fukushima",
   "us6000nith": "Hyuganada Sea",
-  "usp000h04j": "Deep earthquake south of Honshu"
+  [FAR]: "Deep earthquake south of Honshu"
 };
 
 async function get(url, type) {
@@ -47,10 +66,28 @@ async function get(url, type) {
   return response[type]();
 }
 
+async function loadWave(meta) {
+  const { cols, rows, frames, across, down } = meta, cells = cols * rows, codes = new Uint8Array(cells * frames);
+  await Promise.all([1, 2].map(async (part, p) => {
+    const image = await createImageBitmap(await get("tsunami-" + part + ".webp", "blob"), { colorSpaceConversion: "none" });
+    const canvas = Object.assign(document.createElement("canvas"), { width: image.width, height: image.height });
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    context.drawImage(image, 0, 0);
+    image.close();
+    for (let k = 0; k < across * down; k++) {
+      const frame = p * across * down + k;
+      if (frame >= frames) break;
+      const { data: rgba } = context.getImageData(k % across * cols, Math.floor(k / across) * rows, cols, rows);
+      for (let i = 0; i < cells; i++) codes[frame * cells + i] = rgba[i * 4 + 1];
+    }
+  }));
+  return { ...meta, codes };
+}
+
 export async function loadData(progress) {
-  const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"]];
+  const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"], ["events.json", "json"], ["tsunami.json", "json"]];
   let done = 0;
-  const [meta, qb, sb, tb, pb, layers] = await Promise.all(files.map(async ([url, type]) => {
+  const [meta, qb, sb, tb, pb, layers, products, tsunami] = await Promise.all(files.map(async ([url, type]) => {
     const value = await get(url, type);
     progress(++done / (files.length + 1));
     return value;
@@ -111,6 +148,28 @@ export async function loadData(progress) {
     return -(below - e) * depthScale + e * (relief - depthScale) * w;
   };
 
+  // What USGS publishes about each large earthquake: shaking, the people in it and slip on the fault.
+  data.products = products;
+  data.detail = i => products.events[data.ids[i]] || {};
+  data.fault = i => {
+    const fault = products.faults[data.ids[i]];
+    return fault && { ...fault, patches: fault.patches || data.rupture };
+  };
+  let shaking = null;
+  // The grids of all ShakeMaps are one file, and the page only gets it when it is needed.
+  data.shaking = async i => {
+    const { shake } = data.detail(i);
+    if (!shake) return null;
+    shaking ||= get("shake.bin", "arrayBuffer").catch(error => { shaking = null; throw error; });
+    const [lon0, lat0, cols, rows, offset] = shake;
+    return { lon0, lat0, cols, rows, step: products.step, codes: new Uint8Array(await shaking, offset, cols * rows) };
+  };
+
+  // The tsunami model: one byte for each cell of each frame, unpacked from two sheets of small pictures.
+  let wave = null;
+  data.tsunami = tsunami;
+  data.wave = () => wave ||= loadWave(tsunami).catch(error => { wave = null; throw error; });
+
   data.index = id => data.ids.indexOf(id);
   data.name = i => named[data.ids[i]] || "Magnitude " + data.mag[i].toFixed(1) + " earthquake";
   data.magLabel = i => {
@@ -123,5 +182,5 @@ export async function loadData(progress) {
   return data;
 }
 
-export const fmt = n => n.toLocaleString("en-US");
+export function fmt(n) { return n.toLocaleString("en-US"); }
 export const dateText = (t, clock) => toDate(t).toLocaleString("en-GB", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric", ...(clock ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}) }) + (clock ? " UTC" : "");
