@@ -15,58 +15,110 @@
     <button type="button" id="about">Map notes</button>
   </header>
   <main>
-    <section>
+    <div class="intro">
       <h1>The sound of silence</h1>
-      <p class="lede">Modeled summer daytime sound in Utah’s five national parks. How much listening area remains when people add sound?</p>
+      <p class="lede">A summer day in Utah’s national parks, with and without the noise people add.</p>
+    </div>
+    <div id="stage">
+      <div class="bar">
+        <div id="parks" role="group" aria-label="National parks"></div>
+        <div class="tools">
+          <button type="button" id="top" aria-pressed="false">Map view</button>
+          <details id="layers">
+            <summary>Layers</summary>
+            <div>
+              <button type="button" id="names" aria-pressed="true">Place names</button>
+              <button type="button" id="meters" aria-pressed="false">Meters</button>
+              <button type="button" id="bare" aria-pressed="false">Terrain only</button>
+              <button type="button" id="relief">Relief ×2</button>
+            </div>
+          </details>
+          <button type="button" id="reset">Reset</button>
+        </div>
+      </div>
+      <div class="view">
+        <canvas tabindex="0" role="application" aria-label="3D park terrain colored by modeled sound. Arrow keys move, Shift and arrow keys turn, plus and minus zoom, brackets step through places, and R resets the view."></canvas>
+        <div id="labels" aria-hidden="true"></div>
+        <div id="tip" aria-hidden="true" hidden></div>
+        <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
+        <div id="scale" hidden></div>
+        <div id="status" role="status">Loading park data…</div>
+      </div>
+      <div class="dock">
+        <div class="play">
+          <button type="button" id="listen" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6v4h3l4 3V3L5 6zM11 5.2a4 4 0 0 1 0 5.6M12.8 3.2a7 7 0 0 1 0 9.6"/></svg>Listen</button>
+          <div class="people">
+            <span aria-hidden="true">Without people</span>
+            <input type="range" id="people" min="0" max="100" value="100" aria-label="Noise people add">
+            <span aria-hidden="true">With people</span>
+          </div>
+        </div>
+        <div class="key">
+          <div class="modes" role="group" aria-label="Sound layer">
+            <button type="button" data-layer="rise" aria-pressed="true">Added by people</button>
+            <button type="button" data-layer="level" aria-pressed="false">Sound level</button>
+          </div>
+          <div class="legend">
+            <div id="ramp"><i id="mark"></i></div>
+            <div id="ticks"></div>
+          </div>
+          <p id="detail"></p>
+        </div>
+        <p id="heard" hidden>Birds at dawn, recorded in Bryce Canyon by NPS, under steady computer-made noise set to the modeled rise. Your volume is not the real level.</p>
+      </div>
+    </div>
+    <section class="panel" aria-label="Selected place">
       <div class="listening">
         <div id="circle" aria-hidden="true"><i></i></div>
-        <div id="reading" role="status"></div>
-      </div>
-      <div class="steps">
-        <button type="button" id="prev" aria-label="Previous sample">←</button>
-        <button type="button" id="peak">Highest rise</button>
-        <button type="button" id="next" aria-label="Next sample">→</button>
-      </div>
-      <h2>Share of cells with a rise of 6 dB or more</h2>
-      <div id="parks" role="group" aria-label="National parks"></div>
-      <p id="caption"></p>
-    </section>
-    <div id="stage">
-      <canvas tabindex="0" aria-label="Park terrain and modeled sound. Use arrow keys to rotate, plus and minus to zoom, and brackets to inspect cells."></canvas>
-      <div id="status" role="status">Loading park data…</div>
-      <div id="location"></div>
-      <div id="scale"></div>
-      <div class="key">
-        <div class="modes" role="group" aria-label="Sound layer">
-          <button type="button" aria-pressed="true">Rise</button>
-          <button type="button" aria-pressed="false">Existing</button>
-          <button type="button" aria-pressed="false">Natural</button>
+        <div id="reading">
+          <strong id="left"></strong>
+          of the listening area is left
+          <b id="where"></b>
+          <span id="added"></span>
+          <small id="levels"></small>
         </div>
-        <div id="legend"></div>
-        <div id="detail"></div>
       </div>
-      <div class="tools">
-        <button type="button" id="bare" aria-pressed="false">Terrain only</button>
-        <button type="button" id="relief">Relief ×2</button>
-        <button type="button" id="meters" aria-pressed="false">Meters</button>
-        <button type="button" id="top">Map view</button>
-        <button type="button" id="reset">Reset view</button>
-      </div>
-      <div class="hint">Drag to rotate · Zoom for detail · Tap a cell to inspect</div>
-    </div>
+      <h2 id="stops-title">Places in and around Zion</h2>
+      <ul id="stops"></ul>
+      <p id="evidence"></p>
+      <p id="said" class="sr-only" role="status"></p>
+    </section>
   </main>
-  <footer><span>NPS sound model &nbsp; / &nbsp; USGS terrain</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
+  <section id="compare" aria-labelledby="compare-title">
+    <h2 id="compare-title">How the five parks compare</h2>
+    <p>Each curve lines up a park’s cells from the loudest on the left to the quietest on the right. Bryce Canyon and Arches have a loud edge. Canyonlands never reaches 6 dB, yet its middle cell has still lost close to half its listening area.</p>
+    <div class="threshold">
+      <label for="threshold">Cells with <b id="level">6 dB</b> or more added</label>
+      <input type="range" id="threshold" min="0" max="15" step="0.25" value="6">
+    </div>
+    <div class="curves">
+      <div class="axis" aria-hidden="true">
+        <span>0 dB<small>All left</small></span>
+        <span>3<small>50%</small></span>
+        <span>6<small>25%</small></span>
+        <span>9<small>13%</small></span>
+        <span>12<small>6%</small></span>
+        <span>15<small>3%</small></span>
+      </div>
+      <ul id="spread"></ul>
+    </div>
+    <p class="caveat">NPS reports that its model lands within 3.1 dB at half of natural sites, so close results between parks are not a ranking.<span class="small-only"> Grid lines are 3 dB apart, from 0 to 15 dB.</span></p>
+  </section>
+  <footer><span>NPS sound model and recording &nbsp;/&nbsp; USGS terrain and names &nbsp;/&nbsp; UGRC roads</span><a href="/notes/the-mighty-five-by-decibel/">Read the original study →</a></footer>
   <dialog aria-labelledby="notes-title">
     <form method="dialog"><button type="submit">Close <span aria-hidden="true">×</span></button></form>
-    <h2 id="notes-title">Reading the layers</h2>
-    <p>The National Park Service modeled a typical summer daytime hour in calm weather. Each park cell measures 270 m on each side.</p>
-    <p>Existing includes human activity. Natural minimizes it. Rise subtracts natural from existing in each cell.</p>
-    <p>The park bars run from 0% to 12%. The outer circle represents natural listening area. The inner disk shows the fraction left at the selected cell. A 3 dB rise roughly halves the area. A 10 dB rise leaves a tenth. This comparison does not predict a hearing distance.</p>
-    <p>Color shows each cell. Each segmented meter marks the largest rise in a group of up to 7 × 7 cells. Each full segment represents 1 dB. Select a meter to inspect its peak. While meters show, the ground dims so they stand out from the cells below.</p>
-    <p>USGS 3DEP elevations form a 90 m mesh with shaded relief at 30 m. Relief starts at twice the vertical scale. Switch to 1× for equal horizontal and vertical scales. The white line follows the NPS boundary. The sound model retains its 270 m cells, so color can cross that line. Map view puts grid north at the top and shows a distance scale.</p>
-    <p>The model estimates the level exceeded half the time (L50). A-weighted decibels (dBA) account for human hearing. Differences use decibels (dB).</p>
-    <p>These estimates have uncertainty. Small differences cannot reliably rank parks. The median describes the middle rise across the park. The 6 dB threshold is not a significance test.</p>
-    <p>Focus the scene. Use arrow keys to rotate, + and − to zoom, and [ or ] to visit local peaks and sample cells from across the range of increases.</p>
+    <h2 id="notes-title">Map notes</h2>
+    <h3>The sound model</h3>
+    <p>The National Park Service (NPS) modeled a typical summer daytime hour in calm weather, once as it is now and once with human activity minimized. The map shows the difference in each 270 m cell. Levels are the sound exceeded half the time (L50), in A-weighted decibels (dBA), which follow human hearing.</p>
+    <p>A place takes the value of the one cell it falls in, and the next cell over can differ by several decibels. These are estimates, not measurements, and the model does not say what caused the noise in a cell. Roads are drawn so you can judge that for yourself.</p>
+    <h3>Listening area</h3>
+    <p>The outer circle is the area where you could hear a natural sound with no one around. The inner disk is what is left. A 3 dB rise cuts the area in half, and 10 dB leaves a tenth. It is a comparison, not a hearing distance.</p>
+    <h3>What you hear</h3>
+    <p>Listen plays <a href="https://www.nps.gov/subjects/sound/sounds-dawnchorus_bryce.htm">birds at dawn in Bryce Canyon</a>, recorded by NPS, over steady computer-made noise. The noise is set so the clip’s median level rises by the modeled amount for the place you select or point at. Real traffic and aircraft come and go, and real parks are far quieter than your speakers, so trust the difference and not the volume.</p>
+    <h3>Reading the map</h3>
+    <p>Muted color shows the same model outside the park boundary, which is the pale line. Meters mark the highest rise in each block of 7 × 7 park cells. Terrain is a 90 m USGS 3DEP mesh with 30 m shading, drawn at twice its real height unless you switch to Relief ×1. Roads are interstates, highways and main roads, paved or not, from the Utah Geospatial Resource Center (UGRC). Place names and positions come from the USGS Geographic Names Information System, NPS and UGRC.</p>
+    <h3>Getting around</h3>
+    <p>Drag to turn, scroll or pinch to zoom toward the pointer, and double-click to fly closer. Shift-drag or two fingers slide the map. With the map focused, arrow keys move, Shift and arrow keys turn, + and − zoom, [ and ] step through the places, and R resets the view.</p>
     <a href="/notes/the-mighty-five-by-decibel/">Methods, sources and uncertainty →</a>
   </dialog>
 </body>
