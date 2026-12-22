@@ -21,7 +21,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 | `old_map_camera.py` and `scene_data.py` run again | Same `paper.json`, `scene.json` and `heights.bin` |
 | Counts on the pages against the data | Held by `tests/mule-deer-migration.test.mjs` |
 | Film | 2,175 frames |
-| Widths | No sideways scroll at 500, 768, 1024 and 1440 pixels. Narrower screens were not tested. |
+| Widths | No sideways scroll at 320, 500, 768, 1024 and 1440 pixels. No real phone was tested. |
 | Speed | About 18 to 28 frames a second at the stops at 1440 by 810 on Intel Iris Xe graphics, with other programs running. No other graphics card was tested. |
 | Opening the scene | About 8.5 seconds on the same laptop from a local server, with other programs running |
 

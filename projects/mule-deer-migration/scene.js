@@ -593,7 +593,7 @@ export async function start(say = () => {}, show = () => {}) {
       [LEN[0] + 4 + 0, ""],
       [LEN[0] + 34, "May"],
     ])
-      cx.fillText(s, d * W + (d >= LEN[0] ? gap : 0), h - 2);
+      if (s !== "Oct" || d * W > cx.measureText("Sep 15").width + 6) cx.fillText(s, d * W + (d >= LEN[0] ? gap : 0), h - 2);
   }
   const P3 = new THREE.Vector3();
   let last = 0,

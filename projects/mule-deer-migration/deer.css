@@ -71,6 +71,8 @@
   #stops { flex-wrap: wrap; }
   #row { position: relative; }
   #about { position: static; }
+  #bar:has(#about[open]) { z-index: 2; }
+  #about div { background: #0c101c; }
   .old .deer #shade { opacity: 1; }
   .old #say { max-width: none; }
   .old #tl { position: absolute; left: 0; right: 0; bottom: 0; }
