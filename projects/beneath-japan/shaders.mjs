@@ -528,6 +528,7 @@ void main() {
 // ground, so a cone sits in the hills instead of on top of them. The cones are symbols, not to scale.
 const place = `
 attribute vec3 iAt; // x, z, turn
+attribute vec3 iNow; // erupting from 0 to 1, height of the smoke, erupted since 2000
 uniform float uFlat, uReach;
 const float SIZE = 0.75; // of the mountain that scene.mjs builds
 vec2 turned(vec2 v) { return vec2(cos(iAt.z) * v.x - sin(iAt.z) * v.y, sin(iAt.z) * v.x + cos(iAt.z) * v.y); }
@@ -538,10 +539,11 @@ bool gone() {
 `;
 export const volcanoVertex = place + `
 attribute float aHot;
-varying vec3 vN, vAt;
+varying vec3 vN, vAt, vNow;
 varying float vUp, vHot;
 void main() {
   if (gone()) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vNow = iNow;
   vUp = clamp(position.y / 19.0, 0.0, 1.0);
   vHot = aHot;
   vAt = position + iAt.z * 9.0;
@@ -561,7 +563,7 @@ void main() {
 }`;
 export const volcanoFragment = `
 uniform float uFlat;
-varying vec3 vN, vAt;
+varying vec3 vN, vAt, vNow;
 varying float vUp, vHot;
 ` + light + `
 void main() {
@@ -571,15 +573,21 @@ void main() {
   float sun = clamp(dot(n, normalize(vec3(-0.58, 0.62, -0.46))) * 0.9 + 0.1, 0.0, 1.0);
   float sky = 0.5 + 0.5 * n.y;
   vec3 rock = mix(vec3(0.050, 0.038, 0.040), vec3(0.155, 0.108, 0.092), g);
-  rock = mix(rock, vec3(0.300, 0.060, 0.034), smoothstep(0.42, 0.95, vUp + (g - 0.5) * 0.45));
+  // Quiet volcanoes are gray rock. The ones that erupted since 2000 have a red upper half.
+  float recent = max(vNow.x, vNow.z);
+  rock = mix(rock * vec3(0.92, 1.12, 1.26), rock, recent);
+  rock = mix(rock, vec3(0.340, 0.056, 0.030), smoothstep(0.30, 0.80, vUp + (g - 0.5) * 0.45) * recent);
   // A second, weaker light from the viewer's upper left keeps the shaded side readable.
   float fill = clamp(dot(normalize((viewMatrix * vec4(n, 0.0)).xyz), normalize(vec3(-0.62, 0.45, 0.42))), 0.0, 1.0);
   vec3 color = rock * (vec3(0.26, 0.32, 0.40) * sky + vec3(3.3, 3.0, 2.6) * sun * sun + vec3(1.9, 1.7, 1.6) * fill * fill);
-  // Glow in the crater, on its rim and in a few streaks below it.
-  float lava = max(vHot, smoothstep(0.62, 0.86, fine + (vUp - 0.92) * 0.9) * smoothstep(0.45, 0.95, vUp) * 0.6);
+  // Glow in the crater, on its rim and in a few streaks below it, only during an eruption.
+  float lava = vNow.x * max(vHot, smoothstep(0.62, 0.86, fine + (vUp - 0.92) * 0.9) * smoothstep(0.45, 0.95, vUp) * 0.6);
   color = mix(color, mix(vec3(0.95, 0.10, 0.015), vec3(1.0, 0.52, 0.12), vHot * vHot), lava);
   // On the map the symbols are only a few pixels high, so they get plain, strong colors.
-  if (uFlat > 0.5) color = mix(vec3(0.105, 0.016, 0.012), vec3(1.0, 0.16, 0.035), smoothstep(0.30, 0.72, vUp));
+  if (uFlat > 0.5) {
+    vec3 top = mix(mix(vec3(0.42, 0.46, 0.48), vec3(0.62, 0.045, 0.02), recent), vec3(1.0, 0.36, 0.05), vNow.x);
+    color = mix(vec3(0.035, 0.022, 0.022), top, smoothstep(0.30, 0.72, vUp));
+  }
   gl_FragColor = vec4(color, 1.0);` + finish + `}`;
 
 // Soft shade on the ground around the foot, a little longer on the side away from the light.
@@ -595,6 +603,40 @@ export const footFragment = `
 varying float vEdge;
 void main() {
   gl_FragColor = vec4(0.012, 0.016, 0.022, pow(1.0 - vEdge, 1.6) * 0.62 * uLand);` + finish + `}`;
+
+// Smoke over an erupting volcano: one upright sheet that always faces the camera. It is a symbol, and
+// its height stands for the explosivity index. It moves with the slider, so a still map stays still.
+export const smokeVertex = place + `
+varying vec2 vAt;
+varying float vOn, vSeed;
+void main() {
+  if (gone() || iNow.x < 0.01) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+  vAt = position.xy;
+  vOn = iNow.x;
+  vSeed = iAt.z;
+  float tall = iNow.y * (0.55 + 0.45 * iNow.x);
+  vec3 side = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]) * position.x * tall * 0.42;
+  vec3 at = uFlat > 0.5
+    ? vec3(iAt.x, elevation(iAt.xy) * uRelief + 24.0, iAt.y - 7.0 - position.y * tall) + vec3(side.x, 0.0, 0.0)
+    : vec3(iAt.x, (elevation(iAt.xy) * uRelief + uLift) * uLand + 18.0 * SIZE + position.y * tall, iAt.y) + side;
+  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+}`;
+export const smokeFragment = `
+uniform float uDrift;
+varying vec2 vAt; // -1 to 1 across, 0 to 1 up
+varying float vOn, vSeed;
+` + light + `
+void main() {
+  vec3 p = vec3(vAt.x * 2.6, vAt.y * 4.2 - uDrift, vSeed);
+  float puff = grain(p), fine = grain(p * 2.3 + 4.0);
+  // A narrow column that opens into a round head.
+  float cap = max(vAt.y - 0.52, 0.0) / 0.46;
+  float wide = mix(0.10, 0.72, smoothstep(0.0, 0.70, vAt.y)) * sqrt(max(1.0 - cap * cap, 0.0));
+  float body = 1.0 - smoothstep(0.45, 1.0, abs(vAt.x) / max(wide, 0.01) + (puff - 0.5) * 0.9);
+  float sun = clamp(0.62 - vAt.x * 0.45 + (fine - 0.5) * 0.9 + vAt.y * 0.15, 0.0, 1.0);
+  vec3 color = mix(vec3(0.150, 0.142, 0.142), vec3(0.80, 0.77, 0.73), sun);
+  color = mix(color, vec3(1.0, 0.30, 0.05), pow(1.0 - vAt.y, 9.0) * 0.85);
+  gl_FragColor = vec4(color, body * vOn * 0.90 * (1.0 - 0.35 * vAt.y));` + finish + `}`;
 
 // Coastline and a faint fill at sea level. They stay behind when the land is lifted, cut or hidden.
 export const traceVertex = `

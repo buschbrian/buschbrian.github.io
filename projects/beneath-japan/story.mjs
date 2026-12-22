@@ -44,6 +44,8 @@ export function buildStory(data) {
 
   const arc = data.volcanoes.filter(v => v.slab && ["Northeast Japan", "Izu", "Kuril"].includes(v.arc));
   const under = arc.map(v => v.slab);
+  const erupted = data.volcanoes.filter(v => v.eruptions.length), eruptions = erupted.reduce((sum, v) => sum + v.eruptions.length, 0);
+  const going = erupted.filter(v => v.eruptions.some(e => e.going)).map(v => v.name).sort();
 
   const slip = Math.max(...data.rupture.map(r => r[12]));
   const after = count(i => time[i] > time[quake] && time[i] <= time[quake] + 30 * 86400);
@@ -53,7 +55,6 @@ export function buildStory(data) {
   // Two earthquakes of nearly the same magnitude, one shallow and one deep.
   const city = data.index(KUMAMOTO), far = data.index(FAR);
   const level = i => { const [, roman, word] = shakeStep(data.detail(i).mmi); return roman + ", " + word; };
-  const crowd = i => { const v = data.detail(i).people.slice(5).reduce((a, b) => a + b, 0); return v >= 1e6 ? (v / 1e6).toFixed(1) + " million" : fmt(near(v, 10000)); };
   const six = count(i => data.mag[i] >= 5.95), maps = count(i => data.detail(i).shake);
 
   // The patch with the most slip, halfway between its upper and lower edge.
@@ -84,17 +85,17 @@ export function buildStory(data) {
     },
     {
       key: "volcanoes", title: "Volcanoes above the plate", select: -1,
-      text: "Japan’s volcanoes stand in lines, and the plate below explains where. The Smithsonian lists " + arc.length + " volcanoes active in the last 11,700 years above the Pacific plate in this window. Slab2 puts the top of the plate a median of " + both(Math.round(facts.under[1])) + " below them, and half are between " + both(Math.round(facts.under[0])) + " and " + both(Math.round(facts.under[2])) + ". Around that depth, water driven out of the plate helps the hot rock above it to melt.",
-      shot: { at: [130, 60, -120], turn: 66, tilt: 77, size: 1120, wide: 2050 }, lift: 330, layers: { plates: true, volcanoes: true, drops: true }, minMag: 7
+      text: "Japan’s volcanoes stand in lines, and the plate below explains where. The " + arc.length + " above the Pacific plate have its top a median of " + both(Math.round(facts.under[1])) + " below them in Slab2. Around that depth, water driven out of the plate helps the hot rock above it to melt. A cone smokes while its volcano erupts. The Smithsonian lists " + eruptions + " eruptions at " + erupted.length + " volcanoes here from 2000 through 2025. The latest ones at " + going.join(" and ") + " have gone on for years.",
+      shot: { at: [-20, 40, 20], turn: 37, tilt: 74.5, size: 1250, wide: 2430 }, lift: 430, layers: { plates: true, volcanoes: true, drops: true }, minMag: 7, erupt: true
     },
     {
       key: "tohoku", title: "Tohoku, 11 March 2011", select: quake, span: "tohoku", rupture: true,
-      text: "The magnitude " + data.mag[quake].toFixed(1) + " earthquake began " + both(Math.round(depth[quake])) + " down, where the Pacific plate slides under northern Honshu. In the USGS slip model the fault moved as much as " + tall(slip) + ", most of it between the starting point and the trench. The catalog lists " + fmt(firstDay) + " more earthquakes in this window in the next 24 hours and " + fmt(after) + " in 30 days. For all of 2011 it lists " + fmt(perYear[11]) + ", against a median of " + fmt(Math.round(usual)) + " a year.",
+      text: "The magnitude " + data.mag[quake].toFixed(1) + " earthquake began " + both(Math.round(depth[quake])) + " down, where the Pacific plate slides under northern Honshu. In the USGS slip model the fault moved as much as " + tall(slip) + ", most of it between the starting point and the trench. The catalog lists " + fmt(firstDay) + " more here in the next 24 hours and " + fmt(after) + " in 30 days. It has " + fmt(perYear[11]) + " for all of 2011, against a median of " + fmt(Math.round(usual)) + " a year.",
       shot: { at: [420, -40, -60], turn: 62, tilt: 50, size: 720, wide: 900 }, lift: 0, layers: { land: false, plates: true, volcanoes: false }
     },
     {
       key: "wave", title: "The sea above the fault", select: quake, span: "tohoku", wave: true,
-      text: "This model of the tsunami starts from the slip in the last chapter. The fault pushes the sea up by as much as " + tall(data.tsunami.up) + " near the trench, and that hill of water splits into two waves, one toward Honshu and one into the Pacific. Color and height show how far the sea is above or below its normal level. Flooding on land is not modeled. The key compares the model with four buoys that measured the real wave.",
+      text: "This tsunami model starts from the slip in the last chapter. The fault pushes the sea up by as much as " + tall(data.tsunami.up) + " near the trench, and that hill of water splits into two waves, one toward Honshu and one into the Pacific. Color and height show how far the sea is from its normal level. Flooding on land is not modeled. The key compares it with four buoys that measured the wave.",
       shot: { at: [390, 0, -60], turn: 66, tilt: 63, size: 760, wide: 1050 }, lift: 0, layers: { plates: false, volcanoes: false }
     },
     {
@@ -109,7 +110,7 @@ export function buildStory(data) {
     },
     {
       key: "near", title: "Magnitude " + data.mag[city].toFixed(1) + ", " + Math.round(miles(depth[city])) + " miles down", select: city, more: ["shaking", "fault"],
-      text: "In April 2016 an earthquake began " + both(Math.round(depth[city])) + " down, near the city of Kumamoto on Kyushu. The colors on the land are the USGS ShakeMap, which estimates how hard the ground shook. It reached " + level(city) + ", on the Modified Mercalli scale. By the USGS estimate about " + crowd(city) + " people were in shaking of VI, strong, or more. Below, the fault model shows up to " + tall(data.fault(city).slip) + " of slip. The most is about " + both(near(most, 1)) + " down, above the point where it began.",
+      text: "In April 2016 an earthquake began " + both(Math.round(depth[city])) + " down, near the city of Kumamoto on Kyushu. The colors on the land are the USGS ShakeMap, which estimates how hard the ground shook. It reached " + level(city) + ", on the Modified Mercalli scale. Below, the fault model shows up to " + tall(data.fault(city).slip) + " of slip. The most is about " + both(near(most, 1)) + " down, above the point where it began.",
       shot: "close", lift: 0, layers: { plates: false, volcanoes: false }
     },
     {
