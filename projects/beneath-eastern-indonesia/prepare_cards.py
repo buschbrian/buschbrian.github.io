@@ -96,7 +96,7 @@ for name, lon, lat, elevation, last, _, _ in drawn:
     top = max(sized, key=lambda e: (e["ExplosivityIndexMax"], e["StartDateYear"]), default=None)
     final = all_known[-1] if all_known else None
     volcanoes.append({
-        "id": k, "name": also[0] if also else None, "type": re.sub(r"\((es|s)\)", "", p["Primary_Volcano_Type"]), "country": p["Country"],
+        "id": k, "name": also[0] if also else None, "type": re.sub(r"\((es|s)\)", "", p["Primary_Volcano_Type"] or "Volcano"), "country": p["Country"],
         "evidence": p["Evidence_Category"].split()[-1].lower(), "known": len(all_known),
         "last": final and {
             "from": date(final, "Start"), "to": date(final, "End"), "going": int(final["EndDateYearModifier"] == ">"),
@@ -109,7 +109,7 @@ for name, lon, lat, elevation, last, _, _ in drawn:
 flat = [(v["name"] or d[0], *e) for v, d in zip(volcanoes, drawn, strict=True) for e in v["recent"]]
 print("volcanoes", len(volcanoes), "with a confirmed eruption", sum(v["known"] > 0 for v in volcanoes), "evidence", sorted(Counter(v["evidence"] for v in volcanoes).items()))
 print("dates not known to the day, or no end date", loose)
-print("eruptions", FIRST, "to", AFTER - 1, len(flat), "at", sum(bool(v["recent"]) for v in volcanoes), "still going", [e[0] for e in flat if e[4]], "VEI", sorted(Counter(e[3] for e in flat).items()))
+print("eruptions", FIRST, "to", AFTER - 1, len(flat), "at", sum(bool(v["recent"]) for v in volcanoes), "still going", [e[0] for e in flat if e[4]], "VEI", sorted(Counter(e[3] for e in flat).items(), key=str))
 (out / "volcanoes.json").write_text(json.dumps({"retrieved": "2026-12-22", "volcanoes": volcanoes}, separators=(",", ":"), ensure_ascii=False), encoding="utf-8")
 
 # ---------------------------------------------------------------- places
