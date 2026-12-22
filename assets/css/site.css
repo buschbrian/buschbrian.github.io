@@ -769,6 +769,7 @@ body.lightbox-open { overflow: hidden; }
 .project-group, .section-heading[id], #contact { scroll-margin-top: 104px; }
 .project-group + .project-group { margin-top: 32px; }
 .project-group .section-heading { padding-top: 0; }
+.section-heading p a, .note-entry p a, .fa-topics > p a { text-decoration: underline; text-underline-offset: 3px; }
 .collection-callout { margin: 32px 0 48px; }
 .collection-callout a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
 .day-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 32px; }
