@@ -1,8 +1,8 @@
 // Page logic: loads the data, runs the story, and connects the controls to the scene.
 import * as T from "three";
-import { region, loadData, X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, lonAt, latAt, latText, lonText, secs, toDate, classNames, depthColors, depthClass, shakeSteps, shakeStep, PALU, fmt, mi, both, tall, miles, dateText } from "./data.mjs";
+import { region, loadData, X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, lonAt, latAt, latText, lonText, secs, toDate, classNames, depthColors, depthClass, shakeSteps, shakeStep, fmt, mi, both, tall, miles, dateText } from "./data.mjs";
 import { createScene, kindTint } from "./scene.mjs";
-import { buildStory } from "./story.mjs";
+import { buildStory } from "story";
 
 const $ = s => document.querySelector(s);
 const all = s => [...document.querySelectorAll(s)];
@@ -10,6 +10,7 @@ const stage = $("#stage"), canvas = $("canvas"), labelBox = $("#labels");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const small = matchMedia("(max-width: 860px)");
 const DAY = 86400;
+const { period, view: sizes } = region;
 const press = (button, on) => button.setAttribute("aria-pressed", String(on));
 const element = (tag, props = {}, ...children) => {
   const node = Object.assign(document.createElement(tag), props);
@@ -27,7 +28,7 @@ const more = { shaking: false, fault: false };
 // Each period has its own steps, so the slider moves by a month, six hours or a day.
 const spans = {
   all: { t0: 0, t1: secs(2026), steps: 312, at: k => secs(2000, k), seconds: 38, unit: "month", ticks: [2000, 2005, 2010, 2015, 2020, 2025].map(y => [secs(y), String(y)]) },
-  palu: { t0: secs(2018, 8, 27), t1: secs(2018, 9, 28), steps: 124, at: k => secs(2018, 8, 27) + k * DAY / 4, seconds: 20, unit: "6 hours", ticks: [[27, "27 Sept."], [34, "4 Oct."], [41, "11"], [48, "18"], [55, "25"]].map(([d, s]) => [secs(2018, 8, d), s]) },
+  [period.key]: { t0: secs(period.year, period.month - 1, period.day), t1: secs(period.year, period.month - 1, period.day + period.days), steps: period.days * 4, at: k => secs(period.year, period.month - 1, period.day) + k * DAY / 4, seconds: period.seconds, unit: "6 hours", ticks: Object.entries(period.ticks).map(([d, s]) => [secs(period.year, period.month - 1, +d), s]) },
   2025: { t0: secs(2025), t1: secs(2026), steps: 365, at: k => secs(2025) + k * DAY, seconds: 16, unit: "day", ticks: ["Jan", "Mar", "May", "Jul", "Sep", "Nov"].map((s, k) => [secs(2025, k * 2), s]) }
 };
 
@@ -68,7 +69,7 @@ function setTime(t) {
   for (let i = 0; i < data.n; i++) if (data.time[i] >= span.t0 && data.time[i] <= now && data.mag[i] >= uMinMag.value) counts[depthClass(data.depth[i])]++;
   for (const [k, row] of all("#classes button").entries()) row.lastChild.textContent = fmt(counts[k]);
   const shown = counts.reduce((sum, c, k) => sum + (uOn.value[k] ? c : 0), 0);
-  const label = span.key === "palu" ? dateText(now + 1, true) : span.key === "2025" ? dateText(now) : toDate(now - DAY).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
+  const label = span.key === period.key ? dateText(now + 1, true) : span.key === "2025" ? dateText(now) : toDate(now - DAY).toLocaleDateString("en-GB", { timeZone: "UTC", month: "short", year: "numeric" });
   const least = uMinMag.value ? " of magnitude " + uMinMag.value + " or more" : "";
   const quakes = fmt(shown) + (shown === 1 ? " earthquake" : " earthquakes");
   $("#count").textContent = "Through " + label + ": " + quakes + least;
@@ -137,14 +138,14 @@ function startPlay(from = span.t0) {
 }
 
 // ---------------------------------------------------------------- ruptures
-const RUPTURE_END = 100, RUPTURE_SHOWN = 45; // seconds: when all slip is done, and the end of the slider
+const { end: RUPTURE_END, shown: RUPTURE_SHOWN } = region.slip; // seconds: when all slip is done, and the end of the slider
 function setClock(s) {
   map.clock.value = s;
   map.redraw();
   $("#ruptureseek").value = Math.min(s, RUPTURE_SHOWN);
   $("#ruptureclock").textContent = Math.round(Math.min(s, RUPTURE_SHOWN)) + " s after the start";
 }
-function playRupture(then, end = RUPTURE_SHOWN, rate = 7) {
+function playRupture(then, end = RUPTURE_SHOWN, rate = region.slip.rate) {
   if (reduced.matches) { setClock(RUPTURE_END); then?.(); return; }
   rupturePlay = { last: performance.now(), t: 0, then, end, rate };
   setClock(0);
@@ -192,7 +193,7 @@ const compass = az => {
   const a = ((az % 180) + 180) % 180;
   return a === 0 ? "North–south" : a === 90 ? "East–west" : a < 90 ? "N " + Math.round(a) + "° E" : "N " + Math.round(180 - a) + "° W";
 };
-const CUT_OFF = 1040, clampCut = offset => Math.max(-CUT_OFF, Math.min(CUT_OFF - 20, offset)); // the slider ends here, with no cut
+const CUT_OFF = sizes.cutOff, clampCut = offset => Math.max(-CUT_OFF, Math.min(CUT_OFF - 20, offset)); // the slider ends here, with no cut
 let shownState = "";
 function showControls() {
   const { lift, cut } = map.state, key = [lift, cut.on, cut.az, cut.offset].join();
@@ -223,7 +224,7 @@ function faceShot(cut, scale) {
 // A view of the block from the side that the cut took away.
 function cutShot(cut) {
   const middle = chordMiddle() || [0, 0], [nx, nz] = map.cutNormal(cut.az);
-  return { at: [middle[0] * 0.8, -220, middle[1] * 0.8], turn: Math.atan2(nx, nz) * 180 / Math.PI + 22, tilt: 70, size: 1420, wide: 2450 };
+  return { at: [middle[0] * 0.8, -220, middle[1] * 0.8], turn: Math.atan2(nx, nz) * 180 / Math.PI + 22, tilt: 70, size: sizes.cut[0], wide: sizes.cut[1] };
 }
 // A fault of a few tens of miles needs a closer look than the others.
 const smallFault = i => more.fault && data.mag[i] <= 8 && data.fault(i);
@@ -247,7 +248,7 @@ function chapterShot(scale) {
   const shot = close ? closeShot(selected) : cut.on && !c.cut || typeof c.shot === "string" ? cutShot(cut) : c.shot, { at, size, wide } = shot;
   return scale > 1.5 ? { ...shot, at: [at[0], at[1] * 1.9 - 60, at[2]], size: size * 1.35, wide: wide * 1.1 } : shot;
 }
-const MAP_SHOT = { at: [0, 0, 0], turn: 0, tilt: 0.3, size: 2220, wide: 2060, fov: 1.2 };
+const MAP_SHOT = { at: [0, 0, 0], turn: 0, tilt: 0.3, size: sizes.map[0], wide: sizes.map[1], fov: 1.2 };
 
 function setView(view, fly = true) {
   map.state.view = view;
@@ -256,7 +257,7 @@ function setView(view, fly = true) {
   if (view !== "3d") { layers.land = true; press($('[data-layer="land"]'), true); }
   if (view === "map") map.go(MAP_SHOT, { lift: 0, land: 1 });
   if (view === "section") {
-    const cut = map.state.cut.on ? map.state.cut : { on: true, az: 90, offset: offsetFor(126, 2, 90) };
+    const cut = map.state.cut.on ? map.state.cut : { on: true, az: region.section[2], offset: offsetFor(...region.section) };
     map.go(faceShot(cut, map.state.scale), { lift: 0, land: 1, cut });
   }
   if (view === "3d") {
@@ -346,7 +347,7 @@ function select(i, quiet) {
 // a few famous earthquakes have no place at all.
 function placeText(i, short) {
   const { name, km, way } = data.place(i), text = way ? (short ? mi(km) : both(km)) + " " + way + " of " + name : name.slice(0, 1).toUpperCase() + name.slice(1);
-  return short ? text.replace(/, Indonesia$/, "") : text;
+  return short ? region.countries.reduce((t, country) => t.replace(new RegExp(", " + country + "$"), ""), text) : text;
 }
 
 // Volcanoes with a dated eruption in the period of the map, from north to south.
@@ -457,10 +458,10 @@ const shakeName = mmi => mmi < 3.5 ? (mmi < 1.5 ? "I, not felt" : "II to III, we
 
 // Bring the map in line with the card: shaking on the land, slip on the fault, others in the dark.
 function showMore(fly) {
-  const c = story[Math.max(chapter, 0)], main = data.index(PALU), some = selected >= 0;
+  const c = story[Math.max(chapter, 0)], main = data.index(region.featured), some = selected >= 0;
   const shake = some && more.shaking && Boolean(data.detail(selected).shake), fault = some && more.fault ? data.fault(selected) : null;
   for (const b of all("[data-more]")) press(b, more[b.dataset.more]);
-  // The Palu chapter keeps its own fault on the map while its aftershocks are looked at.
+  // The chapter of the featured earthquake keeps that fault on the map while its aftershocks are looked at.
   const shown = fault || (c.rupture && more.fault ? data.fault(main) : null);
   if (shown) {
     map.setFault(shown.patches);
@@ -556,15 +557,9 @@ function setMinMag(value) {
 }
 
 // ---------------------------------------------------------------- labels
-const places = [
-  ["Celebes Sea", "sea", 122.0, 3.6], ["Banda Sea", "sea", 126.6, -5.6], ["Flores Sea", "sea", 120.6, -7.4], ["Timor Sea", "sea", 126.2, -11.0], ["Pacific Ocean", "sea", 131.8, 4.0], ["Makassar Strait", "sea", 118.2, -1.9], ["Molucca Sea", "sea", 126.0, 0.3], ["Indian Ocean", "sea", 118.8, -11.2],
-  ["Philippine Trench", "feature", 127.5, 6.2], ["Timor Trough", "feature", 128.9, -9.3], ["Seram Trough", "feature", 130.6, -2.6], ["Weber Deep", "feature", 131.2, -5.9],
-  ["Palu", "city", 119.87, -0.9], ["Makassar", "city", 119.42, -5.14], ["Manado", "city", 124.84, 1.49], ["Ternate", "city", 127.38, 0.79], ["Ambon", "city", 128.18, -3.70], ["Dili", "city", 125.57, -8.56], ["General Santos", "city", 125.17, 6.11], ["Sorong", "city", 131.25, -0.88], ["Kupang", "city", 123.6, -10.17], ["Kendari", "city", 122.51, -3.98],
-  ["Sulawesi", "land", 121.0, -2.4], ["Halmahera", "land", 128.15, 0.75], ["Seram", "land", 129.4, -3.1], ["Timor", "land", 124.7, -9.4], ["Flores", "land", 121.3, -8.65]
-];
+const places = Object.entries(region.labels).flatMap(([kind, list]) => list.map(([text, ...at]) => [text, kind, ...at]));
 // Where the name of each plate goes: a slab, a place and the depth to look for on a cut.
-const plateNames = [["molucca", "hal", 122.4, 3.4, 300], ["australia", "sum", 125.4, -6.3, 250], ["philippine", "phi", 127.6, 4.6, 80], ["celebes", "sul", 121.2, 0.2, 100], ["celebes", "cot", 124.6, 6.2, 80]]
-  .map(([plate, ...rest]) => [region.plates.find(p => p.key === plate), ...rest]);
+const plateNames = region.plateLabels.map(([plate, ...rest]) => [region.plates.find(p => p.key === plate), ...rest]);
 
 function drawLabels() {
   const w = stage.clientWidth, h = stage.clientHeight, { inset, state } = map, view = state.view, out = [], boxes = [];
@@ -832,7 +827,7 @@ function connect() {
   };
   $("#time").addEventListener("input", e => { stopPlay(); setTime(span.at(+e.target.value) - 1); });
   $("#play").onclick = () => { if (rupturePlay) { rupturePlay = null; setClock(RUPTURE_END); } if (playing) stopPlay(); else startPlay(now < span.t1 - DAY ? now : span.t0); };
-  $("#ruptureplay").onclick = () => { stopPlay(); if (selected !== data.index(PALU) || !more.fault) { more.fault = true; select(data.index(PALU)); } playRupture(); };
+  $("#ruptureplay").onclick = () => { stopPlay(); if (selected !== data.index(region.featured) || !more.fault) { more.fault = true; select(data.index(region.featured)); } playRupture(); };
   $("#ruptureseek").addEventListener("input", e => { rupturePlay = null; setClock(+e.target.value >= RUPTURE_SHOWN ? RUPTURE_END : +e.target.value); });
   for (const b of all("[data-more]")) b.onclick = () => { more[b.dataset.more] = !more[b.dataset.more]; showMore(true); };
   $("#volcanolist").onchange = e => { if (e.target.value) selectVolcano(+e.target.value); };
@@ -882,7 +877,7 @@ async function start() {
   connect();
   setClock(RUPTURE_END);
   const first = Math.max(story.findIndex(c => "#" + c.key === location.hash), 0);
-  map.state.cut = { on: false, az: 90, offset: 1450 };
+  map.state.cut = { on: false, az: 90, offset: sizes.out };
   chapter = first;
   measure();
   new ResizeObserver(measure).observe(stage);
@@ -890,7 +885,7 @@ async function start() {
   else {
     // Open on the map people know, then lift the land off.
     openChapter(0, true);
-    map.jump({ ...story[0].shot, at: [30, 0, 40], tilt: 44, turn: 6, size: 2000 }, { lift: 0 });
+    map.jump({ ...story[0].shot, at: [30, 0, 40], tilt: 44, turn: 6, size: sizes.opening }, { lift: 0 });
     setTimeout(() => { if (chapter === 0 && !touched) map.go(story[0].shot, { lift: story[0].lift }, 3400); }, 900);
   }
   showControls();

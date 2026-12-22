@@ -1,6 +1,6 @@
-"""Build the data behind the volcano and earthquake cards of Beneath Eastern Indonesia.
+"""Build the data behind the volcano and earthquake cards of a Beneath map.
 
-Usage: python prepare_cards.py DATA_DIR
+Usage: python prepare_cards.py PLACE DATA_DIR
 Needs numpy. Run prepare.py and prepare_layers.py first: this script reads their files and does
 not change them. It downloads what is missing into DATA_DIR:
 
@@ -8,7 +8,7 @@ not change them. It downloads what is missing into DATA_DIR:
   usgs_csv/<year>.csv  the USGS catalog as CSV, for the place names
 
 and also reads gvp/volcanoes.json and mt/<event id>.json, as prepare_layers.py does. It writes volcanoes.json, places.json
-and places.bin next to this script.
+and places.bin in PLACE.
 """
 import csv
 import json
@@ -21,7 +21,7 @@ from pathlib import Path
 
 import numpy as np
 
-src, out = Path(sys.argv[1]), Path(__file__).resolve().parent
+out, src = Path(sys.argv[1]), Path(sys.argv[2])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
 FIRST, AFTER = region["years"]  # the period of the map

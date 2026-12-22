@@ -1,11 +1,13 @@
 
-"""Download the catalogs, volcano list and relief. Usage: python fetch_sources.py DATA_DIR
+"""Download the catalogs, volcano list and relief.
+
+Usage: python fetch_sources.py PLACE DATA_DIR. The window comes from region.mjs in PLACE.
 
 fetch_events.py and prepare_cards.py download the rest."""
 import concurrent.futures as cf, json, sys, time, urllib.request
 from pathlib import Path
-src=Path(sys.argv[1])
-W,E,S,N=117,134,-12,7
+place,src=Path(sys.argv[1]),Path(sys.argv[2])
+W,E,S,N=json.loads((place/'region.mjs').read_text(encoding='utf-8').split('export default',1)[1])['window']
 def get(u,path,tries=5):
     path.parent.mkdir(parents=True,exist_ok=True)
     if path.exists() and path.stat().st_size: return

@@ -1,4 +1,4 @@
-// GLSL for the Beneath Eastern Indonesia scene.
+// GLSL for the 3D block of the Beneath maps.
 //
 // How it fits together: every object stores plain map data (position, depth below sea level)
 // and the vertex shaders turn that into a place in the scene. The lift, the depth scale and the

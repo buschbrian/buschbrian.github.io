@@ -1,13 +1,13 @@
 // Builds and draws the 3D block. map.mjs tells it what to show; this file knows how.
 import * as T from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
-import { region, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps, PALU } from "./data.mjs";
+import { region, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps } from "./data.mjs";
 import * as S from "./shaders.mjs";
 
 export const kindTint = ["#3987e5", "#c98500", "#d6438a", "#8b969b"];
 export const slipTint = ["#5b1f4a", "#ec5fa8", "#fff0f7"];
 const RELIEF = region.relief;
-const OUT = 1450; // a cut this far from the middle misses the block
+const OUT = region.view.out; // a cut this far from the middle misses the block
 const W = X(WEST_LON), E = X(EAST_LON), N = Z(NORTH_LAT), B = Z(SOUTH_LAT);
 const rad = Math.PI / 180;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -230,7 +230,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     slipMax.value = Math.max(...patches.map(r => r[12]));
     dirty = true;
   }
-  setFault(data.fault(data.index(PALU)).patches);
+  setFault(data.fault(data.index(region.featured)).patches);
 
   // ---- coastline left at sea level
   const trace = { value: 0 }, gone = { value: 0.4 };

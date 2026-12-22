@@ -1,5 +1,7 @@
 // The chapters. Each one has a title, a text made from the data, a camera shot and a map state.
-import { X, Z, PALU, MORO, shakeStep, fmt, both, tall, miles, latText, lonText, secs } from "./data.mjs";
+import { X, Z, shakeStep, fmt, both, tall, miles, latText, lonText } from "/assets/js/beneath/data.mjs";
+
+const PALU = "us1000h3p4", MORO = "usp000hgmh";
 
 const list = n => [...Array(n).keys()];
 const median = values => {
