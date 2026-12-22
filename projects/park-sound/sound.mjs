@@ -686,13 +686,17 @@ view.addEventListener("wheel", e => {
 for (const type of ["touchstart", "touchmove"]) {
   canvas.addEventListener(type, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });
 }
-let wasHome = true;
-view.addEventListener("pointerdown", () => { wasHome = home; }, { capture: true });
+// When the browser takes a touch to scroll the page, put the view back as it was before the touch.
+let before;
+view.addEventListener("pointerdown", e => {
+  before = e.isPrimary && nav ? { home, target: nav.controls.target.clone(), position: camera.position.clone() } : null;
+}, { capture: true });
 canvas.addEventListener("pointercancel", () => {
-  // The browser took the touch to scroll the page, so the map should not keep spinning.
+  if (!before || !data) return;
   nav.setEnabled(false);
   nav.setEnabled(true);
-  home = wasHome;
+  before.home ? goHome() : fly(before, 0);
+  home = before.home;
 });
 
 let down;
