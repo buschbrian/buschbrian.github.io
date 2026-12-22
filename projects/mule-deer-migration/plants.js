@@ -1,5 +1,5 @@
 // Juniper, ponderosa pine, sagebrush, rabbitbrush and dry grass, grown in code. Twigs come from one
-// sheet (twigs.js) and hang on grown branches. Colors were matched to my own photos of the area.
+// sheet (twigs.js) and hang on grown branches. Colors were matched to my own photos.
 import * as THREE from "three";
 import { ACROSS, CUT, DOWN, SHEET, TILE, drawDirt, drawTwigs, rnd } from "./twigs.js";
 const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,

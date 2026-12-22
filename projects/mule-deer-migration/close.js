@@ -62,10 +62,10 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
   S.add(new THREE.HemisphereLight("#c3bcd6", "#5e4f4a", 1.6));
   const sun = new THREE.DirectionalLight("#ffd3a6", 3.9);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 150 });
   sun.shadow.bias = -0.0006;
-  sun.shadow.normalBias = 0.009;
+  sun.shadow.normalBias = 0.014;
   S.add(sun, sun.target);
   const rig = motion(),
     { tx, shape, hair, sheet } = parts,
