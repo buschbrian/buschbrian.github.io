@@ -137,7 +137,7 @@ function startPlay(from = span.t0) {
 }
 
 // ---------------------------------------------------------------- ruptures
-const RUPTURE_END = 60, RUPTURE_SHOWN = 45; // seconds: when all slip is done, and the end of the slider
+const RUPTURE_END = 100, RUPTURE_SHOWN = 45; // seconds: when all slip is done, and the end of the slider
 function setClock(s) {
   map.clock.value = s;
   map.redraw();

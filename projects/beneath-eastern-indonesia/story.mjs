@@ -92,7 +92,7 @@ export function buildStory(data) {
     },
     {
       key: "palu", title: "Palu, 28 September 2018", select: palu, more: ["shaking", "fault"], rupture: true, span: "palu",
-      text: "Not every large earthquake here is on a sinking plate. This one, of magnitude " + mag[palu].toFixed(1) + ", tore a strike-slip fault that runs south through the city of Palu on Sulawesi. In the USGS model the fault slipped as much as " + tall(fault.slip) + ", and satellite images show a rupture about " + both(150) + " long. Shaking on land reached " + level(palu) + ". USGS estimates that about " + fmt(near(strong, 10000)) + " people were in shaking of VIII or more. A tsunami, landslides and liquefaction followed, and none of them are on this map.",
+      text: "Not every large earthquake here is on a sinking plate. This one, of magnitude " + mag[palu].toFixed(1) + ", tore a strike-slip fault that runs south through the city of Palu on Sulawesi. In the USGS model the fault slipped as much as " + tall(fault.slip) + ", and satellite images show a rupture about " + both(150) + " long. Shaking on land reached " + level(palu) + ", in the USGS map from 2020. An earlier USGS estimate, with stronger shaking, put about " + fmt(near(strong, 10000)) + " people in VIII or more. A tsunami, landslides and liquefaction followed, and none of them are on this map.",
       shot: "close", lift: 0, layers: { plates: false, volcanoes: false }
     },
     {

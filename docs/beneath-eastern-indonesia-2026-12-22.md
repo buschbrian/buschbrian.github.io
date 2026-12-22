@@ -32,6 +32,8 @@ This note records the decisions and checks behind [Beneath Eastern Indonesia](/p
 - The catalog query also returns `nc21364840`, an unreviewed record of magnitude 3.4. `prepare.py` leaves it out.
 - The published maximum intensity of `usp000f34b` and `us1000hzjp` is far below the USGS grid for the same earthquake (5.1 against 6.3, and 4.0 against 7.0). `prepare_events.py` uses the grid when it is more than 1 higher.
 - Sources disagree about Palu. The catalog depth is 20 km and the fault model starts at 10 km. The patches of the fault model that slipped most span about 230 km, while USGS cites about 150 km from satellite images. The page uses 150 km.
+- PAGER counts can rest on an older ShakeMap than the one USGS now prefers. For Palu the counts are from November 2018 and a map that peaked at 9.2, and the 2020 map on the page peaks at 8.4. In nine earthquakes PAGER counts people one class or more above the ShakeMap maximum.
+- Fault models differ in length. The one for 2009 in West Papua, `usp000gs2d`, runs to 77 seconds, so the clock in `map.mjs` ends at 100.
 - The Smithsonian dates Tambora's largest eruption from 1812, when it began. The peak was in April 1815, and the text gives both.
 - Slab2 gives the Molucca Sea slab a constant thickness of 100 km.
 
@@ -47,5 +49,5 @@ The scripts are in `projects/beneath-eastern-indonesia/`. DATA is a working fold
 
 ## Not done
 
-- Beneath Japan and this page have separate copies of the drawing code. This copy started from commit `d1c9c3c` on `beneath-japan-volcanoes` and has its fixes through `f767c27`.
+- Beneath Japan and this page have separate copies of the drawing code. This copy has the code of `beneath-japan-volcanoes` through commit `f767c27`.
 - The home page does not list this map.
