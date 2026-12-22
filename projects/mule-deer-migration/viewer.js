@@ -1,9 +1,9 @@
 // The deer on a turntable, in five stages: skeleton, body parts, one surface, coat and fur.
 import * as THREE from "three";
-import { BONES, FR, J, V, build, coatTextures, deerMaterial, herdMesh, motion } from "./deer.js";
+import { BONES, FR, J, V, build, coatTextures, deerMaterial, furMesh, herdMesh, motion } from "./deer.js";
 
 const DATA = "/projects/mule-deer-migration/data/";
-const SHELLS = 14;
+const HAIRS = 150000;
 const up = new THREE.Vector3(0, 1, 0);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const ease = (u) => u * u * (3 - 2 * u);
@@ -78,7 +78,7 @@ export async function viewer(host) {
   const load = (u) => new THREE.TextureLoader().loadAsync(u);
   const rig = motion();
   const coat = await coatTextures(load, DATA + "hair.png", DATA + "coat.jpg");
-  const mesh = build(0.0075);
+  const mesh = build(0.011);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.localClippingEnabled = true;
@@ -144,20 +144,19 @@ export async function viewer(host) {
   };
   clayMat.customProgramCacheKey = () => "clay";
   const skins = [
-    [clayMat, 2, 1],
-    [deerMaterial(rig, coat), 3, 1],
-    [deerMaterial(rig, coat, { shell: true }), 4, SHELLS],
-  ].map(([mat, stage, n]) => {
+    [clayMat, 2],
+    [deerMaterial(rig, coat), 3],
+  ].map(([mat, stage]) => {
     mat.clippingPlanes = planes[stage];
-    const m = herdMesh(mesh, mat, n);
-    for (let i = 0; i < n; i++) {
-      m.setMatrixAt(i, new THREE.Matrix4());
-      m.geometry.attributes.tint.setXYZ(i, 1, 0, (i + 1) / n);
-    }
+    const m = herdMesh(mesh, mat, 1);
+    m.setMatrixAt(0, new THREE.Matrix4());
     scene.add(m);
     return m;
   });
-  layers.push(...skins);
+  const fur = furMesh(mesh, rig, coat, { count: HAIRS });
+  fur.material.clippingPlanes = planes[4];
+  scene.add(fur);
+  layers.push(...skins, fur);
 
   const size = () => {
     const w = host.clientWidth,
@@ -198,7 +197,7 @@ export async function viewer(host) {
     for (const m of skins) {
       const anim = m.geometry.attributes.anim,
         clip = walking ? 0 : 1;
-      for (let i = 0; i < m.count; i++) anim.setXYZW(i, phase, clip, clip, 0);
+      anim.setXYZW(0, phase, clip, clip, 0);
       anim.needsUpdate = true;
     }
     const half = Math.tan((cam.fov * Math.PI) / 360),
@@ -207,6 +206,8 @@ export async function viewer(host) {
     cam.position.set(0.12 + d * Math.cos(turn) * Math.cos(lift), 0.68 + d * Math.sin(lift), d * Math.sin(turn) * Math.cos(lift));
     cam.lookAt(0.12, 0.66, 0);
     sun.position.set(Math.cos(turn - 0.9), 0.75, Math.sin(turn - 0.9)).multiplyScalar(90);
+    const view = (2 * half) / renderer.domElement.height;
+    fur.pose(phase, walking ? 0 : 1, walking ? 0 : 1, 0, 1 / (view * d), view);
     renderer.render(scene, cam);
   }
   size();
@@ -214,6 +215,6 @@ export async function viewer(host) {
     draw,
     size,
     el: renderer.domElement,
-    counts: { bones: BONES.length, parts: V.length, triangles: mesh.index.count / 3, shells: SHELLS },
+    counts: { bones: BONES.length, parts: V.length, triangles: mesh.index.count / 3, hairs: HAIRS },
   };
 }

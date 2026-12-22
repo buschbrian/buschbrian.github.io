@@ -1,7 +1,7 @@
 // Life size: one deer on real ground, in metres. Colour and tree positions come from aerial imagery, heights from the
 // national elevation model. Grass, sage and stones are drawn in; they were not surveyed.
 import * as THREE from "three";
-import { build, motion, deerMaterial, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
+import { build, motion, deerMaterial, furMesh, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
 import { rnd, SUN, grass, sage, rock, geo } from "./land.js";
 const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -395,9 +395,10 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
   S.add(sun, sun.target);
   const rig = motion(),
     tx = await coatTextures(load, url("hair.png"), url("coat.jpg")),
-    body = herdMesh(build(0.0075), deerMaterial(rig, tx), 1),
-    SH = 10,
-    coat = herdMesh(build(0.0115), deerMaterial(rig, tx, { shell: true }), SH);
+    shape = build(0.011),
+    body = herdMesh(shape, deerMaterial(rig, tx), 1),
+    fur = furMesh(shape, rig, tx);
+  fur.matrixAutoUpdate = false;
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   dep.onBeforeCompile = (s) => {
     s.uniforms.rig = { value: rig };
@@ -409,8 +410,8 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
       );
   };
   body.customDepthMaterial = dep;
-  body.castShadow = body.receiveShadow = coat.receiveShadow = true;
-  G.add(body, coat);
+  body.castShadow = body.receiveShadow = true;
+  G.add(body, fur);
   const shapes = {
       grass: grass(),
       tuft: grass(9),
@@ -761,7 +762,7 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
     stops,
     scene: S,
     cam,
-    lens: { body, coat },
+    lens: { body, fur },
     // place everything for this frame; eye and look are km in the wide map's axes with heights scaled by ys
     frame(i, t, dt, eye, look, ys, walking, vh = 900, pr = 1, still = 0) {
       const s = stops[i];
@@ -784,17 +785,10 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
         p = Math.atan2(s.gy(x + cos(yaw) * r, z - sin(yaw) * r) - s.gy(x - cos(yaw) * r, z + sin(yaw) * r), 2 * r);
       if (walking) ph = (ph + dt * mix(1.02 / cos(p) / STRIDE, 0.15, still)) % 1;
       M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, yaw, p, "YZX")), Z.set(1, 1, 1));
-      for (const [m, n] of [
-        [body, 1],
-        [coat, SH],
-      ]) {
-        for (let q = 0; q < n; q++) {
-          m.setMatrixAt(q, M);
-          m.geometry.attributes.anim.setXYZW(q, ph, 0, 1, still);
-          m.geometry.attributes.tint.setXYZ(q, 1, 0, n > 1 ? (q + 1) / n : 1);
-        }
-        m.instanceMatrix.needsUpdate = m.geometry.attributes.anim.needsUpdate = m.geometry.attributes.tint.needsUpdate = true;
-      }
+      body.setMatrixAt(0, M);
+      body.geometry.attributes.anim.setXYZW(0, ph, 0, 1, still);
+      body.instanceMatrix.needsUpdate = body.geometry.attributes.anim.needsUpdate = true;
+      fur.matrix.copy(M);
       rig.hooves[floor(ph * 48) % 48].forEach(([a, b, c], i) =>
         feet.value[i].set(x + cos(yaw) * a + sin(yaw) * c, b, z - sin(yaw) * a + cos(yaw) * c),
       );
@@ -807,7 +801,11 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
       const d = cam.position.distanceTo(P);
       cam.near = max(0.25, d * 0.02);
       cam.far = max(9000, d * 4);
-      coat.visible = d < 30;
+      fur.visible = d < 60;
+      if (fur.visible) {
+        const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
+        fur.pose(ph, 0, 1, still, 1 / (view * d), view);
+      }
       s.wide.value = sm(1700, 8500, d);
       for (const part of s.grp.children) part.visible = part === s.land || d < 2600;
       S.fog.density = 0.00028 * (1 - sm(500, 2600, d));

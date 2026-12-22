@@ -10,7 +10,7 @@ const WORDS = [
   "74 rounded parts, each tied to one bone.",
   "The parts melt into one skin, so the seams disappear.",
   "The coat color comes from my own photo of a mule deer.",
-  "14 thin shells of hair follow the direction the coat lies.",
+  "150,000 separate hairs follow the direction the coat lies.",
 ];
 let view,
   stage = 0,
