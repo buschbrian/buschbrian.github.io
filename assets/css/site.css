@@ -714,6 +714,8 @@ body.lightbox-open { overflow: hidden; }
 .series-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 24px; max-width: var(--measure); margin-bottom: 28px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .series-bar a, .series-steps a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; }
 .series-steps { display: flex; gap: 0 20px; flex-wrap: wrap; }
+.read-next { margin-top: 48px; border-top: 1px solid var(--line); }
+.post-content .read-next h2 { margin-top: 28px; }
 .series-end { justify-content: space-between; margin-top: 40px; border-top: 1px solid var(--line); padding-top: 12px; }
 .series-end + .challenge-links { margin-top: 12px; }
 .series-steps a { color: var(--muted); }

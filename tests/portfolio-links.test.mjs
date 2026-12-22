@@ -24,6 +24,35 @@ test("Every explorer day has a note that opens that day", () => {
   });
 });
 
+test("Every note leads to another note", () => {
+  const index = read("/notes/index.html");
+  const notes = [...index.matchAll(/<h3><a href="(\/notes\/[^"]+\/)">/g)].map(match => match[1]);
+  assert.ok(notes.length >= 59);
+  for (const note of notes) {
+    if (note === "/notes/the-lines-moved-too/") continue; // A script builds this page.
+    const page = read(note + "index.html");
+    const onward = page.match(/<nav class="(?:read-next|challenge-links)"[^>]*>([\s\S]*?)<\/nav>/);
+    assert.ok(onward, `${note} needs links to other notes`);
+    for (const [, href] of onward[1].matchAll(/href="(\/[^"#]*)/g)) read(href + "index.html");
+  }
+});
+
+test("The 2026 notes step through the days in order", () => {
+  for (const { day, note } of days) {
+    if (day > 28) continue; // Days 29 and 30 share one page.
+    const page = read(note + "index.html");
+    const bar = page.match(/<nav class="series-bar"[\s\S]*?<\/nav>/)[0];
+    const end = page.match(/<nav class="series-steps series-end"[\s\S]*?<\/nav>/)[0];
+    // Day 10 has a second part, which comes between Day 10 and Day 11.
+    const before = `rel="prev" aria-label="Previous: Day ${day - 1}:`;
+    const after = `rel="next" aria-label="Next: Day ${day === 10 ? "10: Prompting, part 2" : day + 1 + ":"}`;
+    for (const nav of [bar, end]) {
+      if (day > 1) assert.ok(nav.includes(before), `${note} needs the day before`);
+      assert.ok(nav.includes(after), `${note} needs the day after`);
+    }
+  }
+});
+
 test("Each standalone scene and its note link both ways, including after launch", () => {
   const projects = readdirSync(new URL("../projects/", import.meta.url));
   for (const name of projects.filter(name => name.endsWith("-3d"))) {
