@@ -1,5 +1,5 @@
 // The chapters. Each one has a title, a text made from the data, a camera shot and a map state.
-import { region, X, Z, PALU, MORO, shakeStep, fmt, both, tall, miles, latText, lonText, secs } from "./data.mjs";
+import { X, Z, PALU, MORO, shakeStep, fmt, both, tall, miles, latText, lonText, secs } from "./data.mjs";
 
 const list = n => [...Array(n).keys()];
 const median = values => {
@@ -57,18 +57,17 @@ export function buildStory(data) {
   const fault = data.fault(palu);
   const strong = data.detail(palu).people.slice(7).reduce((a, b) => a + b, 0);
 
-  const slabCount = region.plates.reduce((sum, p) => sum + p.slabs.length, 0);
   const facts = { six, maps, assigned, shallow, deep: deep.length, north, below, close, kinds, arch: { crest, west, east }, bowl: { bottom, southRim, northRim }, eruptions, erupted: erupted.length, trio: trio.length, minutes, strong };
   const chapters = [
     {
-      key: "start", title: "Earthquakes on every side", select: -1,
-      text: "From 2000 through 2025, the USGS catalog lists " + fmt(n) + " earthquakes of magnitude 4.5 or more in this window, close to two a day. " + Math.round(100 * shallow / n) + "% began within " + both(70) + " of sea level. The " + fmt(deep.length) + " that began " + both(300) + " down or deeper fall into two groups: " + fmt(north) + " in the north, under the Celebes Sea and its edges, and " + fmt(deep.length - north) + " in the south, under the Banda and Flores Seas. The land is lifted here so that they all show.",
-      shot: { at: [40, -90, 40], turn: 24, tilt: 72, size: 1620, wide: 2600 }, lift: 460, layers: { plates: false, volcanoes: false }
+      key: "start", title: "Several plates sinking at once", select: -1,
+      text: "Four large plates meet in eastern Indonesia, with smaller ones caught between them. The colored sheets are the parts that sink. Each ball is an earthquake, and more than half of those deeper than " + both(70) + " lie close to a sheet. The land is lifted here so that you can see below it.",
+      shot: { at: [50, -110, 20], turn: 16, tilt: 70, size: 1660, wide: 2950 }, lift: 460, layers: { plates: true, volcanoes: false }
     },
     {
       key: "plates", title: "The deep ones follow sinking plates", select: -1,
-      text: "Four large plates meet here: Pacific, Australian, Philippine Sea and Sunda, with smaller ones caught between them. Slab2, a USGS model, has " + numbers[slabCount] + " sinking slabs in this window, drawn here in " + numbers[region.plates.length] + " colors. Of the " + fmt(below) + " earthquakes deeper than " + both(70) + ", " + Math.round(100 * close / below) + "% are within " + both(50) + " of the top of one of them. The model was built from many of the same earthquakes, so part of that match is built in.",
-      shot: { at: [20, -110, 20], turn: 16, tilt: 70, size: 1660, wide: 2600 }, lift: 460, layers: { plates: true, volcanoes: false }
+      text: "The four large plates are the Pacific, Australian, Philippine Sea and Sunda. The USGS catalog lists " + fmt(n) + " earthquakes of magnitude 4.5 or more in this window from 2000 through 2025, and " + Math.round(100 * shallow / n) + "% began within " + both(70) + " of sea level. Of the deeper ones, " + Math.round(100 * close / below) + "% are within " + both(50) + " of a plate top in Slab2, a USGS model built from many of the same earthquakes. The " + fmt(deep.length) + " that began " + both(300) + " down or deeper fall into two groups: " + fmt(north) + " in the north, under the Celebes Sea and its edges, and " + fmt(deep.length - north) + " in the south, under the Banda and Flores Seas.",
+      shot: { at: [0, -170, 0], turn: -28, tilt: 76, size: 1500, wide: 2750 }, lift: 460, layers: { plates: true, volcanoes: false }
     },
     {
       key: "arch", title: "One plate, sinking both ways", select: -1,
