@@ -1,0 +1,624 @@
+// Juniper, ponderosa pine, sagebrush, rabbitbrush and dry grass, grown in code. Twigs come from one
+// sheet (twigs.js) and hang on grown branches. Colors were matched to my own photos of the area.
+import * as THREE from "three";
+import { ACROSS, CUT, DOWN, SHEET, TILE, drawTwigs, rnd } from "./twigs.js";
+const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,
+  cl = (v, a = 0, b = 1) => min(b, max(a, v)),
+  mix = (a, b, t) => a + (b - a) * t,
+  ss = (a, b, v) => {
+    const t = cl((v - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  },
+  V3 = THREE.Vector3,
+  up = new V3(0, 1, 0);
+
+export async function twigSheet() {
+  let work = null;
+  const { levels, bump, w, h } = await new Promise((done, fail) => {
+    work = new Worker(new URL("./twigs.js", import.meta.url), { type: "module" });
+    work.onmessage = (e) => done(e.data);
+    work.onerror = fail;
+  }).catch(() => drawTwigs());
+  work?.terminate();
+  const map = new THREE.DataTexture(levels[0].data, w, h, THREE.RGBAFormat);
+  map.mipmaps = levels;
+  map.colorSpace = THREE.SRGBColorSpace;
+  const turn = new THREE.DataTexture(bump, w, h, THREE.RGBAFormat);
+  turn.generateMipmaps = true;
+  for (const t of [map, turn]) {
+    t.minFilter = THREE.LinearMipmapLinearFilter;
+    t.magFilter = THREE.LinearFilter;
+    t.anisotropy = 4;
+    t.needsUpdate = true;
+  }
+  return { map, turn };
+}
+
+// ---- growing
+function sprout(seed) {
+  const P = [],
+    N = [],
+    C = [],
+    U = [],
+    I = [];
+  let q = 0;
+  const R = () => rnd(q++, seed, 71),
+    B = () => R() + R() - 1,
+    dir = () => new V3(B(), B(), B());
+  // a square of the twig sheet: root point, the way it grows, its size, the way its light falls
+  const card = (n, p, g, L, normal, tint, wide = 1) => {
+    const o = P.length / 3,
+      s = new V3().crossVectors(g, dir()).normalize(),
+      flip = R() < 0.5 ? 1 : -1,
+      u0 = (n % ACROSS) / ACROSS,
+      v0 = floor(n / ACROSS) / DOWN,
+      in_ = 3 / TILE;
+    for (const [f, e] of [
+      [-1, 0],
+      [1, 0],
+      [-1, 1],
+      [1, 1],
+    ]) {
+      const k = L * 0.5 * f * wide;
+      P.push(p.x + g.x * L * e + s.x * k, p.y + g.y * L * e + s.y * k, p.z + g.z * L * e + s.z * k);
+      const m = normal
+        .clone()
+        .addScaledVector(s, 0.35 * f)
+        .addScaledVector(g, 0.3 * e)
+        .normalize();
+      N.push(m.x, m.y, m.z);
+      C.push(...tint.map((v) => v * mix(0.62, 1.12, e)));
+      U.push(u0 + mix(in_, 1 - in_, (f * flip + 1) / 2) / ACROSS, v0 + mix(in_, 1 - in_, e) / DOWN);
+    }
+    I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+  };
+  const tube = (pts, rad, sides, tint) => {
+    const o = P.length / 3,
+      n = pts.length;
+    let s = null;
+    pts.forEach((p, i) => {
+      const d = pts[min(n - 1, i + 1)]
+        .clone()
+        .sub(pts[max(0, i - 1)])
+        .normalize();
+      s = s
+        ? s.addScaledVector(d, -s.dot(d)).normalize()
+        : new V3().crossVectors(d, Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : up).normalize();
+      const t = new V3().crossVectors(d, s),
+        c = typeof tint === "function" ? tint(i / (n - 1)) : tint;
+      for (let k = 0; k < sides; k++) {
+        const a = (k / sides) * 2 * PI,
+          m = s.clone().multiplyScalar(cos(a)).addScaledVector(t, sin(a));
+        P.push(p.x + m.x * rad[i], p.y + m.y * rad[i], p.z + m.z * rad[i]);
+        N.push(m.x, m.y, m.z);
+        C.push(...c);
+        U.push(0.0005, 0.001);
+        if (i) {
+          const a0 = o + (i - 1) * sides,
+            k2 = (k + 1) % sides;
+          I.push(a0 + k, a0 + sides + k, a0 + k2, a0 + k2, a0 + sides + k, a0 + sides + k2);
+        }
+      }
+    });
+  };
+  const bend = (a, b, mid, n) => {
+    const c = a.clone().lerp(b, 0.5).add(mid);
+    return Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n;
+      return a
+        .clone()
+        .multiplyScalar((1 - t) * (1 - t))
+        .addScaledVector(c, 2 * t * (1 - t))
+        .addScaledVector(b, t * t);
+    });
+  };
+  const done = () => {
+    const g = new THREE.BufferGeometry();
+    for (const [k, v, n] of [
+      ["position", P, 3],
+      ["normal", N, 3],
+      ["color", C, 3],
+      ["uv", U, 2],
+    ])
+      g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
+    g.setIndex(I);
+    return g;
+  };
+  return { R, B, dir, card, tube, bend, done };
+}
+// how much open sky each clump sees past the others
+const sky = (list, reach) =>
+  list.map((a) => {
+    let s = 0;
+    for (const b of list) {
+      const x = b.p.x - a.p.x,
+        y = b.p.y - a.p.y,
+        z = b.p.z - a.p.z,
+        l = hypot(x, y, z);
+      if (l < 1e-5 || l > reach * 4) continue;
+      s += max(0, (x * a.d.x + z * a.d.z) * 0.8 + y * 1.1 + 0.12 * l) / l / (1 + (l / reach) * (l / reach));
+    }
+    return s;
+  });
+const lin = (h) => new THREE.Color(h).toArray();
+
+// a unit juniper: one across and one tall
+export function juniper(level = 0, seed = 1) {
+  const { R, B, dir, card, tube, bend, done } = sprout(seed),
+    bark = lin("#83776c"),
+    pale = lin("#b8ab9b"),
+    n = [25, 21, 15][level],
+    lobes = [],
+    stems = [];
+  for (let s = 0; s < 3; s++) {
+    const a = s * 2.1 + R(),
+      foot = new V3(cos(a) * 0.022, -0.03, sin(a) * 0.022),
+      head = new V3(cos(a) * (0.1 + 0.1 * R()), 0.52 + 0.24 * R(), sin(a) * (0.1 + 0.1 * R())),
+      line = bend(foot, head, new V3(0.16 * B(), 0, 0.16 * B()), 7);
+    line.forEach((v, i) => i && v.add(new V3(0.022 * B(), 0, 0.022 * B())));
+    stems.push(line);
+    if (level < 2)
+      tube(
+        line,
+        line.map((_, i) => 0.027 * (1 - 0.105 * i)),
+        level ? 5 : 8,
+        bark,
+      );
+  }
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n,
+      y = 0.1 + 0.76 * t ** 1.12,
+      a = i * 2.39996 + 0.7 * B(),
+      wide = 0.41 * sqrt(max(0.02, 1 - ((y - 0.26) / 0.68) ** 2)),
+      r = wide * (0.6 + 0.42 * R());
+    lobes.push({ p: new V3(cos(a) * r, y, sin(a) * r), r: 0.095 + 0.07 * R() });
+  }
+  lobes.push({ p: new V3(0.03 * B(), 0.83, 0.03 * B()), r: 0.13 }, { p: new V3(0, 0.52, 0), r: 0.17 });
+  const clumps = [];
+  for (const o of lobes) {
+    let from = stems[0][2],
+      best = 9;
+    for (const s of stems)
+      for (const p of s) {
+        const e = p.distanceTo(o.p) + (p.y > o.p.y ? 0.4 : 0);
+        if (e < best) [best, from] = [e, p];
+      }
+    const bough = bend(from, o.p, new V3(0.05 * B(), 0.05 * R(), 0.05 * B()), 4);
+    if (level < 2) tube(bough, [0.011, 0.009, 0.007, 0.005, 0.003], level ? 3 : 5, bark);
+    const m = [10, 4, 2][level];
+    for (let i = 0; i < m; i++) {
+      const z = 1 - 1.75 * ((i + R()) / m),
+        a = i * 2.39996 + R(),
+        w = sqrt(max(0, 1 - z * z)),
+        d = new V3(cos(a) * w, z, sin(a) * w),
+        p = o.p.clone().addScaledVector(d, o.r * (0.55 + 0.5 * R()));
+      p.y = max(0.05, p.y);
+      clumps.push({
+        p,
+        d: d
+          .clone()
+          .lerp(
+            p
+              .clone()
+              .setY(p.y - 0.4)
+              .normalize(),
+            0.45,
+          )
+          .normalize(),
+        o,
+      });
+      if (!level && i % 2) tube([o.p, o.p.clone().lerp(p, 0.6).addScaledVector(dir(), 0.02), p], [0.004, 0.003, 0.0015], 3, bark);
+    }
+    // the bare, bleached twigs an old juniper carries
+    if (!level && R() < 0.45)
+      for (let k = 0; k < 3; k++) {
+        const d = o.p
+            .clone()
+            .setY((o.p.y - 0.25) * 0.8)
+            .normalize()
+            .addScaledVector(dir(), 0.75)
+            .normalize(),
+          e = o.p.clone().addScaledVector(d, o.r * (1.05 + 0.32 * R())),
+          line = bend(o.p, e, dir().multiplyScalar(0.09), 4);
+        line.forEach((v, i) => i && v.addScaledVector(dir(), 0.012));
+        tube(line, [0.0036, 0.003, 0.0024, 0.0016, 0.0005], 3, pale);
+        for (let j = 0; j < 3; j++) {
+          const b = line[2 + (j % 2)];
+          tube(
+            [
+              b,
+              b.clone().addScaledVector(d, 0.03).addScaledVector(dir(), 0.05),
+              b.clone().addScaledVector(d, 0.06).addScaledVector(dir(), 0.07),
+            ],
+            [0.002, 0.0015, 0.0005],
+            3,
+            pale,
+          );
+        }
+      }
+  }
+  const shut = sky(clumps, 0.1),
+    k0 = [0.055, 0.12, 0.3][level];
+  clumps.forEach((c, i) => {
+    const open = exp(-k0 * shut[i]),
+      warm = B() * 0.06,
+      k = mix(0.3, 1.18, open) * mix(0.86, 1.1, c.p.y) * (0.9 + 0.2 * R()),
+      tint = [k * (1 + warm), k, k * (1 - warm)];
+    const hang = (tile, L, m) => {
+      for (let j = 0; j < m; j++) {
+        const g = c.d.clone().multiplyScalar(0.75).addScaledVector(up, 0.45).addScaledVector(dir(), 0.85).normalize(),
+          size = L * (0.8 + 0.4 * R());
+        card(
+          tile,
+          c.p
+            .clone()
+            .addScaledVector(g, -size * 0.42)
+            .addScaledVector(dir(), L * 0.42),
+          g,
+          size,
+          c.d,
+          tint,
+        );
+      }
+    };
+    if (level === 0) {
+      hang(SHEET.juniper, 0.085, 7);
+      hang(SHEET.juniperMass, 0.115, 3);
+    } else hang(SHEET.juniperMass, level === 1 ? 0.19 : 0.31, level === 1 ? 4 : 2);
+  });
+  return done();
+}
+
+// a unit ponderosa: one tall, with a long bare trunk and an open crown
+export function pine(level = 0, seed = 1) {
+  const { R, B, dir, card, tube, bend, done } = sprout(seed + 40),
+    twig = lin("#8b7561"),
+    snag = lin("#94887a"),
+    bark = (t) => mix3(lin("#8f6a53"), lin("#857362"), ss(0.45, 0.9, t)),
+    lean = [0.02 * B(), 0.02 * B()],
+    axis = (y) => new V3(lean[0] * y + 0.006 * sin(y * 7 + seed), y, lean[1] * y + 0.006 * cos(y * 6 + seed)),
+    rings = [14, 7, 3][level],
+    line = Array.from({ length: rings + 1 }, (_, i) => axis(-0.01 + 0.985 * (i / rings)));
+  tube(
+    line,
+    line.map((_, i) => {
+      const t = i / rings;
+      return 0.0175 * (1 - t) ** 0.85 + 0.0008 + 0.006 * exp(-t * 45);
+    }),
+    [12, 7, 4][level],
+    bark,
+  );
+  const n = [54, 38, 22][level],
+    low = 0.27 + 0.1 * R(),
+    clumps = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.6 * R()) / n,
+      y = low + (0.955 - low) * t ** 0.92,
+      a = i * 2.39996 + 0.5 * B(),
+      reach = 0.168 * (ss(-0.35, 0.3, t) * (1 - t) ** 0.62 + 0.09) * (0.62 + 0.55 * R()),
+      rise = mix(-0.22, 0.75, t) + 0.25 * B(),
+      root = axis(y),
+      out = new V3(cos(a), 0, sin(a)),
+      tip = root
+        .clone()
+        .addScaledVector(out, reach)
+        .addScaledVector(up, reach * rise),
+      bough = bend(root, tip, new V3(0, -reach * 0.16, 0).addScaledVector(dir(), reach * 0.12), 4);
+    if (level < 2)
+      tube(
+        bough,
+        [0.0042, 0.0036, 0.003, 0.0022, 0.001].map((r) => r * mix(1.1, 0.5, t)),
+        level ? 3 : 5,
+        twig,
+      );
+    const m = [10, 5, 2][level];
+    for (let j = 0; j < m; j++) {
+      const u = j ? mix(0.38, 1, (j + R()) / m) : 1,
+        b = bough[min(4, floor(u * 4))].clone().lerp(bough[min(4, floor(u * 4) + 1)], u * 4 - floor(u * 4)),
+        d = out
+          .clone()
+          .multiplyScalar(0.7)
+          .addScaledVector(up, 0.5)
+          .addScaledVector(dir(), j ? 0.95 : 0.25)
+          .normalize(),
+        p = b.clone().addScaledVector(d, j ? reach * (0.14 + 0.24 * R()) : 0);
+      if (!level && j) tube([b, p], [0.0015, 0.0007], 3, twig);
+      clumps.push({ p, d, o: out });
+    }
+  }
+  if (!level)
+    for (let i = 0; i < 13; i++) {
+      const y = low * (0.4 + 0.75 * R()),
+        a = R() * 2 * PI,
+        l = 0.012 + 0.04 * R(),
+        p = axis(y),
+        o = new V3(cos(a), -0.12 + 0.3 * B(), sin(a));
+      tube(
+        [
+          p,
+          p.clone().addScaledVector(o, 0.012 + l * 0.5),
+          p
+            .clone()
+            .addScaledVector(o, 0.012 + l)
+            .addScaledVector(dir(), 0.006),
+        ],
+        [0.0024, 0.0017, 0.0006],
+        4,
+        snag,
+      );
+    }
+  const shut = sky(clumps, 0.03),
+    k0 = [0.05, 0.1, 0.22][level];
+  clumps.forEach((c, i) => {
+    const open = exp(-k0 * shut[i]),
+      warm = B() * 0.05,
+      k = mix(0.42, 1.42, open) * (0.88 + 0.24 * R()),
+      tint = [k * (1 + warm), k, k * (1 - warm)],
+      light = c.o.clone().multiplyScalar(0.7).addScaledVector(up, 0.75).addScaledVector(c.d, 0.4).normalize();
+    const hang = (tile, L, m, loose) => {
+      for (let j = 0; j < m; j++) {
+        const g = c.d.clone().addScaledVector(dir(), loose).addScaledVector(up, 0.15).normalize(),
+          size = L * (0.8 + 0.4 * R());
+        card(tile, c.p.clone().addScaledVector(g, -size * 0.32), g, size, light, tint);
+      }
+    };
+    if (level === 0) {
+      hang(SHEET.pine, 0.037, 4, 0.8);
+      hang(SHEET.pineMass, 0.05, 1, 0.8);
+    } else hang(SHEET.pineMass, level === 1 ? 0.074 : 0.12, level === 1 ? 3 : 2, 0.8);
+  });
+  return done();
+}
+const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
+
+// shrubs about 0.7 m across at scale 1
+export function shrub(kind, level = 0, seed = 1) {
+  const { R, B, dir, card, tube, bend, done } = sprout(seed + 80),
+    sage = kind === "sage",
+    n = (sage ? [64, 17, 5] : [30, 9, 4])[level],
+    clumps = [];
+  for (let i = 0; i < n; i++) {
+    const z = sage ? 0.08 + 0.92 * ((i + R()) / n) : 0.45 + 0.55 * ((i + R()) / n),
+      a = i * 2.39996 + 0.5 * B(),
+      w = sqrt(max(0, 1 - z * z)),
+      d = new V3(cos(a) * w, z, sin(a) * w),
+      lump = 1 + 0.2 * sin(a * 3 + seed) + 0.12 * B();
+    clumps.push({
+      d,
+      p: sage ? new V3(d.x * 0.25 * lump, 0.05 + z * 0.24 * lump, d.z * 0.25 * lump) : new V3(d.x * 0.05, 0, d.z * 0.05),
+    });
+  }
+  if (level < 2)
+    for (let i = 0; i < (level ? 4 : 9); i++) {
+      const c = clumps[floor(R() * n)],
+        e = sage ? c.p : c.d.clone().multiplyScalar(0.25);
+      tube(
+        bend(new V3(0.03 * B(), -0.02, 0.03 * B()), e, dir().multiplyScalar(0.05), 3),
+        [0.011, 0.008, 0.005, 0.002],
+        4,
+        lin("#6f6052"),
+      );
+    }
+  const shut = sky(clumps, 0.1);
+  clumps.forEach((c, i) => {
+    const open = sage ? exp(-0.09 * shut[i] * (64 / n)) : 1,
+      k = mix(0.42, 1.12, open) * (0.86 + 0.28 * R()),
+      g = c.d
+        .clone()
+        .addScaledVector(up, sage ? 0.7 : 0.25)
+        .addScaledVector(dir(), 0.3)
+        .normalize(),
+      L = (sage ? [0.2, 0.3, 0.42] : [0.5, 0.54, 0.6])[level] * (0.85 + 0.3 * R());
+    card(
+      sage ? (level ? SHEET.sageMass : SHEET.sage) : SHEET.rabbit,
+      sage ? c.p.clone().addScaledVector(g, -L * 0.4) : c.p,
+      g,
+      L,
+      c.d.clone().addScaledVector(up, 0.35).normalize(),
+      [k, k, k],
+    );
+  });
+  return done();
+}
+
+// a bunch of dry grass. Level 0 has real blades, the others use the sheet
+export function bunch(level = 0, seed = 1) {
+  const { R, B, card, done } = sprout(seed + 120);
+  if (level) {
+    for (let i = 0; i < (level === 1 ? 4 : 2); i++) {
+      const a = (i / (level === 1 ? 4 : 2)) * PI + 0.4 * B(),
+        g = new V3(0.22 * B(), 1, 0.22 * B()).normalize(),
+        k = 0.92 + 0.16 * R();
+      card(
+        SHEET.grass,
+        new V3(cos(a) * 0.04 * B(), -0.012, sin(a) * 0.04 * B()),
+        g,
+        0.4 * (0.85 + 0.3 * R()),
+        new V3(0.3 * B(), 1, 0.3 * B()).normalize(),
+        [k, k, k],
+        1.15,
+      );
+    }
+    return done();
+  }
+  const P = [],
+    N = [],
+    C = [],
+    U = [],
+    I = [],
+    dark = lin("#7d6a48"),
+    pale = lin("#c9b68b");
+  const blade = (x, z, a, h, l, w, c, n, curl) => {
+    const o = P.length / 3;
+    let e = [x, 0, z];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n,
+        r = l * u ** 1.7,
+        y = h * (u - curl * u ** 3),
+        q = w * (1 - u * 0.92) + 0.0002,
+        t = 0.42 + 0.75 * u;
+      e = [x + cos(a) * r, y, z + sin(a) * r];
+      for (const s of [1, -1]) {
+        P.push(e[0] - sin(a) * q * s, y, e[2] + cos(a) * q * s);
+        N.push(cos(a) * 0.45 - sin(a) * 0.3 * s, 0.85, sin(a) * 0.45 + cos(a) * 0.3 * s);
+        C.push(c[0] * t, c[1] * t, c[2] * t);
+        U.push(0.0005, 0.001);
+      }
+      if (i) {
+        const k = o + 2 * i;
+        I.push(k - 2, k - 1, k, k, k - 1, k + 1);
+      }
+    }
+    return e;
+  };
+  const wide = 0.05 + 0.03 * R();
+  for (let i = 0; i < 40; i++) {
+    const a = i * 2.39996,
+      r = wide * sqrt(R()),
+      low = i < 17,
+      c = mix3(dark, pale, cl(0.25 + 0.6 * R())).map((v) => v * (0.85 + 0.3 * R()));
+    blade(
+      cos(a) * r,
+      sin(a) * r,
+      a + 1.4 * B(),
+      low ? 0.07 + 0.1 * R() : 0.17 + 0.17 * R(),
+      low ? 0.08 + 0.1 * R() : 0.04 + 0.17 * R(),
+      0.0022 + 0.0018 * R(),
+      c,
+      3,
+      low ? 0.55 : 0.25 * R(),
+    );
+  }
+  for (let i = 0; i < 5; i++) {
+    const a = i * 2.39996,
+      r = wide * 0.7 * sqrt(R()),
+      b = a + B(),
+      h = 0.25 + 0.14 * R(),
+      e = blade(cos(a) * r, sin(a) * r, b, h, 0.03 + 0.09 * R(), 0.0014, pale, 5, 0.04);
+    for (let k = 0; k < 7; k++) {
+      const u = k / 7,
+        n0 = I.length,
+        s = blade(
+          e[0] - cos(b) * 0.02 * u,
+          e[2] - sin(b) * 0.02 * u,
+          R() * 6.28,
+          0.014 + 0.008 * R(),
+          0.003,
+          0.0009,
+          pale.map((v) => v * (0.8 + 0.35 * R())),
+          1,
+          0,
+        );
+      void s;
+      for (let v = I[n0] * 3; v < P.length; v += 3) P[v + 1] += e[1] - 0.075 * u;
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [k, v, n] of [
+    ["position", P, 3],
+    ["normal", N, 3],
+    ["color", C, 3],
+    ["uv", U, 2],
+  ])
+    g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
+  g.setIndex(I);
+  return g;
+}
+
+// a fallen, bleached limb about 1 m long
+export function limb(seed = 1) {
+  const { R, B, dir, tube, bend, done } = sprout(seed + 160),
+    c = (t) => lin("#a3978a").map((v) => v * (0.75 + 0.4 * t)),
+    line = bend(new V3(-0.5, 0.02, 0), new V3(0.5, 0.05, 0.12 * B()), new V3(0, 0.05, 0.18 * B()), 9);
+  tube(
+    line,
+    line.map((_, i) => 0.03 * (1 - i * 0.09)),
+    7,
+    c,
+  );
+  for (let i = 0; i < 6; i++) {
+    const p = line[2 + i],
+      e = p.clone().add(new V3(0.18 + 0.12 * R(), 0.03 + 0.14 * R(), (i % 2 ? 1 : -1) * (0.08 + 0.16 * R())));
+    tube(bend(p, e, dir().multiplyScalar(0.05), 4), [0.011, 0.009, 0.006, 0.004, 0.001], 4, c);
+  }
+  return done();
+}
+
+// ---- shading. near = distances over which a plant shrinks away from the camera, sway = how far its top moves
+export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { value: 0 } } = {}) {
+  const m = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    side: THREE.DoubleSide,
+    map: sheet.map,
+    alphaTest: CUT,
+    alphaToCoverage: true,
+  });
+  m.onBeforeCompile = (s) => {
+    s.uniforms.turn = { value: sheet.turn };
+    s.uniforms.wind = wind;
+    s.vertexShader =
+      "varying vec3 vL;uniform float wind;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+        {
+          vec3 big = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), ip = instanceMatrix[3].xyz;
+          vL = position * big + ip * .37;
+          float g = .5 + sin(wind * 1.1 + ip.x * .31 + ip.z * .17) * .6 + sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) * .3 + sin(wind * 5.3 + dot(position, vec3(31., 17., 23.))) * .12;
+          vec3 push = vec3(.86, 0., .5) * (g * ${sway.toFixed(4)} * position.y * position.y);
+          transformed += (push * mat3(instanceMatrix)) / (big * big) * big.y;
+          float cd = length((modelViewMatrix * vec4(ip, 1.)).xyz);
+          transformed *= ${near ? "smoothstep(" + near + ", cd)" : "1."} * (1. - smoothstep(700., 1700., cd));
+        }
+        #endif`,
+      );
+    s.fragmentShader =
+      `varying vec3 vL; uniform sampler2D turn; float leafy = 1.;
+      float bh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+      float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+      ` +
+      s.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `bool solid = vMapUv.x < .0012 && vMapUv.y < .0022;
+          if (solid) leafy = 0.; else { vec4 tx = texture2D(map, vMapUv); diffuseColor *= tx; }`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+          ${
+            bark === 1
+              ? "if (solid) { float f = bn(vL * vec3(34., 3.2, 34.)), k = bn(vL * vec3(9., 1.1, 9.) + 5.); diffuseColor.rgb *= mix(.42, 1.35, smoothstep(.25, .75, f)) * mix(vec3(1.12, .92, .82), vec3(.92, .98, 1.02), k); }"
+              : bark === 2
+                ? "if (solid) { vec3 w = vL + .16 * vec3(bn(vL * 4.), bn(vL * 2.5 + 9.), bn(vL * 4. + 17.)) + .03 * vec3(bn(vL * 21.), bn(vL * 13. + 9.), bn(vL * 21. + 5.)); float a = abs(bn(w * vec3(11., 2.3, 11.)) - .5), b = abs(bn(w * vec3(19., 6.5, 19.) + 3.) - .5), c = bn(vL * vec3(70., 34., 70.)), e = bn(vL * vec3(2.2, .7, 2.2) + 8.); diffuseColor.rgb *= mix(.34, 1.08, smoothstep(.0, .13, a)) * mix(.70, 1., smoothstep(.0, .08, b)) * (.72 + .5 * c) * mix(vec3(1.06, .95, .86), vec3(.86, .92, .98), smoothstep(.35, .7, e)); }"
+                : bark === 3
+                  ? "if (solid) { float a = bn(vL * 9.), b = bn(vL * vec3(34., 60., 34.)), c = bn(vL * 150.), e = smoothstep(.55, .7, bn(vL * 17. + 4.)); diffuseColor.rgb *= (.55 + .6 * a) * (.62 + .7 * b) * (.7 + .6 * c) * mix(vec3(1.), vec3(.62, .66, .60), e * .7); }"
+                  : "leafy = 1.;"
+          }`,
+        )
+        .replace(
+          "#include <normal_fragment_begin>",
+          `vec3 normal = normalize(vNormal);
+          if (!solid) {
+            vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vMapUv), s1 = dFdy(vMapUv);
+            vec3 T = q0 * s1.y - q1 * s0.y, B = q1 * s0.x - q0 * s1.x; float k = 1. / max(1e-12, max(length(T), length(B)));
+            vec2 e = texture2D(turn, vMapUv).xy * 2. - 1.;
+            normal = normalize(normal + (T * e.x + B * e.y) * k * sign(s0.x * s1.y - s1.x * s0.y) * .95);
+          }
+          vec3 nonPerturbedNormal = normal;`,
+        )
+        .replace(
+          "#include <lights_lambert_pars_fragment>",
+          `#include <lights_lambert_pars_fragment>
+          void leafLight(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight r) {
+            float nl = dot(n, l.direction), front = saturate(mix(nl, (nl + .22) / 1.22, leafy)), through = leafy * (.20 * saturate(-nl) + .75 * pow(saturate(dot(v, -l.direction)), 4.));
+            r.directDiffuse += l.color * BRDF_Lambert(m.diffuseColor) * front + l.color * BRDF_Lambert(m.diffuseColor * vec3(1.2, 1.12, .6)) * through;
+          }
+          #undef RE_Direct
+          #define RE_Direct leafLight`,
+        );
+  };
+  m.customProgramCacheKey = () => ["plant", bark, near, sway].join();
+  return m;
+}
