@@ -100,51 +100,105 @@
 <header class="site-header">
   <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
   <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
-  <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/#work">Work</a><a href="/projects/">Projects</a><a href="/3d/">3D maps</a><a href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+  <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
 </header>
 
 <main class="wrap home" id="top">
   <h1>Maps and tools for the American West.</h1>
-  <p class="home-intro">I’m a Senior GIS Analyst at the City of Millcreek, Utah. I make maps and test how AI agents work with geographic data.</p>
+  <p class="home-intro">I&rsquo;m a Senior GIS Analyst at the City of Millcreek, Utah, where my work splits between cartography and the data systems underneath it. On my own time, I build web maps, 3D terrain scenes, and test where AI coding agents hold up—and where they fall short—on real spatial data.</p>
   <div class="home-feature">
     <a class="home-cover" href="/projects/utah-raindrops-3d/">
       <picture><source type="image/webp" srcset="/assets/images/r/utah-raindrops-3d-480.webp 480w, /assets/images/r/utah-raindrops-3d-960.webp 960w, /assets/images/r/utah-raindrops-3d-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 52vw, 780px"><img src="/assets/images/utah-raindrops-3d.jpg" alt="Streams of Utah over 3D terrain. Five colors show where the water ends up." width="1440" height="900" fetchpriority="high"></picture>
       <div>
-        <span class="home-label">Interactive map · Utah</span>
-        <h2>Where does a raindrop in Utah end up?</h2>
-        <span class="home-cta">Trace a stream in 3D →</span>
+        <span class="home-label">3D hydrology &middot; Utah</span>
+        <h2>Where a raindrop in Utah ends up</h2>
+        <span class="home-cta">Open the 3D stream map &rarr;</span>
       </div>
     </a>
     <div class="home-stories">
       <article>
         <span class="home-label">Agentic GIS</span>
-        <h2><a href="/notes/agentic-ai-lessons/">What did the tests miss at Lake Powell?</a></h2>
-        <p>The tests passed. The dashboard compared the lake with a decade of drought. See four mistakes from building a dashboard with AI agents.</p>
-        <div class="home-links"><a href="/notes/agentic-ai-lessons/">Read the four cases</a><a href="https://buschbrian.github.io/western-water-dashboard/">Open the dashboard</a></div>
+        <h2><a href="/notes/agentic-ai-lessons/">Western Water Dashboard: four bugs the tests missed</a></h2>
+        <p>I rebuilt a daily water dashboard for eleven western states with AI coding agents. The TypeScript and tests held up well; the four mistakes that mattered were all about geographic meaning, including a Lake Powell baseline skewed by a decade of drought.</p>
+        <div class="home-links"><a href="/notes/agentic-ai-lessons/">Read the four cases</a><a href="https://buschbrian.github.io/western-water-dashboard/">Open dashboard</a></div>
       </article>
       <article>
-        <span class="home-label">AI and cartography</span>
-        <h2><a href="/notes/beneath-japan-one-prompt/">One brief, 13 earthquake maps of Japan</a></h2>
-        <p>Each model had 30 minutes. Three put the deepest earthquake in the wrong place.</p>
-        <div class="home-links"><a href="/notes/beneath-japan-one-prompt/">Compare the first six</a><a href="/notes/beneath-japan-seven-more-maps/">See seven more</a></div>
+        <span class="home-label">3D &amp; AI cartography</span>
+        <h2><a href="/projects/beneath-japan/">Beneath Japan: 13 AI maps and a 3D subduction block</a></h2>
+        <p>What started as a 30-minute benchmark across 13 AI models turned into an interactive 3D slice through 26 years of earthquakes, seafloor relief, and the Pacific plate sinking beneath Japan.</p>
+        <div class="home-links"><a href="/projects/beneath-japan/">Open 3D map</a><a href="/projects/beneath-japan/videos/">Watch videos</a><a href="/notes/beneath-japan-one-prompt/">Read the comparison</a></div>
       </article>
     </div>
   </div>
   <section id="work" aria-labelledby="work-title" tabindex="-1">
     <div class="work-heading">
-      <h2 id="work-title">Explore the work</h2>
-      <nav class="work-filters" hidden aria-label="Filter the work"><a href="#work" aria-current="true">Picks</a><a id="agents" href="#agents">Agentic GIS</a><a id="maps" href="#maps">Cartography</a><a id="explore" href="#explore">Interactive maps</a><a id="tools" href="#tools">GIS tools</a></nav>
+      <h2 id="work-title">Recent &amp; featured work</h2>
+      <nav class="work-filters" hidden aria-label="Filter featured work"><a href="#work" aria-current="true">Featured</a><a id="explore" href="#explore">3D &amp; interactive</a><a id="tools" href="#tools">Live apps</a><a id="maps" href="#maps">Cartography</a><a id="agents" href="#agents">Agentic GIS</a></nav>
     </div>
     <div id="work-count" role="status" class="visually-hidden"></div>
     <div class="work-grid">
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/wasatch-avalanches/">
+          <picture><source type="image/webp" srcset="/assets/images/r/wasatch-avalanches-card-480.webp 480w, /assets/images/r/wasatch-avalanches-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/wasatch-avalanches-card.jpg" alt="Snowy 3D terrain with mapped avalanche paths in green for Mill Creek, blue for Big Cottonwood, and pink for Little Cottonwood, and SR-190 climbing to Brighton." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Central Wasatch &middot; 3D</span>
+          <h3>Wasatch avalanche paths</h3>
+        </a>
+        <p>276 mapped avalanche paths on lidar terrain, with a drive up Little Cottonwood Canyon that lights up each path the road crosses.</p>
+        <div class="home-links"><a href="/projects/wasatch-avalanches/">Open 3D</a> <a href="/notes/wasatch-avalanche-paths/">Watch film</a></div>
+      </article>
+      <article class="work-card" data-groups="work explore">
+        <a href="/projects/lake-bonneville/">
+          <picture><source type="image/webp" srcset="/assets/images/r/lake-bonneville-card-480.webp 480w, /assets/images/r/lake-bonneville-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/lake-bonneville-card.jpg" alt="Lake Bonneville over 35,000 years as one 3D solid on relief of the Great Basin. A rust band marks the flood at Red Rock Pass." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Great Basin &middot; 3D</span>
+          <h3>35,000 years of Lake Bonneville</h3>
+        </a>
+        <p>Interactive 3D history of Lake Bonneville from its highstand and the Red Rock Pass flood through isostatic rebound to modern Great Salt Lake.</p>
+        <div class="home-links"><a href="/projects/lake-bonneville/">Open 3D</a></div>
+      </article>
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/park-sound/">
+          <picture><source type="image/webp" srcset="/assets/images/r/park-sound-card-480.webp 480w, /assets/images/r/park-sound-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/park-sound-card.jpg" alt="3D map of Zion colored by the sound people add, brightest along Highway 9 and around Springdale and Virgin." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">National parks &middot; 3D</span>
+          <h3>The sound of silence</h3>
+        </a>
+        <p>Modeled summer daytime sound levels across Utah&rsquo;s five national parks over 3DEP terrain, showing how human noise shrinks natural listening area.</p>
+        <div class="home-links"><a href="/projects/park-sound/">Open 3D</a> <a href="/notes/the-mighty-five-by-decibel/">Read note</a></div>
+      </article>
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/scent-strata/">
+          <picture><source type="image/webp" srcset="/assets/images/r/scent-strata-card-480.webp 480w, /assets/images/r/scent-strata-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/scent-strata-card.jpg" alt="A band across the Grand Staircase marks the elevation of ponderosa pine." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Grand Staircase &middot; 3D</span>
+          <h3>Scent Strata</h3>
+        </a>
+        <p>LANDFIRE plant communities climbing from Kanab to Bryce Canyon, with a 200-foot elevation band slider and a movable terrain cutaway.</p>
+        <div class="home-links"><a href="/projects/scent-strata/">Open 3D</a> <a href="/notes/grand-staircase-scent-strata/">Read note</a></div>
+      </article>
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/notes/great-salt-lake-1847-to-2025/">
+          <picture><source type="image/webp" srcset="/assets/images/r/great-salt-lake-1847-to-2025-1987-480.webp 480w, /assets/images/r/great-salt-lake-1847-to-2025-1987-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/great-salt-lake-1847-to-2025-1987.jpg" alt="Relief map of Great Salt Lake in 1987, with a pink North Arm and a blue South Arm." width="1920" height="1080" loading="lazy"></picture>
+          <span class="home-label">Film &amp; 3D solid</span>
+          <h3>Great Salt Lake, 1847 to 2025</h3>
+        </a>
+        <p>178 years of Great Salt Lake levels rendered as a 44-second 4K Blender relief film—and stacked into a sliceable 3D shoreline sculpture.</p>
+        <div class="home-links"><a href="/notes/great-salt-lake-1847-to-2025/">Watch 4K film</a> <a href="/projects/great-salt-lake-sculpture/">Open 3D solid</a></div>
+      </article>
+      <article class="work-card" data-groups="work maps explore">
+        <a href="/projects/bristlecone-pines/">
+          <picture><source type="image/webp" srcset="/assets/images/r/bristlecone-pines-480.webp 480w, /assets/images/r/bristlecone-pines-960.webp 960w, /assets/images/r/bristlecone-pines-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/bristlecone-pines.jpg" alt="Hexagons of bristlecone pine records drawn across the grain of a twisted pine root." width="1440" height="1080" loading="lazy"></picture>
+          <span class="home-label">Interactive map</span>
+          <h3>Bristlecone pines</h3>
+        </a>
+        <p>Bristlecone pine records across six western states, drawn on the grain of a pine root.</p>
+        <div class="home-links"><a href="/projects/bristlecone-pines/">Open atlas</a></div>
+      </article>
       <article class="work-card" data-groups="work maps explore">
         <a href="/projects/30-day-map-challenge-explorer/">
           <picture><source type="image/webp" srcset="/assets/images/r/map-challenge-explorer-480.webp 480w, /assets/images/r/map-challenge-explorer-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/map-challenge-explorer.jpg" alt="Thirty posted maps stand over shaded 3D terrain of the American West at dusk." width="1200" height="630" loading="lazy"></picture>
           <span class="home-label">Map collection</span>
           <h3>Thirty days, one West</h3>
         </a>
-        <p>Browse 30 maps or take a 3D tour through 11 scenes.</p>
-        <div class="home-links"><a href="/projects/30-day-map-challenge-explorer/">Open the explorer</a> <a href="/projects/#challenge-maps">Browse by day</a></div>
+        <p>All 30 maps from the 2026 30 Day Map Challenge standing over 3D terrain of the American West, with 11 live scenes you can step straight into.</p>
+        <div class="home-links"><a href="/projects/30-day-map-challenge-explorer/">Open explorer</a> <a href="/projects/#challenge-maps">Browse by day</a></div>
       </article>
       <article class="work-card" data-groups="work explore maps">
         <a href="/notes/the-lines-moved-too/">
@@ -152,71 +206,8 @@
           <span class="home-label">Population history</span>
           <h3>The Lines Moved Too</h3>
         </a>
-        <p>Explore 60 years of growth in Salt Lake County as census boundaries change.</p>
-        <div class="home-links"><a href="/notes/the-lines-moved-too/">Explore the story</a> <a href="/notes/the-lines-moved-too/paper/">Read the paper</a></div>
-      </article>
-      <article class="work-card" data-groups="work explore">
-        <a href="/projects/grosvenor-arch/">
-          <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-arch-3d-card-480.webp 480w, /assets/images/r/grosvenor-arch-3d-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/grosvenor-arch-3d-card.jpg" alt="Aerial view of the two openings in Grosvenor Arch." width="1400" height="1050" loading="lazy"></picture>
-          <span class="home-label">Field atlas</span>
-          <h3>Grosvenor Arch</h3>
-        </a>
-        <p>Look through the arch from three angles. Find the juniper that disappears behind the rock.</p>
-        <div class="home-links"><a href="/projects/grosvenor-arch/">See the three views</a> <a href="/atlas/">Open the field atlas</a></div>
-      </article>
-      <article class="work-card" data-groups="agents tools explore">
-        <a href="https://buschbrian.github.io/western-water-dashboard/">
-          <picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-map-card-480.webp 480w, /assets/images/r/western-water-dashboard-map-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-water-dashboard-map-card.jpg" alt="The Western Water Dashboard map and storage summary for the western states." width="1400" height="1050" loading="lazy"></picture>
-          <span class="home-label">Agentic GIS</span>
-          <h3>Western Water Dashboard</h3>
-        </a>
-        <p>See how a misleading comparison passed the tests. Check reservoir storage across 11 states.</p>
-        <div class="home-links"><a href="/notes/agentic-ai-lessons/">Read the four cases</a> <a href="https://buschbrian.github.io/western-water-dashboard/">Open the dashboard</a></div>
-      </article>
-      <article class="work-card" data-groups="maps">
-        <a href="/notes/great-salt-lake-1847-to-2025/">
-          <picture><source type="image/webp" srcset="/assets/images/r/great-salt-lake-1847-to-2025-1987-480.webp 480w, /assets/images/r/great-salt-lake-1847-to-2025-1987-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/great-salt-lake-1847-to-2025-1987.jpg" alt="Relief map of Great Salt Lake in 1987, with a pink North Arm and a blue South Arm." width="1920" height="1080" loading="lazy"></picture>
-          <span class="home-label">Relief map film</span>
-          <h3>Great Salt Lake, 1847 to 2025</h3>
-        </a>
-        <p>Watch 178 years of lake levels in 44 seconds, and see how the film was made.</p>
-        <div class="home-links"><a href="/notes/great-salt-lake-1847-to-2025/">Watch the film</a></div>
-      </article>
-      <article class="work-card" data-groups="agents maps">
-        <a href="/notes/beneath-japan-one-prompt/">
-          <picture><source type="image/webp" srcset="/assets/images/r/day-10-six-maps-480.webp 480w, /assets/images/r/day-10-six-maps-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/day-10-six-maps.jpg" alt="Six original earthquake posters in two rows of three, each titled Beneath Japan and labeled with the AI model that made it: Opus 5.5, Sol 6.1, Terra 6.1, Sonnet 5.5, Haiku 5.5, and Luna 6. Each shows Japan with circles colored by depth and a depth profile." width="2400" height="2088" loading="lazy"></picture>
-          <span class="home-label">AI and cartography</span>
-          <h3>One brief, 13 maps of Japan</h3>
-        </a>
-        <p>Compare the earthquake locations, type sizes and symbols across two rounds.</p>
-        <div class="home-links"><a href="/notes/beneath-japan-one-prompt/">First six maps</a> <a href="/notes/beneath-japan-seven-more-maps/">Next seven maps</a></div>
-      </article>
-      <article class="work-card" data-groups="work maps agents">
-        <a href="/notes/utah-five-parks-one-brief/">
-          <picture><source type="image/webp" srcset="/assets/images/r/day-30-five-drawings-480.webp 480w, /assets/images/r/day-30-five-drawings-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/day-30-five-drawings.jpg" alt="Five drawings of the national parks in Utah, each from a different AI model." width="2400" height="1720" loading="lazy"></picture>
-          <span class="home-label">AI and cartography</span>
-          <h3>Five models draw Utah’s parks</h3>
-        </a>
-        <p>Each model used the same data, scale and brief. Compare the choices each made.</p>
-        <div class="home-links"><a href="/notes/utah-five-parks-one-brief/">Compare the drawings</a> <a href="/assets/data/day-30-pen-and-paper/prompt.txt">Read the brief</a></div>
-      </article>
-      <article class="work-card" data-groups="agents tools">
-        <a href="/notes/utah-water-dashboard-rebuild/">
-          <picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-detail-480.webp 480w, /assets/images/r/western-water-dashboard-detail-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-water-dashboard-detail.jpg" alt="The dashboard shows storage measurements for a selected reservoir." width="1400" height="840" loading="lazy"></picture>
-          <span class="home-label">Agentic GIS</span>
-          <h3>How the dashboard works</h3>
-        </a>
-        <p>Follow a measurement from its source to the screen. See how the dashboard handles a missed update.</p>
-        <div class="home-links"><a href="/notes/utah-water-dashboard-rebuild/">Read the build notes</a> <a href="/projects/western-water-dashboard-atlas/">Explore the diagrams</a></div>
-      </article>
-      <article class="work-card" data-groups="work maps explore">
-        <a href="/projects/flatten-utah-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/flatten-utah-3d-480.webp 480w, /assets/images/r/flatten-utah-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/flatten-utah-3d.jpg" alt="The 79 draft state plane zones of Utah in 3D. A round lens shows the distortion of a second coordinate system." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Map projections</span>
-          <h3>79 ways to flatten Utah</h3>
-        </a>
-        <p>See how much a mile stretches or shrinks on a flat map.</p>
-        <div class="home-links"><a href="/projects/flatten-utah-3d/">Preview 3D · 30 MB</a> <a href="/notes/79-ways-to-flatten-utah/">Read the method</a></div>
+        <p>Sixty years of Salt Lake County growth tested two ways as census tract boundaries shift over time, complete with interactive 3D maps and a working paper.</p>
+        <div class="home-links"><a href="/notes/the-lines-moved-too/">Open story</a> <a href="/notes/the-lines-moved-too/paper/">Read paper</a></div>
       </article>
       <article class="work-card" data-groups="work tools">
         <a href="https://planning.gis.millcreekut.gov/">
@@ -224,107 +215,89 @@
           <span class="home-label">Civic GIS</span>
           <h3>Millcreek Planning Map</h3>
         </a>
-        <p>Explore zoning and planning layers in Millcreek, Utah.</p>
-        <div class="home-links"><a href="https://planning.gis.millcreekut.gov/">Open the map</a> <a href="/notes/millcreek-planning-map/">Read the note</a></div>
+        <p>Millcreek&rsquo;s public planning and zoning application, rebuilt with city planners on the ArcGIS Maps SDK for JavaScript and Nearmap imagery.</p>
+        <div class="home-links"><a href="https://planning.gis.millcreekut.gov/">Open map</a> <a href="/notes/millcreek-planning-map/">Read note</a></div>
       </article>
-      <article class="work-card" data-groups="maps">
+      <article class="work-card" data-groups="work explore">
+        <a href="/projects/grosvenor-arch/">
+          <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-arch-3d-card-480.webp 480w, /assets/images/r/grosvenor-arch-3d-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/grosvenor-arch-3d-card.jpg" alt="Aerial view of the two openings in Grosvenor Arch." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Drone survey &middot; 3D splat</span>
+          <h3>Grosvenor Arch</h3>
+        </a>
+        <p>A field story and 3D Gaussian splat from 357 registered drone views on USGS 3DEP terrain, with section-cut, measurement, and solar tools.</p>
+        <div class="home-links"><a href="/projects/grosvenor-arch/">Read story &amp; open 3D</a> <a href="/atlas/">Field atlas</a></div>
+      </article>
+      <article class="work-card" data-groups="work maps">
         <a href="/notes/sidewalk-trails-master-plan/">
           <picture><source type="image/webp" srcset="/assets/images/r/sidewalk-trails-master-plan-480.webp 480w, /assets/images/r/sidewalk-trails-master-plan-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/sidewalk-trails-master-plan.jpg" alt="Millcreek Sidewalk and Trails Master Plan map, showing designated centers, paths, and trails." width="2200" height="1650" loading="lazy"></picture>
-          <span class="home-label">Civic cartography</span>
+          <span class="home-label">Civic cartography &middot; Esri Finalist</span>
           <h3>Sidewalk &amp; Trails Master Plan</h3>
         </a>
-        <p>See how paths and trails connect Millcreek. A city map made with Landmark Design.</p>
-        <div class="home-links"><a href="/notes/sidewalk-trails-master-plan/">See the map and method</a></div>
+        <p>Citywide map of sidewalk gaps, trails, and activity centers made with Millcreek planners and Landmark Design. Named a 2026 Esri UC Map Gallery finalist.</p>
+        <div class="home-links"><a href="/notes/sidewalk-trails-master-plan/">Read note</a> <a href="https://mapgallery.esri.com/submission-detail/42174" target="_blank" rel="noreferrer">Esri Map Gallery</a></div>
       </article>
-      <article class="work-card" data-groups="explore maps">
-        <a href="/projects/utah-raindrops-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/utah-raindrops-3d-480.webp 480w, /assets/images/r/utah-raindrops-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/utah-raindrops-3d.jpg" alt="Streams of Utah over 3D terrain. Five colors show where the water ends up." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Hydrology</span>
-          <h3>Where a raindrop in Utah ends up</h3>
+      <article class="work-card" data-groups="explore agents">
+        <a href="/projects/beneath-japan/">
+          <picture><source type="image/webp" srcset="/assets/images/r/beneath-japan-card-480.webp 480w, /assets/images/r/beneath-japan-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/beneath-japan-card.jpg" alt="The land and seafloor of Japan lifted off a block of earthquakes and two sinking plates, one blue and one green." width="1440" height="904" loading="lazy"></picture>
+          <span class="home-label">Earthquakes &middot; 3D</span>
+          <h3>Beneath Japan</h3>
         </a>
-        <p>Pick a stream and trace its path downstream.</p>
-        <div class="home-links"><a href="/projects/utah-raindrops-3d/">Preview 3D · 34 MB</a> <a href="/notes/where-utah-raindrops-end-up/">Read the method</a></div>
+        <p>Twenty-six years of M4.5+ earthquakes and the two plates that sink under Japan, in a 3D block with land that lifts off and a cut that turns in any direction.</p>
+        <div class="home-links"><a href="/projects/beneath-japan/">Open 3D</a> <a href="/projects/beneath-japan/videos/">Watch videos</a> <a href="/notes/beneath-japan-one-prompt/">Day 10 notes</a></div>
       </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/where-utah-raindrops-end-up/rail-reach/">
-          <img src="/assets/images/wasatch-front-rail-reach.jpg" alt="Rail lines and stations on the Wasatch Front, colored by travel time." width="1280" height="800" loading="lazy">
-          <span class="home-label">Transit</span>
-          <h3>Wasatch Front Rail Reach</h3>
+      <article class="work-card" data-groups="agents tools explore">
+        <a href="https://buschbrian.github.io/western-water-dashboard/">
+          <picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-map-card-480.webp 480w, /assets/images/r/western-water-dashboard-map-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-water-dashboard-map-card.jpg" alt="The Western Water Dashboard map and storage summary for the western states." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Live app &middot; Water</span>
+          <h3>Western Water Dashboard</h3>
         </a>
-        <p>Choose a station and change your departure time to see how far you can travel.</p>
-        <div class="home-links"><a href="/notes/where-utah-raindrops-end-up/rail-reach/">Open the map</a> <a href="/notes/where-utah-raindrops-end-up/#rail-reach">Read the note</a></div>
+        <p>Reservoir storage, mountain snowpack, and drought across eleven western states—combining nine reporting agencies into one daily-refreshed ArcGIS web app.</p>
+        <div class="home-links"><a href="https://buschbrian.github.io/western-water-dashboard/">Open dashboard</a> <a href="/notes/agentic-ai-lessons/">AI lessons</a> <a href="/projects/western-water-dashboard-atlas/">System atlas</a></div>
       </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/utah-park-drive-times/map/">
-          <picture><source type="image/webp" srcset="/assets/images/r/utah-park-drive-times-3d-480.webp 480w, /assets/images/r/utah-park-drive-times-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/utah-park-drive-times-3d.jpg" alt="Utah in 3D. Color shows how many of the five national parks each place can reach in the selected drive time." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Travel</span>
-          <h3>Drive times to five parks</h3>
+      <article class="work-card" data-groups="agents maps">
+        <a href="/notes/beneath-japan-one-prompt/">
+          <picture><source type="image/webp" srcset="/assets/images/r/day-10-six-maps-480.webp 480w, /assets/images/r/day-10-six-maps-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/day-10-six-maps.jpg" alt="Six original earthquake posters in two rows of three, each titled Beneath Japan and labeled with the AI model that made it: Opus 5.5, Sol 6.1, Terra 6.1, Sonnet 5.5, Haiku 5.5, and Luna 6. Each shows Japan with circles colored by depth and a depth profile." width="2400" height="2088" loading="lazy"></picture>
+          <span class="home-label">AI cartography</span>
+          <h3>One brief, 13 earthquake maps of Japan</h3>
         </a>
-        <p>Choose a starting point and compare travel times to Utah’s national parks.</p>
-        <div class="home-links"><a href="/notes/utah-park-drive-times/map/">Open the map</a> <a href="/projects/utah-park-drive-times-3d/">Preview 3D · 32 MB</a> <a href="/notes/utah-park-drive-times/">Read the method</a></div>
+        <p>Two rounds of 30-minute map-making trials across 13 AI models using the same USGS earthquake catalog—three of them misplaced the deepest quake.</p>
+        <div class="home-links"><a href="/notes/beneath-japan-one-prompt/">First six maps</a> <a href="/notes/beneath-japan-seven-more-maps/">Seven more</a></div>
       </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/utah-wildfire-starts-by-cause/map/">
-          <picture><source type="image/webp" srcset="/assets/images/r/utah-wildfire-starts-by-cause-card-480.webp 480w, /assets/images/r/utah-wildfire-starts-by-cause-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/utah-wildfire-starts-by-cause.jpg" alt="Natural and human-caused wildfire density in Utah, 1992–2024, on a common scale over dark shaded relief. Natural starts spread across the plateaus and mountains. Human-caused starts follow the Wasatch Front, I-15 and towns. Each cause's densest tenth of the state holds 46% of starts from natural causes and 60% of human-caused starts." width="2160" height="2160" loading="lazy"></picture>
-          <span class="home-label">Fire</span>
-          <h3>What started Utah’s wildfires?</h3>
+      <article class="work-card" data-groups="maps agents">
+        <a href="/notes/utah-five-parks-one-brief/">
+          <picture><source type="image/webp" srcset="/assets/images/r/day-30-five-drawings-480.webp 480w, /assets/images/r/day-30-five-drawings-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/day-30-five-drawings.jpg" alt="Five drawings of the national parks in Utah, each from a different AI model." width="2400" height="1720" loading="lazy"></picture>
+          <span class="home-label">AI cartography</span>
+          <h3>Five models draw Utah&rsquo;s parks</h3>
         </a>
-        <p>Zoom into clusters of fires and compare their causes from 1992 to 2024.</p>
-        <div class="home-links"><a href="/notes/utah-wildfire-starts-by-cause/map/">Open the map</a> <a href="/notes/utah-wildfire-starts-by-cause/">Read the method</a></div>
+        <p>Five AI models given the same Utah data, scale, and brief for a pen-and-paper map of the national parks, showing how widely their cartographic instincts diverge.</p>
+        <div class="home-links"><a href="/notes/utah-five-parks-one-brief/">Read comparison</a> <a href="/assets/data/day-30-pen-and-paper/prompt.txt">Read brief</a></div>
+      </article>
+      <article class="work-card" data-groups="agents tools">
+        <a href="/notes/utah-water-dashboard-rebuild/">
+          <picture><source type="image/webp" srcset="/assets/images/r/western-water-dashboard-detail-480.webp 480w, /assets/images/r/western-water-dashboard-detail-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-water-dashboard-detail.jpg" alt="The dashboard shows storage measurements for a selected reservoir." width="1400" height="840" loading="lazy"></picture>
+          <span class="home-label">Data engineering</span>
+          <h3>How the water dashboard works</h3>
+        </a>
+        <p>Architecture notes and system diagrams tracing a reservoir measurement from agency feed to browser—and how the pipeline behaves when an upstream feed drops out.</p>
+        <div class="home-links"><a href="/notes/utah-water-dashboard-rebuild/">Build notes</a> <a href="/projects/western-water-dashboard-atlas/">System atlas</a></div>
+      </article>
+      <article class="work-card" data-groups="maps explore">
+        <a href="/projects/flatten-utah-3d/">
+          <picture><source type="image/webp" srcset="/assets/images/r/flatten-utah-3d-480.webp 480w, /assets/images/r/flatten-utah-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/flatten-utah-3d.jpg" alt="The 79 draft state plane zones of Utah in 3D. A round lens shows the distortion of a second coordinate system." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Projections &middot; 3D</span>
+          <h3>79 ways to flatten Utah</h3>
+        </a>
+        <p>Utah&rsquo;s 79 draft SPCS2022 coordinate zones compared against statewide projections through a movable distortion lens measured in feet per mile.</p>
+        <div class="home-links"><a href="/projects/flatten-utah-3d/">Open 3D</a> <a href="/notes/79-ways-to-flatten-utah/">Read note</a></div>
       </article>
       <article class="work-card" data-groups="explore">
         <a href="/projects/zion-subway/">
           <picture><source type="image/webp" srcset="/assets/images/r/zion-subway-3d-480.webp 480w, /assets/images/r/zion-subway-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/zion-subway-3d.jpg" alt="A 3D model view inside the Subway in Zion National Park. Curved sandstone walls lean over a shallow stream with small pools." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Zion</span>
+          <span class="home-label">Zion &middot; 3D splat</span>
           <h3>The Subway in 3D</h3>
         </a>
-        <p>Walk upstream through a 3D model made from video frames.</p>
-        <div class="home-links"><a href="/projects/zion-subway/">Open the model</a> <a href="/notes/subway-gaussian-splat/">See the first version</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/left-fork-light-and-dark/3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/day-17-subway-routes-3d-480.webp 480w, /assets/images/r/day-17-subway-routes-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/day-17-subway-routes-3d.jpg" alt="3D terrain of the Left Fork of North Creek, with two trail routes to the Subway." width="2400" height="2170" loading="lazy"></picture>
-          <span class="home-label">Zion</span>
-          <h3>Two ways into the Subway</h3>
-        </a>
-        <p>Compare the routes, elevations and photographs along the hike.</p>
-        <div class="home-links"><a href="/notes/left-fork-light-and-dark/3d/">Open 3D · 44 MB</a> <a href="/notes/left-fork-light-and-dark/">Read the note</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/western-reservoir-sources/map/">
-          <picture><source type="image/webp" srcset="/assets/images/r/western-reservoir-sources-480.webp 480w, /assets/images/r/western-reservoir-sources-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-reservoir-sources.jpg" alt="A dark 3D map of eleven western states pulled apart, with a small dam on each reservoir, colored by the source that reports it. Four plaques above the map, for USGS, the Corps of Engineers, NRCS and Reclamation, send pipes down to the states. Amber dams for California's state service fill California. Margin labels give each state's total, from California with 181 to New Mexico with 1. A panel at the bottom lists why reservoirs are on the map and why 69 were left off." width="2160" height="2700" loading="lazy"></picture>
-          <span class="home-label">Water</span>
-          <h3>Who measures the West’s reservoirs?</h3>
-        </a>
-        <p>Select a reporting agency or switch to snow stations.</p>
-        <div class="home-links"><a href="/notes/western-reservoir-sources/map/">Open the map</a> <a href="/notes/western-reservoir-sources/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/notes/western-reservoir-absences/map/">
-          <picture><source type="image/webp" srcset="/assets/images/r/western-reservoir-absences-480.webp 480w, /assets/images/r/western-reservoir-absences-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-reservoir-absences.jpg" alt="A map of the five western water regions, from Washington and Montana to California and Arizona. Gray dots mark the 346 large reservoirs that the Western Water Dashboard shows. Hollow rings mark the 151 that it does not show: plain rings for reviewed and kept off, a ring with a bar for a level without a volume, and grainy dotted rings for no reviewed storage series. The smallest rings mark 38 reviewed records outside the 497. Labels name Pinecrest Lake, five mid-Columbia pools, Swift, Yale and Merwin, Bonneville Pool, Lake Washington, Prado Dam, Little Dell and Lower Willow Creek. Below the map, 151 of 497 in large type, and a strip of 497 units sorted by kind." width="2160" height="2700" loading="lazy"></picture>
-          <span class="home-label">Water</span>
-          <h3>Which reservoirs are missing?</h3>
-        </a>
-        <p>Find a reservoir and check the reason for its inclusion or exclusion.</p>
-        <div class="home-links"><a href="/notes/western-reservoir-absences/map/">Open the map</a> <a href="/notes/western-reservoir-absences/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="tools">
-        <a href="https://buschbrian.github.io/dark-sky-shot-planner/">
-          <picture><source type="image/webp" srcset="/assets/images/r/dark-sky-shot-planner-card-480.webp 480w, /assets/images/r/dark-sky-shot-planner-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/dark-sky-shot-planner-card.jpg" alt="The Dark-Sky Shot Planner answer for one night in southeast Utah, with the minutes of moon-free darkness and the sky conditions as text." width="1400" height="1050" loading="lazy"></picture>
-          <span class="home-label">Photography</span>
-          <h3>Dark-Sky Shot Planner</h3>
-        </a>
-        <p>Check darkness and viewing conditions. The land ownership layer uses sample data.</p>
-        <div class="home-links"><a href="https://buschbrian.github.io/dark-sky-shot-planner/">Open the planner</a></div>
-      </article>
-      <article class="work-card" data-groups="tools">
-        <a href="https://buschbrian.github.io/thumbnail-creator-agol/">
-          <picture><source type="image/webp" srcset="/assets/images/r/arcgis-thumbnail-maker-card-480.webp 480w, /assets/images/r/arcgis-thumbnail-maker-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/arcgis-thumbnail-maker-card.jpg" alt="The ArcGIS Thumbnail Maker with a dashboard template on the canvas, a template gallery on the left and a layer list on the right." width="1400" height="1050" loading="lazy"></picture>
-          <span class="home-label">ArcGIS Online</span>
-          <h3>ArcGIS Thumbnail Maker</h3>
-        </a>
-        <p>Choose a template and make a thumbnail for an ArcGIS item.</p>
-        <div class="home-links"><a href="https://buschbrian.github.io/thumbnail-creator-agol/">Open the tool</a></div>
+        <p>Gaussian splat of Zion&rsquo;s Subway built from 794 GoPro and iPhone video frames, with seven stops upstream and side-by-side video playback.</p>
+        <div class="home-links"><a href="/projects/zion-subway/">Open 3D</a> <a href="/notes/subway-gaussian-splat/">Read note</a></div>
       </article>
       <article class="work-card" data-groups="tools">
         <a href="https://lookup.gis.millcreekut.gov/">
@@ -332,8 +305,26 @@
           <span class="home-label">Civic GIS</span>
           <h3>Millcreek Property Lookup</h3>
         </a>
-        <p>Read zoning, flood hazard and district information as text.</p>
-        <div class="home-links"><a href="https://lookup.gis.millcreekut.gov/">Open the lookup</a> <a href="/notes/millcreek-property-lookup/">Read the note</a></div>
+        <p>Text-first property lookup returning zoning, flood hazard, and district information for any Millcreek address or parcel.</p>
+        <div class="home-links"><a href="https://lookup.gis.millcreekut.gov/">Open lookup</a> <a href="/notes/millcreek-property-lookup/">Read note</a></div>
+      </article>
+      <article class="work-card" data-groups="tools">
+        <a href="https://buschbrian.github.io/dark-sky-shot-planner/">
+          <picture><source type="image/webp" srcset="/assets/images/r/dark-sky-shot-planner-card-480.webp 480w, /assets/images/r/dark-sky-shot-planner-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/dark-sky-shot-planner-card.jpg" alt="The Dark-Sky Shot Planner answer for one night in southeast Utah, with the minutes of moon-free darkness and the sky conditions as text." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Photography tool</span>
+          <h3>Dark-Sky Shot Planner</h3>
+        </a>
+        <p>Milky Way planner for the Mountain West combining moon-free darkness windows, VIIRS light pollution, and Open-Meteo cloud cover.</p>
+        <div class="home-links"><a href="https://buschbrian.github.io/dark-sky-shot-planner/">Open planner</a></div>
+      </article>
+      <article class="work-card" data-groups="tools">
+        <a href="https://buschbrian.github.io/thumbnail-creator-agol/">
+          <picture><source type="image/webp" srcset="/assets/images/r/arcgis-thumbnail-maker-card-480.webp 480w, /assets/images/r/arcgis-thumbnail-maker-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/arcgis-thumbnail-maker-card.jpg" alt="The ArcGIS Thumbnail Maker with a dashboard template on the canvas, a template gallery on the left and a layer list on the right." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">ArcGIS Online tool</span>
+          <h3>ArcGIS Thumbnail Maker</h3>
+        </a>
+        <p>Local-first browser utility for generating branded ArcGIS Online item thumbnails with matching alt text.</p>
+        <div class="home-links"><a href="https://buschbrian.github.io/thumbnail-creator-agol/">Open tool</a></div>
       </article>
       <article class="work-card" data-groups="tools">
         <a href="https://ugem-utah-dps-hub.hub.arcgis.com/">
@@ -341,85 +332,13 @@
           <span class="home-label">Emergency management</span>
           <h3>UGEM Hub</h3>
         </a>
-        <p>Find maps and resources for Utah’s emergency management community.</p>
-        <div class="home-links"><a href="https://ugem-utah-dps-hub.hub.arcgis.com/">Open the hub</a> <a href="/notes/ugem-hub/">Read the note</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/great-salt-lake-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/great-salt-lake-3d-480.webp 480w, /assets/images/r/great-salt-lake-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/great-salt-lake-3d.jpg" alt="Great Salt Lake in 3D terrain. Colors show the lake today and the ground that a higher lake covers." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>If the lake came back</h3>
-        </a>
-        <p>Change the water level and watch the shoreline move.</p>
-        <div class="home-links"><a href="/projects/great-salt-lake-3d/">Preview 3D · 69 MB</a> <a href="/notes/great-salt-lake-at-4198-feet/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/great-salt-lake-sculpture/">
-          <picture><source type="image/webp" srcset="/assets/images/r/great-salt-lake-sculpture-card-480.webp 480w, /assets/images/r/great-salt-lake-sculpture-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/great-salt-lake-sculpture-card.jpg" alt="A tall blue 3D solid of Great Salt Lake shorelines from 1847 to 2025 on a relief base, with a pink North Arm at the top and a year scale beside it." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>178 years of Great Salt Lake</h3>
-        </a>
-        <p>Move through every month of the lake level as layers of one solid.</p>
-        <div class="home-links"><a href="/projects/great-salt-lake-sculpture/">Preview 3D · 7.5 MB</a> <a href="/notes/great-salt-lake-1847-to-2025/">Watch the film</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/canyon-overlook-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/canyon-overlook-3d-480.webp 480w, /assets/images/r/canyon-overlook-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/canyon-overlook-3d.jpg" alt="3D terrain around the Canyon Overlook Trail in Zion. Color marks the ground in sight from the trail." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>Canyon Overlook Trail</h3>
-        </a>
-        <p>Move along the trail to reveal what comes into view.</p>
-        <div class="home-links"><a href="/projects/canyon-overlook-3d/">Preview 3D · 50 MB</a> <a href="/notes/canyon-overlook-trail-viewshed/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/holmes-zion-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/holmes-zion-3d-480.webp 480w, /assets/images/r/holmes-zion-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/holmes-zion-3d.jpg" alt="The West Temple and the towers of Zion in an ink drawing style, made from 3D terrain." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>Zion in 1882</h3>
-        </a>
-        <p>Compare a historic panorama with a view from modern elevation data.</p>
-        <div class="home-links"><a href="/projects/holmes-zion-3d/">Preview 3D · 30 MB</a> <a href="/notes/holmes-zion-panorama/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/forty-years-of-ground-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/forty-years-of-ground-3d-480.webp 480w, /assets/images/r/forty-years-of-ground-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/forty-years-of-ground-3d.jpg" alt="Utah as raised hexagons in 3D. Small triangles on each hexagon show its mix of land cover." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>Forty years of ground</h3>
-        </a>
-        <p>Move the lens across land cover maps from 1985, 2005 and 2025.</p>
-        <div class="home-links"><a href="/projects/forty-years-of-ground-3d/">Preview 3D · 35 MB</a> <a href="/notes/forty-years-of-ground/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/utah-ski-runs-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/utah-ski-runs-3d-480.webp 480w, /assets/images/r/utah-ski-runs-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/utah-ski-runs-3d.jpg" alt="Ski runs at Alta, Utah, in rating colors on snow-covered 3D mountains." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>Utah ski runs</h3>
-        </a>
-        <p>Compare trail ratings and pitch across 14 resorts.</p>
-        <div class="home-links"><a href="/projects/utah-ski-runs-3d/">Preview 3D · 34 MB</a> <a href="/notes/utah-ski-runs-rated-and-measured/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/western-reservoirs-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/western-reservoirs-3d-480.webp 480w, /assets/images/r/western-reservoirs-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/western-reservoirs-3d.jpg" alt="Glass tubes stand on 3D terrain of California and Nevada. The fill in each tube shows reservoir storage." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>Western reservoir storage</h3>
-        </a>
-        <p>Move through the months to compare 405 reservoirs.</p>
-        <div class="home-links"><a href="/projects/western-reservoirs-3d/">Preview 3D · 27 MB</a> <a href="/notes/western-reservoir-storage/">Read the method</a></div>
-      </article>
-      <article class="work-card" data-groups="explore">
-        <a href="/projects/zion-narrows-3d/">
-          <picture><source type="image/webp" srcset="/assets/images/r/zion-narrows-3d-480.webp 480w, /assets/images/r/zion-narrows-3d-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/zion-narrows-3d.jpg" alt="The Narrows of Zion drawn from lidar points. Color shows height above the river." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">3D map</span>
-          <h3>The Narrows in lidar</h3>
-        </a>
-        <p>Explore the canyon walls. The full river walk adds about 45 MB.</p>
-        <div class="home-links"><a href="/projects/zion-narrows-3d/">Preview 3D · 73 MB</a> <a href="/notes/zion-narrows-lidar/">Read the method</a></div>
+        <p>Utah Geospatial Emergency Management&rsquo;s ArcGIS Hub site for statewide emergency layers, incident toolkits, and training tracks.</p>
+        <div class="home-links"><a href="https://ugem-utah-dps-hub.hub.arcgis.com/">Visit UGEM Hub</a> <a href="/notes/ugem-hub/">Read note</a></div>
       </article>
     </div>
     <div class="home-links home-archive">
-      <a href="/projects/">All projects</a>
-      <a href="/3d/">3D and interactive maps</a>
+      <a href="/projects/">All projects &amp; search</a>
+      <a href="/3d/">3D &amp; interactive gallery</a>
       <a href="/notes/">All notes</a>
       <a href="/atlas/">Field atlas</a>
       <a href="/about/#contact">Get in touch</a>

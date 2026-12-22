@@ -47,7 +47,7 @@
     <header class="site-header">
       <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
       <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
-      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/#work">Work</a><a href="/projects/">Projects</a><a href="/3d/">3D maps</a><a aria-current="page" href="/atlas/">Atlas</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
     </header>
 
     <main id="main" class="fa-atlas">
@@ -55,7 +55,7 @@
         <div>
           <p class="eyebrow">Field atlas</p>
           <h1>What terrain hides</h1>
-          <p>A juniper hides in one opening of a sandstone arch. In a terrain model, a canyon rim holds back the first direct sun for about 26 minutes. In a bare-earth model, nearly half the ground in view from a Zion trail first appears in the last 15 m. At each place, a model shows what the rock hides, and the evidence shows how far that model goes.</p>
+          <p>Three Utah field studies collected on one page: a juniper hidden inside one opening of Grosvenor Arch, a White Rim canyon edge that delays first light by about 26 minutes, and a Zion trail where nearly half the visible ground stays out of sight until the last 15 meters. Each stop pairs the terrain model with how it was checked and where its limits are.</p>
           <nav aria-label="Atlas stops">
             <ul class="fa-stop-list">
               <li><a href="#grosvenor-arch" data-stop-link="grosvenor-arch">Grosvenor Arch</a></li>
@@ -63,6 +63,7 @@
               <li><a href="#canyon-overlook" data-stop-link="canyon-overlook">Canyon Overlook Trail</a></li>
             </ul>
           </nav>
+          <p class="fa-more"><a href="/projects/bristlecone-pines/">Explore bristlecone pines in six states &rarr;</a></p>
         </div>
         <figure class="fa-locator">
           <svg viewBox="0 0 680 825" role="group" aria-labelledby="locator-caption">
@@ -211,10 +212,10 @@
           </div>
           <div class="fa-evidence">
             <dl>
-              <div><dt>Evidence</dt><dd>A USGS 3DEP 10 m digital elevation model (DEM), a raster grid of ground height. The ArcGIS Pro Skyline tool traced the horizon from the camp. A check against Candlestick Tower agreed within 0.36&deg; of bearing and 0.22&deg; of height.</dd></div>
-              <div><dt>Try this</dt><dd>Switch between the two milestones. In the model, the rim delays first direct light by about 26 minutes.</dd></div>
-              <div><dt>Source</dt><dd>Elevation from the USGS 3D Elevation Program. Sun positions from the NOAA solar-position equations.</dd></div>
-              <div><dt>Limit</dt><dd>One morning and one model. Cloud hid the 7:19 a.m. moment, so no photograph tests it.</dd></div>
+              <div><dt>Evidence</dt><dd>USGS 3DEP 10 m DEM traced with the ArcGIS Pro Skyline tool from the camp position; checked against Candlestick Tower within 0.36&deg; of bearing and 0.22&deg; of elevation angle.</dd></div>
+              <div><dt>Try this</dt><dd>Toggle between the flat-horizon sunrise and the rim crossing—in the terrain model, the canyon rim delays direct sun by about 26 minutes.</dd></div>
+              <div><dt>Source</dt><dd>USGS 3DEP elevation and NOAA solar-position equations.</dd></div>
+              <div><dt>Limit</dt><dd>One morning and one model; cloud cover hid the 7:19 a.m. crossing, so no photo confirms the exact minute.</dd></div>
               <div><dt>Original work</dt><dd><a href="/notes/white-rim-sunrise-skyline/">Reading First Light Off a DEM</a></dd></div>
             </dl>
             <p><a href="#white-rim">Link to this stop</a></p>
@@ -254,10 +255,10 @@
               <text x="0" y="90" fill="#4a5868" font-size="11">Drawn at about half. The note says &ldquo;nearly half&rdquo;.</text>
             </svg>
             <dl>
-              <div><dt>Evidence</dt><dd>155 viewsheds, one every 5 m along about 770 m of trail. A viewshed is the area visible from one point. The surface is the USGS 3DEP 10 m DEM at 2 m cells, with 1 m lidar near the viewpoint.</dd></div>
-              <div><dt>Checks</dt><dd>GDAL and a separate sightline sampler agree on more than 99.9% of cells within 12 km. Both are correct on 99.7% or more of 6,000 exact sightlines. On three phone video frames, the modeled skyline misses the sky edge by a median of about 0.1&deg;. A 10 m move at the viewpoint keeps 96% to 98% of the ground in view.</dd></div>
-              <div><dt>Try this</dt><dd>Step through three places along the walk. Then find the red ground on the map.</dd></div>
-              <div><dt>Limit</dt><dd>Bare earth, with no trees or buildings. The trail line is from a 2014 dataset. &ldquo;The final 15 m&rdquo; is a class in the model, not a measured step. The model has no haze.</dd></div>
+              <div><dt>Evidence</dt><dd>155 viewsheds spaced every 5 m along roughly 770 m of trail, run on USGS 3DEP 10 m elevation resampled to 2 m cells with 1 m lidar near the overlook.</dd></div>
+              <div><dt>Checks</dt><dd>GDAL and an independent sightline sampler agree on more than 99.9% of cells within 12 km, with 99.7%+ accuracy on 6,000 exact sightlines. Against three phone video frames, the modeled skyline is within a median 0.1&deg; of the sky edge, and shifting the viewpoint 10 m keeps 96%&ndash;98% of the visible ground.</dd></div>
+              <div><dt>Try this</dt><dd>Step through the three milestones along the walk, then look for the red ground on the map.</dd></div>
+              <div><dt>Limit</dt><dd>Bare-earth surface with no trees, buildings, or atmospheric haze, using a 2014 trail line. &ldquo;The final 15 m&rdquo; is a model class rather than a field-measured step.</dd></div>
               <div><dt>Original work</dt><dd><a href="/notes/canyon-overlook-trail-viewshed/">What the Canyon Overlook Trail Sees</a></dd></div>
             </dl>
             <p><a href="#canyon-overlook">Link to this stop</a></p>

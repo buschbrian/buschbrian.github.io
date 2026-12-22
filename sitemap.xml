@@ -2,13 +2,13 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://buschbrian.github.io/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>https://buschbrian.github.io/3d/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -20,7 +20,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -152,7 +152,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/utah-avalanche-paths/</loc>
-    <lastmod>2026-09-03</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>yearly</changefreq>
     <priority>0.5</priority>
   </url>
@@ -176,7 +176,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/</loc>
-    <lastmod>2026-12-19</lastmod>
+    <lastmod>2026-12-21</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -357,6 +357,14 @@
     <lastmod>2026-12-15</lastmod>
   </url>
   <url>
+    <loc>https://buschbrian.github.io/projects/where-utah-gets-dark/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/where-utah-gets-dark/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
     <loc>https://buschbrian.github.io/projects/great-salt-lake-sculpture/</loc>
     <lastmod>2026-12-19</lastmod>
   </url>
@@ -393,19 +401,55 @@
     <lastmod>2026-12-16</lastmod>
   </url>
   <url>
+    <loc>https://buschbrian.github.io/notes/wasatch-avalanche-paths/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
     <loc>https://buschbrian.github.io/notes/great-salt-lake-1847-to-2025/</loc>
     <lastmod>2026-12-19</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/beneath-japan/</loc>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/park-sound/</loc>
+    <lastmod>2026-12-20</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/scent-strata/</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/projects/wasatch-avalanches/</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/beneath-japan/videos/</loc>
+    <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/projects/western-water-dashboard-atlas/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/where-utah-raindrops-end-up/rail-reach/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/utah-park-drive-times/map/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/utah-wildfire-starts-by-cause/map/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/western-reservoir-sources/map/</loc>
+    <lastmod>2026-12-21</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/western-reservoir-absences/map/</loc>
+    <lastmod>2026-12-21</lastmod>
   </url>
 </urlset>

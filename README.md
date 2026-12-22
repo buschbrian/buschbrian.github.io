@@ -1,6 +1,6 @@
 # Brian Busch Portfolio
 
-A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/` load from the owner's Cloudflare R2 bucket.
+A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/` and `projects/zion-subway/` load from the owner's Cloudflare R2 bucket.
 
 The live site is at <https://buschbrian.github.io/>.
 
@@ -27,8 +27,9 @@ Each page is an `index.html` file in its own folder.
 - Page not found: `404.html`
 - Western Water Dashboard system atlas: `projects/western-water-dashboard-atlas/`
 - Grosvenor Arch 3D scene: `projects/grosvenor-arch/` (large binary splat and terrain files load from Cloudflare R2)
-- The Subway 3D scene: `projects/zion-subway/` (uses the Spark copy in `projects/grosvenor-arch/`; the full model is in nine parts)
+- The Subway 3D scene: `projects/zion-subway/` (uses the Spark copy in `projects/grosvenor-arch/`; the streamed model loads from Cloudflare R2, and the full model in nine parts is the fallback)
 - 30 Day Map Challenge explorer: `projects/30-day-map-challenge-explorer/`
+- Beneath Japan 3D map: `projects/beneath-japan/`. `japan.mjs` runs the page, `scene.mjs` and `shaders.mjs` draw the block, `story.mjs` holds the chapters and `data.mjs` loads the files. `prepare.py` and then `prepare_layers.py` build the data. Three.js loads from the explorer folder.
 - 3D map scenes: ten folders in `projects/`, one for each scene. Each page loads the explorer code and data, and `data-day` selects the scene. The page styles are in `explorer.css` in the explorer folder.
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`

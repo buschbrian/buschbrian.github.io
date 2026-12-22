@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Utah has 28 certified dark-sky places. A print, a 3D scene and a silent film show which towns light the sky at each one, with the model checked against measurements and photos.">
+    <meta name="theme-color" content="#ffffff">
+    <title>Where Utah gets dark | Brian Busch, GISP</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/notes/where-utah-gets-dark/">
+    <meta property="og:title" content="Where Utah gets dark | Brian Busch, GISP">
+    <meta property="og:description" content="Utah has 28 certified dark-sky places. A print, a 3D scene and a silent film show which towns light the sky at each one, with the model checked against measurements and photos.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/where-utah-gets-dark-poster.jpg">
+    <meta property="og:image:alt" content="A 3D map of Utah at night. Light rises over the Wasatch Front and small towns, and a small rose at each dark-sky place points toward the light.">
+    <meta property="og:image:width" content="1920">
+    <meta property="og:image:height" content="1080">
+    <meta property="article:author" content="Brian Busch">
+    <meta property="article:published_time" content="2026-12-21T12:00:00-07:00">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/notes/where-utah-gets-dark/">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/site.css">
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "Where Utah gets dark",
+  "description": "Utah has 28 certified dark-sky places. A print, a 3D scene and a silent film show which towns light the sky at each one, with the model checked against measurements and photos.",
+  "image": "https://buschbrian.github.io/assets/images/where-utah-gets-dark-poster.jpg",
+  "datePublished": "2026-12-21",
+  "dateModified": "2026-12-21",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://buschbrian.github.io/notes/where-utah-gets-dark/"
+  },
+  "author": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "publisher": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "@id": "https://buschbrian.github.io/notes/",
+    "name": "Notes"
+  }
+}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a aria-current="page" href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+    </header>
+
+    <main id="main" class="post-page">
+      <article class="post-article">
+        <header class="post-header">
+          <p class="eyebrow">Personal project | Night sky map, 3D scene and film</p>
+          <h1>Where Utah gets dark</h1>
+          <p class="post-deck">Utah has 28 certified dark-sky places. This note shows which towns light the sky at each one, and how well the model behind the maps holds up.</p>
+          <div class="post-meta-grid">
+            <div><span>Subject</span><strong>Town light at 28 certified dark-sky places</strong></div>
+            <div><span>Made with</span><strong>Python (NumPy, PyTorch, Rasterio), Adobe Illustrator, Three.js, FFmpeg</strong></div>
+            <div><span>Film</span><strong>2,280 frames at 3840 by 2160 pixels, 76 seconds</strong></div>
+            <div><span>Published</span><strong><time datetime="2026-12-21">December 21, 2026</time></strong></div>
+          </div>
+        </header>
+        <figure class="post-hero-image post-map-animation is-wide">
+          <video controls muted playsinline preload="none" width="1600" height="900" poster="/assets/images/where-utah-gets-dark-poster.jpg" aria-label="A silent film. A white 2024 point map of Utah turns to night. Town lights come on and their glow spreads. A small rose grows at each dark-sky place and points toward the light. The view flies south from the bright Wasatch Front to Bryce Canyon and stands on the rim. The glow of Bryce Canyon City turns off and on again. The view turns to the southeast and becomes a photo from the same spot, with the glow of Page, Arizona, on the skyline." aria-describedby="film-caption">
+            <source src="/assets/video/where-utah-gets-dark.mp4" type="video/mp4">
+            <p><a href="/assets/images/where-utah-gets-dark-poster.jpg">View a frame from the film</a>.</p>
+          </video>
+          <figcaption id="film-caption">The film is silent and runs for 76 seconds. The player shows a copy at 1600 by 900 pixels. Download <a href="/assets/video/where-utah-gets-dark-4k.mp4" download>the 4K film (3840 by 2160, 49 MB)</a> or <a href="/assets/video/where-utah-gets-dark.mp4" download>the web copy (9 MB)</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>From points to light</h2>
+          <p>In 2024 I mapped the certified dark-sky places in Utah <a href="/notes/utah-dark-sky-points/">as points</a>. That map shows where the places are. It does not show what lights the sky above them.</p>
+          <p>This project adds the light. For each place it asks three questions. How bright is the sky compared with a natural night? Which towns does the light come from? What does it look like from the ground?</p>
+          <p>The list has changed since the 2024 map. The <a href="https://www.visitutah.com/places-to-go/dark-sky-parks">Utah Office of Tourism list</a> now has 28 places. Bluff, Castle Valley, Dinosaur, Moab, Snow Canyon and Springdale are new here. Kodachrome Basin is on the 2024 map but is not on the current list.</p>
+          <h2>Stand on the ground</h2>
+          <p>The <a href="/projects/where-utah-gets-dark/">3D scene</a> opens on the whole state. Pick a place, and the view drops to the ground there. The skyline comes from terrain data. The stars are in the right place for the date and time you choose. Each glow has the name of its town, its share of the light and its distance.</p>
+          <p>One switch turns the towns off. The sky that is left is the one the place would have with no town light.</p>
+        </div>
+        <figure class="post-hero-image">
+          <a href="/projects/where-utah-gets-dark/"><picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-scene-480.webp 480w, /assets/images/r/where-utah-gets-dark-scene-960.webp 960w, /assets/images/r/where-utah-gets-dark-scene-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark-scene.jpg" alt="A 3D map of Utah at night. Light rises over the Wasatch Front and small towns, and the southeast of the state stays dark. A small rose marks each dark-sky place." width="1440" height="900" loading="lazy"></picture></a>
+          <figcaption>The state view of the 3D scene. <a href="/projects/where-utah-gets-dark/">Open the scene</a>.</figcaption>
+        </figure>
+        <section class="post-gallery" aria-labelledby="four-title">
+          <div class="post-gallery-intro">
+            <h2 id="four-title">Four places at the same exposure</h2>
+            <p>Each view faces the largest source of light, at about 11:37 p.m. on June 7, 2024. The names and shares come from the model.</p>
+          </div>
+          <div class="post-gallery-grid">
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-natural-bridges-480.webp 480w, /assets/images/r/where-utah-gets-dark-natural-bridges-960.webp 960w, /assets/images/r/where-utah-gets-dark-natural-bridges-1440.webp 1440w" sizes="(max-width: 640px) 90vw, 360px"><img src="/assets/images/where-utah-gets-dark-natural-bridges.jpg" alt="The night sky over a dark, level skyline at Natural Bridges. The Milky Way stands above the land. Names mark Blanding and three other sources, but their glow is hard to see." width="1440" height="810" loading="lazy"></picture>
+              <figcaption>Natural Bridges. Town light adds about 2% to the natural sky. <a href="/projects/where-utah-gets-dark/#natural-bridges">Stand there</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-arches-480.webp 480w, /assets/images/r/where-utah-gets-dark-arches-960.webp 960w, /assets/images/r/where-utah-gets-dark-arches-1440.webp 1440w" sizes="(max-width: 640px) 90vw, 360px"><img src="/assets/images/where-utah-gets-dark-arches.jpg" alt="The night sky at Arches. A warm glow stands low over the skyline, with the name Moab, 75%, 10 miles above it." width="1440" height="810" loading="lazy"></picture>
+              <figcaption>Arches. Town light adds about 20%, and three quarters of it comes from Moab. <a href="/projects/where-utah-gets-dark/#arches">Stand there</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-zion-480.webp 480w, /assets/images/r/where-utah-gets-dark-zion-960.webp 960w, /assets/images/r/where-utah-gets-dark-zion-1440.webp 1440w" sizes="(max-width: 640px) 90vw, 360px"><img src="/assets/images/where-utah-gets-dark-zion.jpg" alt="The night sky at Zion, with a glow low on the skyline. The names above it read St. George, 32%, 35 miles and Hurricane, 15%, 23 miles." width="1440" height="810" loading="lazy"></picture>
+              <figcaption>Zion. Town light adds about 45%, most of it from St. George, Cedar City and Hurricane. <a href="/projects/where-utah-gets-dark/#zion">Stand there</a>.</figcaption>
+            </figure>
+            <figure>
+              <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-antelope-island-480.webp 480w, /assets/images/r/where-utah-gets-dark-antelope-island-960.webp 960w, /assets/images/r/where-utah-gets-dark-antelope-island-1440.webp 1440w" sizes="(max-width: 640px) 90vw, 360px"><img src="/assets/images/where-utah-gets-dark-antelope-island.jpg" alt="The sky at Antelope Island. A wide, bright glow fills the lower sky and hides most stars there. The name above it reads Ogden, 52%, 16 miles." width="1440" height="810" loading="lazy"></picture>
+              <figcaption>Antelope Island. Town light is about five times the natural sky, and few stars stay visible low in the east. <a href="/projects/where-utah-gets-dark/#antelope-island">Stand there</a>.</figcaption>
+            </figure>
+          </div>
+        </section>
+        <div class="post-content">
+          <h2>The print</h2>
+          <p>The print is 24 by 36 inches at a scale of 1:850,000. The land is lit by the modeled glow, so mountains catch light on the side that faces a town. The dark parts of the map are the dark parts of the state.</p>
+          <p>Each place has a rose. A petal covers 10 degrees of the horizon and points toward the light. A petal with twice the area holds twice the share of the glow.</p>
+          <ul>
+            <li>At Arches, 75% of the glow comes from Moab.</li>
+            <li>At Bryce Canyon, 39% comes from Bryce Canyon City, just outside the park. Tropic adds 12% and Cedar City adds 9%.</li>
+            <li>At Goblin Valley, 62% comes from more than 62 miles (100 km) away. The largest share from one town is 11%, from Hanksville.</li>
+          </ul>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-480.webp 480w, /assets/images/r/where-utah-gets-dark-960.webp 960w, /assets/images/r/where-utah-gets-dark-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark.jpg" alt="A night map of Utah in dark blue relief. A bright yellow glow covers the Wasatch Front from Ogden to Provo, with smaller glows at St. George, Cedar City, Vernal, Price and Moab. The southeast is darkest. Twenty-eight small roses mark the dark-sky places, each with its main sources of light. The title and keys are at the bottom." width="2400" height="3600" loading="lazy"></picture>
+          <figcaption>The print. <a href="/assets/images/where-utah-gets-dark.jpg">Open the full map</a>.</figcaption>
+        </figure>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-detail-480.webp 480w, /assets/images/r/where-utah-gets-dark-detail-960.webp 960w, /assets/images/r/where-utah-gets-dark-detail-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark-detail.jpg" alt="Detail of the print from Cedar Breaks and Bryce Canyon to Moab and Hovenweep. Roses at Arches, Castle Valley, Dead Horse Point and Canyonlands all point toward Moab. The land between the towns is dark." width="1800" height="1200" loading="lazy"></picture>
+          <figcaption>The southeast of the print. Around Moab, every rose points toward the town. <a href="/assets/images/where-utah-gets-dark-detail.jpg">Open the detail</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>How the model works</h2>
+          <ol class="reservoir-chain">
+            <li>The light comes from a satellite sensor that measures light from the ground at night. I used the middle value of 12 monthly images, from July 2024 to June 2025.</li>
+            <li>A published model by Duriscoe and others turns that light into sky glow. It adds up all light within 186 miles (300 km) of a place and gives less weight to light that is farther away.</li>
+            <li>Each lit spot belongs to the census urban area or town around it. That gives each town a share. Light with no town nearby counts as lights outside towns.</li>
+            <li>Terrain data shows how much of the glow the land hides from the ground at each place.</li>
+          </ol>
+          <p>The result is a ratio. A value of 1 means that town light equals the natural light of the sky. At Natural Bridges the value is about 0.02. At Timpanogos Cave, beside the Wasatch Front, it is about 15.</p>
+          <h2>Checked against measurements</h2>
+          <p>The National Park Service measures night skies with cameras that see the whole sky. I compared the model with its measurements at 95 places in the western United States. I left out the nights that the authors used to build the model, because they are not a fair test.</p>
+          <ul>
+            <li>At 73% of the places, the model is within a factor of two of the measurement.</li>
+            <li>The model tends to read low. Its typical value is 81% of the measured value.</li>
+            <li>It separates bright places from dark ones well.</li>
+            <li>It cannot put the darkest places in order. Below one tenth of the natural sky, fewer than half are within a factor of two.</li>
+          </ul>
+          <p>That last point is why this project has no list of the darkest parks.</p>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-measured-480.webp 480w, /assets/images/r/where-utah-gets-dark-measured-960.webp 960w, /assets/images/r/where-utah-gets-dark-measured-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark-measured.jpg" alt="Chart of modeled town light against measured town light at 95 places, both on scales from one hundredth of the natural sky to more than ten times. The points follow the line of equal values closely above one tenth and spread out below it. Dead Horse Point is modeled too bright. Burr Trail in Capitol Reef is modeled too dark." width="1920" height="1584" loading="lazy"></picture>
+          <figcaption>The line marks equal values. The pale band marks values within a factor of two. The two named places are the largest misses in Utah.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>Checked against my photos</h2>
+          <p>Stars show exactly where a camera points. I matched the stars in my own night photos to a star catalog. Then I compared the bearing of each glow with the model.</p>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-skyline-480.webp 480w, /assets/images/r/where-utah-gets-dark-skyline-960.webp 960w, /assets/images/r/where-utah-gets-dark-skyline-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark-skyline.jpg" alt="The horizon in a night photo from Bryce Canyon, with bearings from 130 to 165 degrees. A thin blue line, the skyline from terrain data, follows the real skyline closely. A warm glow stands at 142 degrees. The label reads Page, Arizona, model 141.7 degrees, photo 142.0 degrees." width="2400" height="750" loading="lazy"></picture>
+          <figcaption>One frame from Sunrise Point at Bryce Canyon, June 7, 2024. The blue line is the skyline from terrain data. The glow is Page, Arizona, 62 miles away. <a href="/assets/images/where-utah-gets-dark-skyline.jpg">Open the photo</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <ul>
+            <li>Four other frames from Bryce Canyon show the same glow. The model and each photo agree within one degree.</li>
+            <li>One frame shows a bright glow that is not in the model. It is the rising Moon.</li>
+            <li>Two frames from Great Basin show no town glow. The model has almost none in that part of the sky either.</li>
+            <li>Two more frames from Great Basin failed, because the stars did not match the catalog.</li>
+            <li>The frames from the White Rim could not be used. The stars matched, but the skyline did not show where the camera stood.</li>
+          </ul>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-bryce-photo-480.webp 480w, /assets/images/r/where-utah-gets-dark-bryce-photo-960.webp 960w, /assets/images/r/where-utah-gets-dark-bryce-photo-1440.webp 1440w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-gets-dark-bryce-photo.jpg" alt="Photo of the Milky Way over Bryce Canyon at night. A warm glow stands on the skyline at left of center, above the dark canyon." width="1920" height="1080" loading="lazy"></picture>
+          <figcaption>The finished photo at the end of the film, from eight frames between 11:27 and 11:39 p.m. The glow of Page is stronger here than to the eye, because the camera gathered light for longer and the edit adds contrast. <a href="/assets/images/where-utah-gets-dark-bryce-photo.jpg">Open the photo</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>What is illustration</h2>
+          <p>The amount of light and its direction come from the model. Some of what you see is a choice.</p>
+          <ul>
+            <li>The height and shape of each glow follow a simple rule for how air scatters light. Real glows also change with dust, clouds and the type of lamp.</li>
+            <li>The satellite does not record color. The warm color is my choice.</li>
+            <li>Land in the state view stands five times as tall as it is. On the print it is 1.9 times.</li>
+            <li>On the ground, the land is brighter than the eye sees it, so the shapes stay clear.</li>
+          </ul>
+          <h2>Limits</h2>
+          <ul>
+            <li>The town shares are modeled. No one has measured them.</li>
+            <li>The satellite does not see blue light well, so towns with many white LED lamps can read too low. For the same reason, this project does not show change over time.</li>
+            <li>The skylines leave out trees and buildings.</li>
+            <li>At Timpanogos Cave and Rainbow Bridge, cliffs stand close to the viewpoint. A short walk changes those views.</li>
+            <li>The scene shows clear nights with no Moon.</li>
+          </ul>
+          <h2>Sources and credits</h2>
+          <ul>
+            <li>Night lights: VIIRS Day/Night Band monthly images from <a href="https://registry.opendata.aws/wb-light-every-night/">World Bank Light Every Night</a>, accessed in December 2026</li>
+            <li>Sky glow model: D. M. Duriscoe, S. J. Anderson, C. B. Luginbuhl and K. E. Baugh, <a href="https://doi.org/10.1016/j.jqsrt.2018.04.028">A simplified model of all-sky artificial sky glow derived from VIIRS Day/Night band data</a>, 2018</li>
+            <li>Night sky measurements: <a href="https://www.nps.gov/subjects/nightskies/night-sky-maps.htm">National Park Service</a></li>
+            <li>Places: <a href="https://www.visitutah.com/places-to-go/dark-sky-parks">Utah Office of Tourism</a></li>
+            <li>Towns: U.S. Census Bureau urban areas and places</li>
+            <li>Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a> on AWS</li>
+            <li>Stars: Yale Bright Star Catalog, fifth edition</li>
+            <li>Milky Way: <a href="https://science.nasa.gov/svs/deep-star-maps-2020">Deep Star Maps 2020</a>, NASA/Goddard Space Flight Center Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.</li>
+            <li>I worked through the data, maps and layouts with Claude. The scripts are in the <a href="https://github.com/buschbrian/buschbrian.github.io/tree/master/projects/where-utah-gets-dark/pipeline">site repository</a>.</li>
+          </ul>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; Cartography</p><div class="footer-right"><nav class="social-links" aria-label="Social links"><a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer" aria-label="Dust and Starlight photography"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.4 3h5.2l1.3 2.4H20A2 2 0 0 1 22 7.4V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h4.1zM12 8.4a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2zm0 2.1a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></a><a href="https://www.linkedin.com/in/brian-busch1/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.5c0-1.3-.02-3-1.9-3-1.9 0-2.2 1.4-2.2 2.9V21H9z"/></svg></a><a href="https://github.com/buschbrian" target="_blank" rel="noreferrer" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a href="https://x.com/brianjbusch" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://www.instagram.com/brianbusch1/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a></nav><a href="/notes/">Back to notes</a></div></footer>
+    <script src="/assets/js/site.js"></script>
+  </body>
+</html>

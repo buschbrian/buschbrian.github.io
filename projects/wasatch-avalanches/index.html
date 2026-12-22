@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="276 mapped avalanche paths, 1,297 canyon buildings, and 36 ski lifts across Little Cottonwood, Big Cottonwood, and Mill Creek canyons on 1 m USGS 3DEP lidar terrain and 3 m Eduard relief.">
+    <meta name="theme-color" content="#0d141b">
+    <title>Central Wasatch Avalanche Paths | Brian Busch</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/projects/wasatch-avalanches/">
+    <meta property="og:title" content="Central Wasatch Avalanche Paths in 3D | Brian Busch, GISP">
+    <meta property="og:description" content="276 mapped avalanche paths on 3D terrain, with a drive up Little Cottonwood Canyon that lights up each path as the road reaches it.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/wasatch-avalanches-card.jpg">
+    <meta property="og:image:alt" content="Snowy 3D terrain with mapped avalanche paths in green for Mill Creek, blue for Big Cottonwood, and pink for Little Cottonwood.">
+    <meta property="og:image:width" content="1440">
+    <meta property="og:image:height" content="900">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/projects/wasatch-avalanches/">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="avalanche.css">
+    <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+    <script type="module" src="avalanche.mjs"></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <nav class="back-links" aria-label="Site navigation">
+        <a href="/projects/#map-scenes-3d">&larr; Projects</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="/3d/">3D gallery</a>
+      </nav>
+      <span class="topbar-meta">Central Wasatch &nbsp; / &nbsp; Utah</span>
+      <button type="button" id="open-notes">Map notes</button>
+    </header>
+
+    <main>
+      <aside class="panel" aria-label="Avalanche path inspector">
+        <div class="panel-head">
+          <h1>Wasatch Avalanche Paths</h1>
+          <p class="lede">276 mapped avalanche paths in and around Little Cottonwood, Big Cottonwood, and Mill Creek canyons. Fifty-six cross SR-210 or SR-190, and 106 building footprints overlap mapped paths.</p>
+          <button type="button" id="start-drive">
+            <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1.2 10.5 6 2.5 10.8Z"/></svg>
+            Drive up Little Cottonwood
+          </button>
+          <p class="safety-note">Built for reading terrain and historical slide paths, not for live conditions or route decisions.<br>
+            <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
+            &middot; <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
+          </p>
+        </div>
+
+        <section class="inspector" aria-labelledby="path-title" hidden>
+          <div class="inspector-top">
+            <div>
+              <span class="path-badges" id="path-badges"></span>
+              <h2 id="path-title" tabindex="-1" aria-live="polite">Select a path</h2>
+            </div>
+            <div class="cycle-controls">
+              <button type="button" id="prev-path" aria-label="Previous path">&larr;</button>
+              <button type="button" id="next-path" aria-label="Next path">&rarr;</button>
+            </div>
+          </div>
+
+          <dl class="metrics" id="path-metrics">
+            <div><dt>Highest point</dt><dd id="m-top">&mdash;</dd></div>
+            <div><dt>Lowest point</dt><dd id="m-bottom">&mdash;</dd></div>
+            <div><dt>Vertical drop</dt><dd id="m-drop">&mdash;</dd></div>
+            <div><dt>Start (mean / P90)</dt><dd id="m-slope">&mdash;</dd></div>
+            <div><dt>Primary aspect</dt><dd id="m-aspect">&mdash;</dd></div>
+            <div><dt>Trace length / angle</dt><dd id="m-length">&mdash;</dd></div>
+          </dl>
+
+          <p class="source-attrs" id="source-attrs"></p>
+
+          <figure class="profile-box">
+            <svg id="profile-svg" viewBox="0 0 320 118" role="img" aria-label="Elevation profile along the modeled trace"></svg>
+            <figcaption id="profile-caption">Terrain profile along the modeled trace.</figcaption>
+          </figure>
+
+          <div class="inspector-actions">
+            <button type="button" id="frame-path" disabled>Zoom to path</button>
+            <button type="button" id="clear-path">Clear</button>
+          </div>
+        </section>
+
+        <section class="browser" aria-labelledby="list-title">
+          <div class="browser-head">
+            <h2 id="list-title">Path index</h2>
+            <span id="list-count" role="status">276 paths</span>
+          </div>
+          <label class="sr-only" for="path-search">Search by path name, canyon or ID</label>
+          <input id="path-search" type="search" placeholder="Find a path by name, canyon or ID" autocomplete="off">
+          <div class="filter-row" role="group" aria-label="Filter by canyon">
+            <button type="button" data-canyon="all" aria-pressed="true">All <small>276</small></button>
+            <button type="button" data-canyon="Mill Creek" aria-pressed="false">Mill Creek <small>23</small></button>
+            <button type="button" data-canyon="Big Cottonwood" aria-pressed="false">Big Cottonwood <small>109</small></button>
+            <button type="button" data-canyon="Little Cottonwood" aria-pressed="false">Little Cottonwood <small>133</small></button>
+            <button type="button" data-canyon="other" aria-pressed="false">Neffs &amp; Parleys <small>11</small></button>
+          </div>
+          <div class="list-key">
+            <label><input type="checkbox" id="hw-only"> Highway crossings only</label>
+            <span>Vertical drop</span>
+          </div>
+          <a href="#scene-canvas" class="skip-list">Skip the list and focus the map</a>
+          <ul id="path-list" aria-label="Avalanche paths"></ul>
+        </section>
+      </aside>
+
+      <div id="stage">
+        <canvas id="scene-canvas" tabindex="0" aria-label="3D terrain of Little Cottonwood, Big Cottonwood, and Mill Creek canyons with mapped avalanche paths. Drag or use arrow keys to rotate, plus and minus to zoom, brackets to cycle paths, Escape to close the path card, and R to reset the view."></canvas>
+
+        <div id="status" role="status">Loading terrain and avalanche paths&hellip;</div>
+
+        <div id="labels" aria-hidden="true">
+          <svg id="leaders"></svg>
+        </div>
+
+        <div class="hud-top">
+          <div class="presets" role="group" aria-label="Places to look">
+            <button type="button" data-preset="overview" aria-pressed="true">Overview</button>
+            <button type="button" data-preset="lcc" aria-pressed="false">Little Cottonwood</button>
+            <button type="button" data-preset="superior" aria-pressed="false">Mt. Superior</button>
+            <button type="button" data-preset="bcc" aria-pressed="false">Big Cottonwood</button>
+            <button type="button" data-preset="millcreek" aria-pressed="false">Mill Creek</button>
+            <button type="button" data-preset="map" aria-pressed="false">Map view</button>
+          </div>
+          <select id="place" aria-label="Places to look">
+            <option value="custom" disabled>Custom view</option>
+            <option value="overview" selected>Overview</option>
+            <option value="lcc">Little Cottonwood</option>
+            <option value="superior">Mt. Superior</option>
+            <option value="bcc">Big Cottonwood</option>
+            <option value="millcreek">Mill Creek</option>
+            <option value="map">Map view</option>
+          </select>
+          <div class="tools">
+            <details id="layers">
+              <summary>Layers</summary>
+              <div class="toggles">
+                <div class="ground" role="group" aria-label="Ground">
+                  <span class="ground-title" aria-hidden="true">Ground</span>
+                  <button type="button" data-ground="relief" aria-pressed="true">Shaded relief</button>
+                  <button type="button" data-ground="summer" aria-pressed="false">Summer photo</button>
+                  <button type="button" data-ground="winter" aria-pressed="false">Snow photo</button>
+                  <p id="photo-credit" role="status" hidden></p>
+                </div>
+                <button type="button" id="toggle-paths" aria-pressed="true">Avalanche paths</button>
+                <button type="button" id="toggle-buildings" aria-pressed="true">Canyon buildings</button>
+                <button type="button" id="toggle-lifts" aria-pressed="true">Ski lifts</button>
+                <button type="button" id="toggle-slope" aria-pressed="false">Slope angle</button>
+                <button type="button" id="toggle-zones" aria-pressed="false">No-parking zones</button>
+                <button type="button" id="labels-btn" aria-pressed="true">Place names</button>
+                <button type="button" id="relief-btn">Relief 1.5&times;</button>
+                <button type="button" id="sun-btn" aria-pressed="false">Dec 21 sun &amp; shadow</button>
+                <div class="sun-control" id="sun-control" hidden>
+                  <label for="sun-time">Time of day</label>
+                  <input type="range" id="sun-time" min="480" max="1005" step="15" value="690">
+                  <output id="sun-label" for="sun-time">11:30 AM</output>
+                </div>
+              </div>
+            </details>
+            <button type="button" id="reset-btn">Reset</button>
+          </div>
+        </div>
+        <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
+        <span id="view-title" class="sr-only" role="status">Central Wasatch</span>
+
+        <div id="hover-tip" hidden aria-hidden="true"></div>
+
+        <i id="popup-anchor" aria-hidden="true" hidden></i>
+        <section id="path-popup" aria-labelledby="popup-title" hidden>
+          <button type="button" id="popup-close" aria-label="Close path card">&times;</button>
+          <h2 id="popup-title" tabindex="-1">Selected path</h2>
+          <p id="popup-where"></p>
+          <dl>
+            <div><dt>Vertical drop</dt><dd id="popup-drop">&mdash;</dd></div>
+            <div><dt>Start slope</dt><dd id="popup-slope">&mdash;</dd></div>
+            <div><dt>Faces</dt><dd id="popup-aspect">&mdash;</dd></div>
+          </dl>
+          <p id="popup-source"></p>
+          <div class="popup-actions">
+            <button type="button" id="popup-zoom">Zoom to path</button>
+            <button type="button" id="popup-profile">Full profile</button>
+          </div>
+        </section>
+
+        <div id="scale-bar" hidden>
+          <span id="scale-label"></span>
+          <i id="scale-rule"></i>
+        </div>
+
+        <div class="hud-bottom">
+          <section id="drive" aria-label="Canyon drive" hidden>
+            <div class="drive-top">
+              <div id="drive-now">
+                <strong id="drive-name"></strong>
+                <span id="drive-detail"></span>
+              </div>
+              <div class="drive-controls">
+                <button type="button" id="drive-play">Pause</button>
+                <button type="button" id="drive-prev" aria-label="Previous path">Previous</button>
+                <button type="button" id="drive-next" aria-label="Next path">Next</button>
+                <button type="button" id="drive-exit" aria-label="Exit the drive">Exit</button>
+              </div>
+            </div>
+            <div class="drive-track">
+              <svg id="drive-strip" viewBox="0 0 1000 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+              <i id="drive-head"></i>
+              <input type="range" id="drive-range" min="0" max="100" step="10" value="0" aria-label="Position along SR-210">
+            </div>
+            <div class="drive-foot">
+              <p id="drive-key"></p>
+              <div class="drive-stats">
+                <span id="drive-mile"></span>
+                <span id="drive-elev"></span>
+                <span id="drive-count"></span>
+              </div>
+            </div>
+          </section>
+          <div class="dock">
+            <div class="dock-row">
+              <div class="modes" role="group" aria-label="Path color mode">
+                <button type="button" data-mode="highway" aria-pressed="true">Canyon &amp; crossings</button>
+                <button type="button" data-mode="slope" aria-pressed="false">Start slope</button>
+                <button type="button" data-mode="aspect" aria-pressed="false">Aspect</button>
+              </div>
+            </div>
+            <div class="legend-wrap">
+              <div id="legend" class="legend"></div>
+              <div id="slope-legend" class="legend slope-legend" hidden>
+                <span class="legend-tag">Slope</span>
+                <span style="--sw:#e8c547">27&ndash;30&deg;</span>
+                <span style="--sw:#f08c3a">30&ndash;35&deg;</span>
+                <span style="--sw:#e0503c">35&ndash;40&deg;</span>
+                <span style="--sw:#b3243c">40&ndash;45&deg;</span>
+                <span style="--sw:#7d3fb3">45&deg;+</span>
+              </div>
+            </div>
+          </div>
+          <p class="hint">Drag to rotate &nbsp;·&nbsp; Scroll to zoom &nbsp;·&nbsp; Select a path for details</p>
+        </div>
+      </div>
+    </main>
+
+    <footer>
+      <span>Utah DNR &middot; UDOT &middot; UGRC &middot; USGS 3DEP &middot; USFS &middot; USDA &middot; Copernicus &middot; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">&copy; OpenStreetMap contributors</a></span>
+      <div class="footer-links">
+        <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
+        <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
+        <a href="/notes/wasatch-avalanche-paths/">Film and notes &rarr;</a>
+      </div>
+    </footer>
+
+    <dialog id="notes-dialog" aria-labelledby="notes-heading">
+      <form method="dialog"><button type="submit" aria-label="Close map notes">Close &times;</button></form>
+      <h2 id="notes-heading">Map notes &amp; sources</h2>
+      <p class="dialog-safety">
+        This map is a terrain study built from historical slide polygons and
+        public elevation data. It knows nothing about current snowpack,
+        stability, mitigation work, or road closures, so do not use it for
+        backcountry travel decisions. Check the
+        <a href="https://utahavalanchecenter.org/" target="_blank" rel="noreferrer">Utah Avalanche Center</a>
+        for today&rsquo;s forecast and
+        <a href="https://cottonwoodcanyons.udot.utah.gov/" target="_blank" rel="noreferrer">UDOT Cottonwood Canyons</a>
+        for road status.
+      </p>
+
+      <h3>Data sources</h3>
+      <ul>
+        <li>
+          <strong>Avalanche path polygons:</strong> Utah DNR
+          <em>Updated_Avalanche_Paths</em> (EPSG:26912). The service holds 319
+          polygons along the Wasatch Front, and this scene keeps the 276 in the
+          Central Wasatch. Forty-three Provo Canyon polygons south of
+          the terrain box are left out. Where DNR populated <code>name</code>
+          (110 paths), <code>size_of_slidepath</code> (54), or
+          <code>return_interval</code> (53), those values carry over in title
+          case; unnamed paths take a map ID instead of an invented label. Most
+          of the Mill Creek paths have no name in the source.
+        </li>
+        <li>
+          <strong>Canyon buildings:</strong> 1,297 Salt Lake County footprints
+          above 1,620 m from UGRC <em>Utah Buildings</em>, excluding the valley
+          cities to the west. OpenStreetMap supplies names for 69 structures
+          (such as Cliff Lodge, Alta Lodge, and Brighton Resort). Exactly 106
+          of the county footprints intersect a mapped historical avalanche
+          polygon (shaded warm rust on the roof), and another 55 sit within
+          30 m. Even partial overlap counts. These totals describe mapped footprints and give
+          no information about current conditions or closures.
+        </li>
+        <li>
+          <strong>Roof shapes:</strong>
+          <a href="https://github.com/3DBAG/roofer" target="_blank" rel="noreferrer">Roofer</a>,
+          from the 3DBAG project, fits roof planes to USGS 3DEP lidar points.
+          It shaped 779 of the county buildings, 727 from a 2023 survey and 52
+          from 2018, plus 183 roofs that show in the 2023 lidar but have no
+          county footprint. Half of the fitted roofs land within about 11 cm of
+          the points. Another 510 buildings, mostly in Mill Creek and the lower
+          and middle parts of Big Cottonwood, are still plain boxes with heights
+          estimated from footprint area or OpenStreetMap. Eight footprints
+          sit on bare ground in the lidar and are not drawn. Walls run straight
+          down from the roof edge and extend 4 m below the lowest corner, and
+          the vertical exaggeration stretches buildings along with the terrain.
+        </li>
+        <li>
+          <strong>Ground photos:</strong> The summer layer is USDA NAIP aerial
+          photography from July 8 and 9 and August 16 and 30, 2024. The snow
+          layer is one Sentinel-2 satellite pass at 11:11 AM on March 2, 2025
+          (contains modified Copernicus Sentinel data 2025). It shows the snow
+          on that morning only, at 10 m per pixel, so it softens up close.
+        </li>
+        <li>
+          <strong>Highway slide &amp; no-parking zones:</strong> UDOT
+          <em>Avalanche_Slide_Paths_and_No_Parking_Zones</em> MapServer (16
+          slide-zone points and 15 no-parking segments along SR-210 and SR-190).
+        </li>
+        <li>
+          <strong>Elevation &amp; relief:</strong> USGS 3DEP 1 m lidar (Utah
+          Central QL1 2018, Utah Statewide North Central 2020, and USFS 2023
+          collections), projected to UTM Zone 12N and area-averaged into three
+          grids: 5 m for slope, aspect, sky view, and path statistics; 3 m
+          (7,600 px) for the shaded relief, normals, and path edge distance;
+          6 m for the slope overlay; and 12 m (1,901 &times; 1,901 vertices) for
+          the 3D mesh.
+        </li>
+        <li>
+          <strong>Forest &amp; alpine water:</strong> USFS NLCD Tree Canopy
+          Cover 2025 (30 m, v2025-6) places conifer cover on the terrain, while
+          snow and bare granite come from elevation and slope rules rather than
+          observed snowpack. Thirty-six perennial alpine lakes and reservoirs of
+          at least 5,000 m&sup2; come from UGRC <em>Utah Lakes (NHD)</em>.
+        </li>
+        <li>
+          <strong>Roads, resorts, lifts, and peaks:</strong> UGRC
+          <em>UtahRoads</em> (SR-210, SR-190 around the Brighton loop, and Mill
+          Creek Canyon Road). UGRC tags Guardsman Pass Road as SR-190, but it
+          closes in winter and no mapped path crosses it, so it is left out.
+          Mill Creek Canyon Road is drawn in full to help place the canyon, though
+          its upper section also closes in winter. The same group supplies <em>SkiAreaBoundaries</em> and
+          <em>UtahSkiLifts</em> (36 lifts across Alta, Snowbird, Solitude, and
+          Brighton), and <em>UtahGNISPlaceNames</em> (21 peaks, including
+          Kessler Peak, which GNIS spells &ldquo;Kesler Peak&rdquo;). Peak
+          elevations in the labels are sampled from the 5 m lidar grid.
+        </li>
+      </ul>
+
+      <h3>How metrics are computed</h3>
+      <p>
+        Starting-zone slope (mean and 90th percentile, P90) and primary aspect
+        (circular mean) come from 5 m lidar cells in each polygon&rsquo;s upper
+        third by elevation. Each path belongs to the canyon whose USGS watershed
+        (HUC12) holds most of its area: 133 in Little Cottonwood, 109 in Big
+        Cottonwood, 23 in Mill Creek, 9 in Neffs Canyon, and 2 on the Parleys
+        Canyon side.
+      </p>
+      <p>
+        A highway crossing counts only polygons that intersect the unsimplified
+        SR-210 (39) or SR-190 (17) centerline. Another 15 polygons come within
+        30 m and show a proximity note in the inspector without entering the
+        crossing count. No mapped path crosses Mill Creek Canyon Road.
+      </p>
+      <p>
+        Each elevation profile follows a Dijkstra trace from the highest cell to
+        the lowest cell inside the polygon on smoothed terrain, favoring steep
+        descent. Elevations along the chart sample the raw 5 m grid, and the
+        reported alpha angle uses total polygon drop over horizontal trace
+        length. Neither the centerline nor the moving dot models real avalanche
+        velocity or debris behavior.
+      </p>
+      <p>
+        The optional <strong>Slope angle</strong> layer shades terrain from
+        27&deg; up in five bands (27&ndash;30&deg;, 30&ndash;35&deg;,
+        35&ndash;40&deg;, 40&ndash;45&deg;, and 45&deg;+) matching the
+        <strong>Start slope</strong> path ramp. When slope shading is on, paths
+        drop to dark outlines so you can read the underlying angles clearly.
+      </p>
+
+      <h3>The canyon drive</h3>
+      <p>
+        The drive follows SR-210 from its junction with SR-209 at the canyon
+        mouth to the end of the highway at Alta. Pink on the strip marks road that
+        lies inside a mapped path, and overlapping stretches count once. The drive
+        stays on the main road, so Blackjack and Lower Blackjack, which cross only
+        the Bypass Road, are not part of it. The share of road inside mapped paths
+        describes the source polygons, not how often a slide reaches the pavement.
+      </p>
+
+      <h3>Light and shadow</h3>
+      <p>
+        The default view drapes a 3 m relief rendered in
+        <a href="https://eduard.earth/" target="_blank" rel="noreferrer">Eduard</a>
+        from the 1 m lidar, lit from the northwest and color-toned with cool
+        shadow blues and warm sunlit snow. Switch on
+        <strong>Dec 21 sun &amp; shadow</strong> in Layers to light the mesh and
+        canyon buildings with the real winter solstice sun over Little
+        Cottonwood Canyon and scrub through the day.
+      </p>
+
+      <h3>Known omissions &amp; limits</h3>
+      <p>
+        None of the queried road or OpenStreetMap layers included snowshed
+        geometry, so snowsheds are omitted rather than sketched by hand. Where
+        historical polygons overlap, the base layer draws smaller polygons on
+        top and clicks pick the smallest match first; choosing any path from
+        the index draws its full outline regardless of overlap.
+      </p>
+
+      <h3>Keyboard shortcuts</h3>
+      <p>
+        Focus the canvas to orbit with <strong>Arrow keys</strong>, zoom with
+        <strong>+</strong> / <strong>&minus;</strong>, step through filtered
+        paths with <strong>[</strong> / <strong>]</strong>, close the path card
+        with <strong>Escape</strong>, and reset the view
+        and layers with <strong>R</strong>.
+      </p>
+
+      <p class="dialog-foot">
+        <a href="/notes/wasatch-avalanche-paths/">Watch the film and read the note &rarr;</a>
+        &nbsp;&middot;&nbsp;
+        <a href="/notes/utah-avalanche-paths/">2024 Arctic map note</a>
+        &nbsp;&middot;&nbsp;
+        <a href="sources.json" target="_blank" rel="noreferrer">View sources.json</a>
+      </p>
+    </dialog>
+  </body>
+</html>

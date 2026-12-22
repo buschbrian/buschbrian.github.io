@@ -507,7 +507,6 @@ dd { margin: 10px 0 0; font-size: var(--fs-heading-sm); line-height: 1.1; font-w
 .post-map-animation.is-reel { max-width: 420px; margin-inline: auto; }
 .post-map-animation.is-reel video { aspect-ratio: 9 / 16; }
 .post-map-animation.is-wide video { aspect-ratio: 16 / 9; }
-.post-map-animation.japan-film video { aspect-ratio: 1440 / 904; }
 .challenge-film { max-width: var(--measure); }
 .post-content table {
   width: 100%; border-collapse: collapse; margin: 0 0 20px;
