@@ -20,19 +20,32 @@
       <div class="title">
         <div>
           <h1>Scent Strata</h1>
-          <p>Which plants share an elevation on the way from Kanab to Bryce Canyon?</p>
+          <p>Plant communities along the climb from Kanab to Bryce Canyon</p>
         </div>
         <button type="button" id="reset">Reset view</button>
+      </div>
+      <div class="views" role="group" aria-label="Map views and relief">
+        <button type="button" id="overview">Overview</button>
+        <button type="button" id="overhead">Overhead</button>
+        <button type="button" id="edge">Cut face</button>
+        <label for="scale">Vertical scale</label>
+        <select id="scale">
+          <option value="1">1×</option>
+          <option value="4" selected>4×</option>
+          <option value="8">8×</option>
+        </select>
       </div>
       <div id="stage">
         <canvas id="terrain" tabindex="0" aria-label="Grand Staircase terrain. Drag or use arrow keys to rotate. Use plus and minus to zoom. Select a color to identify the community."></canvas>
         <div role="status" id="message">Loading the Grand Staircase…</div>
         <div id="labels" aria-hidden="true"><svg id="leaders"></svg></div>
+        <span id="pin" hidden></span>
         <div id="north" role="img" aria-label="Grid north"><span>N</span><i></i></div>
-        <span class="hint">Drag to rotate · Select a patch to identify it</span>
+        <span class="hint">Drag to rotate · Select a patch or the cut face</span>
       </div>
       <div class="mapkey">
         <span>Bryce Canyon National Park</span>
+        <button type="button" id="contours" aria-pressed="false">1,000 ft contours</button>
         <button type="button" id="places" aria-pressed="true">Place names</button>
       </div>
       <div class="climb">
@@ -44,11 +57,12 @@
       <div id="mix"></div>
       <div id="sample"></div>
       <div class="cut">
-        <label for="depth">Cut into block</label>
+        <label for="depth">Cross section</label>
         <output for="depth" id="distance"></output>
       </div>
       <input id="depth" type="range" min="0" max="249" value="0" aria-label="Distance from the southeast edge">
-      <canvas id="profile" role="img" aria-label="Elevation in feet along the exposed edge. Colors show plant communities."></canvas>
+      <div id="reading">Trace the profile to find a point on the cut face.</div>
+      <canvas id="profile" role="slider" tabindex="0" aria-label="Position on the exposed edge. Use arrow keys to move and Enter to select the plant group." aria-valuemin="0" aria-valuemax="796" aria-valuenow="398"></canvas>
       <div class="ends"><span>SSW</span><span>95.5 km</span><span>NNE</span></div>
     </section>
     <aside>
@@ -78,7 +92,8 @@
     <p>Drag the elevation slider or play the climb. The colored band spans 200 feet. Shares count 120 m samples on the full block, including terrain behind the cut. Select a name to see its illustration.</p>
     <p>The dark line with a white border marks Bryce Canyon National Park. Grid north follows UTM zone 12. The USGS Geographic Names Information System supplies the four cliff locations. Each label points to one reference location. Labels disappear when you cut away their locations.</p>
     <p>Move the lower slider to cut into the block from the southeast. The profile follows the exposed edge from south-southwest to north-northeast. The full block includes Bryce Canyon National Park. Cutting into the model removes part of the park. Select a patch to see its plant group.</p>
-    <p>The map covers about 96 by 30 km. The model samples USGS 3DEP terrain every 120 m and exaggerates elevation four times. Horizontal lines mark 1,000 feet of elevation.</p>
+    <p>The map covers about 96 by 30 km. The model samples USGS 3DEP terrain every 120 m. It opens at 4× vertical scale. Choose 1× for true proportions or 8× to see smaller changes in relief. The profile below keeps its own scale.</p>
+    <p>Horizontal lines on the sides mark 1,000-foot intervals. Turn on contours to follow those elevations across the surface. The rust stripe on the sides marks the selected band. Select the southeast face to identify the plant group at the top of the cut.</p>
     <p>Each 40 m cell shows the most common vegetation group in a 600 m square. The groups come from LANDFIRE 2025. A plant name represents a group of related cover types.</p>
     <p>Both ranges cover the middle 80%. The poster uses land area across five parks. The block uses samples from the smoothed map. Small patches may disappear. The ranges use the same 100-foot bands. We omit block ranges below 30 samples.</p>
     <p>The chart orders communities by mean elevation, highest first. The elevation slider marks the same band across all twelve ranges. The right column counts land samples on the block. The percentages describe the whole block or the active band. Below 30 total samples, the column gives counts instead.</p>
