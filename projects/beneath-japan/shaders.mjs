@@ -341,6 +341,7 @@ export const quakeVertex = `
 attribute float aMag, aTime, aClass;
 uniform float uT0, uT1, uGlow, uPx, uMinPx, uMinMag, uPass, uSlice, uMute, uGrow;
 uniform vec3 uPick; // time and magnitude of the earthquake that stays bright when the others are dark, and its size
+uniform vec2 uGlass; // time and magnitude of the earthquake drawn as clear glass, in a pass of its own
 uniform vec3 uRamp[6];
 uniform float uOn[5], uDepth[6];
 varying vec3 vColor;
@@ -353,7 +354,8 @@ void main() {
   bool hide = aTime < uT0 || aTime > uT1 || aMag < uMinMag || uOn[k] < 0.5 || (uCut.w > 0.5 && behind < 0.0)
     || (uPass < 0.5 && near) || (uPass > 0.5 && uPass < 1.5 && !near);
   vHot = uGlow > 0.0 ? exp((aTime - uT1) / uGlow) : 0.0;
-  if (uPass > 2.5 && vHot < 0.03) hide = true;
+  bool halo = uPass > 2.5 && uPass < 3.5, glass = aTime == uGlass.x && aMag == uGlass.y;
+  if (halo ? vHot < 0.03 : glass != (uPass > 3.5)) hide = true;
   if (hide) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
   vec4 mv = viewMatrix * vec4(xz.x, warpY(elevation(xz), position.y), xz.y, 1.0);
   // Radius in km. It grows 1.7 times for each step of one in magnitude.
@@ -363,7 +365,7 @@ void main() {
   else if (uMute > 0.0 && uPick.z < 1.0) r *= 0.55;
   float pixel = -mv.z / uPx;
   r = max(r, uMinPx * pixel);
-  if (uPass > 2.5) r *= 3.2;
+  if (halo) r *= 3.2;
   vR = r;
   vViewZ = mv.z;
   // The color changes smoothly with depth, so the slope of a plate also shows inside a cluster.
@@ -438,6 +440,17 @@ void main() {` + ball + `
   vec3 color = shadeBall(vColor, n, vPx, vSeed);
   color = mix(color, vec3(1.0, 0.97, 0.90), vHot * 0.75);
   gl_FragColor = vec4(color, cover * (uGhost > 0.0 ? uGhost : 1.0));` + finish + `}`;
+// The ball at the start of a great fault, as clear glass. The rim keeps its size in view, and the slip
+// and the smaller earthquakes show through the middle.
+export const glassFragment = `
+#define NUDGE 0.0
+uniform mat4 projectionMatrix;
+varying vec3 vColor;
+varying float vHot, vR, vViewZ, vPx, vSeed;
+` + light + `
+void main() {` + ball + `
+  vec3 color = shadeBall(vColor * 1.25, vec3(n.xy, max(n.z, 0.5)), vPx, vSeed);
+  gl_FragColor = vec4(color, cover * mix(0.10, 0.85, pow(rr, 3.0)));` + finish + `}`;
 export const haloFragment = `
 varying vec3 vColor;
 varying float vHot, vR, vViewZ;

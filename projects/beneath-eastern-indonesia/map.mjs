@@ -543,8 +543,9 @@ function browse(dir) {
   }
   const list = data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1);
   if (!list.length) return;
+  // With none of them selected, start at the largest.
   const at = list.indexOf(selected);
-  const i = list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length) % list.length];
+  const i = at < 0 ? list.reduce((a, b) => data.mag[b] > data.mag[a] ? b : a) : list[(at + dir + list.length) % list.length];
   if (data.time[i] > now) { stopPlay(); setTime(span.t1 - 1); }
   select(i);
 }
@@ -569,7 +570,7 @@ function drawLabels() {
   const w = stage.clientWidth, h = stage.clientHeight, { inset, state } = map, view = state.view, out = [], boxes = [];
   const narrow = w < 700;
   const fits = (x, y, text, align, kind) => {
-    const bw = text.length * (narrow ? 6.2 : kind === "sea" ? 8.6 : 7) + 8, left = align === "left" ? x : align === "right" ? x - bw : x - bw / 2, box = [left, y - 9, left + bw, y + 9];
+    const axis = kind === "axis", bw = text.length * (narrow || axis ? 6.2 : kind === "sea" ? 8.6 : 7) + 8, bh = axis ? 7 : 9, left = align === "left" ? x : align === "right" ? x - bw : x - bw / 2, box = [left, y - bh, left + bw, y + bh];
     if (box[0] < inset.left + 4 || box[2] > w - inset.right - 4 || box[1] < inset.top || box[3] > h - inset.bottom) return false;
     if (boxes.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) return false;
     boxes.push(box);
@@ -596,16 +597,23 @@ function drawLabels() {
   const middle = cutting && [(ends[0][0] + ends[1][0]) / 2, 46, (ends[0][1] + ends[1][1]) / 2], held = middle && !narrow && view !== "section" && map.screen(...middle);
   if (held) boxes.push([held[0] - 20, held[1] - 20, held[0] + 20, held[1] + 20]);
   if (view !== "map") {
-    // Depth scale on the outline of the block: its right edge, or its left if a panel covers that.
+    // Depth scale on the outline of the block: outside its right or left edge, or just inside one of
+    // them where the panels leave no room. When two show about as many, the earlier one wins.
     // On a cut only the ends of the face count, because the face hides the corners behind it.
     const corners = cutting ? [...ends] : [[WEST_LON, NORTH_LAT], [EAST_LON, NORTH_LAT], [EAST_LON, SOUTH_LAT], [WEST_LON, SOUTH_LAT]].map(([lo, la]) => [X(lo), Z(la)]);
     const edge = corners.map(p => [map.screen(p[0], -300 * state.scale, p[1])[0], p]).sort((a, b) => b[0] - a[0]);
-    const inner = narrow || view === "section", room = inner ? 0 : 96;
-    const last = edge.at(-1), [at, align] = edge[0][0] < w - inset.right - room ? [edge[0][1], inner ? "right" : "left"] : last[0] > inset.left + room ? [last[1], "right"] : [];
-    if (at) for (let d = 100; d < FLOOR; d += 100) {
-      const p = map.screen(at[0], -d * state.scale, at[1]);
-      if (!map.covered(at[0], -d * state.scale, at[1])) put("axis", both(d), p[0] + (align === "left" ? 6 : -6), p[1] - (inner ? 8 : 0), align);
-    }
+    const depths = [...Array(Math.ceil(FLOOR / 100) - 1).keys()].map(k => 100 * (k + 1));
+    const [right, left] = [edge[0][1], edge.at(-1)[1]].map(([x, z]) => depths.filter(d => !map.covered(x, -d * state.scale, z)).map(d => [d, ...map.screen(x, -d * state.scale, z)]));
+    // The numbers beside the edge, which side of it they start from, and how far they sit from it.
+    const places = [[right, "left", 6, 0], [left, "right", -6, 0], [right, "right", -6, -8], [left, "left", 6, -8]].slice(narrow || view === "section" ? 2 : 0);
+    // Count what fits there, then take those boxes out again.
+    const shown = ([rows, align, dx, dy]) => {
+      const before = boxes.length, count = rows.filter(([d, x, y]) => fits(x + dx, y + dy, both(d), align, "axis")).length;
+      boxes.length = before;
+      return count;
+    };
+    const scores = places.map((place, k) => shown(place) - k / 2), [rows, align, dx, dy] = places[scores.indexOf(Math.max(...scores))];
+    for (const [d, x, y] of rows) put("axis", both(d), x + dx, y + dy, align);
   }
   if (cutting && view === "section") {
     const length = Math.hypot(ends[1][0] - ends[0][0], ends[1][1] - ends[0][1]);
