@@ -15,7 +15,7 @@ The branch is `lake-bonneville-rebuild`.
 | Water | One color ramp by depth | Light through the water to the lake bed, with soft shallows |
 | Old shorelines | Highstand | Stansbury, Bonneville, Provo and Gilbert |
 | Tour | 90 s | 110 s, with a chapter on the weight of the lake |
-| Page weight | 24.6 MB | 22.7 MB, and the last 8 MB arrive after the map appears |
+| Page weight on a local server | 24.6 MB | 22.7 MB, and the last 8 MB arrive after the map appears |
 | Time to a finished map, local server | 4.3 s (median of 3) | 2.8 s (median of 3) |
 
 ## Reference views
