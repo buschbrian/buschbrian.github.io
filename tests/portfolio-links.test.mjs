@@ -95,6 +95,7 @@ test("Maps and models link back to the articles that describe them", () => {
 test("Interactive maps and standalone 3D apps appear in the Projects catalog", () => {
   for (const target of [
     "/projects/beneath-japan/",
+    "/projects/beneath-eastern-indonesia/",
     "/projects/lake-bonneville/",
     "/projects/park-sound/",
     "/projects/scent-strata/",
