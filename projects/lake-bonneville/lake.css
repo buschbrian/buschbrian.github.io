@@ -180,6 +180,7 @@ noscript img { max-width: 100%; }
   dialog { padding: 26px 20px; }
 }
 @media (max-width: 380px) {
+  #rail { top: 37%; height: 46%; }
   .trace { left: 10px; font-size: 11px; gap: 4px; justify-content: center; }
   .views button { font-size: 13px; }
 }

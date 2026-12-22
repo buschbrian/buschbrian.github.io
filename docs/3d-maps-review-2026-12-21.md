@@ -1,11 +1,13 @@
 # 3D maps review, 2026-12-21
 
-This review covers all 21 scenes on the 3D maps page and the local Lake Bonneville files.
+This review covers the 21 scenes on the 3D maps page, the 30 Day Map Challenge explorer and the local Lake Bonneville files.
 It asks what each one would gain from the methods used in the
 [Lake Bonneville rebuild](lake-bonneville-rebuild-2026-12-21.md).
 
 Each page was opened in Chrome at 1440 × 900 on Intel Iris Xe graphics, from a local server.
 Frame time is the middle value of 90 frames during a scripted drag. Under 17 ms feels smooth.
+A value near 6 ms is the refresh rate of the screen, so it shows only that the page kept up.
+Each page was opened once and judged from its first view. "No quick gain seen" does not mean a full review.
 Download is an estimate of what GitHub Pages sends. GitHub Pages compresses `.bin` and `.json` files, so this is
 less than the size on disk. No page showed an error from its own code.
 
@@ -65,22 +67,22 @@ worked out. This needs no new data.
 | Holmes's Zion | 20 MB | 12 ms | Good idea. Blur hides the ink lines it is about. Gains from step 2 |
 | Canyon Overlook | 39 MB | 15 ms | Good. The 11 MB elevation grid can be packed |
 | The Narrows | 56 MB | 18 ms | Good up close. Send a coarse set of points first, then the rest |
-| Great Salt Lake sculpture | 8 MB | 8 ms | Leave as it is |
-| The Subway | 8 MB preview | 13 ms | Leave as it is. The full model did not load on the local server because its storage only accepts the live site |
-| Park sound | 1 MB | 6 ms | Leave as it is |
-| Scent Strata | 1 MB | 6 ms | Leave as it is |
-| Where Utah gets dark | 3 MB | 9 ms | New today. Leave as it is |
-| Beneath Japan | 4 MB | 6 ms | Rebuilt today. Leave as it is |
-| Wasatch avalanche paths | 12 MB | 12 ms | Updated today. Leave as it is |
-| Grosvenor Arch | Not measured | Not measured | Only the opening page was checked. The model's storage only accepts the live site |
-| The Lines Moved Too | 2 MB | 6 ms | Leave as it is |
+| Great Salt Lake sculpture | 8 MB | 8 ms | No quick gain seen |
+| The Subway | 8 MB preview | 13 ms | No quick gain seen. The full model loads only on the live site, because its storage accepts no other address |
+| Park sound | 1 MB | 6 ms | No quick gain seen |
+| Scent Strata | 1 MB | 6 ms | No quick gain seen |
+| Where Utah gets dark | 3 MB | 9 ms | New today. No quick gain seen |
+| Beneath Japan | 4 MB | 6 ms | Rebuilt today. No quick gain seen |
+| Wasatch avalanche paths | 12 MB | 12 ms | Updated today. No quick gain seen |
+| Grosvenor Arch | Not measured | Not measured | Only the opening page was checked. The model loads only on the live site, because its storage accepts no other address |
+| Two ways into the Subway | Not measured | Not measured | The two routes are thin lines under the photo pins and hard to follow. Wider lines would help. The test browser stopped responding during the drag, cause unknown |
+| The Lines Moved Too | 2 MB | 6 ms | No quick gain seen |
 | 30 Day Map Challenge explorer | 18 MB | 12 ms | Gains from step 2 |
 
 ## Local Lake Bonneville files
 
 - **C++ app** (`lake-bonneville-cpp`). Its water model is still the reference, and the test on this site checks against it.
-  Its README gives about 16 frames per second for Deep Time on an RTX 3060. The web page draws the same solid at about 53 on
-  integrated graphics. New drawing work belongs on the web page.
+  The web page now has the newer drawing, so new drawing work belongs there.
 - **Python pipeline** (`D:\GIS\bonneville`). Still the source of the 270 m grid, the 90 m terrain and the rebound.
   The 360 m ring for the new light is in `data\ring`.
 - **Known limits of the model.** Volumes run 2 to 4% above published estimates and central shorelines about 9 m high.

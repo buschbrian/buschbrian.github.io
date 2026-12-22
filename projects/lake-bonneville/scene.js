@@ -375,7 +375,7 @@ export function map(root, data, inspect, interrupt) {
       const { low, high, H } = bow(), seen = uniforms.uSeen.value[1] > 0;
       for (const [point, where] of [[lowLabel, low], [highLabel, high]]) {
         const q = onLand(where.x, where.z);
-        note(point, seen ? "Old shoreline at " + Math.round(H + where.up).toLocaleString("en-US") + " m today" : "", q[0], q[1]);
+        note(point, seen ? "Modeled shoreline, " + Math.round(H + where.up).toLocaleString("en-US") + " m today" : "", q[0], q[1]);
       }
     } else for (const point of [sagLabel, highLabel, lowLabel]) note(point, "");
     if (!deep && !off) {
