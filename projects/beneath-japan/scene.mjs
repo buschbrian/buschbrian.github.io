@@ -1,12 +1,14 @@
 // Builds and draws the 3D block. japan.mjs tells it what to show; this file knows how.
 import * as T from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
-import { X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass } from "./data.mjs";
+import { X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps } from "./data.mjs";
 import * as S from "./shaders.mjs";
 
 export const plateTint = { pacific: "#2f8fc4", philippine: "#3fae8e" };
 export const kindTint = ["#3987e5", "#c98500", "#d6438a", "#8b969b"];
 export const slipTint = ["#5b1f4a", "#ec5fa8", "#fff0f7"];
+export const waveTint = ["#2a0f57", "#3b3f8f", "#1d6f93", "#63cfdc", "#f4feff"];
+export const WAVE = 5; // scene km for one meter of water
 const RELIEF = 6;
 const W = X(WEST_LON), E = X(EAST_LON), N = Z(NORTH_LAT), B = Z(SOUTH_LAT);
 const rad = Math.PI / 180;
@@ -37,7 +39,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     uElev: { value: linear(heights, terrain.cols, terrain.rows, T.RedFormat) },
     uElevSize: { value: new T.Vector2(terrain.cols, terrain.rows) },
     uRelief: { value: RELIEF }, uScale: { value: 1 }, uLift: { value: 0 }, uLand: { value: 1 },
-    uCut: { value: new T.Vector4(0, 1, 0, 0) }
+    uCut: { value: new T.Vector4(0, 1, 0, 0) }, uFront: { value: new T.Vector4(0, 1, 0, 0) }
   };
   const lib = S.common([W, N, E, B], FLOOR);
   const color = c => ({ value: new T.Color(c) });
@@ -79,7 +81,30 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   };
   const dim = { value: 1 };
   const relief = { value: null };
-  const surface = add(new T.Mesh(geometry({ position: [ground, 3] }, gridIndex(cols, rows)), material(S.surfaceVertex, S.surfaceFragment, { uRelMap: relief, uDim: dim }, { side: T.DoubleSide })), 0);
+  const shake = {
+    uShake: { value: null }, uShakeBox: { value: new T.Vector4(0, 0, 1, 1) }, uShakeSize: { value: new T.Vector2(1, 1) }, uShakeOn: { value: 0 },
+    uShakeRamp: { value: shakeSteps.map(([, , , c]) => new T.Color(c)) }
+  };
+  const surface = add(new T.Mesh(geometry({ position: [ground, 3] }, gridIndex(cols, rows)), material(S.surfaceVertex, S.surfaceFragment, { uRelMap: relief, uDim: dim, ...shake }, { side: T.DoubleSide })), 0);
+
+  // ---- the 2011 tsunami, built when a chapter first asks for it
+  let wave = null;
+  const waveFrame = { value: 0 };
+  function setWave({ codes, cols: nc, rows: nr, frames, top }) {
+    const t = new T.DataArrayTexture(codes, nc, nr, frames);
+    t.format = T.RedFormat;
+    t.minFilter = t.magFilter = T.LinearFilter;
+    t.unpackAlignment = 1;
+    t.needsUpdate = true;
+    const thin = small ? 2 : 1, wide = Math.round(nc / thin) + 1, high = Math.round(nr / thin) + 1, at = new Float32Array(wide * high * 3);
+    for (let j = 0, k = 0; j < high; j++) for (let i = 0; i < wide; i++, k += 3) {
+      at[k] = mix(W, E, i / (wide - 1));
+      at[k + 2] = mix(N, B, j / (high - 1));
+    }
+    wave = add(new T.Mesh(geometry({ position: [at, 3] }, gridIndex(wide, high)), material(S.waveVertex, S.waveFragment, {
+      uWave: { value: t }, uWaveSize: { value: new T.Vector4(nc, nr, frames, top) }, uFrame: waveFrame, uTall: { value: WAVE }, uWaveRamp: { value: waveTint.map(c => new T.Color(c)) }
+    }, { transparent: true, side: T.DoubleSide })), 1.5);
+  }
 
   // ---- rim of the lifted sheet, walls of the block and the cut face
   const strip = (n, high) => {
@@ -114,6 +139,9 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   });
   const cutEnds = { uA: { value: new T.Vector2() }, uB: { value: new T.Vector2() }, uSide: { value: 0 } };
   const cutRim = add(new T.Mesh(edgeStrip, material(S.rimVertex, S.rimFragment, cutEnds, { side: T.DoubleSide })), 0);
+  const frontEnds = { uA: { value: new T.Vector2() }, uB: { value: new T.Vector2() }, uSide: { value: 0 } };
+  const frontRim = add(new T.Mesh(edgeStrip, material(S.rimVertex, S.rimFragment, frontEnds, { side: T.DoubleSide })), 0);
+  frontRim.visible = false;
   const cutFace = add(new T.Mesh(edgeStrip, material(S.faceVertex, S.faceFragment, { ...faceShared, ...cutEnds, uFill: { value: 0.52 } }, { ...clear, side: T.DoubleSide })), 7);
   const cutLine = add(new T.Line(geometry({ position: [new Float32Array(402 * 3), 3], aDepth: [new Float32Array(402).fill(-1), 1] }),
     material(S.drapeVertex, S.drapeFragment, { uTint: color("#f6f1e4"), uOpacity: { value: 1 }, uRaise: { value: 8 } }, { ...clear, depthTest: false })), 9);
@@ -171,7 +199,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   });
   const q = {
     uT0: { value: 0 }, uT1: { value: 1e10 }, uGlow: { value: 0 }, uPx: { value: 1 }, uMinPx: { value: 1.25 }, uMinMag: { value: 0 },
-    uSlice: { value: 150 }, uMute: { value: 0 }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
+    uSlice: { value: 150 }, uMute: { value: 0 }, uPick: { value: new T.Vector3(-1, 0, 1) }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
   };
   const solid = { alphaToCoverage: true };
   const far = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 0 }, uGhost: { value: 0 } }, solid)), 2);
@@ -190,22 +218,32 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   }), material(S.mechVertex, S.mechFragment, { uT0: q.uT0, uT1: q.uT1, uPx: q.uPx, uMinMag: q.uMinMag, uGrow: q.uGrow, uKinds: { value: kindTint.map(c => new T.Color(c)) } }, solid)), 8);
   mechanisms.visible = false;
 
-  // ---- the Tohoku fault patches
-  const rupture = { at: [], slip: [], start: [], rise: [], index: [] };
-  for (const r of data.rupture) {
-    const k = rupture.slip.length;
-    for (let c = 0; c < 4; c++) {
-      rupture.at.push(X(r[c * 3]), r[c * 3 + 2], Z(r[c * 3 + 1]));
-      rupture.slip.push(r[12]);
-      rupture.start.push(r[13]);
-      rupture.rise.push(r[14]);
-    }
-    rupture.index.push(k, k + 1, k + 2, k, k + 2, k + 3);
-  }
-  const slipMax = Math.max(...data.rupture.map(r => r[12])), clock = { value: 1e4 }, slipFade = { value: 1 };
-  const slip = add(new T.Mesh(geometry({ position: [rupture.at, 3], aSlip: [rupture.slip, 1], aStart: [rupture.start, 1], aRise: [rupture.rise, 1] }, rupture.index),
-    material(S.ruptureVertex, S.ruptureFragment, { uClock: clock, uFade: slipFade, uSlipMax: { value: slipMax }, uSlipLow: color(slipTint[0]), uSlipMid: color(slipTint[1]), uSlipHigh: color(slipTint[2]) }, { ...clear, side: T.DoubleSide })), 6);
+  // ---- fault patches of one earthquake
+  const clock = { value: 1e4 }, slipFade = { value: 1 }, slipMax = { value: 1 }, slipOver = { value: 0 };
+  const slip = add(new T.Mesh(new T.BufferGeometry(),
+    material(S.ruptureVertex, S.ruptureFragment, { uClock: clock, uFade: slipFade, uSlipMax: slipMax, uOver: slipOver, uSlipLow: color(slipTint[0]), uSlipMid: color(slipTint[1]), uSlipHigh: color(slipTint[2]) }, { ...clear, side: T.DoubleSide })), 6);
   slip.visible = false;
+  let faultShown = null;
+  function setFault(patches) {
+    if (faultShown === patches) return;
+    faultShown = patches;
+    const at = [], size = [], start = [], rise = [], index = [];
+    for (const r of patches) {
+      const k = size.length;
+      for (let c = 0; c < 4; c++) {
+        at.push(X(r[c * 3]), r[c * 3 + 2], Z(r[c * 3 + 1]));
+        size.push(r[12]);
+        start.push(r[13]);
+        rise.push(r[14]);
+      }
+      index.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    }
+    slip.geometry.dispose();
+    slip.geometry = geometry({ position: [at, 3], aSlip: [size, 1], aStart: [start, 1], aRise: [rise, 1] }, index);
+    slipMax.value = Math.max(...patches.map(r => r[12]));
+    dirty = true;
+  }
+  setFault(data.rupture);
 
   // ---- coastline left at sea level
   const trace = { value: 0 }, gone = { value: 0.4 };
@@ -472,9 +510,12 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     water.value = (1 - lifted) * land;
     trace.value = Math.max(lifted, 1 - land);
     traceMesh.visible = shoreLines.visible = !flat && (trace.value > 0 || u.uCut.value.w > 0.5);
-    ghost.visible = lifted < 1 && land > 0.5 && !flat;
+    // Under the tsunami the earthquakes stay out of sight until the surface is lifted or cut.
+    const sunk = api.underWave;
+    ghost.visible = lifted < 1 && land > 0.5 && !flat && !sunk;
+    near.visible = !sunk;
     surface.visible = land > 0.02;
-    for (const o of [surface, cutRim, ...sides.map(s => s.rim)]) o.material.transparent = !solidLand;
+    for (const o of [surface, cutRim, frontRim, ...sides.map(s => s.rim)]) o.material.transparent = !solidLand;
     // On a section the plates behind the face would hide it.
     plateOpacity.value = view3d() ? 1 : 0.4;
     far.visible = u.uCut.value.w > 0.5;
@@ -494,7 +535,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     // On a cut the near earthquakes already lie on top, so the veil is for the far ones.
     veil.renderOrder = far.visible ? 7.5 : 5.5;
     veil.material.uniforms.uPass.value = far.visible ? 0 : 1;
-    veil.visible = !flat && plates.value > 0 && !mechanisms.visible;
+    veil.visible = !flat && plates.value > 0 && !mechanisms.visible && !sunk;
     renderer.render(scene, camera);
     onDraw();
   }
@@ -506,6 +547,13 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     if (tween) advance(now);
     else nav.update();
     api.tick?.(now);
+    // Shaking fades in and out over a third of a second.
+    const goalOn = shake.to || 0, on = shake.uShakeOn.value;
+    if (on !== goalOn) {
+      const by = reduced.matches ? 1 : Math.min(now - last, 60) / 350;
+      shake.uShakeOn.value = goalOn > on ? Math.min(on + by, 1) : Math.max(on - by, 0);
+      dirty = true;
+    }
     if (dirty) {
       dirty = false;
       if (moving && now - last < 200) {
@@ -524,9 +572,17 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
 
   const point = new T.Vector3();
   const api = {
-    state, camera, nav, uniforms: q, go, applyCut, chord, cutNormal, slipMax, inset,
+    state, camera, nav, uniforms: q, go, applyCut, chord, cutNormal, setFault, setWave, inset,
     clock, slipFade, dim, plateOpacity, gone,
     redraw() { dirty = true; },
+    // Show the tsunami at a frame, or put it away for null.
+    showWave(frame) {
+      if (wave) wave.visible = frame !== null;
+      if (frame !== null) waveFrame.value = frame;
+      dirty = true;
+    },
+    get hasWave() { return Boolean(wave); },
+    get underWave() { return Boolean(wave?.visible) && state.lift < 1 && state.land > 0.5 && !u.uCut.value.w; },
     // Finish a move at once, so that a slider does not fight the animation.
     settle() { if (tween) { tween.duration = 0; advance(performance.now()); } },
     // Fade the land without stopping a camera move that is under way.
@@ -542,7 +598,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
         plates: () => { for (const mesh of plateMeshes) mesh.visible = on; plates.value = on ? 1 : 0; },
         volcanoes: () => { cones.visible = on; },
         drops: () => { dropLines.visible = on; },
-        mechanisms: () => { mechanisms.visible = on; q.uMute.value = on ? 0.93 : 0; },
+        mechanisms: () => { mechanisms.visible = on; q.uMute.value = on ? 0.93 : 0; q.uPick.value.x = -1; },
         boundaries: () => { boundaries.visible = on; },
         slip: () => { slip.visible = on; },
         halo: () => { halo.visible = on; }
@@ -559,6 +615,45 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
         at.aDepth.setX(1, data.depth[i]);
         at.position.needsUpdate = at.aDepth.needsUpdate = true;
       }
+      dirty = true;
+    },
+    // Darken every earthquake but one, or none of them for -1. With a fault on the map the balls
+    // shrink, and a small fault is drawn over them, or it would be lost among them.
+    focus(i, fault, over) {
+      q.uMute.value = i >= 0 ? 0.86 : mechanisms.visible ? 0.93 : 0;
+      q.uPick.value.set(i >= 0 ? data.time[i] : -1, i >= 0 ? data.mag[i] : 0, fault ? 0.36 : 1);
+      slipOver.value = over ? 1 : 0;
+      slip.material.depthTest = !over;
+      dirty = true;
+    },
+    // Take away the lifted surface on the near side of a line, to see what is below it.
+    // turn is the direction the line faces, in degrees, and it passes through x and z.
+    setFront(line) {
+      u.uFront.value.w = line ? 1 : 0;
+      frontRim.visible = Boolean(line);
+      if (line) {
+        const nx = Math.sin(line.turn * rad), nz = Math.cos(line.turn * rad), c = nx * line.x + nz * line.z;
+        const ends = chord(Math.atan2(nz, nx) / rad, c - nx * center[0] - nz * center[1]);
+        u.uFront.value.set(nx, nz, c, ends ? 1 : 0);
+        frontRim.visible = Boolean(ends);
+        if (ends) { frontEnds.uA.value.set(...ends[0]); frontEnds.uB.value.set(...ends[1]); }
+      }
+      dirty = true;
+    },
+    // Paint a ShakeMap grid on the land, or fade it out for null.
+    setShaking(grid) {
+      shake.to = grid ? 1 : 0;
+      if (!grid) { dirty = true; return; }
+      shake.uShake.value?.dispose();
+      const t = new T.DataTexture(grid.codes, grid.cols, grid.rows, T.RedFormat, T.UnsignedByteType);
+      t.minFilter = t.magFilter = T.LinearFilter;
+      t.unpackAlignment = 1;
+      t.needsUpdate = true;
+      const { lon0, lat0, step, cols: nc, rows: nr } = grid;
+      shake.uShake.value = t;
+      shake.uShakeSize.value.set(nc, nr);
+      shake.uShakeBox.value.set(X(lon0), Z(lat0), X(lon0 + step * (nc - 1)), Z(lat0 + step * (nr - 1)));
+      shake.uShakeOn.value = reduced.matches ? 1 : Math.min(shake.uShakeOn.value, 0.15);
       dirty = true;
     },
     liftTo(km) {
@@ -579,6 +674,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       const t = (c.y - sheet) / (c.y - y), px = c.x + (x - c.x) * t, pz = c.z + (z - c.z) * t;
       return px > W && px < E && pz > N && pz < B && !(cut.w > 0.5 && cut.x * px + cut.y * pz > cut.z);
     },
+    sheetHidden: (x, z) => u.uFront.value.w > 0.5 && u.uFront.value.x * x + u.uFront.value.y * z > u.uFront.value.z,
     hidden: (x, z) => u.uCut.value.w > 0.5 && u.uCut.value.x * x + u.uCut.value.y * z > u.uCut.value.z + 0.01,
     jump(shot, change) {
       go(shot, change, 0);

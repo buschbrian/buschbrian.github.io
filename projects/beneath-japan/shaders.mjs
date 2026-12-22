@@ -11,6 +11,7 @@ uniform sampler2D uElev;
 uniform vec2 uElevSize;
 uniform float uRelief, uScale, uLift, uLand;
 uniform vec4 uCut; // normal x, normal z, offset, on
+uniform vec4 uFront; // the same for a cut through the lifted surface only
 const vec4 BOX = vec4(${box.map(v => v.toFixed(3)).join(", ")});
 const float FLOOR = ${floor.toFixed(1)};
 
@@ -38,6 +39,7 @@ float depthAt(float e, float y) {
 }
 
 bool cutAway(vec2 xz) { return uCut.w > 0.5 && dot(uCut.xy, xz) > uCut.z; }
+bool sheetAway(vec2 xz) { return cutAway(xz) || (uFront.w > 0.5 && dot(uFront.xy, xz) > uFront.z); }
 `;
 
 // Only fragment shaders can compare neighboring pixels, so this part is separate.
@@ -106,20 +108,50 @@ vec3 water(vec3 floorColor, vec3 at, float e, vec3 view) {
   return mix(color, vec3(0.50, 0.74, 0.74), 0.42 * exp(e / 0.018));
 }
 `;
+// Shaking on the ground, from a ShakeMap grid of the selected earthquake. The classes are the steps
+// of the intensity scale, IV to IX, and a thin line marks each edge. A code in the grid stands for
+// 1 + (code + 0.5) / 24. At sea there is nobody to feel it, so only the lines go there.
+const shaking = `
+uniform sampler2D uShake;
+uniform vec4 uShakeBox; // x and z of the first texel, x and z of the last
+uniform vec2 uShakeSize;
+uniform float uShakeOn;
+uniform vec3 uShakeRamp[6];
+vec3 shaken(vec3 color, vec2 xz, float e) {
+  vec2 t = (xz - uShakeBox.xy) / (uShakeBox.zw - uShakeBox.xy);
+  vec2 rim = min(t, 1.0 - t) * uShakeSize;
+  float inside = smoothstep(0.0, 4.0, min(rim.x, rim.y));
+  float level = 1.0 + (texture2D(uShake, (clamp(t, 0.0, 1.0) * (uShakeSize - 1.0) + 0.5) / uShakeSize).r * 255.0 + 0.5) / 24.0;
+  float w = max(fwidth(level), 1e-5), at = level + 0.5, k = clamp(floor(at), 3.0, 10.0);
+  // The color of a class, blended over one pixel at its edge.
+  vec3 low = uShakeRamp[int(clamp(k - 5.0, 0.0, 5.0))], high = uShakeRamp[int(clamp(k - 4.0, 0.0, 5.0))];
+  float up = smoothstep(-0.7, 0.7, (at - k) / w), cover = k < 3.5 ? 0.0 : k < 4.5 ? up : 1.0;
+  vec3 tint = k < 4.5 ? high : mix(low, high, up);
+  float light = dot(color, vec3(0.30, 0.59, 0.11));
+  float land = smoothstep(-0.02, 0.02, e);
+  // The rest of the land turns gray, so that all color on it is shaking.
+  color = mix(color, vec3(0.92, 0.97, 1.0) * light * 0.80, land * uShakeOn * 0.85);
+  vec3 painted = tint * (0.40 + 1.25 * light);
+  color = mix(color, painted, cover * land * inside * uShakeOn * 0.86);
+  float line = lineAt(at, 0.7) * step(3.9, at) * inside * uShakeOn;
+  return mix(color, mix(tint * 0.9 + 0.12, vec3(0.10, 0.05, 0.05), land), line * mix(0.70, 0.55, land));
+}
+`;
 export const surfaceFragment = `
 uniform sampler2D uRelMap;
 uniform float uDim;
 varying vec3 vWorld;
 varying float vE;
 varying vec2 vUv;
-` + sea + `
+` + sea + shaking + `
 void main() {
-  if (cutAway(vWorld.xz) || uLand < 0.02) discard;
+  if (sheetAway(vWorld.xz) || uLand < 0.02) discard;
   float coast = 1.0 - smoothstep(0.4, 1.5, abs(vE) / max(fwidth(vE), 1e-6));
   vec3 color;
   if (gl_FrontFacing) {
     color = texture2D(uRelMap, vUv).rgb;
     if (vE < 0.0) color = water(color, vWorld, vE, normalize(cameraPosition - vWorld));
+    if (uShakeOn > 0.0) color = shaken(color, vWorld.xz, vE);
     color = mix(color, vec3(0.86, 0.92, 0.90), coast * 0.35);
     color *= uDim;
   } else {
@@ -127,6 +159,53 @@ void main() {
     color = mix(color, vec3(0.45, 0.62, 0.68), coast * 0.8);
   }
   gl_FragColor = vec4(color, uLand);` + finish + `}`;
+
+// The 2011 tsunami from prepare_tsunami.py: a second sea surface over the painted one. Each layer
+// of the texture is one moment. It holds the square root of the height, so low waves keep their
+// detail. uTall is the scene height in km of one meter of water, so the waves are far too tall.
+const tsunami = `
+uniform highp sampler2DArray uWave;
+uniform vec4 uWaveSize; // columns, rows, frames, height of the highest code in m
+uniform float uFrame, uTall;
+float frameAt(vec2 m, float layer) {
+  float v = (texture(uWave, vec3(m, layer)).r * 255.0 - 127.5) / 127.0;
+  return sign(v) * v * v * uWaveSize.w;
+}
+float waveAt(vec2 m) {
+  float f = clamp(uFrame, 0.0, uWaveSize.z - 1.0), a = floor(f);
+  return mix(frameAt(m, a), frameAt(m, min(a + 1.0, uWaveSize.z - 1.0)), f - a);
+}
+`;
+export const waveVertex = tsunami + `
+varying vec3 vWorld;
+varying vec2 vSlope;
+varying float vH;
+void main() {
+  vec2 m = mapUv(position.xz), cell = 1.0 / uWaveSize.xy, size = (BOX.zw - BOX.xy) * cell;
+  vH = waveAt(m);
+  vSlope = vec2(waveAt(m + vec2(cell.x, 0.0)) - waveAt(m - vec2(cell.x, 0.0)), waveAt(m + vec2(0.0, cell.y)) - waveAt(m - vec2(0.0, cell.y))) / (2.0 * size) * uTall;
+  // At the edge of the map the water returns to sea level, or it would hang in the air there.
+  vec2 rim = min(position.xz - BOX.xy, BOX.zw - position.xz);
+  vWorld = vec3(position.x, vH * uTall * smoothstep(0.0, 14.0, min(rim.x, rim.y)) + uLift, position.z);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+}`;
+export const waveFragment = `
+uniform vec3 uWaveRamp[5]; // lowest, low, level, high, highest
+varying vec3 vWorld;
+varying vec2 vSlope;
+varying float vH;
+void main() {
+  if (sheetAway(vWorld.xz) || uLand < 0.02 || elevation(vWorld.xz) > 0.0) discard;
+  // The colors run with the square root of the height and are full at 4 m.
+  float s = sign(vH) * sqrt(min(abs(vH) / 4.0, 1.0)), at = (s + 1.0) * 2.0;
+  vec3 color = uWaveRamp[0];
+  for (int i = 1; i < 5; i++) color = mix(color, uWaveRamp[i], clamp(at - float(i - 1), 0.0, 1.0));
+  vec3 n = normalize(vec3(-vSlope.x, 1.0, -vSlope.y)), view = normalize(cameraPosition - vWorld);
+  float sun = clamp(dot(n, normalize(vec3(-0.58, 0.62, -0.46))), 0.0, 1.0) / 0.64;
+  color *= 0.55 + 0.45 * sun;
+  float glint = max(dot(n, normalize(normalize(vec3(-0.58, 0.62, -0.46)) + view)), 0.0);
+  color += vec3(0.60, 0.80, 0.86) * pow(glint, 60.0) * 0.22 * smoothstep(0.1, 0.5, abs(s));
+  gl_FragColor = vec4(color, mix(0.05, 0.94, smoothstep(0.10, 0.62, abs(s))) * uLand);` + finish + `}`;
 
 // The cut edge of the surface sheet: a thin band that gives the lifted land some body.
 export const rimVertex = `
@@ -147,7 +226,7 @@ varying vec2 vXZ;
 varying float vT;
 varying float vE;
 void main() {
-  if ((uSide > 0.5 && cutAway(vXZ)) || uLand < 0.02) discard;
+  if ((uSide > 0.5 && sheetAway(vXZ)) || uLand < 0.02) discard;
   vec3 color = mix(vec3(0.050, 0.065, 0.080), vec3(0.24, 0.20, 0.15), smoothstep(-0.4, 0.1, vE));
   color = mix(color * 0.45, color, vT);
   color = mix(color, vec3(0.80, 0.80, 0.74), smoothstep(0.90, 0.97, vT) * 0.55);
@@ -261,6 +340,7 @@ void main() {
 export const quakeVertex = `
 attribute float aMag, aTime, aClass;
 uniform float uT0, uT1, uGlow, uPx, uMinPx, uMinMag, uPass, uSlice, uMute, uGrow;
+uniform vec3 uPick; // time and magnitude of the earthquake that stays bright when the others are dark, and its size
 uniform vec3 uRamp[6];
 uniform float uOn[5], uDepth[6];
 varying vec3 vColor;
@@ -278,6 +358,9 @@ void main() {
   vec4 mv = viewMatrix * vec4(xz.x, warpY(elevation(xz), position.y), xz.y, 1.0);
   // Radius in km. It grows 1.7 times for each step of one in magnitude.
   float r = 3.2 * pow(10.0, 0.235 * (aMag - 4.5)) * uGrow * (1.0 + 1.3 * vHot);
+  bool picked = aTime == uPick.x && aMag == uPick.y;
+  if (picked) r *= uPick.z;
+  else if (uMute > 0.0 && uPick.z < 1.0) r *= 0.55;
   float pixel = -mv.z / uPx;
   r = max(r, uMinPx * pixel);
   if (uPass > 2.5) r *= 3.2;
@@ -288,8 +371,9 @@ void main() {
   for (int i = 1; i < 6; i++) vColor = mix(vColor, uRamp[i], clamp((position.y - uDepth[i - 1]) / (uDepth[i] - uDepth[i - 1]), 0.0, 1.0));
   if (uCut.w > 0.5) vColor *= mix(1.0, 0.45, smoothstep(uSlice, 700.0, behind));
   // Behind the fault types the earthquakes are only context: dark, with no grain or highlight.
-  vColor = mix(vColor, vec3(0.030, 0.045, 0.058), uMute);
-  vPx = r / pixel * (1.0 - uMute);
+  float mute = picked ? 0.0 : uMute;
+  vColor = mix(vColor, vec3(0.030, 0.045, 0.058), mute);
+  vPx = r / pixel * (1.0 - mute);
   vSeed = fract(position.x * 0.137 + position.z * 0.071) * 40.0;
   gl_Position = projectionMatrix * mv;
   gl_PointSize = 2.0 * r / pixel;
@@ -398,27 +482,43 @@ void main() {` + ball + `
   vec3 color = shadeBall(mix(vec3(0.74, 0.75, 0.72), vColor, out1), n, min(vPx, 9.0), 0.0);
   gl_FragColor = vec4(color, cover);` + finish + `}`;
 
-// The 2011 Tohoku rupture: fault patches that light up when the slip model says they moved.
+// A rupture: fault patches that light up when the slip model says they moved.
 export const ruptureVertex = `
 attribute float aSlip, aStart, aRise;
 uniform float uClock;
 varying float vSlip, vFront;
 varying vec2 vXZ;
+varying vec3 vAt;
 void main() {
   vXZ = position.xz;
   float t = clamp((uClock - aStart) / max(aRise, 1.0), 0.0, 1.0);
   vSlip = aSlip * t;
   vFront = uClock > aStart ? exp((aStart - uClock) / 9.0) : 0.0;
-  vec3 at = vec3(vXZ.x, warpY(elevation(vXZ), position.y) + 2.0, vXZ.y);
-  gl_Position = projectionMatrix * viewMatrix * vec4(at, 1.0);
+  vAt = vec3(vXZ.x, warpY(elevation(vXZ), position.y) + 2.0, vXZ.y);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
 }`;
 export const ruptureFragment = `
 uniform vec3 uSlipLow, uSlipMid, uSlipHigh;
-uniform float uSlipMax, uFade;
+uniform float uSlipMax, uFade, uOver;
 varying float vSlip, vFront;
 varying vec2 vXZ;
+varying vec3 vAt;
+// True if the line from the camera to the fault passes through the land or sea surface. A small
+// fault is drawn over the earthquakes around it, without the depth test, so it has to ask.
+bool roofed() {
+  if (uLand < 0.5) return false;
+  float y = uLift;
+  vec2 xz = vAt.xz;
+  for (int i = 0; i < 3; i++) {
+    float t = (y - vAt.y) / (cameraPosition.y - vAt.y);
+    if (t <= 0.0 || t >= 1.0) return false;
+    xz = mix(vAt.xz, cameraPosition.xz, t);
+    y = uLift + elevation(xz) * uRelief;
+  }
+  return all(greaterThan(xz, BOX.xy)) && all(lessThan(xz, BOX.zw)) && !sheetAway(xz);
+}
 void main() {
-  if (cutAway(vXZ)) discard;
+  if (cutAway(vXZ) || (uOver > 0.5 && roofed())) discard;
   float s = clamp(vSlip / uSlipMax, 0.0, 1.0);
   vec3 color = s < 0.5 ? mix(uSlipLow, uSlipMid, s * 2.0) : mix(uSlipMid, uSlipHigh, s * 2.0 - 1.0);
   color = mix(color, vec3(1.0), vFront * 0.35);
@@ -517,7 +617,9 @@ export const drapeVertex = `
 attribute float aDepth;
 uniform float uRaise;
 varying vec2 vXZ;
+varying float vOnTop;
 void main() {
+  vOnTop = aDepth < 0.0 ? 1.0 : 0.0;
   vXZ = position.xz;
   float e = elevation(vXZ);
   if (aDepth < 0.0) {
@@ -531,6 +633,7 @@ export const drapeFragment = `
 uniform vec3 uTint;
 uniform float uOpacity;
 varying vec2 vXZ;
+varying float vOnTop;
 void main() {
-  if (cutAway(vXZ)) discard;
+  if (cutAway(vXZ) || (vOnTop > 0.99 && sheetAway(vXZ))) discard;
   gl_FragColor = vec4(uTint, uOpacity);` + finish + `}`;
