@@ -1,5 +1,5 @@
 // The twig sheet: sprays of juniper, pine, sagebrush, rabbitbrush and grass, drawn strand by strand with their surface
-// direction. It takes a second or two, so plants.js runs this file in a worker.
+// direction, and the tile of bare dirt. It takes a second or two, so plants.js runs this file in a worker.
 const { sin, cos, min, max, hypot, floor, ceil, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
@@ -353,7 +353,96 @@ export function drawTwigs() {
   return { levels, bump, w: W, h: H };
 }
 
+// bare dirt: pebbles, grit and dry litter in one repeating tile (slope x, slope z, brightness)
+export function drawDirt(n = 1024) {
+  const H = new Float32Array(n * n),
+    T = new Float32Array(n * n).fill(1),
+    w = n - 1,
+    // value noise on a table of p by p random numbers, so the tile repeats
+    noise = (p) => {
+      const K = Float32Array.from({ length: p * p }, (_, i) => rnd(i % p, floor(i / p), p));
+      return (x, y) => {
+        const i = floor(x),
+          j = floor(y),
+          f = x - i,
+          g = y - j,
+          u = f * f * (3 - 2 * f),
+          v = g * g * (3 - 2 * g),
+          a = (j % p) * p,
+          b = ((j + 1) % p) * p,
+          l = i % p,
+          r = (i + 1) % p;
+        return (K[a + l] * (1 - u) + K[a + r] * u) * (1 - v) + (K[b + l] * (1 - u) + K[b + r] * u) * v;
+      };
+    },
+    octaves = [
+      [8, 0.9],
+      [24, 0.5],
+      [64, 0.28],
+      [170, 0.16],
+      [400, 0.1],
+    ].map(([p, a]) => [p, a, noise(p)]);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      let h = 0,
+        t = 0;
+      for (const [p, a, at] of octaves) {
+        const v = at((x / n) * p, (y / n) * p) - 0.5;
+        h += v * a * 7;
+        t += v * a;
+      }
+      H[y * n + x] = h;
+      T[y * n + x] = 1 + 0.35 * t;
+    }
+  for (let i = 0; i < 5200; i++) {
+    const r = 1.6 + 15 * Math.pow(rnd(i, 1, 31), 9) + 3 * rnd(i, 2, 31),
+      cx = rnd(i, 3, 31) * n,
+      cy = rnd(i, 4, 31) * n,
+      a = rnd(i, 5, 31) * PI,
+      e = 0.6 + 0.4 * rnd(i, 6, 31),
+      k = 0.72 + 0.62 * rnd(i, 7, 31),
+      R = Math.ceil(r + 2),
+      ca = cos(a),
+      sa = sin(a);
+    for (let y = -R; y <= R; y++)
+      for (let x = -R; x <= R; x++) {
+        const u = x * ca + y * sa,
+          v = (y * ca - x * sa) / e,
+          d = hypot(u, v) / r,
+          q = ((floor(cy) + y) & w) * n + ((floor(cx) + x) & w);
+        if (d < 1) {
+          H[q] = max(H[q], r * 0.75 * sqrt(1 - d * d) + H[q] * 0.3);
+          T[q] = k;
+        } else if (d < 1.35) T[q] *= 0.82;
+      }
+  }
+  for (let i = 0; i < 1500; i++) {
+    let x = rnd(i, 1, 41) * n,
+      y = rnd(i, 2, 41) * n,
+      a = rnd(i, 3, 41) * 6.283;
+    const l = 10 + 34 * rnd(i, 4, 41),
+      k = 0.62 + 0.9 * rnd(i, 5, 41);
+    for (let s = 0; s < l; s++) {
+      x += cos(a);
+      y += sin(a);
+      a += 0.03 * (rnd(i, s, 42) - 0.5);
+      const q = ((floor(y) + n) & w) * n + ((floor(x) + n) & w);
+      H[q] += 2.2;
+      T[q] = k;
+    }
+  }
+  const D = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const q = y * n + x,
+        dx = H[y * n + ((x + 1) & w)] - H[y * n + ((x - 1) & w)],
+        dy = H[((y + 1) & w) * n + x] - H[((y - 1) & w) * n + x];
+      D.set([cl(0.5 + dx * 0.13) * 255, cl(0.5 + dy * 0.13) * 255, cl(T[q] * 0.5) * 255, 255], 4 * q);
+    }
+  return D;
+}
+
 if (typeof document === "undefined" && typeof postMessage === "function") {
-  const s = drawTwigs();
-  postMessage(s, [s.bump.buffer, ...s.levels.map((l) => l.data.buffer)]);
+  const s = { ...drawTwigs(), dirt: drawDirt() };
+  postMessage(s, [s.bump.buffer, s.dirt.buffer, ...s.levels.map((l) => l.data.buffer)]);
 }

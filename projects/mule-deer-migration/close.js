@@ -1,7 +1,7 @@
 // Life size: one deer on real ground, in metres. Colour and tree positions come from aerial imagery, heights from the
 // national elevation model. Grass, sage and stones are drawn in; they were not surveyed.
 import * as THREE from "three";
-import { build, motion, deerMaterial, furMesh, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
+import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
 import { SUN, rock } from "./land.js";
 import { bunch, juniper, limb, pine as ponderosa, plantMaterial, shrub, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
@@ -12,100 +12,20 @@ const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
     return t * t * (3 - 2 * t);
   };
 const mix = (a, b, t) => a + (b - a) * t,
-  V3 = THREE.Vector3,
-  up = new V3(0, 1, 0);
+  V3 = THREE.Vector3;
 
-// bare dirt: pebbles, grit and dry litter in one repeating tile (slope x, slope z, brightness)
-function dirt(n = 1024) {
-  const H = new Float32Array(n * n),
-    T = new Float32Array(n * n).fill(1),
-    w = n - 1,
-    nz = (x, y, p, s) => {
-      const i = floor(x),
-        j = floor(y),
-        f = x - i,
-        g = y - j,
-        u = f * f * (3 - 2 * f),
-        v = g * g * (3 - 2 * g),
-        h = (a, b) => rnd((a + p) % p, (b + p) % p, s);
-      return (h(i, j) * (1 - u) + h(i + 1, j) * u) * (1 - v) + (h(i, j + 1) * (1 - u) + h(i + 1, j + 1) * u) * v;
-    };
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      let h = 0,
-        t = 0;
-      for (const [p, a] of [
-        [8, 0.9],
-        [24, 0.5],
-        [64, 0.28],
-        [170, 0.16],
-        [400, 0.1],
-      ]) {
-        const v = nz((x / n) * p, (y / n) * p, p, p) - 0.5;
-        h += v * a * 7;
-        t += v * a;
-      }
-      H[y * n + x] = h;
-      T[y * n + x] = 1 + 0.35 * t;
-    }
-  for (let i = 0; i < 5200; i++) {
-    const r = 1.6 + 15 * Math.pow(rnd(i, 1, 31), 9) + 3 * rnd(i, 2, 31),
-      cx = rnd(i, 3, 31) * n,
-      cy = rnd(i, 4, 31) * n,
-      a = rnd(i, 5, 31) * PI,
-      e = 0.6 + 0.4 * rnd(i, 6, 31),
-      k = 0.72 + 0.62 * rnd(i, 7, 31),
-      R = Math.ceil(r + 2),
-      ca = cos(a),
-      sa = sin(a);
-    for (let y = -R; y <= R; y++)
-      for (let x = -R; x <= R; x++) {
-        const u = x * ca + y * sa,
-          v = (y * ca - x * sa) / e,
-          d = hypot(u, v) / r,
-          q = ((floor(cy) + y) & w) * n + ((floor(cx) + x) & w);
-        if (d < 1) {
-          H[q] = max(H[q], r * 0.75 * sqrt(1 - d * d) + H[q] * 0.3);
-          T[q] = k;
-        } else if (d < 1.35) T[q] *= 0.82;
-      }
-  }
-  for (let i = 0; i < 1500; i++) {
-    let x = rnd(i, 1, 41) * n,
-      y = rnd(i, 2, 41) * n,
-      a = rnd(i, 3, 41) * 6.283;
-    const l = 10 + 34 * rnd(i, 4, 41),
-      k = 0.62 + 0.9 * rnd(i, 5, 41);
-    for (let s = 0; s < l; s++) {
-      x += cos(a);
-      y += sin(a);
-      a += 0.03 * (rnd(i, s, 42) - 0.5);
-      const q = ((floor(y) + n) & w) * n + ((floor(x) + n) & w);
-      H[q] += 2.2;
-      T[q] = k;
-    }
-  }
-  const D = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const q = y * n + x,
-        dx = H[y * n + ((x + 1) & w)] - H[y * n + ((x - 1) & w)],
-        dy = H[((y + 1) & w) * n + x] - H[((y - 1) & w) * n + x];
-      D.set([cl(0.5 + dx * 0.13) * 255, cl(0.5 + dy * 0.13) * 255, cl(T[q] * 0.5) * 255, 255], 4 * q);
-    }
-  const t = new THREE.DataTexture(D, n, n, THREE.RGBAFormat);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.generateMipmaps = true;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.anisotropy = 16;
-  t.needsUpdate = true;
-  return t;
+// workers make the deer and the twig sheet while the map downloads
+export async function growParts(load, url) {
+  const deer = async () => {
+    const tx = await coatTextures(load, url("hair.png"), url("coat.jpg"));
+    return { tx, ...(await grow(tx)) };
+  };
+  const [sheet, made] = await Promise.all([twigSheet(), deer()]);
+  return { sheet, ...made };
 }
 
-export async function closeUp({ data, url, load, at, route, surf, fence, haze }) {
-  const twigs = twigSheet(),
-    S = new THREE.Scene(),
+export async function closeUp({ data, url, load, at, route, surf, fence, haze, parts }) {
+  const S = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(38, 1, 0.3, 9000),
     G = new THREE.Group();
   S.add(G);
@@ -148,10 +68,9 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
   sun.shadow.normalBias = 0.009;
   S.add(sun, sun.target);
   const rig = motion(),
-    tx = await coatTextures(load, url("hair.png"), url("coat.jpg")),
-    shape = build(0.011),
+    { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1),
-    fur = furMesh(shape, rig, tx);
+    fur = furMesh(hair, rig);
   fur.matrixAutoUpdate = false;
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   dep.onBeforeCompile = (s) => {
@@ -167,7 +86,6 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
   body.castShadow = body.receiveShadow = true;
   G.add(body, fur);
   const wind = { value: 0 },
-    sheet = await twigs,
     grown = (make, levels) => levels.map((n, l) => Array.from({ length: n }, (_, i) => make(l, i + 1))),
     shapes = {
       juniper: grown(juniper, [3, 2, 2]),
@@ -190,7 +108,7 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze })
       grass: plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.45, wind }),
       rock: plantMaterial(sheet, { bark: 3 }),
     },
-    soil = { value: dirt() },
+    soil = { value: sheet.dirt },
     feet = { value: Array.from({ length: 5 }, () => new V3(0, 9, 0)) };
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),

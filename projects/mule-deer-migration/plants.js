@@ -1,7 +1,7 @@
 // Juniper, ponderosa pine, sagebrush, rabbitbrush and dry grass, grown in code. Twigs come from one
 // sheet (twigs.js) and hang on grown branches. Colors were matched to my own photos of the area.
 import * as THREE from "three";
-import { ACROSS, CUT, DOWN, SHEET, TILE, drawTwigs, rnd } from "./twigs.js";
+import { ACROSS, CUT, DOWN, SHEET, TILE, drawDirt, drawTwigs, rnd } from "./twigs.js";
 const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
@@ -14,11 +14,11 @@ const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,
 
 export async function twigSheet() {
   let work = null;
-  const { levels, bump, w, h } = await new Promise((done, fail) => {
+  const { levels, bump, w, h, dirt } = await new Promise((done, fail) => {
     work = new Worker(new URL("./twigs.js", import.meta.url), { type: "module" });
     work.onmessage = (e) => done(e.data);
     work.onerror = fail;
-  }).catch(() => drawTwigs());
+  }).catch(() => ({ ...drawTwigs(), dirt: drawDirt() }));
   work?.terminate();
   const map = new THREE.DataTexture(levels[0].data, w, h, THREE.RGBAFormat);
   map.mipmaps = levels;
@@ -31,7 +31,15 @@ export async function twigSheet() {
     t.anisotropy = 4;
     t.needsUpdate = true;
   }
-  return { map, turn };
+  const n = Math.sqrt(dirt.length / 4),
+    soil = new THREE.DataTexture(dirt, n, n, THREE.RGBAFormat);
+  soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
+  soil.generateMipmaps = true;
+  soil.minFilter = THREE.LinearMipmapLinearFilter;
+  soil.magFilter = THREE.LinearFilter;
+  soil.anisotropy = 16;
+  soil.needsUpdate = true;
+  return { map, turn, dirt: soil };
 }
 
 // ---- growing

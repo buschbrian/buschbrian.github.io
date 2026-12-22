@@ -1,6 +1,6 @@
 // The deer on a turntable, in five stages: skeleton, body parts, one surface, coat and fur.
 import * as THREE from "three";
-import { BONES, FR, J, V, build, coatTextures, deerMaterial, furMesh, herdMesh, motion } from "./deer.js";
+import { BONES, FR, J, V, coatTextures, deerMaterial, furMesh, grow, herdMesh, motion } from "./deer.js";
 
 const DATA = "/projects/mule-deer-migration/data/";
 const HAIRS = 150000;
@@ -78,7 +78,7 @@ export async function viewer(host) {
   const load = (u) => new THREE.TextureLoader().loadAsync(u);
   const rig = motion();
   const coat = await coatTextures(load, DATA + "hair.png", DATA + "coat.jpg");
-  const mesh = build(0.011);
+  const { shape: mesh, hair } = await grow(coat, { count: HAIRS });
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.localClippingEnabled = true;
@@ -153,7 +153,7 @@ export async function viewer(host) {
     scene.add(m);
     return m;
   });
-  const fur = furMesh(mesh, rig, coat, { count: HAIRS });
+  const fur = furMesh(hair, rig);
   fur.material.clippingPlanes = planes[4];
   scene.add(fur);
   layers.push(...skins, fur);

@@ -1,7 +1,7 @@
 // The Paunsaugunt deer migration over real terrain. Units: km; x east, z south, y up (3x).
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { closeUp } from "./close.js";
+import { closeUp, growParts } from "./close.js";
 import { SUN } from "./land.js";
 const EX = 3,
   $ = (s) => document.querySelector(s),
@@ -18,12 +18,13 @@ const HAZE = new THREE.Color("#84748a"),
   calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export async function start(say = () => {}, show = () => {}) {
-  say("Loading the map");
+  say("Loading the map and building the deer");
   const small = innerWidth < 760,
     load = (u) =>
       new THREE.TextureLoader().loadAsync(u).catch(() => {
         throw new Error("The map data did not load.");
       }),
+    parts = growParts(load, url),
     [S, CL, PA, hb, tex, paperT, bandT] = await Promise.all([
       get("scene.json", "json"),
       get("close.json", "json"),
@@ -33,7 +34,7 @@ export async function start(say = () => {}, show = () => {}) {
       load(url("paper.webp")),
       load(url("corridors.webp")),
     ]);
-  say("Building the deer");
+  say("Placing the plants");
   await new Promise((r) => setTimeout(r, 30));
   const HV = Float32Array.from(new Uint16Array(hb), (v) => (v / 10000) * EX),
     { gw, gh, step, w: WK, h: HK } = S;
@@ -412,7 +413,7 @@ export async function start(say = () => {}, show = () => {}) {
   }
   const HERO = CL.route,
     hq = routes[HERO],
-    near = await closeUp({ data: CL, url, load, at, route: hq, surf, fence: S.fence, haze: HAZE }),
+    near = await closeUp({ data: CL, url, load, at, route: hq, surf, fence: S.fence, haze: HAZE, parts: await parts }),
     DAY = (t) => t - SEG[0][1];
 
   // place names
@@ -493,10 +494,7 @@ export async function start(say = () => {}, show = () => {}) {
   let view = "",
     D_ = Q.has("d") ? +Q.get("d") : 0,
     playing = !Q.has("still") && !calm,
-    fly = null,
-    hero = null;
-  const tgt = new THREE.Vector3(),
-    pos = new THREE.Vector3();
+    fly = null;
   function press(v) {
     document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
   }
@@ -597,11 +595,7 @@ export async function start(say = () => {}, show = () => {}) {
     ])
       cx.fillText(s, d * W + (d >= LEN[0] ? gap : 0), h - 2);
   }
-  const M4 = new THREE.Matrix4(),
-    E = new THREE.Euler(),
-    QT = new THREE.Quaternion(),
-    P3 = new THREE.Vector3(),
-    S3 = new THREE.Vector3();
+  const P3 = new THREE.Vector3();
   let last = 0,
     cd = -1,
     sayKey = "",
