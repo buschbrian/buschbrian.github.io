@@ -1,0 +1,35 @@
+# South for the winter, December 22, 2026
+
+This note records the decisions and checks behind [the 3D scene](/projects/mule-deer-migration/), [the note](/notes/south-for-the-winter/), the print and the film.
+
+## Decisions
+
+- **Start from the 2024 map.** That map was a tilted view. Six corners of Utah tie it to the ground, with a largest miss of 0.49 pixels. The scene opens from the camera that drew it, 864 km up.
+- **Life-size deer.** On the wide map each trip is a point of light. The deer appears only at the three stops, at true size. The first version drew deer as big as hills.
+- **One model, built in code.** The body, skeleton, walk and fur are in `deer.js`. The coat comes from Brian's photo of a doe. The scene and the note use the same model.
+- **Dates are estimates.** Each published route has a first and a last date. The scene spreads the days evenly between them.
+- **The fence.** The fenced stretch is miles 36 to 48.6. Of 167 tracked trips that met US 89 east of Kanab, 41 did so west of the fence, all of them before mile 55. The columns count crossings, not trips. The planned fence is dated April 2026 on each page because work can start at any time.
+- **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Do not add a second copy.
+- **Film.** The film is silent, 72.5 seconds long and 16 MB at 1600 by 900. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
+
+## Results of the checks
+
+| Check | Result |
+|---|---|
+| `old_map_camera.py` and `scene_data.py` run again | Same `paper.json`, `scene.json` and `heights.bin` |
+| Counts on the pages against the data | Held by `tests/mule-deer-migration.test.mjs` |
+| Film | 2,175 frames |
+| Widths | No sideways scroll at 500, 768, 1024 and 1440 pixels. Narrower screens were not tested. |
+| Speed | About 19 to 27 frames a second at the stops on Intel Iris Xe graphics. No other graphics card was tested. |
+
+## Rebuild
+
+The scripts are in `projects/mule-deer-migration/pipeline/`. They read and write a working folder outside the repository. Set `MULE_DEER` to its path. `scene_data.py` also reads a water mask from the Utah wall map project. Set `UTAH_WALL_MAP` to that path.
+
+1. `elevation.py` and `imagery.py` download the terrain and the aerial photos.
+2. `scene_data.py` makes `scene.json`, `heights.bin` and the ground image.
+3. `stops.py` makes the ground and tree positions for the three stops. `coat.py` makes the coat from the photo.
+4. `old_map_camera.py` makes `paper.json`.
+5. `film.js` sets each film frame on the page opened with `?still&test`. The server that serves it and the FFmpeg commands are not kept.
+
+The steps that made `corridors.webp` and the WebP copies of the ground images are not kept as scripts. The route and corridor files come from Ungulate Migrations of the Western United States, Volume 2.

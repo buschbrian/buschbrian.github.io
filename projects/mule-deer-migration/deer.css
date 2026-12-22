@@ -1,0 +1,84 @@
+/* The deer scene uses the shared scene layout in explorer.css. This file adds its date, captions, stops and trip chart. */
+#intro img { object-position: 60% 50%; }
+#intro picture::after { background: linear-gradient(35deg, rgba(11, 15, 28, .95) 0%, rgba(11, 15, 28, .78) 34%, transparent 72%); }
+#intro .hint { margin: 12px 0 0; }
+
+.deer { --fall: #ffb05c; --spring: #a6e3a1; --now: var(--fall); background: #2a2436; }
+.spring .deer { --now: var(--spring); }
+.deer #view { position: absolute; inset: 0; touch-action: none; }
+.deer #view:focus-visible { outline: 2px solid var(--warm); outline-offset: -4px; }
+.deer #shade { position: absolute; inset: auto 0 0; height: 300px; background: linear-gradient(transparent, rgba(24, 18, 34, .82)); pointer-events: none; transition: opacity .8s; }
+.deer #labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.deer #back { gap: .3em; }
+.deer #top a { text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }
+.deer #nav button { min-height: 40px; }
+.deer button[aria-pressed="true"] { background: var(--warm); color: var(--ink); border-color: var(--warm); }
+
+#date { margin-top: 14px; text-shadow: 0 2px 16px rgba(20, 14, 30, .7), 0 0 4px rgba(20, 14, 30, .5); }
+#date p { margin: 0; font-size: 15px; }
+#date #day { font-size: clamp(28px, 3.4vw, 46px); line-height: 1.05; font-weight: 700; color: var(--now); margin-bottom: 4px; }
+#est::before { content: "· "; }
+#est:not([hidden]) { opacity: .85; margin-left: .4em; }
+
+#bar { left: var(--gap); right: var(--gap); bottom: 20px; }
+#say { max-width: 440px; margin: 0 0 14px; font-size: 19px; line-height: 1.4; font-weight: 600; text-shadow: 0 1px 3px rgba(20, 14, 30, .8), 0 2px 18px rgba(20, 14, 30, .7); }
+#row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: fit-content; max-width: 100%; margin-bottom: 10px; pointer-events: auto; }
+#row button { min-height: 40px; }
+#play { min-width: 84px; }
+#stops { display: none; gap: 6px; }
+.walk #stops { display: flex; }
+#stops button { text-transform: none; letter-spacing: normal; font-size: 13px; font-weight: 400; }
+#stops b { font-weight: 600; margin-right: 3px; }
+#tl { position: relative; height: 66px; pointer-events: auto; transition: opacity .5s; }
+#tl canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#scrub { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+#tl:focus-within { outline: 2px solid var(--now); outline-offset: 4px; border-radius: 4px; }
+
+#about { position: relative; font-size: 13px; }
+#about summary { display: flex; align-items: center; min-height: 40px; padding: 0 10px; cursor: pointer; text-shadow: 0 1px 6px rgba(20, 14, 30, .9); }
+#about summary:focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; border-radius: 6px; }
+#about div { position: absolute; bottom: calc(100% + 8px); left: 0; width: min(380px, calc(100vw - 2 * var(--gap))); max-height: calc(100vh - 260px); overflow: auto; box-sizing: border-box; padding: 14px 16px;
+  background: rgba(12, 16, 28, .92); border: 1px solid var(--rule); border-radius: 10px; line-height: 1.45; }
+#about p:not(.credit) { margin: 0 0 8px; }
+#about ul { margin: 0; padding-left: 1.1em; }
+#about li { margin-bottom: 6px; }
+#about a { color: inherit; text-underline-offset: 3px; }
+#about .credit { font-size: 11.5px; opacity: .8; margin-bottom: 0; }
+
+/* the 2024 map view keeps the map clear */
+.old #date, .old #tl { opacity: 0; visibility: hidden; }
+.old .deer #labels, .old .deer #shade { opacity: 0; }
+.old #say { max-width: max(230px, calc(50vw - 37.5vh - 56px)); }
+
+.lab { position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 14px; font-weight: 600; will-change: transform; transition: opacity .3s;
+  text-shadow: 0 0 4px rgba(20, 14, 30, .95), 0 1px 10px rgba(20, 14, 30, .8); }
+.lab.big { font-size: 15px; }
+.lab.road { color: #ffd9cf; }
+.lab.gap { color: #ffe39a; }
+
+@media (max-width: 760px) {
+  #intro img { object-position: 60% 20%; }
+  #intro picture::after { background: linear-gradient(0deg, #0b0f1c 0%, rgba(11, 15, 28, .88) 58%, rgba(11, 15, 28, .3) 100%); }
+}
+@media (max-width: 720px) {
+  :root { --gap: 12px; }
+  .deer #top { top: 10px; flex-direction: column; gap: 8px; }
+  .deer #top .scene-note, .deer .long { display: none; }
+  .deer #nav { order: -1; justify-content: flex-start; max-width: none; }
+  .deer #nav button { padding: 6px 9px; font-size: 12px; letter-spacing: .01em; text-transform: none; }
+  #date { margin-top: 6px; }
+  #say { font-size: 16px; margin-bottom: 10px; }
+  #stops { flex-wrap: wrap; }
+  #row { position: relative; }
+  #about { position: static; }
+  .old .deer #shade { opacity: 1; }
+  .old #say { max-width: none; }
+  .old #tl { position: absolute; left: 0; right: 0; bottom: 0; }
+  #play { order: 0; }
+  #about { order: 1; }
+  #stops { order: 2; }
+  .lab { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab, #tl { transition: none; }
+}
