@@ -35,7 +35,6 @@ Each page is an `index.html` file in its own folder.
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
 - The Lines Moved Too: `notes/the-lines-moved-too/`. Its maps load Three.js from the explorer folder. See [Population history pages](#population-history-pages).
-- Challenge reading controls: `assets/js/challenge-reading.mjs`
 - Map animations: `assets/video/`
 - Fixed figure data: `assets/data/map-challenge-2026.json`
 
@@ -87,7 +86,6 @@ Run these commands:
 ```sh
 node --check assets/js/site.js
 node --check assets/js/image-viewer.mjs
-node --check assets/js/challenge-reading.mjs
 node --test tests/*.test.mjs
 npx --yes html-validate@11.6.2 "**/*.html"
 git diff --check

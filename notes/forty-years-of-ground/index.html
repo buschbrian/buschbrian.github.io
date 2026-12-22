@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/grand-staircase-scent-strata/" rel="prev" aria-label="Previous: Day 19: Smell">&larr; Day 19: Smell</a><a href="/notes/utah-ski-runs-rated-and-measured/" rel="next" aria-label="Next: Day 21: OpenStreetMap">Day 21: OpenStreetMap &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 20: Hexagons</p>
           <h1>Forty Years of Ground</h1>
@@ -71,12 +72,15 @@
             <a href="/projects/forty-years-of-ground-3d/">Open the 3D scene (about 35 MB)</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=20">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 20: Hexagons</strong></div>
-            <div><span>Subject</span><strong>Utah land cover, 1985 to 2025</strong></div>
-            <div><span>Made with</span><strong>Blender 5.2 (Cycles), Python (Rasterio, NumPy, GeoPandas, Shapely, pyproj, Matplotlib)</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-20">November 20, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 20: Hexagons</strong></div>
+              <div><span>Subject</span><strong>Utah land cover, 1985 to 2025</strong></div>
+              <div><span>Made with</span><strong>Blender 5.2 (Cycles), Python (Rasterio, NumPy, GeoPandas, Shapely, pyproj, Matplotlib)</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-20">November 20, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/forty-years-of-ground-480.webp 480w, /assets/images/r/forty-years-of-ground-960.webp 960w, /assets/images/r/forty-years-of-ground-1440.webp 1440w, /assets/images/r/forty-years-of-ground-2160.webp 2160w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/forty-years-of-ground.jpg" alt="Poster titled Forty Years of Ground on a dark brown background. Utah is drawn as 1,023 raised hexagons seen at a tilt from the south, over faint shaded relief of the states around it. Each hexagon stands at its mean elevation and is filled with small triangles of land cover. Tan shrub covers most of the state, green forest follows the mountains and plateaus, gray barren land fills the West Desert, the Great Salt Lake is blue, and the Wasatch Front cities are pink. Six hexagons have numbered labels: 1 Great Salt Lake, 2 Box Elder County, 3 American Fork and Lehi, 4 West Jordan and South Jordan, 5 Payson Lakes and 6 St. George. At the left, two vertical bars compare Utah's land cover in 1985 and 2025. At the right, a small hexagon shows how to read one, and a scale bar points north. Below, six panels repeat the numbered hexagons. Each panel has an aerial photo cut to the hexagon with a scale bar, the land cover of the hexagon in 1985 and in 2025, and a line chart for every year from 1985 to 2025. The charts show water at the Great Salt Lake from 98 to 5 percent, crops in Box Elder County from 63 to 26 percent, developed land in American Fork and Lehi from 23 to 65 percent, developed land in West Jordan and South Jordan from 56 to 87 percent, forest at Payson Lakes from 71 to 20 percent after the 2018 fires, and developed land in St. George and Washington from 11 to 33 percent." width="2160" height="2700"></picture>
@@ -133,7 +137,7 @@
           <p>The excerpts below pass the default checks of the ruff linter and use its code format.</p>
           <p>This part counts the land cover in each hexagon. Each 30 m cell takes the number of its hexagon. Then one count gives the cells of each class in each hexagon.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>    with rasterio.open(DATA / f"nlcd-{a.year}-utah.tif") as ds:
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>    with rasterio.open(DATA / f"nlcd-{a.year}-utah.tif") as ds:
         lc = ds.read(1)
         shapes = zip(g.to_crs(5070).geometry.segmentize(500), g.id, strict=True)
         ids = rasterize(
@@ -142,12 +146,12 @@
         px_km2 = abs(ds.transform.a * ds.transform.e) / 1e6
     counts = np.bincount(
         ids.ravel() * 256 + lc.ravel(), minlength=(len(g) + 1) * 256
-    ).reshape(-1, 256)[1:]</code></pre>
+    ).reshape(-1, 256)[1:]</code></pre></details>
             <figcaption>From <code>day20_grid.py</code>. A land cover code is below 256, so each pair of hexagon and code has its own number.</figcaption>
           </figure>
           <p>This part fills the 24 triangles. The triangles at the center come first, then the rim. The classes go from the rarest to the most common. Each triangle takes the class whose share covers its middle.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>    tris.sort(key=lambda rt: (rt[0], _clockwise_from_north(rt[1], hex_center)))
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>    tris.sort(key=lambda rt: (rt[0], _clockwise_from_north(rt[1], hex_center)))
     total = sum(t.area for _, t in tris)
     order = sorted(ORDER, key=lambda g: (shares.get(g, 0.0), ORDER.index(g)))
     bounds, acc = [], 0.0
@@ -159,7 +163,7 @@
         mid = (run + t.area / 2) / total
         group = next((g for b, g in bounds if mid &lt;= b + 1e-12), order[-1])
         pieces.append((group, t))
-        run += t.area</code></pre>
+        run += t.area</code></pre></details>
             <figcaption>From <code>day20_glyphs.py</code>. Ring 0 is the six triangles at the center. Each ring goes clockwise from north.</figcaption>
           </figure>
           <h2>Method</h2>
@@ -188,6 +192,7 @@
             <li><a href="https://www.usgs.gov/3d-elevation-program">Read about the USGS 3D Elevation Program</a>.</li>
             <li><a href="https://naip-usdaonline.hub.arcgis.com/">Read about NAIP</a>.</li>
           </ul>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/grand-staircase-scent-strata/" rel="prev" aria-label="Previous: Day 19: Smell">&larr; Day 19: Smell</a><a href="/notes/utah-ski-runs-rated-and-measured/" rel="next" aria-label="Next: Day 21: OpenStreetMap">Day 21: OpenStreetMap &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

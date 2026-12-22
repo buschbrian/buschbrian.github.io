@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/forty-years-of-ground/" rel="prev" aria-label="Previous: Day 20: Hexagons">&larr; Day 20: Hexagons</a><a href="/notes/79-ways-to-flatten-utah/" rel="next" aria-label="Next: Day 22: Projections">Day 22: Projections &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 21: OpenStreetMap</p>
           <h1>Utah Ski Runs, Rated and Measured</h1>
@@ -71,12 +72,15 @@
             <a href="/projects/utah-ski-runs-3d/">Open the 3D scene (about 34 MB)</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=21">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 21: OpenStreetMap</strong></div>
-            <div><span>Subject</span><strong>Ski runs and lifts at 14 Utah resorts</strong></div>
-            <div><span>Made with</span><strong>Python (GeoPandas, Shapely, NumPy, SciPy, Pillow, Matplotlib), GDAL, Codex image generation for the north mark</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-21">November 21, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 21: OpenStreetMap</strong></div>
+              <div><span>Subject</span><strong>Ski runs and lifts at 14 Utah resorts</strong></div>
+              <div><span>Made with</span><strong>Python (GeoPandas, Shapely, NumPy, SciPy, Pillow, Matplotlib), GDAL, Codex image generation for the north mark</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-21">November 21, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/utah-ski-runs-rated-and-measured-480.webp 480w, /assets/images/r/utah-ski-runs-rated-and-measured-960.webp 960w, /assets/images/r/utah-ski-runs-rated-and-measured-1440.webp 1440w, /assets/images/r/utah-ski-runs-rated-and-measured-2160.webp 2160w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/utah-ski-runs-rated-and-measured.jpg" alt="Chart titled Utah ski runs, rated and measured, on a pale blue background. Fourteen resorts are listed from north to south: Beaver Mountain, Cherry Peak, Powder Mountain, Nordic Valley, Snowbasin, Park City Mountain, Deer Valley, Solitude, Brighton, Alta, Snowbird, Sundance, Eagle Point and Brian Head. Each resort has a row of marks. Each mark is one run, placed by its steepest pitch on a scale from 0 to 50 degrees. Green circles are mostly between 5 and 20 degrees, blue squares between 10 and 30, black diamonds between 20 and 40, and red diamonds for double black runs between 30 and 47. One red mark at Snowbasin is near 49 degrees. A small shaded map of Utah at the upper right shows the resorts as dots. Most are along the Wasatch Range in the north, and two are in the southwest." width="2160" height="2700"></picture>
@@ -191,7 +195,7 @@
           <p>The excerpts below pass the default checks of the ruff linter and use its code format.</p>
           <p>This function measures one line. It reads the elevation at a point every 33 feet (10 m). Then it finds the 330 feet with the largest change in elevation.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def measure(line, dem):
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def measure(line, dem):
     n = max(int(line.length // STEP_M), 2)
     xy = shapely.get_coordinates(
         shapely.line_interpolate_point(line, np.linspace(0, line.length, n + 1))
@@ -204,12 +208,12 @@
     grade = np.abs(z[k:] - z[:-k]) / (k * step)
     i = int(grade.argmax())
     pitch = float(np.degrees(np.arctan(grade[i])))
-    return pitch, float(z.min()), float(z.max()), tuple(xy[i + k // 2])</code></pre>
+    return pitch, float(z.min()), float(z.max()), tuple(xy[i + k // 2])</code></pre></details>
             <figcaption>From <code>day21_ski_data.py</code>. <code>WINDOW_M</code> is 100 and <code>STEP_M</code> is 10. The last value is the middle of the steepest part, for the label on the map.</figcaption>
           </figure>
           <p>This part makes the gray shading of the terrain before the winter colors. Light comes from four directions. Each light counts more on a slope that faces it.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>    gy, gx = np.gradient(z, cell)
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>    gy, gx = np.gradient(z, cell)
     slope = np.arctan(np.hypot(gx, gy))
     aspect = np.arctan2(gy, -gx)
     zen = np.radians(90 - alt)
@@ -221,7 +225,7 @@
             + np.sin(zen) * np.sin(slope) * np.cos(a - aspect)
         )
     flat = math.cos(zen)
-    return np.where(slope &gt; 0, np.clip(out / 2, 0, 1), flat), flat</code></pre>
+    return np.where(slope &gt; 0, np.clip(out / 2, 0, 1), flat), flat</code></pre></details>
             <figcaption>From <code>day21_ski_plate.py</code>. This is the multidirectional hillshade of the GDAL <code>gdaldem</code> tool, written with NumPy.</figcaption>
           </figure>
           <h2>Method</h2>
@@ -256,6 +260,7 @@
             <li><a href="https://www.usgs.gov/3d-elevation-program">Read about the USGS 3D Elevation Program</a>.</li>
             <li><a href="https://www.eaglepointresort.com/">Read the closure notice from Eagle Point Resort</a>.</li>
           </ul>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/forty-years-of-ground/" rel="prev" aria-label="Previous: Day 20: Hexagons">&larr; Day 20: Hexagons</a><a href="/notes/79-ways-to-flatten-utah/" rel="next" aria-label="Next: Day 22: Projections">Day 22: Projections &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

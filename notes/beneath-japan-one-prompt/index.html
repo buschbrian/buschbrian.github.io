@@ -63,7 +63,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/utah-urban-and-rural/" rel="prev" aria-label="Previous: Day 9: Urban-rural">&larr; Day 9: Urban-rural</a><a href="/notes/beneath-japan-seven-more-maps/" rel="next" aria-label="Next: Day 10: Prompting, part 2">Day 10: Prompting, part 2 &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 10: Prompting</p>
           <h1>One Prompt, Six Maps of Japan</h1>
@@ -73,14 +74,17 @@
             <a href="/projects/beneath-japan/videos/">Watch the 3D video tours</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=10">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 10: Prompting</strong></div>
-            <div><span>Subject</span><strong>2025 earthquakes around Japan</strong></div>
-            <div><span>Models</span><strong>Claude Opus 5.5, GPT-6.1 Sol, GPT-6.1 Terra, Claude Sonnet 5.5, Claude Haiku 5.5, and GPT-6 Luna</strong></div>
-            <div><span>Reviewer</span><strong>Claude Fable 5.1, which made none of the maps</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-10">November 10, 2026</time></strong></div>
-            <div><span>Part 2</span><strong><a href="/notes/beneath-japan-seven-more-maps/">Seven more runs, and a reader’s DeepSeek run</a></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 10: Prompting</strong></div>
+              <div><span>Subject</span><strong>2025 earthquakes around Japan</strong></div>
+              <div><span>Models</span><strong>Claude Opus 5.5, GPT-6.1 Sol, GPT-6.1 Terra, Claude Sonnet 5.5, Claude Haiku 5.5, and GPT-6 Luna</strong></div>
+              <div><span>Reviewer</span><strong>Claude Fable 5.1, which made none of the maps</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-10">November 10, 2026</time></strong></div>
+              <div><span>Part 2</span><strong><a href="/notes/beneath-japan-seven-more-maps/">Seven more runs, and a reader’s DeepSeek run</a></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/day-10-six-maps-480.webp 480w, /assets/images/r/day-10-six-maps-960.webp 960w, /assets/images/r/day-10-six-maps-1440.webp 1440w, /assets/images/r/day-10-six-maps-2400.webp 2400w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/day-10-six-maps.jpg" alt="Six original earthquake posters in two rows of three, each titled Beneath Japan and labeled with its model. Top row: Opus 5.5, a pale map of Japan with orange, red, and purple circles and a dense explanation column; Sol 6.1, a dark navy map with pink dots; Terra 6.1, a dark green map on cream with a white legend column. Bottom row: Sonnet 5.5, a pale map with yellow to purple circles and two numbered findings; Haiku 5.5, a pale blue and tan map with mostly dark purple dots under a large subtitle; Luna 6, a wide cream map with small purple dots and a legend column. Every poster has a depth profile below the map." width="2400" height="2088" fetchpriority="high"></picture>
@@ -104,7 +108,7 @@
           <p>The brief fixed the question and evidence. Each model chose its tools, visual hierarchy, colors, and supporting context.</p>
           <details>
             <summary>Read the exact prompt</summary>
-            <figure class="code-excerpt"><pre tabindex="0"><code>Create a finished, professional cartographic poster for Day 10,
+            <figure class="code-excerpt"><details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>Create a finished, professional cartographic poster for Day 10,
 “Prompting,” of the 2026 #30DayMapChallenge.
 
 This is a one-shot assignment. Make the map autonomously from this brief,
@@ -256,7 +260,7 @@ Save everything in a new output folder:
 
 Prioritize a complete, accurate, visually resolved map over additional
 features. Finish by displaying the map and linking to the deliverables.
-Keep your final explanation under 150 words.</code></pre><figcaption>The same prompt went to all six models. Astra wrote it for two models, so its text says “the two results”. The four later runs received it unchanged. <a href="/assets/data/day-10-prompting/prompt.txt" download>Download the prompt</a>.</figcaption></figure>
+Keep your final explanation under 150 words.</code></pre></details><figcaption>The same prompt went to all six models. Astra wrote it for two models, so its text says “the two results”. The four later runs received it unchanged. <a href="/assets/data/day-10-prompting/prompt.txt" download>Download the prompt</a>.</figcaption></figure>
           </details>
           <h2>The runs</h2>
           <section class="post-chart-scroll" aria-label="Run times table" tabindex="0">
@@ -445,6 +449,7 @@ Keep your final explanation under 150 words.</code></pre><figcaption>The same pr
               <li>November 22: GPT-6.2 Astra, GPT-6.2 Sol, Gemini 4 Neon, Gemini 4 Argon, and Gemini 4 Hydrogen.</li>
             </ul>
           </section>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/utah-urban-and-rural/" rel="prev" aria-label="Previous: Day 9: Urban-rural">&larr; Day 9: Urban-rural</a><a href="/notes/beneath-japan-seven-more-maps/" rel="next" aria-label="Next: Day 10: Prompting, part 2">Day 10: Prompting, part 2 &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

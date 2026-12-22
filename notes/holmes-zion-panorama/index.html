@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/canyon-overlook-trail-viewshed/" rel="prev" aria-label="Previous: Day 5: Sight">&larr; Day 5: Sight</a><a href="/notes/wasatch-front-walk-to-transit/" rel="next" aria-label="Next: Day 7: 10 minute map">Day 7: 10 minute map &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 6: Vintage</p>
           <h1>Holmes's 1882 Zion Panorama, Redrawn</h1>
@@ -71,12 +72,15 @@
             <a href="/projects/holmes-zion-3d/">Open the 3D scene (about 30 MB)</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=6">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 6: Vintage</strong></div>
-            <div><span>Subject</span><strong>Zion from the ridge south of the Virgin River, after W. H. Holmes</strong></div>
-            <div><span>Made with</span><strong>Python (NumPy, SciPy, Matplotlib, contourpy), Blender</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-06">November 6, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 6: Vintage</strong></div>
+              <div><span>Subject</span><strong>Zion from the ridge south of the Virgin River, after W. H. Holmes</strong></div>
+              <div><span>Made with</span><strong>Python (NumPy, SciPy, Matplotlib, contourpy), Blender</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-06">November 6, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/holmes-zion-panorama-480.webp 480w, /assets/images/r/holmes-zion-panorama-960.webp 960w, /assets/images/r/holmes-zion-panorama-1440.webp 1440w, /assets/images/r/holmes-zion-panorama-2160.webp 2160w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/holmes-zion-panorama.jpg" alt="A pen-and-ink style panorama of Zion drawn from elevation data after W. H. Holmes's 1882 plate, looking north from a ridge south of the Virgin River. On the left, Smithsonian Butte rises as a sharp hatched peak above a steep, tinted foreground slope. A broad middle distance of benches and mesas leads to the West Temple near the center, with the gap of Zion Canyon to its right and the East Temple beyond it. The Eagle Crags ridge closes the right side. Cliffs are drawn as horizontal bedding lines with short vertical strokes between them, shaded faces carry a pale olive tint, and the flats have sparse short dashes. A short stretch of river shows in blue on the floor of Zion Canyon. Heights are stretched by a quarter." width="2160" height="1638" fetchpriority="high"></picture>
@@ -109,7 +113,7 @@
           <p>Nearby points fit almost as well, so the estimated viewpoint is uncertain by a few hundred meters.</p>
           <p>The fit searches two numbers and solves for two more. The outer loops try each horizontal scale and center bearing. For each pair, a weighted linear regression gives the vertical scale and the horizon row directly. The ratio of the two scales is the height stretch. The search rejects any stretch outside 0.8 to 3.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def skyline(x, y, eye=1.7):
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def skyline(x, y, eye=1.7):
     # Eye height: the ground under the viewpoint plus a standing person.
     z0, ok = ter_s.sample(np.array([x]), np.array([y]))
     ze = z0[0] + eye
@@ -134,7 +138,7 @@ for y in ys:
         E, edge, j, ze = skyline(x, y)
         r, s, a0, v, y0, n = fit(E, edge)
         rows.append((r, x, y, ze, s, a0, v, y0, n))
-rows.sort()</code></pre>
+rows.sort()</code></pre></details>
             <figcaption>From <code>day06_station_search.py</code>. <code>K_CURV</code> and <code>R_EARTH</code> lower far ground for the curve of the earth and for light that bends in the air.</figcaption>
           </figure>
           <p>The fit also estimates Holmes's height proportions. His skyline as a whole fits at 0.96 times the modeled height. The West Temple fits at 1.25 to 1.3 times its modeled height. The drawing uses 1.25 and says so.</p>
@@ -142,7 +146,7 @@ rows.sort()</code></pre>
           <p>The drawing uses a level camera with a cylindrical projection. Each screen column is one bearing. Each row is one angle above or below the horizon. The camera stands 1.7 m above the ground at the viewpoint and spans 104 degrees, as the plate does.</p>
           <p>The script marches out along each column, from near to far. It keeps the highest screen point so far, a "floating horizon." Ground below that line is hidden. Screen rows count down from the top, so the highest point is the smallest row number. One cumulative minimum gives the horizon for a whole block of columns at once.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>class Camera:
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>class Camera:
     def __init__(self, x, y, z, az, fov, horizon, vexag=1.0):
         # ...
         self.k, self.h0, self.cols = W / self.fov, H * horizon, W * SS
@@ -177,7 +181,7 @@ def march(ter, cam, ts, chunk=480):
         run = np.minimum.accumulate(py, axis=0)
         hb[0, cs], hb[1:, cs] = np.inf, run
         vis = py &lt; hb[:-1, cs]
-        # ...</code></pre>
+        # ...</code></pre></details>
             <figcaption>From <code>day06_hatch_proof.py</code>. <code>kv</code> carries the height stretch into the projection.</figcaption>
           </figure>
           <p>The first proofs stood on the summit of Smithsonian Butte, which was a guess. They put diagonal hatching on every slope, with no bedding lines, and the foreground broke into patches.</p>
@@ -195,7 +199,7 @@ def march(ter, cam, ts, chunk=480):
           </ul>
           <p>The lines must stay about 8 px apart on screen at every distance. A contour interval that works at 1 km piles up into a dark mass at 30 km. So the interval doubles with distance, from 5 m to 320 m.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>TIERS = (5, 10, 20, 40, 80, 160, 320)
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>TIERS = (5, 10, 20, 40, 80, 160, 320)
 # ...
 STRATA_PX = 8.0
 # ...
@@ -206,7 +210,7 @@ def tier_of(t, k, tiers=TIERS):
     out = np.full(need.shape, float(tiers[-1]))
     for d in tiers[-2::-1]:
         out = np.where(d &gt;= need, d, out)
-    return out</code></pre>
+    return out</code></pre></details>
             <figcaption>From <code>day06_hatch_proof.py</code>. On a vertical face at distance <code>t</code>, an interval <code>d</code> spans about <code>d * k / t</code> pixels.</figcaption>
           </figure>
           <p>The river comes from the 10 m DEM too. A priority flood from the edge of the DEM routes water through pits and flats in one pass. From the crest, the main stem of the Virgin River stays hidden in its inner canyon. About 5 km of the North Fork shows, 9 to 17 km out, on the floor of Zion Canyon.</p>
@@ -261,6 +265,7 @@ def tier_of(t, k, tiers=TIERS):
             <li><a href="https://www.davidrumsey.com/about/copyright-and-permissions">Read the David Rumsey Map Collection terms of use</a>.</li>
             <li><a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">Read the CC BY-NC-SA 3.0 license</a>.</li>
           </ul>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/canyon-overlook-trail-viewshed/" rel="prev" aria-label="Previous: Day 5: Sight">&larr; Day 5: Sight</a><a href="/notes/wasatch-front-walk-to-transit/" rel="next" aria-label="Next: Day 7: 10 minute map">Day 7: 10 minute map &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

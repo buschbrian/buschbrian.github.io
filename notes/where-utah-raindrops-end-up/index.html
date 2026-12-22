@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/utah-fruit-belts/" rel="prev" aria-label="Previous: Day 23: Taste">&larr; Day 23: Taste</a><a href="/notes/subway-gaussian-splat/" rel="next" aria-label="Next: Day 25: Is this a map?">Day 25: Is this a map? &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 24: Network</p>
           <h1>Where a Raindrop in Utah Ends Up</h1>
@@ -72,12 +73,15 @@
             <a href="/notes/where-utah-raindrops-end-up/rail-reach/">Explore rail travel times</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=24">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 24: Network</strong></div>
-            <div><span>Subject</span><strong>Every stream in Utah and the place where its water ends up</strong></div>
-            <div><span>Made with</span><strong>Python (GeoPandas, Shapely, NumPy, pandas, Matplotlib, Pillow), Claude for the data, map and layout</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-24">November 24, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 24: Network</strong></div>
+              <div><span>Subject</span><strong>Every stream in Utah and the place where its water ends up</strong></div>
+              <div><span>Made with</span><strong>Python (GeoPandas, Shapely, NumPy, pandas, Matplotlib, Pillow), Claude for the data, map and layout</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-24">November 24, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/where-utah-raindrops-end-up-480.webp 480w, /assets/images/r/where-utah-raindrops-end-up-960.webp 960w, /assets/images/r/where-utah-raindrops-end-up-1440.webp 1440w, /assets/images/r/where-utah-raindrops-end-up-2160.webp 2160w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/where-utah-raindrops-end-up.jpg" alt="Dark map titled Where a raindrop in Utah ends up. Every stream in Utah has the color of the place where its water ends up, and line width shows mean annual flow. Blue streams cover the east, the south and the southwest corner. They drain to the Gulf of California by the Green, San Juan, Colorado and Virgin rivers. The Green and the Colorado are the widest lines. The Colorado and the San Juan run into Lake Powell, which is blue like them and leaves the state at the south edge under a blue arrowhead. Orange streams in the north drain to Great Salt Lake, Utah Lake and Bear Lake, which are orange too, with the Bear River named. Purple streams in the center drain down the Sevier River to Sevier Lake, which is purple. Pale tan streams fill the closed basins of the West Desert. A few green streams in the northwest corner drain to the Pacific, under a green arrowhead. The river names curve beside their lines. Faint gray streams continue outside Utah to the edges of the sheet, under the text. A column at right gives the share of Utah's stream miles for each place: Gulf of California 56 percent, Pacific Ocean 1 percent, Great Salt Lake 12 percent, Sevier Lake 13 percent and desert sinks 18 percent. Bars show 720 river miles to Mexico and 1,081 river miles to the Pacific. The other three end inside Utah. The key is a river that winds down the column and gets wider in six steps, from under 10 to over 5,000 cubic feet per second, with a river of each size named. A note at the bottom says that the map shows the drainage network, not where water arrives today, and gives the sources. My name and social handles are at the bottom." width="2160" height="2700"></picture>
@@ -123,7 +127,7 @@
           <p>The excerpts below pass the default checks of the ruff linter and use its code format.</p>
           <p>In NHDPlus, all the reaches that drain to the same last reach have the same terminal path number. The reaches in my box have 735 terminal paths. This function gives a place to the end point of each terminal path.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def classify(ends, gsl, sevier):
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def classify(ends, gsl, sevier):
     pts = gpd.GeoSeries(gpd.points_from_xy(ends.x, ends.y), crs=4269).to_crs(CRS)
     near_gsl, near_sev = gsl.buffer(3000), sevier.buffer(3000)
     dest = []
@@ -144,17 +148,17 @@
         else:
             d = "closed"
         dest.append(d)
-    return dict(zip(ends.terminalpa, dest, strict=True))</code></pre>
+    return dict(zip(ends.terminalpa, dest, strict=True))</code></pre></details>
             <figcaption>From <code>day24_raindrop.py</code>. A path that ends south of 33.5° N ends on the Colorado at the Mexico border. A path that ends west of 120° W ends at the mouth of the Columbia. The two lakes get a 3 km (1.9 mi) buffer. A VPU is a region of NHDPlus. Regions 14 and 15 are the Colorado basin, and region 17 is the Pacific Northwest.</figcaption>
           </figure>
           <p>Some paths end without an outlet because the data breaks the network, for example at a dam. 118 of these pieces are in the Colorado regions. One is the upper Strawberry River, which stops at Strawberry Reservoir. Four more end just over the Idaho line. The function counts each piece with the watershed that it is in.</p>
           <p>This function sets the flow and the line width of each reach.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def flow_and_width(g):
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def flow_and_width(g):
     suspect = (g["qa_ma"] &gt; 0) &amp; (g["qe_ma"] &gt; FLOW_SUSPECT * g["qa_ma"])
     flow = np.where(suspect, g["qa_ma"], g["qe_ma"]).clip(min=0)
     w = np.asarray(FLOW_WIDTHS)[np.searchsorted(FLOW_BREAKS, flow, side="right")]
-    return flow, w, int(suspect.sum())</code></pre>
+    return flow, w, int(suspect.sum())</code></pre></details>
             <figcaption>From <code>day24_raindrop.py</code>. <code>qe_ma</code> is the adjusted mean annual flow, and <code>qa_ma</code> is the flow without the adjustment. <code>FLOW_SUSPECT</code> is 5. <code>FLOW_BREAKS</code> are 10, 100, 500, 2,000 and 5,000 cfs. <code>FLOW_WIDTHS</code> has one width for each class, from 0.2 point to 4.2 points. A flow on a break goes in the class above it.</figcaption>
           </figure>
           <h2>Method</h2>
@@ -192,6 +196,7 @@
             <li>This version does not include buses.</li>
           </ul>
           <p><a href="/notes/where-utah-raindrops-end-up/rail-reach/">Open the rail reach map</a>.</p>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/utah-fruit-belts/" rel="prev" aria-label="Previous: Day 23: Taste">&larr; Day 23: Taste</a><a href="/notes/subway-gaussian-splat/" rel="next" aria-label="Next: Day 25: Is this a map?">Day 25: Is this a map? &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

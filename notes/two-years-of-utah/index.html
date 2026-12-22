@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/western-reservoir-sources/" rel="prev" aria-label="Previous: Day 15: Inside out">&larr; Day 15: Inside out</a><a href="/notes/left-fork-light-and-dark/" rel="next" aria-label="Next: Day 17: Light and dark">Day 17: Light and dark &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 16: Collaborative map</p>
           <h1>2 Years of Utah in 136 Photographs</h1>
@@ -70,13 +71,16 @@
           <nav class="map-links" aria-label="Related maps and methods">
             <a href="/projects/30-day-map-challenge-explorer/?day=16">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 16: Collaborative map</strong></div>
-            <div><span>Subject</span><strong>Edited Dust &amp; Starlight photographs on a map of Utah</strong></div>
-            <div><span>Made with</span><strong>Python (Pillow, NumPy), GDAL, FFmpeg</strong></div>
-            <div><span>With</span><strong>Sam: trips planned and places found. Brian: photographs and map motion</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-16">November 16, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 16: Collaborative map</strong></div>
+              <div><span>Subject</span><strong>Edited Dust &amp; Starlight photographs on a map of Utah</strong></div>
+              <div><span>Made with</span><strong>Python (Pillow, NumPy), GDAL, FFmpeg</strong></div>
+              <div><span>With</span><strong>Sam: trips planned and places found. Brian: photographs and map motion</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-16">November 16, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/day-16-two-years-of-utah-480.webp 480w, /assets/images/r/day-16-two-years-of-utah-960.webp 960w, /assets/images/r/day-16-two-years-of-utah-1080.webp 1080w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/day-16-two-years-of-utah.jpg" alt="A frame from the Reel. A large photograph shows a dirt road running toward red sandstone towers in Valley of the Gods. Its title and date are below. A small map of Utah with shaded relief shows white points where photographs were made." width="1080" height="1350"></picture>
@@ -119,7 +123,7 @@
           <p>A Python script, <code>day16_landings.py</code>, places each photograph on the map. The site draws its maps in Web Mercator, so the script uses the same formula. It turns a longitude and latitude into a pixel on the map picture.</p>
           <p>The script passes the default checks of the ruff linter and uses its code format. The excerpt below is trimmed.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def merc_x(lon: float) -&gt; float:
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def merc_x(lon: float) -&gt; float:
     return (lon + 180) / 360
 
 def merc_y(lat: float) -&gt; float:
@@ -134,7 +138,7 @@ def to_plate(
     w, s, e, n = bounds
     x = (merc_x(lon) - merc_x(w)) / (merc_x(e) - merc_x(w)) * size[0]
     y = (merc_y(lat) - merc_y(n)) / (merc_y(s) - merc_y(n)) * size[1]
-    return x, y</code></pre>
+    return x, y</code></pre></details>
             <figcaption>From <code>day16_landings.py</code>. <code>BOUNDS</code> and <code>PLATE</code> hold the corners and the size of the map picture. The Reel's small map and its large closing map use the same points.</figcaption>
           </figure>
           <h2>Data notes</h2>
@@ -150,6 +154,7 @@ def to_plate(
             <li><a href="https://www.usgs.gov/3d-elevation-program">Open the USGS 3D Elevation Program</a>.</li>
           </ul>
           <p class="source-note"><a href="/assets/data/day-16-photographs.json">Read the figure values</a>.</p>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/western-reservoir-sources/" rel="prev" aria-label="Previous: Day 15: Inside out">&larr; Day 15: Inside out</a><a href="/notes/left-fork-light-and-dark/" rel="next" aria-label="Next: Day 17: Light and dark">Day 17: Light and dark &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

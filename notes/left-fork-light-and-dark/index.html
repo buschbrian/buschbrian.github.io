@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/two-years-of-utah/" rel="prev" aria-label="Previous: Day 16: Collaborative map">&larr; Day 16: Collaborative map</a><a href="/notes/western-reservoir-absences/" rel="next" aria-label="Next: Day 18: NULL">Day 18: NULL &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 17: Light and dark</p>
           <h1>Sun and Shade on the Walk to the Subway</h1>
@@ -71,12 +72,15 @@
             <a href="/notes/left-fork-light-and-dark/3d/">Compare the two routes in 3D (44 MB)</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=17">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 17: Light and dark</strong></div>
-            <div><span>Subject</span><strong>Direct sun on the creek floor, from terrain only</strong></div>
-            <div><span>Made with</span><strong>Python (pvlib, Rasterio, NumPy, pandas, pyproj, Matplotlib, Pillow), FFmpeg</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-17">November 17, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 17: Light and dark</strong></div>
+              <div><span>Subject</span><strong>Direct sun on the creek floor, from terrain only</strong></div>
+              <div><span>Made with</span><strong>Python (pvlib, Rasterio, NumPy, pandas, pyproj, Matplotlib, Pillow), FFmpeg</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-17">November 17, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/day-17-left-fork-light-480.webp 480w, /assets/images/r/day-17-left-fork-light-960.webp 960w, /assets/images/r/day-17-left-fork-light-1080.webp 1080w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/day-17-left-fork-light.jpg" alt="A chart, three maps and five photos of sun and shade in the Left Fork of North Creek on November 12, 2026. In the chart, time runs down the page and miles up the creek run across. Modeled sun on the creek floor is orange and shade is violet. A white GPS track goes through violet from 0.9 miles at 8:49 to the Subway at 3.5 miles at 11:49. It comes back through orange bands to 0.8 miles at 14:48. Three maps at the right show the shadows of the canyon walls at 9:30, 12:15 and 14:00, with a ring at the hiker's position. Five numbered photos below match numbers on the track. At 9:20, 10:51 and 12:28 the creek floor is in shade. At 13:49 and 14:33 it is in sun. A credit line names Dust &amp; Starlight, with its logo." width="1080" height="1350"></picture>
@@ -132,7 +136,7 @@
           <p>A Python script, <code>day17_shadow.py</code>, makes the shadow maps. It steps from each grid cell toward the sun. A cell is in shade when the terrain at any step is above the line to the sun.</p>
           <p>The script passes the default checks of the ruff linter and uses its code format. The excerpt below is trimmed.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>def lit_at(hhmm):
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>def lit_at(hhmm):
     t = pd.DatetimeIndex([pd.Timestamp(f"2026-11-12 {hhmm}", tz="Etc/GMT+7")])
     sp = pvlib.solarposition.get_solarposition(t, 37.30, -113.06, altitude=1600)
     el = float(sp["apparent_elevation"].iloc[0])
@@ -146,7 +150,7 @@
         r = ((y1 - py) / RES).astype(int).clip(0, H - 1)
         c = ((px - x0) / RES).astype(int).clip(0, W - 1)
         lit &amp;= dem[r, c] &lt; z0 + dist * need
-    return lit, el</code></pre>
+    return lit, el</code></pre></details>
             <figcaption>From <code>day17_shadow.py</code>. <code>z0</code> is the eye height above each cell. <code>CONV</code> turns a true bearing into a grid bearing. Past 3.5 km, the full script reads the 30 m DEM.</figcaption>
           </figure>
           <h2>Data and credit</h2>
@@ -184,6 +188,7 @@
             </ul>
           </section>
           <p class="source-note">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/two-years-of-utah/" rel="prev" aria-label="Previous: Day 16: Collaborative map">&larr; Day 16: Collaborative map</a><a href="/notes/western-reservoir-absences/" rel="next" aria-label="Next: Day 18: NULL">Day 18: NULL &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>

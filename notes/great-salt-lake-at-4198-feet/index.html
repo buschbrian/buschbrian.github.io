@@ -62,7 +62,8 @@
     </header>
 
     <main id="main" class="post-page">
-      <article class="post-article">
+      <article class="post-article is-challenge-2026">
+        <nav class="series-bar" aria-label="2026 Map Challenge navigation"><a href="/projects/#map-challenge-2026">&larr; 2026 map collection</a><span class="series-steps"><a href="/notes/wasatch-front-walk-to-transit/" rel="prev" aria-label="Previous: Day 7: 10 minute map">&larr; Day 7: 10 minute map</a><a href="/notes/utah-urban-and-rural/" rel="next" aria-label="Next: Day 9: Urban-rural">Day 9: Urban-rural &rarr;</a></span></nav>
         <header class="post-header">
           <p class="eyebrow">30 Day Map Challenge 2026 | Day 8: Utopia</p>
           <h1>Great Salt Lake at 4,198 Feet</h1>
@@ -71,12 +72,15 @@
             <a href="/projects/great-salt-lake-3d/">Open the 3D scene (about 69 MB)</a>
             <a href="/projects/30-day-map-challenge-explorer/?day=8">View in the 30-day explorer</a>
           </nav>
-          <div class="post-meta-grid">
-            <div><span>Challenge</span><strong>Day 8: Utopia</strong></div>
-            <div><span>Subject</span><strong>Great Salt Lake at the low end of the Strike Team&rsquo;s healthy range</strong></div>
-            <div><span>Made with</span><strong>Python (Rasterio, SciPy, Matplotlib), GDAL</strong></div>
-            <div><span>Challenge date</span><strong><time datetime="2026-11-08">November 8, 2026</time></strong></div>
-          </div>
+          <details class="post-details">
+            <summary>Map details</summary>
+            <div class="post-meta-grid">
+              <div><span>Challenge</span><strong>Day 8: Utopia</strong></div>
+              <div><span>Subject</span><strong>Great Salt Lake at the low end of the Strike Team&rsquo;s healthy range</strong></div>
+              <div><span>Made with</span><strong>Python (Rasterio, SciPy, Matplotlib), GDAL</strong></div>
+              <div><span>Challenge date</span><strong><time datetime="2026-11-08">November 8, 2026</time></strong></div>
+            </div>
+          </details>
         </header>
         <figure class="post-hero-image">
           <picture><source type="image/webp" srcset="/assets/images/r/great-salt-lake-at-4198-feet-480.webp 480w, /assets/images/r/great-salt-lake-at-4198-feet-960.webp 960w, /assets/images/r/great-salt-lake-at-4198-feet-1440.webp 1440w, /assets/images/r/great-salt-lake-at-4198-feet-2160.webp 2160w" sizes="(max-width: 720px) 90vw, 720px"><img src="/assets/images/great-salt-lake-at-4198-feet.jpg" alt="Watercolor map of Great Salt Lake in Utah. The title under the map reads &ldquo;If the Lake Came Back.&rdquo; On November 3, 2026, the North Arm is muted purple and the South Arm is muted blue-grey. A bright blue band shows the water that comes back at 4,198 feet. The band is widest along the flat west and north shores of the North Arm. It fills Farmington Bay, east of Antelope Island, and Bear River Bay. Both bays are dry today. Fine darker waterlines step in from the new shore. The islands show shaded relief. A dark line with ticks across the middle is the railroad causeway between the North Arm and the South Arm. A very faint wash shows ground up to 4,205 feet. Tan patches mark diked mineral ponds that stay dry. Callouts give the distance to water on November 3 and at 4,198 feet. They mark Spiral Jetty, Promontory Point, Bridger Bay, and Saltair with the Great Salt Lake Marina. Large figures read plus 474 square miles of lake, plus 5.7 million acre-feet of water, and 8 feet of rise at Saltair. A map of Utah places the lake and four cities. A chart shows the level of the South Arm since 1847 and the North Arm since 1966. It compares the levels with the Strike Team&rsquo;s healthy range." width="2160" height="2700" fetchpriority="high"></picture>
@@ -121,7 +125,7 @@
           </ul>
           <p>The scripts pass the default checks of the ruff linter and use its code format. The excerpts below are trimmed. A <code># ...</code> line marks a cut.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code># Rail lines, causeways and dikes become wall cells that water can't cross.
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code># Rail lines, causeways and dikes become wall cells that water can't cross.
 wall = rasterize(
     ((g, 1) for g in walls.geometry if g is not None),
     out_shape=shape,
@@ -148,7 +152,7 @@ lake = patches == best
 # ...
 out[lake &amp; (out == 0)] = code
 # Depth in feet, times 0.3048 for meters, times each cell's area in m².
-vol_m3 = float(((level_ft - dem[lake]) * 0.3048).sum()) * cell_km2 * 1e6</code></pre>
+vol_m3 = float(((level_ft - dem[lake]) * 0.3048).sum()) * cell_km2 * 1e6</code></pre></details>
             <figcaption>From <code>day08_flood_gate.py</code>. <code>L</code> is the level in NAVD 88 feet. <code>all_touched</code> burns every cell that a wall touches. <code>ndimage.label</code> joins cells through shared edges only, so a wall one cell wide holds on a diagonal too.</figcaption>
           </figure>
           <p>The first run walled off Bear River Bay behind the railroad crossing to Little Mountain. The South Arm came up 4.8% short of its table. The low ground behind that crossing measured exactly the table&rsquo;s 85.4 km² for Bear River Bay. So the crossing is the edge of the bay in the USGS tables, not a wall. Now the bay floods from its own seed at the South Arm level.</p>
@@ -168,7 +172,7 @@ vol_m3 = float(((level_ft - dem[lake]) * 0.3048).sum()) * cell_km2 * 1e6</code><
           <h2>Where the shore moves</h2>
           <p>The map labels five places. The script <code>day08_anchors.py</code> measures the straight-line distance from each place to the nearest flooded cell. On 33 ft (10 m) cells, the distances are good to about 33 feet. Saltair and the Great Salt Lake Marina are 1.5 miles apart, so they share one label.</p>
           <figure class="code-excerpt">
-            <pre tabindex="0"><code>r0, c0 = max(r - HALF, 0), max(c - HALF, 0)
+            <details class="code-details"><summary>Read the code excerpt</summary><pre tabindex="0"><code>r0, c0 = max(r - HALF, 0), max(c - HALF, 0)
 win = water[r0 : r + HALF, c0 : c + HALF]
 if win[r - r0, c - c0]:
     rec[case] = {"km": 0.0, "bearing": None, "in_water": True}
@@ -178,7 +182,7 @@ _, (ir, ic) = ndimage.distance_transform_edt(~win, return_indices=True)
 tr_r, tr_c = ir[r - r0, c - c0] + r0, ic[r - r0, c - c0] + c0
 # The raster's transform turns that cell's center into map coordinates.
 wx, wy = tr * (tr_c + 0.5, tr_r + 0.5)
-km = math.hypot(wx - x, wy - y) / 1000</code></pre>
+km = math.hypot(wx - x, wy - y) / 1000</code></pre></details>
             <figcaption>From <code>day08_anchors.py</code>. The distance transform gives the nearest water cell for each dry cell. The script measures to the center of that cell, inside a 50 km window around each place.</figcaption>
           </figure>
           <ul>
@@ -220,6 +224,7 @@ km = math.hypot(wx - x, wy - y) / 1000</code></pre>
             <li><a href="https://wilkescenter.utah.edu/great-salt-lake/strike-team/">Open the Great Salt Lake Strike Team page</a>.</li>
           </ul>
           <p class="source-note">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>.</p>
+          <nav class="series-steps series-end" aria-label="Previous and next map"><a href="/notes/wasatch-front-walk-to-transit/" rel="prev" aria-label="Previous: Day 7: 10 minute map">&larr; Day 7: 10 minute map</a><a href="/notes/utah-urban-and-rural/" rel="next" aria-label="Next: Day 9: Urban-rural">Day 9: Urban-rural &rarr;</a></nav>
           <nav class="challenge-links" aria-label="Other maps in the 2026 challenge">
             <a href="/notes/western-reservoir-storage/">Day 1: Points</a>
             <a href="/notes/two-lakes-two-river-systems/">Day 2: Lines</a>
