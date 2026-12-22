@@ -10,6 +10,7 @@ This repository contains Brian Busch's public portfolio. It is a static GitHub P
 - Do not add a framework, package manager, or build step unless the owner approves it.
 - Keep root-relative links because GitHub Pages serves this repository from the domain root.
 - Keep responsive images in `assets/images/r/`. Keep the original JPG files as fallbacks.
+- To build or plan another 3D map of the earthquakes and plates under a place, follow `docs/beneath-maps-playbook.md`.
 
 ## Language
 
