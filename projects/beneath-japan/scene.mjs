@@ -288,8 +288,8 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   const boundaries = add(new T.Mesh(geometry({ position: [ribbon, 3], aDepth: [new Float32Array(ribbon.length / 3).fill(-1), 1] }, ribbonIndex),
     material(S.drapeVertex, S.drapeFragment, { uTint: color("#f3ead2"), uOpacity: { value: 0.9 }, uRaise: { value: 5 } }, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })), 1);
 
-  // ---- volcanoes: a mountain with gullies and a crater, and a line down to the plate
-  const cones = new T.Group();
+  // ---- volcanoes: a mountain with gullies and a crater, its smoke, and a line down to the plate
+  const cones = new T.Group(), erupting = new T.InstancedBufferAttribute(new Float32Array(data.volcanoes.length * 3), 3), drift = { value: 0 };
   {
     const around = 44, up = 15, rows = up + 5, shape = [], hot = [], index = [];
     const gully = a => 0.5 * Math.sin(a * 7 + 0.6) + 0.3 * Math.sin(a * 11 + 2.1) + 0.2 * Math.sin(a * 17 + 4.0);
@@ -326,15 +326,17 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       copy.index = g.index;
       for (const name of Object.keys(g.attributes)) copy.setAttribute(name, g.attributes[name]);
       copy.setAttribute("iAt", spots);
+      copy.setAttribute("iNow", erupting);
       copy.instanceCount = data.volcanoes.length;
       return copy;
     };
     const shared = { uFlat: { value: 0 }, uReach: { value: 1e5 } };
     for (const [g, vertex, fragment, order, options] of [
       [mountain, S.volcanoVertex, S.volcanoFragment, 1, { polygonOffset: true, polygonOffsetUnits: -40 }],
+      [geometry({ position: [[-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3] }, [0, 1, 2, 2, 1, 3]), S.smokeVertex, S.smokeFragment, 7, { ...clear, side: T.DoubleSide }],
       [geometry({ position: [foot, 3] }, footIndex), S.footVertex, S.footFragment, 0.5, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }]
     ]) {
-      const mesh = new T.Mesh(many(g), material(vertex, fragment, shared, options));
+      const mesh = new T.Mesh(many(g), material(vertex, fragment, { ...shared, uDrift: drift }, options));
       mesh.renderOrder = order;
       mesh.frustumCulled = false;
       cones.add(mesh);
@@ -349,7 +351,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   }
   const dropLines = add(new T.LineSegments(geometry({ position: [drops, 3], aDepth: [dropDepth, 1] }), material(S.drapeVertex, S.drapeFragment, { uTint: color("#ff9a78"), uOpacity: { value: 0.65 }, uRaise: { value: 0 } }, clear)), 6);
 
-  // ---- line from the selected earthquake up to the surface
+  // ---- line from the selected earthquake up to the surface, or from a volcano down to the plate
   const stem = add(new T.LineSegments(geometry({ position: [new Float32Array(6), 3], aDepth: [new Float32Array(2), 1] }), material(S.drapeVertex, S.drapeFragment, { uTint: color("#ffffff"), uOpacity: { value: 0.8 }, uRaise: { value: 0 } }, clear)), 9);
   stem.visible = false;
 
@@ -605,14 +607,15 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       })[name]();
       dirty = true;
     },
-    setStem(i) {
-      stem.visible = i >= 0;
-      if (i >= 0) {
+    // A line from the surface down to a depth, or no line for null.
+    setStem(lon, lat, depth) {
+      stem.visible = lon !== null;
+      if (stem.visible) {
         const at = stem.geometry.attributes;
-        at.position.setXYZ(0, X(data.lon[i]), 0, Z(data.lat[i]));
-        at.position.setXYZ(1, X(data.lon[i]), 0, Z(data.lat[i]));
+        at.position.setXYZ(0, X(lon), 0, Z(lat));
+        at.position.setXYZ(1, X(lon), 0, Z(lat));
         at.aDepth.setX(0, -1);
-        at.aDepth.setX(1, data.depth[i]);
+        at.aDepth.setX(1, depth);
         at.position.needsUpdate = at.aDepth.needsUpdate = true;
       }
       dirty = true;
@@ -625,6 +628,18 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       slipOver.value = over ? 1 : 0;
       slip.material.depthTest = !over;
       dirty = true;
+    },
+    // How each volcano looks: three numbers for each, as in iNow in the shader. drift moves the smoke.
+    setEruptions(values, at) {
+      erupting.array.set(values);
+      erupting.needsUpdate = true;
+      drift.value = at;
+      dirty = true;
+    },
+    // Scene position of the foot and the top of a volcano. On the map the cones lie down.
+    cone(v) {
+      const x = X(v.lon), z = Z(v.lat), y = api.height(v.lon, v.lat, null);
+      return state.view === "map" ? [[x, y, z + 11], [x, y, z - 8]] : [[x, y, z], [x, y + 14.25, z]];
     },
     // Take away the lifted surface on the near side of a line, to see what is below it.
     // turn is the direction the line faces, in degrees, and it passes through x and z.
