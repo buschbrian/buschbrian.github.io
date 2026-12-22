@@ -23,10 +23,11 @@
 <body>
 <main>
   <header>
-    <a href="/projects/#map-scenes-3d"><span aria-hidden="true">←</span> 3D map scenes</a>
+    <a href="/3d/"><span aria-hidden="true">←</span> 3D maps</a>
     <div class="views" role="group" aria-label="Map view">
       <button type="button" id="lake" aria-pressed="true">Lake</button>
       <button type="button" id="view" aria-pressed="false">Basin</button>
+      <button type="button" id="weight" aria-pressed="false">Weight</button>
       <button type="button" id="deep" aria-pressed="false">Deep Time</button>
     </div>
     <button type="button" id="about">About the data <span aria-hidden="true">ⓘ</span></button>
@@ -36,7 +37,7 @@
       <p class="eyebrow">Great Basin &nbsp; / &nbsp; 35,000 years</p>
       <h1>Lake Bonneville</h1>
       <div class="actions">
-        <button type="button" id="tour" disabled>▶ &nbsp; Guided tour · 90 s</button>
+        <button type="button" id="tour" disabled>▶ &nbsp; Guided tour</button>
         <button type="button" id="exit" hidden>End tour</button>
         <select id="sites" aria-label="Inspect a location" disabled>
           <option value="">Inspect a place</option>
@@ -52,7 +53,12 @@
         <div><dt>Area</dt><dd><span id="area">51,645</span> km²</dd></div>
         <div><dt>Volume</dt><dd><span id="volume">10,763</span> km³</dd></div>
       </dl>
-      <p class="uplift" id="explain">As the water receded, the ground rose. <span id="rebound">The model puts that rise at up to 80 m beneath the lake.</span></p>
+      <p class="uplift" id="explain">The weight of the water bends the ground. <span id="rebound">In the model, this lake pushes it down by up to 80&nbsp;m.</span></p>
+      <div id="sagkey" hidden>
+        <p>Sag of the ground</p>
+        <i aria-hidden="true"></i>
+        <div class="ticks"><span>0 m</span><span>40 m</span><span>80 m</span></div>
+      </div>
       <section id="local" hidden aria-label="Local water history">
         <button type="button" id="clear" aria-label="Clear location">×</button>
         <h3 id="location">Local water history</h3>
@@ -68,7 +74,7 @@
     <section id="map" aria-label="Interactive relief map">
       <canvas tabindex="0" aria-label="Lake Bonneville terrain. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
       <div class="labels" aria-hidden="true"></div>
-      <div id="pin" hidden></div>
+      <div id="pin" hidden><span></span></div>
       <div id="rail" aria-hidden="true" hidden>
         <span>2026</span><span>Gilbert</span><span>Provo</span><span>Flood</span><span>35,000</span>
       </div>
@@ -83,12 +89,12 @@
         <button type="button" id="out" aria-label="Zoom out">−</button>
       </div>
       <p class="hint">Drag to rotate · Click for water history</p>
-      <label class="trace" id="outline"><input id="compare" type="checkbox" checked> Highstand outline</label>
+      <label class="trace" id="outline"><input id="compare" type="checkbox" checked> Old shorelines <i aria-hidden="true"></i> Bonneville <i aria-hidden="true"></i> later and earlier</label>
       <div class="trace" id="section" hidden>
         <label><input id="slice" type="checkbox"> Cutaway</label>
         <input id="plane" type="range" min="280" max="2185" value="1350" aria-label="Cut row from the south" disabled>
       </div>
-      <p id="status" role="status">Loading the basin…</p>
+      <div id="status"><p role="status">Loading the basin…</p><i id="bar" aria-hidden="true"></i></div>
     </section>
   </div>
   <section class="timeline" aria-label="Lake history">
@@ -119,9 +125,10 @@
   <button type="button" id="close" aria-label="Close">×</button>
   <h2 id="details">About the data</h2>
   <h3>Explore the basin</h3>
-  <p>Select a place or tap the lake or basin to see a 270 m cell. Press Enter on the map to inspect the center. First and last dates can span several wet periods. The total counts only the time under water. Depths are estimates.</p>
+  <p>Select a place or tap the lake or basin to see a 270 m cell. Press Enter on the map to inspect the center. The striped pole reaches the deepest water at that place. Each stripe is 50 m. First and last dates can span several wet periods. The total counts only the time under water. Depths are estimates.</p>
   <p>Deep Time stacks the lake from 35,000 years ago at the bottom to 2026 at the top. A layer exists wherever water covered the ground. Drag the timeline to change the top layer. Cutaway removes the southern part of the sculpture.</p>
-  <p>The 90-second tour follows the C++ atlas, moves in closer at the outlet and slows the flood to five seconds. The tour uses a separate time scale from the chart. A reduced motion setting turns the tour into still views.</p>
+  <p>Weight lifts the basin off a sheet that shows how far the lake bent the ground. The sheet is stretched 800 times and its lines are 10 m apart. The relief above it is stretched three times.</p>
+  <p>The 110-second tour moves in close at the outlet and slows the flood to five seconds. The tour uses a separate time scale from the chart. A reduced motion setting turns the tour into still views.</p>
   <p>Drag the time control or pick a stage. Play follows a 44-second timeline. The flood takes four seconds. The chart shows the lake level over playback time. Years ago are measured from 1950. Place labels show modern locations.</p>
   <p>Drag to rotate the terrain. Use the right mouse button or two fingers to pan. With the map in focus, use the arrow keys to rotate, Shift and arrows to pan, plus and minus to zoom, and Home to reset.</p>
   <h3>Why the shoreline rises</h3>
@@ -131,11 +138,12 @@
   <p>The breach lay near Zenda, north of Red Rock Pass. The blue route follows <a href="https://www.isu.edu/digitalgeologyidaho/bonneville/">Idaho State University’s account of the flood</a> and the <a href="https://digitalcommons.usu.edu/geology_facpub/79/">outlet study by Janecke and Oaks</a>.</p>
   <p>Modern <a href="https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6">USGS stream lines</a> and 90 m relief guide the route. Across today’s American Falls Reservoir, the map follows USGS paths that connect the rivers. Width and motion are illustrative. Cell histories, area and volume exclude downstream flooding.</p>
   <h3>What the numbers mean</h3>
-  <p>The map uses 270 m cells. Area and volume come from 73 modeled levels. Between these levels, the map counts connected cells for area and interpolates volume. Smoothing the display can shift the visible shore by about one cell. The orange outline marks the highstand when the lake is lower.</p>
+  <p>The map uses 270 m cells. Area and volume come from 73 modeled levels. Between these levels, the map counts connected cells for area and interpolates volume. The drawn shore uses 90 m relief up close, so it can sit about one cell away from the counted shore. Area, volume and local histories always use the 270 m cells.</p>
+  <p>The red line marks the Bonneville shoreline once the lake has left it. Pale lines mark the Stansbury, Provo and Gilbert shorelines. The pale outline inside the old lake is Great Salt Lake at its 2026 level. Land colors follow height, not plant cover or season. Ripples are for texture only.</p>
   <p>The rebound model assumes an immediate elastic response. Volumes run 2 to 4% above published estimates. Central shorelines run about 9 m high. Utah Lake and Sevier Lake use water surfaces in place of lake beds. Some parts of the curve are illustrative. Recent changes are tentative.</p>
   <p>At the highstand, the modeled lake closely matches the mapped shoreline. The overlap score is 0.988, where 1 is an exact match. The score divides the shared area by the combined area. The largest difference is about 114 km² in southern Idaho. The model floods that valley only at its two highest levels.</p>
   <h3>Sources</h3>
-  <p>The sculpture and local histories use the C++ atlas connection grid and water curve. Surrounding terrain uses USGS 3DEP and the NOAA NCEI global elevation mosaic at 1.08 km spacing. Sunlight comes from the northwest. The terrain casts shadows and blocks part of the sky in valleys.</p>
+  <p>The sculpture and local histories use the C++ atlas connection grid and water curve. Surrounding terrain uses USGS 3DEP and the NOAA NCEI global elevation mosaic at 1.08 km spacing. Sunlight comes from the northwest. The terrain casts shadows and blocks part of the sky in valleys. This light is worked out once, from 90 m relief in the basin, 360 m relief around it and the 1.08 km grid beyond.</p>
   <p>Terrain comes from USGS 3DEP and the USGS Great Salt Lake topobathymetric model. Rebound follows Bills, Adams and Oviatt (2018).</p>
   <p>The mapped highstand shoreline is the <a href="https://www.arcgis.com/home/item.html?id=fb95503ddf904428af3f308eca0eff6e">Utah Historic Lake Bonneville layer</a> from the Utah Geospatial Resource Center. It comes from <a href="https://doi.org/10.1016/j.quascirev.2016.12.019">Chen and Maloof (2017)</a>.</p>
   <p>Lake levels follow Currey (1982), Oviatt (2015), Oviatt and Pedone, Miller (2016), and Utah Geological Survey M-298 and MP-14-3. The November 2026 endpoint uses USGS gauge 10010000 at Saltair.</p>

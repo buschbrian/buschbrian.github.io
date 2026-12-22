@@ -1,4 +1,4 @@
-"""Run outlet.py dem90_3dep.tif streams.json mouth.json to bake relief and route data.
+"""Run outlet.py dem90_3dep.tif streams.json mouth.json to draw the flood route.
 
 Use NHD MapServer/6/query on hydro.nationalmap.gov/arcgis/rest/services/nhd
 with envelope -112.75,42.30,-111.95,43.08, inSR=outSR=4326, f=geojson,
@@ -15,8 +15,6 @@ import numpy as np
 import rasterio
 from rasterio.warp import transform
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d, minimum_filter
-
-from relief import lighting
 
 target = Path(__file__).with_name("data")
 features = [f for file in sys.argv[2:4] for f in json.loads(Path(file).read_text())["features"]]
@@ -57,14 +55,13 @@ ink = np.maximum(ink, np.clip(1-distance/5,0,1))
 # Taper both ends where the locator meets the lake and continues off the route.
 ink *= np.clip((1140 - np.arange(height)[:,None]) / 21,0,1)
 ink *= np.clip((1-progress)*25,0,1)
-rgba = np.empty((*dem.shape,4), "u1")
-rgba[:,:,0] = np.clip(np.rint((dem-1150)/9),0,255)
-rgba[:,:,1] = lighting(dem, 90, True)
-rgba[:,:,2] = np.where(distance < 34, np.rint(progress*255),0)
-rgba[:,:,3] = np.rint(ink*255)
-with (target / "outlet.gz").open("wb") as f:
+# Two pictures, one after the other: distance downstream, then width.
+planes = np.empty((2, *dem.shape), "u1")
+planes[0] = np.where(distance < 34, np.rint(progress*255),0)
+planes[1] = np.rint(ink*255)
+with (target / "route.gz").open("wb") as f:
   with gzip.GzipFile(filename="", fileobj=f, mode="wb", mtime=0) as stream:
-    stream.write(rgba.transpose(2,0,1).tobytes())
+    stream.write(planes.tobytes())
 
 def anchor(k):
   return [int((left+j[k])//3), int(2517-(top+i[k])//3)]
@@ -73,5 +70,5 @@ sites = {name: anchor(np.argmin(abs(row - r))) for name,r in [
     ("Zenda area",1087), ("Marsh Creek",791), ("Portneuf River",522)]}
 sites["Snake River"] = anchor(-100)
 meta = dict(cols=width, rows=height, left=left, top=top, sites=sites)
-(target / "outlet.json").write_text(json.dumps(meta)+"\n")
+(target / "route.json").write_text(json.dumps(meta)+"\n")
 print(meta, len(route), len(i), "max sampled rise over nearby floor", np.max((dem[i,j]-floor[i,j])))
