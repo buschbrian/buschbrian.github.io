@@ -69,18 +69,18 @@ export function buildStory(data) {
   const facts = { six, maps, shallow, deep, usual, below, close, slope, under: [quantile(under, 0.25), median(under), quantile(under, 0.75)], arc: arc.length, slip, after, firstDay, kinds, pac, phs };
   const chapters = [
     {
-      key: "start", title: "Shallow in the east, deep in the west", select: -1,
-      text: "From 2000 through 2025, the USGS catalog lists " + fmt(n) + " earthquakes of magnitude 4.5 or more in this window. " + Math.round(100 * shallow / n) + "% began within " + both(70) + " of sea level, most of them near the trenches east of Japan. The " + fmt(deep) + " that began " + both(300) + " down or deeper lie farther west, under the Sea of Japan and northeast China, and under the Izu Islands. The land is lifted here so that they all show.",
-      shot: { at: [40, -75, 40], turn: 22, tilt: 74, size: 1420, wide: 2250 }, lift: 430, layers: { plates: false, volcanoes: false }
+      key: "start", title: "Two plates sink under Japan", select: -1,
+      text: "The Pacific plate comes in from the east and the Philippine Sea plate from the south. Each ball is an earthquake, and most of the deep ones lie along one of the two. The land is lifted here so that you can see below it.",
+      shot: { at: [-10, -150, 0], turn: 10, tilt: 74, size: 1800, wide: 2250 }, lift: 430, layers: { plates: true, volcanoes: false }
     },
     {
       key: "plate", title: "The deep ones follow a sinking plate", select: -1,
-      text: "The Pacific plate starts down at the trenches and slides under Japan. At the 2011 epicenter it moves west at about 3.3 in (83 mm) a year, by the USGS account of that earthquake. Slab2, a USGS model, puts the top of the plate about " + both(near(pacific(140.87, 38.27), 5)) + " under Sendai and " + both(near(pacific(131.89, 43.12), 10)) + " under Vladivostok. Of the " + fmt(below) + " earthquakes deeper than " + both(70) + ", " + fmt(close) + " are within " + both(50) + " of a modeled plate top. The model uses many of the same earthquakes, so it should fit them well.",
-      shot: { at: [-10, -95, 0], turn: 10, tilt: 74, size: 1440, wide: 2250 }, lift: 430, layers: { plates: true, volcanoes: false }
+      text: "From 2000 through 2025, the USGS catalog lists " + fmt(n) + " earthquakes of magnitude 4.5 or more in this window. " + Math.round(100 * shallow / n) + "% began within " + both(70) + " of sea level, most of them near the trenches east of Japan. Of the " + fmt(below) + " that began deeper, " + fmt(close) + " are within " + both(50) + " of a plate top in Slab2, a USGS model. It uses many of the same earthquakes, so it should fit them well. It puts the top of the Pacific plate about " + both(near(pacific(141.35, 43.06), 5)) + " under Sapporo and " + both(near(pacific(135.5, 34.69), 10)) + " under Osaka.",
+      shot: { at: [60, -165, -40], turn: -22, tilt: 77, size: 1260, wide: 2250 }, lift: 430, layers: { plates: true, volcanoes: false }
     },
     {
       key: "cut", title: "A cut square to the trench", select: -1,
-      text: "This section crosses the Japan Trench at a right angle, through the start of the 2011 earthquake. Below " + both(100) + ", depth and distance share one scale, so the slope is the real one: from there to " + both(400) + " down, the top of the plate falls at about " + Math.round(slope) + "°. The ocean floor comes in from the right and bends down under Honshu.",
+      text: "This section crosses the Japan Trench at a right angle, through the start of the 2011 earthquake. Below " + both(100) + ", depth and distance share one scale, so the slope is the real one: from there to " + both(400) + " down, the top of the plate falls at about " + Math.round(slope) + "°. The ocean floor comes in from the right at about 3.3 in (83 mm) a year, by the USGS account of that earthquake, and bends down under Honshu.",
       cut: { lon: lon[quake], lat: lat[quake], az }, shot: "face", lift: 0, layers: { plates: true, volcanoes: true }
     },
     {

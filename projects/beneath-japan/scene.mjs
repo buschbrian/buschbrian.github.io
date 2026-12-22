@@ -199,7 +199,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   });
   const q = {
     uT0: { value: 0 }, uT1: { value: 1e10 }, uGlow: { value: 0 }, uPx: { value: 1 }, uMinPx: { value: 1.25 }, uMinMag: { value: 0 },
-    uSlice: { value: 150 }, uMute: { value: 0 }, uPick: { value: new T.Vector3(-1, 0, 1) }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
+    uSlice: { value: 150 }, uMute: { value: 0 }, uPick: { value: new T.Vector3(-1, 0, 1) }, uGlass: { value: new T.Vector2(-1, 0) }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
   };
   const solid = { alphaToCoverage: true };
   const far = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 0 }, uGhost: { value: 0 } }, solid)), 2);
@@ -208,6 +208,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   // Plates tint whatever is behind them, and the depth colors would no longer match the legend.
   // This pass puts part of each ball's own color back on top.
   const veil = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 1 }, uGhost: { value: 0.62 } }, clear)), 5.5);
+  const glass = add(new T.Points(quakes, material(S.quakeVertex, S.glassFragment, { ...q, uPass: { value: 4 } }, clear)), 6.5);
   const halo = add(new T.Points(quakes, material(S.quakeVertex, S.haloFragment, { ...q, uPass: { value: 3 } }, { ...clear, depthTest: false, blending: T.AdditiveBlending })), 10);
 
   const m = data.mechanisms;
@@ -538,6 +539,10 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     veil.renderOrder = far.visible ? 7.5 : 5.5;
     veil.material.uniforms.uPass.value = far.visible ? 0 : 1;
     veil.visible = !flat && plates.value > 0 && !mechanisms.visible && !sunk;
+    // After the slip, which would otherwise cover it.
+    glass.renderOrder = far.visible ? 8.5 : 6.5;
+    glass.material.depthTest = !flat;
+    glass.visible = q.uGlass.value.x >= 0 && !mechanisms.visible && !sunk;
     renderer.render(scene, camera);
     onDraw();
   }
@@ -627,6 +632,11 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
       q.uPick.value.set(i >= 0 ? data.time[i] : -1, i >= 0 ? data.mag[i] : 0, fault ? 0.36 : 1);
       slipOver.value = over ? 1 : 0;
       slip.material.depthTest = !over;
+      dirty = true;
+    },
+    // Draw one earthquake as clear glass, or none of them for -1.
+    setGlass(i) {
+      q.uGlass.value.set(i >= 0 ? data.time[i] : -1, i >= 0 ? data.mag[i] : 0);
       dirty = true;
     },
     // How each volcano looks: three numbers for each, as in iNow in the shader. drift moves the smoke.
