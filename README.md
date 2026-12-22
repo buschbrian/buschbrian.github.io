@@ -31,6 +31,7 @@ Each page is an `index.html` file in its own folder.
 - 30 Day Map Challenge explorer: `projects/30-day-map-challenge-explorer/`
 - Beneath Japan 3D map: `projects/beneath-japan/`. `japan.mjs` runs the page, `scene.mjs` and `shaders.mjs` draw the block, `story.mjs` holds the chapters and `data.mjs` loads the files. `prepare.py` and then `prepare_layers.py` build the data. `fetch_events.py` and `prepare_events.py` add the USGS shaking, population and fault slip files, `prepare_tsunami.py` runs the 2011 tsunami model, and `prepare_cards.py` adds the eruptions and place names. See the build notes for [the USGS layers](docs/beneath-japan-usgs-2026-12-22.md) and [the volcanoes and cards](docs/beneath-japan-volcanoes-2026-12-22.md). Three.js loads from the explorer folder.
 - 3D map scenes: ten folders in `projects/`, one for each scene. Each page loads the explorer code and data, and `data-day` selects the scene. The page styles are in `explorer.css` in the explorer folder.
+- Beneath Eastern Indonesia 3D map: `projects/beneath-eastern-indonesia/`. It started from the Beneath Japan code. `region.mjs` holds the window, depth and plates for both the page and the data scripts, and `map.mjs` runs the page. See [the build notes](docs/beneath-eastern-indonesia-2026-12-22.md).
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`

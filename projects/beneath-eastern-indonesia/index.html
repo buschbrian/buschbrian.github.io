@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Beneath Eastern Indonesia | Brian Busch</title>
+  <meta name="description" content="26 years of earthquakes beneath eastern Indonesia in 3D, with six sinking slabs. One of them sinks in two directions and another is bent like a bowl.">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/beneath-eastern-indonesia/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Beneath Eastern Indonesia">
+  <meta property="og:description" content="26 years of earthquakes and six sinking slabs, as a 3D block you can lift, cut and play.">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/beneath-eastern-indonesia/">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/beneath-eastern-indonesia-card.jpg">
+  <link rel="stylesheet" href="map.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+  <script type="module" src="map.mjs"></script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← 3D maps</a>
+    <span><a href="/projects/beneath-japan/">Beneath Japan</a><button type="button" id="reset">Reset<span class="long"> the map</span></button><button type="button" id="notes"><span class="long">Map </span>notes</button></span>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas tabindex="0" aria-label="Three-dimensional block of the ground below eastern Indonesia with its earthquakes. Drag to turn it and scroll to zoom. With the keyboard: arrow keys move, Q and E go down and up, plus and minus zoom, Home resets the view, and the bracket keys step through large earthquakes."></canvas>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="pin" aria-hidden="true" hidden><span></span></div>
+      <div id="tip" aria-hidden="true" hidden></div>
+      <div id="grip" aria-hidden="true" title="Drag to move the cut" hidden></div>
+      <div id="compass" aria-hidden="true"><svg viewBox="0 0 40 40" width="40" height="40"><path d="M20 5 27 31 20 26 13 31Z"/></svg><span>N</span></div>
+      <div id="scalebar" aria-hidden="true" hidden><i><span></span></i><i><span></span></i></div>
+      <div id="status" role="status"><span>Loading the earthquakes…</span><i><b></b></i></div>
+    </div>
+
+    <section id="story" aria-label="Guided story">
+      <div class="mast">
+        <h1>Beneath Eastern Indonesia</h1>
+        <p>Earthquakes of magnitude 4.5 and above, 2000–2025, at the depth where each one began</p>
+      </div>
+      <div id="chapter" aria-live="polite">
+        <h2>Earthquakes on every side</h2>
+        <p></p>
+      </div>
+      <div id="rupture" hidden>
+        <button type="button" id="ruptureplay">Replay the rupture</button>
+        <output id="ruptureclock"></output>
+        <input type="range" id="ruptureseek" min="0" max="45" step="1" value="45" autocomplete="off" aria-label="Seconds after the rupture began">
+      </div>
+      <nav id="steps" aria-label="Chapters">
+        <button type="button" id="back" aria-label="Previous chapter">←</button>
+        <span id="dots"></span>
+        <button type="button" id="forward" aria-label="Next chapter">→</button>
+      </nav>
+      <article aria-live="polite">
+        <div class="row"><time id="when"></time><span class="arrows">
+          <button type="button" id="prev" aria-label="Previous large earthquake">←</button>
+          <button type="button" id="next" aria-label="Next large earthquake">→</button>
+        </span></div>
+        <h3 id="name">Select an earthquake or a volcano</h3>
+        <p id="facts"></p>
+        <canvas id="beach" width="72" height="72" aria-hidden="true" hidden></canvas>
+        <p id="felt" hidden></p>
+        <div class="foot"><div id="closer" class="chips" role="group" aria-label="More about this earthquake" hidden>
+          <button type="button" data-more="shaking" aria-pressed="false">Shaking</button>
+          <button type="button" data-more="fault" aria-pressed="false">Fault slip</button>
+        </div>
+        <a id="source" href="https://earthquake.usgs.gov/earthquakes/search/">USGS event page</a></div>
+      </article>
+    </section>
+
+    <section id="panel" aria-label="Map controls">
+      <div id="views" class="segments" role="group" aria-label="View">
+        <button type="button" data-view="3d" aria-pressed="true">3D</button>
+        <button type="button" data-view="section" aria-pressed="false">Section</button>
+        <button type="button" data-view="map" aria-pressed="false">Map</button>
+      </div>
+      <div class="slider">
+        <label for="lift">Lift the surface</label><output id="liftout" for="lift"></output>
+        <input type="range" id="lift" min="0" max="500" step="10" value="0" autocomplete="off">
+      </div>
+      <div class="slider">
+        <label for="cutpos">Cut</label><output id="cutout" for="cutpos"></output>
+        <input type="range" id="cutpos" min="-1040" max="1040" step="5" value="1040" autocomplete="off">
+      </div>
+      <div class="slider" id="turnrow">
+        <label for="cutaz">Direction of the cut</label><output id="azout" for="cutaz"></output>
+        <input type="range" id="cutaz" min="0" max="175" step="1" value="90" autocomplete="off">
+      </div>
+      <details id="more" open>
+        <summary>Layers and legend</summary>
+        <div id="layers" class="chips" role="group" aria-label="Layers">
+          <button type="button" data-layer="land" aria-pressed="true">Land</button>
+          <button type="button" data-layer="plates" aria-pressed="true">Plates</button>
+          <button type="button" data-layer="volcanoes" aria-pressed="true">Volcanoes</button>
+          <button type="button" data-layer="mechanisms" aria-pressed="false">Fault types</button>
+          <button type="button" data-layer="boundaries" aria-pressed="true">Boundaries</button>
+          <button type="button" data-layer="labels" aria-pressed="true">Labels</button>
+          <button type="button" id="depthscale" aria-pressed="false">Depth ×2</button>
+        </div>
+        <div id="legend">
+          <div id="kindkey" hidden></div>
+          <div id="shakekey" hidden><b>Shaking on land</b><div></div><p class="fine">USGS ShakeMap, on the Mercalli scale. The lines go on over the sea.</p></div>
+          <div id="slipkey" hidden><b>Slip on the fault</b><i></i><span>0</span><span id="slipmax"></span></div>
+          <div class="row"><b>Depth below sea level</b><span>Earthquakes</span></div>
+          <div id="classes" role="group" aria-label="Show or hide depths"></div>
+          <div id="sizes"><b>Magnitude</b></div>
+          <div id="minmag" class="segments small" role="group" aria-label="Smallest magnitude shown">
+            <button type="button" data-min="0" aria-pressed="true">4.5+</button>
+            <button type="button" data-min="5" aria-pressed="false">5+</button>
+            <button type="button" data-min="6" aria-pressed="false">6+</button>
+            <button type="button" data-min="7" aria-pressed="false">7+</button>
+          </div>
+          <div id="platekey">
+            <p class="fine">Slab2 model, a line every 31 mi (50 km) down. Hatched parts are a sketch.</p>
+          </div>
+          <div id="volcanokey">
+            <div class="row"><b>Volcanoes</b><select id="volcanolist" aria-label="Find a volcano" autocomplete="off"><option value="">Find one…</option></select></div>
+            <div class="states"><p><i class="hot"></i>Erupting <span></span></p><p><i class="warm"></i>Since 2000 <span></span></p><p><i></i>Others <span></span></p></div>
+          </div>
+        </div>
+      </details>
+    </section>
+
+    <section id="timeline" aria-label="Time">
+      <div class="row">
+        <button type="button" id="play">Play</button>
+        <output id="count" for="time"></output>
+        <span id="spans" class="segments small" role="group" aria-label="Period">
+          <button type="button" data-span="all" aria-pressed="true">2000–2025</button>
+          <button type="button" data-span="palu" aria-pressed="false">October 2018</button>
+          <button type="button" data-span="2025" aria-pressed="false">2025</button>
+        </span>
+      </div>
+      <div id="track">
+        <svg class="bars all" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        <svg class="bars past" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path/></svg>
+        <div id="big" aria-hidden="true"></div>
+        <div id="eruptions" aria-hidden="true"></div>
+        <input type="range" id="time" min="1" max="312" value="312" autocomplete="off" aria-label="Show earthquakes through this date">
+      </div>
+      <div id="ticks" aria-hidden="true"></div>
+    </section>
+  </main>
+  <footer><span>USGS earthquake catalog, ShakeMap, PAGER, Slab2 and finite fault models · GMRT relief · Smithsonian Global Volcanism Program · Bird (2003) plate boundaries</span><a href="/projects/beneath-japan/">The first map in this series: Japan</a></footer>
+  <dialog aria-labelledby="notestitle">
+    <form method="dialog"><button type="submit">Close ×</button></form>
+    <h2 id="notestitle">How to read the map</h2>
+    <p>Each ball marks where an earthquake began: its epicenter, at its hypocentral depth. Color shows depth below sea level and changes smoothly, so each dot in the legend is the color at the middle of its range. Size shows reported magnitude and has nothing to do with the size of the fault. The balls are in perspective, so near ones look larger. The catalog mixes magnitude types (mb, Mww, Mwc, Mwr and others). We did not convert them.</p>
+    <p>The USGS catalog lists <span id="total">16,113</span> reviewed earthquakes of magnitude 4.5 or higher from 2000 through 2025 between 12° S and 7° N and from 117° to 134° E. Dates and times use UTC. <span id="fixed"></span></p>
+    <p>The card names the nearest listed town from the same catalog, or only a region where USGS gives no town. It also says how far above or below a sinking plate an earthquake began. That distance runs straight up or down to the nearest plate top in the Slab2 model, rounded to about 3 mi (5 km). It is left out where the depth is a common default. USGS marks the depth of <span id="assigned"></span> earthquakes of magnitude 6 or more as assigned by an analyst, which usually means that it was held fixed while the location was worked out.</p>
+    <p>The surface is GMRT land and seafloor relief, exaggerated six times so that the trenches show. The ripples on the water are only texture, not real waves. Depth below it is at true scale, or twice true scale with Depth ×2. The first 62 mi (100 km) ease from one scale to the other, so that shallow earthquakes stay under the seafloor. Depth labels refer to sea level. Lifting the surface moves only the land and seafloor. The earthquakes and the plates stay where they are, and a coastline stays behind at sea level. Land turns the surface off and leaves the coastline.</p>
+    <p>The volcanoes are the <span id="cones"></span> in this window that the Smithsonian lists for the last 11,700 years. Some are better known by the name of their island, so the card gives both names, such as Makian and Kie Besi. A cone glows and smokes while the list has its volcano erupting. Taller smoke means a higher rating on the volcanic explosivity index (VEI), which runs from 0 to 8. The cones and the smoke are symbols and not to scale. Many eruptions lasted a day or less, so each one takes about a second to fade while the years play. The list has <span id="eruptioncount"></span> of these volcanoes from 2000 through 2025. Thirteen of them lack an exact start or end date, and any without an end date shows only at its start. Older eruptions were often dated from their deposits, and many have no rating. Eruptions and earthquakes share the timeline here, but the map does not link one to the other.</p>
+    <p>The cut takes away everything on one side of a vertical plane. Its face shows the plates in cross-section, with the earthquakes from the 93 mi (150 km) behind it in full color and farther ones dimmed. The grid lines are 62 mi (100 km) apart in depth and 124 mi (200 km) apart along the cut. Section looks straight at the cut. Map looks straight down with north up. The grid is flat: longitude is scaled at 2.5° S, so distances from west to east are at most about 2% off.</p>
+    <p>Slab2 is a USGS model of the top and thickness of each sinking plate. It is built from earthquakes, seismic imaging and other data. It is an interpretation, not a measurement, and it uses many of the earthquakes shown here, so some agreement between the two is built in. The Molucca Sea plate has the same thickness of 62 mi (100 km) everywhere in Slab2, which is an assumption. Slab2 calls that slab Halmahera. The names on this map follow USGS event summaries and the plate map of Bird (2003). The Celebes Sea floor sinks at two separate trenches, under northern Sulawesi and under Mindanao, and both parts share one color. Slab2 starts at the trenches. For the Australian and Philippine Sea plates a hatched part on the ocean side continues them as a sketch: it starts at the seafloor and keeps the thickness that Slab2 gives at the trench. The outlines are smoothed by about 6 mi (10 km), and the slabs end at the edge of the map only because the data do.</p>
+    <p>The balls under Fault types show moment tensors from the USGS catalog for earthquakes of magnitude 6 and above. The colored parts of a ball were pushed outward first and the pale parts were pulled inward. The map draws the whole ball. The card has the usual printed version, which shows the lower half from above. The types follow Frohlich (1992).</p>
+    <p>Shaking paints a USGS ShakeMap on the land. USGS has one for <span id="shakemaps"></span> earthquakes of magnitude 6 or more here. A ShakeMap estimates intensity on the Modified Mercalli scale from instruments, reports from people and the way shaking fades with distance. Recent earthquakes have far more measurements behind them than older ones. The colors stay on land, and thin lines carry the same steps out to sea. The card gives the highest intensity on land that USGS publishes. The grid on the map is coarser, so its peak can be lower. For two earthquakes the published value is far below the USGS grid, and the card uses the grid. The numbers of people are PAGER estimates of how many were in each level of shaking. Some rest on an earlier ShakeMap than the one shown here. For Palu that one reached IX and the newer one VIII. They do not count anyone hurt.</p>
+    <p>Fault slip shows USGS finite fault models, which this map has for <span id="faults"></span> earthquakes. Each patch lights up at the time the model gives for the start of its slip. Some models start deeper than the catalog says the earthquake began, and the card notes a gap of 5 mi (8 km) or more. The earthquake balls shrink in this view so that they do not hide the fault. For Palu the catalog puts the start about 12 mi (20 km) down and the fault model about 6 mi (10 km) down.</p>
+    <p>The tsunami that followed the 2018 Palu earthquake is not on the map, because no model of it was made and checked for this page.</p>
+    <p>Sources: U.S. Geological Survey ANSS Comprehensive Catalog, retrieved <span id="retrieved">22 December 2026</span>, with moment tensors. Plate motions and the description of the Molucca Sea come from the USGS event pages for <a href="https://earthquake.usgs.gov/earthquakes/eventpage/usp000hgmh">23 July 2010</a> and <a href="https://earthquake.usgs.gov/earthquakes/eventpage/us7000j36j">9 January 2023</a>. <a href="https://earthquake.usgs.gov/data/shakemap/">ShakeMap</a>, <a href="https://earthquake.usgs.gov/data/pager/">PAGER</a> and the other <a href="https://earthquake.usgs.gov/data/finitefault/">finite fault</a> files, retrieved 22 December 2026. Each USGS event page has the newest version. Global Multi-Resolution Topography (Ryan et al., 2009, <a href="https://doi.org/10.1029/2008GC002332">doi:10.1029/2008GC002332</a>). Slab2 (Hayes et al., 2018, <a href="https://doi.org/10.1126/science.aat4723">doi:10.1126/science.aat4723</a>; data at <a href="https://doi.org/10.5066/F7PV6JNV">doi:10.5066/F7PV6JNV</a>). Plate boundaries from Bird (2003, <a href="https://doi.org/10.1029/2001GC000252">doi:10.1029/2001GC000252</a>), as <a href="https://github.com/fraxen/tectonicplates">GeoJSON by Hugo Ahlenius</a>, ODC-BY. Volcanoes and eruptions from the Smithsonian Institution’s <a href="https://volcano.si.edu/">Global Volcanism Program</a>, Volcanoes of the World (<a href="https://doi.org/10.5479/si.GVP.VOTW5-2025.5.3">doi:10.5479/si.GVP.VOTW5-2025.5.3</a>), with the eruption list retrieved 22 December 2026. Fault types after Frohlich (1992, <a href="https://doi.org/10.1016/0031-9201(92)90130-N">doi:10.1016/0031-9201(92)90130-N</a>).</p>
+    <a href="/projects/beneath-japan/">Open Beneath Japan →</a>
+  </dialog>
+</body>
+</html>
