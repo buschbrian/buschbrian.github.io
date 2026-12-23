@@ -230,9 +230,16 @@ export async function loadTrail() {
     // the nearest place on the trail: distance walked, and how far off the trail it is
     near(x, y) {
       let k = 0,
-        best = 1e9;
+        best = 1e9,
+        most = Infinity;
+      // hypot is slow, so it is left for the points that squares show to be nearest
+      for (const p of L) most = min(most, (p[0] - x) ** 2 + (p[1] - y) ** 2);
+      most *= 1.000001;
       for (let i = 0; i < L.length; i++) {
-        const d = hypot(L[i][0] - x, L[i][1] - y);
+        const a = L[i][0] - x,
+          b = L[i][1] - y;
+        if (a * a + b * b > most) continue;
+        const d = hypot(a, b);
         if (d < best) {
           best = d;
           k = i;

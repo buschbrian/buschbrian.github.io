@@ -122,13 +122,11 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
   }
   stops.sort((a, b) => a.s - b.s);
 
-  // Where the model's water goes, looked at once across a 40 m band: which spots ever get wet, and when it reaches each
-  // stretch of the trail.
+  // when the model's water reaches each stretch of the trail, within 12 m of it
   const STEP = 5,
-    HALF = 20,
+    HALF = 12,
     rows = floor(length / STEP) + 1,
     wide = HALF * 2 + 1,
-    wet = new Uint8Array(rows * wide),
     arrive = new Array(rows).fill(null),
     band = [];
   for (let r = 0; r < rows; r++) {
@@ -142,9 +140,8 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     band.forEach(([x, y], k) => {
       const w = T.waterAt(x, y);
       if (!w || w.level - T.hAt(x, y) < 0.05) return;
-      wet[k] = 1;
       const r = floor(k / wide);
-      if (abs((k % wide) - HALF) <= 12 && (arrive[r] === null || w.come < arrive[r])) arrive[r] = w.come;
+      if (arrive[r] === null || w.come < arrive[r]) arrive[r] = w.come;
     });
   }
   // The front to follow is where the model's water first gets SURGE meters deep near the trail. Rain on the canyon sends a trickle down
@@ -202,7 +199,7 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     high = 0,
     goal = null, // a place clicked on, [x, y]
     along = null, // a distance to travel to on the trail
-    lean = 0, // look direction against the trail's while travelling
+    lean = 0, // look direction against the trail's while traveling
     follow = null,
     enabled = false,
     moved = true;
@@ -395,7 +392,8 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     if (!enabled || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "Escape") return stopFollow();
     const k = keyOf(e);
-    if (!k || e.target.closest?.("input, select, textarea")) return;
+    // the arrow keys scroll the About panel while it is open
+    if (!k || e.target.closest?.("input, select, textarea") || document.getElementById("about").open) return;
     e.preventDefault();
     stopFollow();
     keys.add(k);
@@ -439,8 +437,9 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     const p = at(s);
     x = p.x;
     y = p.y;
-    yaw += turn(bearing(s, 45) - yaw) * (1 - exp(-d * 1.6));
-    pitch += (-0.2 - pitch) * (1 - exp(-d * 2));
+    // with reduced motion the view is already turned when the picture comes back
+    yaw += turn(bearing(s, 45) - yaw) * (calm.matches ? 1 : 1 - exp(-d * 1.6));
+    pitch += (-0.2 - pitch) * (calm.matches ? 1 : 1 - exp(-d * 2));
     // the clock keeps up with the front 30 m ahead, at least twice real time, and never runs back
     const want = front(min(length, s + 30)) + 0.6;
     f.m = min(859, max(f.m + d / 30, f.m + min(want - f.m, d * 1.2)));
@@ -474,14 +473,7 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     above: () => up,
     arrival: (r) => arrive[cl(floor(r / STEP), 0, rows - 1)],
     // does the model ever put water on this spot
-    ever(px, py) {
-      const n = near(px, py),
-        r = cl(Math.round(n.s / STEP), 0, rows - 1),
-        a = bearing(r * STEP),
-        p = at(r * STEP),
-        o = Math.round((px - p.x) * cos(a) - (py - p.y) * sin(a));
-      return abs(o) <= HALF && !!wet[r * wide + o + HALF];
-    },
+    ever: (px, py) => (T.peakAt(px, py)?.depth ?? 0) >= 0.012,
     rise(on) {
       up = on ?? !up;
       stopFollow();
@@ -506,7 +498,7 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     open(Q) {
       go(Q.get("s") ?? 0);
       const num = (k) => (Q.has(k) && Number.isFinite(+Q.get(k)) ? +Q.get(k) : null);
-      if (num("x") !== null && num("y") !== null) put(num("x"), num("y"), yaw);
+      if (num("x") !== null && num("y") !== null && near(num("x"), num("y")).off < 200) put(num("x"), num("y"), yaw);
       if (num("yaw") !== null) yaw = num("yaw") * DEG;
       if (num("pitch") !== null) pitch = cl(num("pitch") * DEG, -1.1, 0.9);
       if (num("up")) ((up = true), (lift = 1), (high = overhead()));
@@ -554,7 +546,8 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
             v = cl(gap * 2.5, -28, 28);
           s = abs(gap) < 0.1 ? along : s + v * d;
           const p = at(s),
-            k = 1 - exp(-d * 5);
+            // coming back from off the trail is no faster than a run
+            k = min(1 - exp(-d * 5), ((abs(v) + 8) * d) / (off(p.x, p.y) || 1));
           x += (p.x - x) * k;
           y += (p.y - y) * k;
           yaw += cl(turn(bearing(s) + lean - yaw), -1.3 * d, 1.3 * d);
@@ -573,7 +566,7 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
       // eye height above the ground or the water, whichever is higher, eased as the water rises
       const top = surface(x, y),
         h = top + (follow ? 5 : EYE);
-      z += (h - z) * (1 - exp(-d * (follow ? 2 : 5)));
+      z += (h - z) * (follow && calm.matches ? 1 : 1 - exp(-d * (follow ? 2 : 5)));
       z = max(z, top + 0.6);
       if (lift !== +up) {
         lift = cl(lift + (up ? d : -d) / 1.6, 0, 1);

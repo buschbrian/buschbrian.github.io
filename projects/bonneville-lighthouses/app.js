@@ -1,0 +1,1423 @@
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/addons/loaders/DRACOLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { U, EARTH, NOISE, SKY, LAKE, GROUND, patch, lampGLSL, waveTile, dressStone, stoneKind } from "./shade.js";
+import { makeSites, makePlants } from "./site.js";
+
+const $ = (s) => document.querySelector(s),
+  V3 = THREE.Vector3,
+  C3 = THREE.Color,
+  { lerp, clamp, smoothstep: sstep } = THREE.MathUtils,
+  rad = Math.PI / 180;
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches,
+  ask = new URLSearchParams(location.search);
+const KIND = {
+  "Antelope Island": ["salt_lake", "Salt Lake"],
+  "Junction Hills": ["logan", "Logan"],
+  "Sand Mountain": ["manti", "Manti"],
+  Cricket: ["st_george", "St. George"],
+  "Long Ridge": ["provo", "Provo"],
+  Promontory: ["box_elder", "Brigham City"],
+  "Stone Hills": ["pine_valley", "Pine Valley"],
+  "Lead Mine Hills": ["pine_valley", "Pine Valley"],
+  "Tule Valley": ["pine_valley", "Pine Valley"],
+  Newfoundland: ["ward"],
+  Dugway: ["ward"],
+  "Dead Cow Point": ["ward"],
+};
+const MAP = 5; // vertical exaggeration of the whole-lake view; it eases to 1 on the way down
+const fail = (m) => {
+  const e = $("#err");
+  e.hidden = !m;
+  e.textContent = m;
+  e.style.top = $("header").getBoundingClientRect().bottom + 10 + "px";
+};
+
+// ---- data ----
+const get = async (u, k) => {
+  const r = await fetch("data/" + u);
+  if (!r.ok) throw new Error(u + " " + r.status);
+  return r[k]();
+};
+const tex = (u, o = {}) =>
+  new THREE.TextureLoader().loadAsync("data/" + u).then((t) => Object.assign(t, { flipY: false, anisotropy: 8 }, o));
+let S, info, hgt, dep, srf, tA, tN, tV;
+try {
+  [S, info, hgt, dep, srf, tA, tN, tV] = await Promise.all([
+    get("scene.json", "json"),
+    get("sites.json", "json"),
+    get("height.u16", "arrayBuffer"),
+    get("depth.f16", "arrayBuffer"),
+    get("surface.u16", "arrayBuffer"),
+    tex("albedo.jpg", { colorSpace: THREE.SRGBColorSpace }),
+    tex("normal.webp"),
+    tex("views.png", { wrapS: THREE.RepeatWrapping, generateMipmaps: false, minFilter: THREE.LinearFilter }),
+  ]);
+} catch (e) {
+  fail("The lake data did not load. Open this page through a local web server.");
+  throw e;
+}
+hgt = new Uint16Array(hgt);
+dep = new Uint16Array(dep);
+srf = new Uint16Array(srf);
+
+const N = S.lights.length,
+  W = (S.cols - 1) * S.cell,
+  H = (S.rows - 1) * S.cell,
+  x0 = S.x0,
+  zN = -S.y0,
+  up = (e) => (e - S.ref) / 1000; // km above the model's reference level
+function sampler(a, step) {
+  // bilinear, from km east and north
+  const c = (S.cols - 1) / step + 1,
+    r = (S.rows - 1) / step + 1;
+  return (x, y) => {
+    const u = clamp((x - x0) / S.cell / step, 0, c - 1.001),
+      v = clamp((S.y0 - y) / S.cell / step, 0, r - 1.001),
+      i = u | 0,
+      j = v | 0,
+      f = u - i,
+      g = v - j,
+      o = j * c + i;
+    return ((a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + c] * (1 - f) + a[o + c + 1] * f) * g) / 10;
+  };
+}
+const surface = sampler(srf, 8),
+  ground = sampler(hgt, 2);
+const isLake = (x, y) => {
+  const i = Math.round((x - x0) / S.cell),
+    j = Math.round((S.y0 - y) / S.cell);
+  return i >= 0 && j >= 0 && i < S.cols && j < S.rows && THREE.DataUtils.fromHalfFloat(dep[j * S.cols + i]) > 0;
+};
+
+// ---- renderer ----
+let gl;
+try {
+  gl = new THREE.WebGLRenderer({ canvas: $("#c"), antialias: true, powerPreference: "high-performance", logarithmicDepthBuffer: true });
+} catch (e) {
+  fail("This page needs WebGL, which is not available here.");
+  throw e;
+}
+gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+gl.shadowMap.enabled = true;
+gl.shadowMap.autoUpdate = false;
+gl.toneMapping = THREE.ACESFilmicToneMapping;
+const scene = new THREE.Scene(),
+  cam = new THREE.PerspectiveCamera(26, 1, 0.0004, 4000),
+  ctl = new OrbitControls(cam, gl.domElement);
+ctl.enableDamping = !calm;
+ctl.dampingFactor = 0.08;
+ctl.maxDistance = 1700;
+Object.assign(U, {
+  uLamp: { value: S.lights.map(() => new THREE.Vector4()) },
+  uAim: { value: new Float32Array(N) },
+  uView: { value: tV },
+  uOrigin: { value: new THREE.Vector2() },
+  uLit: { value: 1 },
+});
+U.uWaves.value = waveTile();
+const LAMP = lampGLSL(N, S.reach);
+
+// ---- the relief model: land, water, sides and table ----
+function grid(step, f) {
+  const c = (S.cols - 1) / step + 1,
+    r = (S.rows - 1) / step + 1,
+    p = new Float32Array(c * r * 3),
+    n = new Float32Array(c * r * 3),
+    ix = new Uint32Array((c - 1) * (r - 1) * 6);
+  let q = 0;
+  for (let j = 0, k = 0; j < r; j++)
+    for (let i = 0; i < c; i++, k++) {
+      p[3 * k] = x0 + i * step * S.cell;
+      p[3 * k + 1] = up(f[k] / 10);
+      p[3 * k + 2] = zN + j * step * S.cell;
+      n[3 * k + 1] = 1;
+    }
+  for (let j = 0; j < r - 1; j++)
+    for (let i = 0; i < c - 1; i++) {
+      const a = j * c + i;
+      ix[q++] = a;
+      ix[q++] = a + c;
+      ix[q++] = a + 1;
+      ix[q++] = a + 1;
+      ix[q++] = a + c;
+      ix[q++] = a + c + 1;
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(p, 3));
+  g.setAttribute("normal", new THREE.BufferAttribute(n, 3));
+  g.setIndex(new THREE.BufferAttribute(ix, 1));
+  g.userData = { c, r };
+  return g;
+}
+const HOLE = "if (vW.x > uHole.x && vW.x < uHole.z && vW.z > uHole.y && vW.z < uHole.w) discard;",
+  mapUV = (p) => `((${p}.xz - vec2(${x0.toFixed(4)}, ${zN.toFixed(4)})) / ${S.cell.toFixed(3)} + .5) / vec2(${S.cols}., ${S.rows}.)`;
+const mapLook = {
+  uniforms: { tMap: { value: tA } },
+  glsl: LAMP + `uniform sampler2D tMap; vec3 mapColor(vec3 p) { return texture2D(tMap, ${mapUV("p")}).rgb; }\n`,
+};
+const land = new THREE.Mesh(
+  grid(2, hgt),
+  patch(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.35 }), "land", {
+    edit: (s) => {
+      Object.assign(s.uniforms, mapLook.uniforms, { uN: { value: tN } });
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          "void main() {",
+          mapLook.glsl + GROUND + "uniform sampler2D uN; uniform vec2 uOrigin; vec3 gN; float gAO, gB;\nvoid main() {\n" + HOLE,
+        )
+        .replace(
+          "#include <map_fragment>",
+          `vec3 nq = texture2D(uN, ${mapUV("vW")}).xyz; vec2 nh = nq.xy * 2. - 1.; nh /= sqrt(max(.02, 1. - dot(nh, nh))); vec2 tilt = nh / ${MAP.toFixed(1)}; gN = normalize(vec3(nh.x * uVE / ${MAP.toFixed(1)}, 1., nh.y * uVE / ${MAP.toFixed(1)})); gAO = nq.z;
+      vec2 m = (vW.xz - uOrigin) * 1000.; float st = length(tilt) * 1.5; diffuseColor.rgb = mapColor(vW); if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, groundCol(m, vW.y / uVE * 1000. + ${S.ref.toFixed(1)}, 9., st, smoothstep(.45, 1., st), length(fwidth(m)) * .7, gB), uReal);`,
+        )
+        .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);")
+        .replace(
+          "#include <aomap_fragment>",
+          "reflectedLight.indirectDiffuse *= gAO; reflectedLight.directDiffuse *= mix(1., gAO, .25);\ntotalEmissiveRadiance += diffuseColor.rgb * lampLight(vW, gN, 1.);",
+        );
+    },
+  }),
+);
+land.receiveShadow = true;
+land.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), "land-depth");
+scene.add(land);
+
+// One material makes the lake everywhere. Near a lighthouse the depth comes from the fine ground instead of the 270 m cells.
+function waterLook(id, { u, pars, depth, start = "" }) {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 0.34, transparent: true, envMapIntensity: 0.8 }), "water-" + id, {
+    edit: (s) => {
+      Object.assign(s.uniforms, u);
+      const local = id === "site";
+      if (local)
+        s.vertexShader = s.vertexShader
+          .replace("varying vec3 vW;", "varying vec3 vW; varying vec2 vM;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvM = position.xz * 1000.;");
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          "void main() {",
+          LAMP + LAKE + pars + (local ? "varying vec2 vM;" : "uniform vec2 uOrigin;") + " vec3 gN;\nvoid main() {\n" + start,
+        )
+        .replace(
+          "#include <map_fragment>",
+          (local ? "" : "vec2 vM = (vW.xz - uOrigin) * 1000.;\n") +
+            depth +
+            `\nfloat cov = mix(smoothstep(-1.2, 1.2, dp), step(-.05, dp), ${local ? "uReal" : "0."}); if (cov < .01) discard; float q = clamp(dp / 320., 0., 1.); q = q < .12 ? q * 3.5 : .42 + (q - .12) * .66;
+        vec3 wc = mix(vec3(.262, .539, .838), vec3(.080, .246, .644), smoothstep(0., .45, q)); wc = mix(wc, vec3(.028, .125, .468), smoothstep(.45, 1., q)); diffuseColor.rgb = mix(wc, wc * vec3(.75, .68, .48), uNight); diffuseColor.a = cov;`,
+        )
+        .replace(
+          "#include <normal_fragment_maps>",
+          "float px = length(fwidth(vW.xz)); vec2 wv = vec2(0.); float am = .055; for (int k = 0; k < 4; k++) { float fq = .22 * pow(2.3, float(k)); vec2 a = vW.xz * fq + uTime * vec2(.10, .05) * (1. + float(k)); float fade = smoothstep(1.2, .25, px * fq); wv += am * fade * vec2(ns(a + 7.) - .5, ns(a.yx + 31.) - .5); am *= .9; } gN = normalize(vec3(wv.x, 1., wv.y)); normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);",
+        )
+        .replace(
+          "#include <aomap_fragment>",
+          "if (uReal < 1.) totalEmissiveRadiance += (diffuseColor.rgb * .5 + vec3(.10, .085, .06)) * lampLight(vW, gN, 0.);",
+        )
+        .replace(
+          "{ vec3 e_ = cameraPosition",
+          "if (uReal > 0.) { vec4 lk = lakeReal(vW, vM, dp); outgoingLight = mix(outgoingLight, lk.rgb, uReal); diffuseColor.a = mix(diffuseColor.a, cov * lk.a, uReal); }\n{ vec3 e_ = cameraPosition",
+        );
+    },
+  });
+}
+const tD = new THREE.DataTexture(dep, S.cols, S.rows, THREE.RedFormat, THREE.HalfFloatType);
+tD.minFilter = tD.magFilter = THREE.LinearFilter;
+tD.needsUpdate = true;
+const water = new THREE.Mesh(
+  grid(8, srf),
+  waterLook("map", {
+    u: { uD: { value: tD } },
+    pars: "uniform sampler2D uD;",
+    depth: `float dp = texture2D(uD, ${mapUV("vW")}).r;`,
+    start: HOLE,
+  }),
+);
+water.receiveShadow = true;
+water.renderOrder = 1;
+scene.add(water);
+
+const side = (() => {
+  const { c, r } = land.geometry.userData,
+    P = land.geometry.attributes.position,
+    ring = [];
+  for (let i = 0; i < c; i++) ring.push(i);
+  for (let j = 1; j < r; j++) ring.push(j * c + c - 1);
+  for (let i = c - 2; i >= 0; i--) ring.push((r - 1) * c + i);
+  for (let j = r - 2; j >= 0; j--) ring.push(j * c);
+  const v = [],
+    ix = [];
+  ring.forEach((k, i) => {
+    v.push(P.getX(k), P.getY(k), P.getZ(k), P.getX(k), -9 / MAP, P.getZ(k));
+    if (i) {
+      const a = 2 * (i - 1);
+      ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+  g.setIndex(ix);
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: "#8d9096", roughness: 0.9, side: THREE.DoubleSide }), "side"));
+  m.customDepthMaterial = land.customDepthMaterial;
+  scene.add(m);
+  return m;
+})();
+const table = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3 }));
+table.position.set(x0 + W / 2, -9.05, zN + H / 2);
+table.receiveShadow = true;
+scene.add(table);
+
+// ---- sky: plain paper behind the model, a real sky once you are down in it ----
+const paper = { a: { value: new C3() }, b: { value: new C3() }, tall: { value: 1 } };
+const dome = new THREE.Mesh(
+  new THREE.SphereGeometry(1, 48, 32),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: { ...U, pa: paper.a, pb: paper.b, tall: paper.tall },
+    vertexShader: "varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader:
+      "varying vec3 vD; uniform vec3 pa, pb; uniform float tall, uNight;" +
+      NOISE +
+      SKY +
+      /* glsl */ `
+  float star(vec3 d) { vec3 a = abs(d); vec2 q = a.y > a.x && a.y > a.z ? d.xz / a.y : a.x > a.z ? d.yz / a.x + 7. : d.xy / a.z + 19.; q *= 150.; vec2 i = floor(q), f = fract(q) - .5; float h = hs(i); if (h < .986) return 0.; vec2 o = vec2(hs(i + 3.1), hs(i + 8.7)) - .5; return smoothstep(.16, .0, length(f - o * .6)) * pow((h - .986) / .014, 3.); }
+  void main() { vec3 d = normalize(vD); vec3 c = skyCol(d); float dusk = smoothstep(.4, 1., uNight);
+    c += uSunCol * 5. * smoothstep(.99995, .99999, dot(d, uSun)); c += vec3(.95, 1., .88) * 1.4 * (1. - uDay) * dusk * smoothstep(.99994, .99997, dot(d, uMoon)) * (.8 + .3 * ns(d.xy * 260.));
+    c += vec3(.8, .88, 1.) * star(d) * dusk * smoothstep(.02, .30, d.y) * 1.3;
+    vec4 real = linearToOutputTexel(vec4(toneMapping(c), 1.)), flat_ = linearToOutputTexel(vec4(mix(pb, pa, gl_FragCoord.y / tall), 1.));
+    gl_FragColor = mix(flat_, real, smoothstep(0., .6, uReal)); gl_FragColor.rgb += (hs(gl_FragCoord.xy) - .5) / 255.; }`,
+  }),
+);
+dome.renderOrder = -10;
+dome.frustumCulled = false;
+scene.add(dome);
+
+// ---- buildings, in their own metres ----
+const loader = new GLTFLoader().setDRACOLoader(new DRACOLoader().setDecoderPath("./three/draco/")),
+  mats = {},
+  lib = {};
+function dress(m) {
+  // one shared material per name: weathered walls, floodlight from below, windows that come on one by one
+  if (mats[m.name]) return mats[m.name];
+  const n = m.name,
+    lamp = /lens|flame/.test(n);
+  if (n === "glass")
+    m = new THREE.MeshStandardMaterial({ color: "#dfe9ee", roughness: 0.08, transparent: true, opacity: 0.14, depthWrite: false });
+  if (n === "lens")
+    m = new THREE.MeshStandardMaterial({
+      color: "#dcebea",
+      roughness: 0.12,
+      metalness: 0.1,
+      transparent: true,
+      opacity: 0.62,
+      emissive: "#ffcf8a",
+      emissiveIntensity: 0,
+      side: THREE.DoubleSide,
+    });
+  if (n === "flame") m = new THREE.MeshStandardMaterial({ color: "#fff0d0", emissive: "#ffc777", emissiveIntensity: 0 });
+  m.name = n;
+  if (n === "pane") {
+    m.roughness = 0.14;
+    m.envMapIntensity = 1.3;
+  } else if (!lamp && n !== "glass") m.envMapIntensity = 0.75;
+  const wall = !lamp && n !== "pane" && n !== "glass";
+  return (mats[n] = patch(m, "part-" + (wall ? "wall" + stoneKind(n) : lamp ? "lamp" : n), {
+    ve: false,
+    edit: (s) => {
+      if (wall) dressStone(s, n);
+      else
+        s.vertexShader = s.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vO;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvO = position;");
+      s.fragmentShader = s.fragmentShader
+        .replace("#include <common>", "#include <common>\nuniform float uWin, uFlood, uLit;" + (wall ? "" : " varying vec3 vO;"))
+        .replace(
+          "#include <aomap_fragment>",
+          "reflectedLight.directDiffuse *= uLit; reflectedLight.directSpecular *= uLit;\n" +
+            (n === "pane"
+              ? "float wv_ = .5 + .5 * sin(vO.x * .9 + vO.z * 1.3 + vO.y * .7); float on = smoothstep(.1 + .5 * wv_, .25 + .5 * wv_, uWin) * step(.62, vColor.r); totalEmissiveRadiance += vec3(1., .44, .12) * on * (.55 + .4 * wv_);"
+              : wall
+                ? // floodlit from the ground, again from the foot of the lantern, and lit from within around the lamp
+                  "vec3 lo_ = normalize(vON); float sd = 1. - abs(lo_.y) * .75, foot_ = uSize.w - .11 * uSize.z; vec3 fl_ = vec3(1., .74, .46) * (.12 + .95 * exp(-max(vO.y, 0.) / (.30 * uSize.z))) * sd; float dl = length(vO - vec3(0., uSize.w, 0.)); fl_ += uWarm * 1.6 * exp(-dl * dl / 9.); fl_ += vec3(1., .86, .66) * .7 * smoothstep(foot_ - .8, foot_ + .6, vO.y) * exp(-max(vO.y - foot_, 0.) / (.13 * uSize.z)) * sd * smoothstep(.28 * uSize.z, .12 * uSize.z, length(vO.xz)); if (PAVED) fl_ = vec3(1., .72, .42) * .9; totalEmissiveRadiance += diffuseColor.rgb * fl_ * uFlood;"
+                : ""),
+        );
+    },
+  }));
+}
+const part = (n) =>
+  mats[n] ??
+  dress(
+    new THREE.MeshStandardMaterial({
+      name: n,
+      vertexColors: true,
+      ...{
+        footing: { color: "#94908a", roughness: 0.92 },
+        paving: { color: "#a8a196", roughness: 0.9 },
+        trimstone: { color: "#cbbd9f", roughness: 0.8 },
+      }[n],
+    }),
+  );
+const building = (k) =>
+  // fetched the first time someone goes to one like it
+  (lib[k] ??= loader
+    .loadAsync("models/" + k + ".glb")
+    .then(({ scene: g }) => {
+      g.updateMatrixWorld(true);
+      g.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = dress(o.material);
+        const t = !/glass|lens|flame/.test(o.material.name);
+        o.castShadow = o.receiveShadow = t;
+        if (!t) o.renderOrder = o.material.name === "glass" ? 4 : 3;
+      });
+      return { model: g, solid: solid(g) };
+    })
+    .catch((e) => {
+      delete lib[k];
+      throw e;
+    }));
+function solid(g) {
+  // the height of the building over each half metre of its plan, so the eye cannot pass through it
+  const b = new THREE.Box3().setFromObject(g),
+    c = 0.5,
+    w = Math.ceil((b.max.x - b.min.x) / c) + 1,
+    h = Math.ceil((b.max.z - b.min.z) / c) + 1,
+    top = new Float32Array(w * h),
+    p = [new V3(), new V3(), new V3()];
+  g.traverse((o) => {
+    if (!o.isMesh) return;
+    const P = o.geometry.attributes.position,
+      I = o.geometry.index;
+    for (let i = 0; i < I.count; i += 3) {
+      for (let k = 0; k < 3; k++) p[k].fromBufferAttribute(P, I.getX(i + k)).applyMatrix4(o.matrixWorld);
+      const n = Math.ceil(Math.max(...[0, 1, 2].map((k) => Math.hypot(p[k].x - p[(k + 1) % 3].x, p[k].z - p[(k + 1) % 3].z))) / c) + 1;
+      for (let u = 0; u <= n; u++)
+        for (let v = 0; v <= n - u; v++) {
+          const r = u / n,
+            s = v / n,
+            t = 1 - r - s,
+            q =
+              Math.round((p[0].z * t + p[1].z * r + p[2].z * s - b.min.z) / c) * w +
+              Math.round((p[0].x * t + p[1].x * r + p[2].x * s - b.min.x) / c),
+            y = p[0].y * t + p[1].y * r + p[2].y * s;
+          if (y > top[q]) top[q] = y;
+        }
+    }
+  });
+  return (x, z) => {
+    const i = Math.round((x - b.min.x) / c),
+      j = Math.round((z - b.min.z) / c);
+    return i < 0 || j < 0 || i >= w || j >= h ? 0 : top[j * w + i];
+  };
+}
+
+// ---- the twelve lights ----
+const foot = (m) => Math.round(m * 3.28084) + " ft";
+const feet = (m) => {
+  const f = m * 3.28084;
+  return (f < 200 ? Math.round(f) : Math.round(f / 10) * 10).toLocaleString("en-US") + " ft";
+};
+const sites = S.lights.map((q, i) => {
+  const t = info.sites[i],
+    [k, after] = KIND[q.name],
+    x = t.x + t.tower[0] / 1000,
+    y = t.y + t.tower[1] / 1000,
+    lamp = t.pad + t.lamp,
+    high = lamp - t.lake;
+  const miles = Math.round((Math.sqrt((2 * EARTH * high) / 1000) + Math.sqrt(2 * EARTH * 0.0045)) / 1.609344); // to the horizon and on to a sailor's eye 4.5 m up, over a level lake
+  const el = document.createElement("button");
+  el.type = "button";
+  el.innerHTML = q.name + "<small>" + (after ? "after " + after : "ward house") + "  ·  seen " + miles + " miles</small>";
+  $("#labels").append(el);
+  const s = { i, q, t, k, after, el, x, y, z: -y, lamp, high, miles, period: 14 + ((i * 5) % 9) };
+  el.onclick = () => go(s);
+  return s;
+});
+const spots = (() => {
+  // a mark by day, a light by night; always the same few pixels, because a lighthouse is far too small to see from here
+  const g = new THREE.BufferGeometry();
+  g.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(
+      sites.flatMap((s) => [s.x, up(s.lamp), s.z]),
+      3,
+    ),
+  );
+  g.setAttribute("aFlash", new THREE.BufferAttribute(new Float32Array(N), 1));
+  g.setAttribute("aHere", new THREE.BufferAttribute(new Float32Array(N), 1));
+  const m = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    uniforms: { ...U, dpr: { value: 1 }, ink: { value: new C3("#1d2430") } },
+    vertexShader: `attribute float aFlash, aHere; varying float vF, vS, vAir, vH; uniform float uVE, uReal, uNight, dpr;\n#include <common>\n#include <logdepthbuf_pars_vertex>
+      void main() { vec3 p = position; p.y *= uVE; vec2 a = p.xz - cameraPosition.xz; p.y -= dot(a, a) / ${(2 * EARTH).toFixed(1)} * uReal; vec3 e = cameraPosition - p; float km = length(e); p += e / km * min(.0036, km * .4) * uReal;
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); vF = aFlash; vH = aHere * uReal; vAir = mix(1., exp(-km * .011), uReal);
+        float map_ = mix(17., 34. + 26. * aFlash, uNight), far_ = 7. + 20. * aFlash, here = clamp(4.2 / km, 26., 260.) * (.75 + .5 * aFlash); vS = mix(map_, mix(far_, here, aHere), uReal); gl_PointSize = vS * dpr;
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `varying float vF, vS, vAir, vH; uniform float uReal, uNight; uniform vec3 uWarm, ink;\n#include <common>\n#include <logdepthbuf_pars_fragment>
+      void main() {
+        #include <logdepthbuf_fragment>
+        float r = length(gl_PointCoord - .5) * 2., px = r * vS * .5; if (r > 1.) discard; float edge = 1. - smoothstep(.6, 1., r);
+        float dayA = smoothstep(.6, .2, uReal) * (1. - uNight), ring = smoothstep(5.6, 4.6, px), core = smoothstep(3.9, 2.9, px); vec3 c = mix(vec3(1.), ink, core) * ring * dayA; float al = ring * dayA;
+        float g = exp(-px * px / 3.4) * 1.5 + (.42 * exp(-r * r * 22.) + .14 * exp(-r * 4.6)) * edge; c += mix(uWarm, vec3(1.), exp(-px * px / 2.)) * g * uNight * (.45 + .85 * vF) * vAir * mix(1., .75, vH);
+        gl_FragColor = linearToOutputTexel(vec4(c, al)); }`,
+  });
+  const p = new THREE.Points(g, m);
+  p.frustumCulled = false;
+  p.renderOrder = 6;
+  scene.add(p);
+  return p;
+})();
+const beams = sites.map((s) => {
+  // strips that turn to face you, so the beam keeps its width from every side
+  const p = [],
+    u = [],
+    ix = [];
+  let k = 0;
+  for (const d of [1, -1])
+    for (let i = 0; i <= 64; i++) {
+      const f = (i / 64) ** 2.2;
+      for (const e of [-1, 1]) {
+        p.push(d, 0, 0);
+        u.push(f, e);
+      }
+      if (i) ix.push(k - 2, k - 1, k, k, k - 1, k + 1);
+      k += 2;
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(u, 2));
+  g.setIndex(ix);
+  const m = new THREE.Mesh(
+    g,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { ...U, az: { value: 0 }, gain: { value: 1 } },
+      vertexShader:
+        "#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying vec2 q; varying float vD; uniform float az, uReal; void main() { q = uv; float L = mix(58., 16., uReal); vD = uv.x * L; vec3 o = modelMatrix[3].xyz, d = vec3(sin(az), 0., -cos(az)) * position.x, p = o + d * vD; vec3 e = cameraPosition - p, sd = cross(d, normalize(e)); sd /= max(length(sd), .02); float w = mix(mix(.35, 4.2, uv.x), .0007 + vD * .0125, uReal); gl_Position = projectionMatrix * viewMatrix * vec4(p + sd * w * uv.y, 1.);\n#include <logdepthbuf_vertex>\n}",
+      fragmentShader:
+        "#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying vec2 q; varying float vD; uniform float uNight, uReal, gain; uniform vec3 uWarm; void main() {\n#include <logdepthbuf_fragment>\nfloat s = q.y, a = exp(-s * s * 5.) * (1. - s * s); a *= mix(pow(1. - q.x, 1.7) * smoothstep(0., .03, q.x) * .20, .34 / (1. + vD * 9.) * pow(1. - q.x, 1.5), uReal); gl_FragColor = vec4(uWarm * a * uNight * gain, 1.); }",
+    }),
+  );
+  m.frustumCulled = false;
+  m.renderOrder = 5;
+  scene.add(m);
+  return m;
+});
+
+// ---- sun, moon and light ----
+const key = new THREE.DirectionalLight("#fff", 3),
+  hemi = new THREE.HemisphereLight("#fff", "#998", 1);
+key.castShadow = true;
+key.shadow.mapSize.set(4096, 4096);
+scene.add(key, key.target, hemi);
+const ramp = (a, st) => {
+  let i = 1;
+  while (i < st.length - 1 && a > st[i][0]) i++;
+  const [p, c] = st[i - 1],
+    [q, d] = st[i],
+    f = clamp((a - p) / (q - p), 0, 1);
+  return typeof c === "number" ? lerp(c, d, f) : new C3(c).lerp(new C3(d), f);
+};
+const PAPER = [
+    [-16, "#0d131f"],
+    [-9, "#1a2438"],
+    [-4, "#46506b"],
+    [0, "#a9939a"],
+    [4, "#e2c3a4"],
+    [12, "#ece4d4"],
+    [30, "#edece3"],
+  ],
+  PAPER_LOW = [
+    [-16, "#141b29"],
+    [-9, "#28334a"],
+    [-4, "#7b7484"],
+    [0, "#dba98a"],
+    [4, "#eed2ad"],
+    [12, "#efe9da"],
+    [30, "#efeee6"],
+  ];
+const ZENITH = [
+    [-16, "#111b33"],
+    [-9, "#182645"],
+    [-4, "#2b4270"],
+    [0, "#4a6ea6"],
+    [6, "#4a80bd"],
+    [15, "#3f78bb"],
+    [40, "#386fb3"],
+  ],
+  HORIZON = [
+    [-16, "#24324b"],
+    [-9, "#334059"],
+    [-4, "#7d6673"],
+    [0, "#c99a80"],
+    [4, "#dcc3a6"],
+    [12, "#c3d0da"],
+    [40, "#b4c9dc"],
+  ],
+  GLOW = [
+    [-9, "#000000"],
+    [-4, "#8a3a1c"],
+    [0, "#e0793a"],
+    [5, "#d9985c"],
+    [14, "#7d725f"],
+    [40, "#4a4a48"],
+  ];
+const envS = new THREE.Scene(),
+  envM = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    uniforms: { a: { value: new C3() }, b: { value: new C3() }, d: { value: new V3() }, s: { value: new C3() } },
+    vertexShader: "varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+    fragmentShader:
+      "varying vec3 p; uniform vec3 a, b, d, s; void main(){ vec3 n = normalize(p); float h = smoothstep(-.05, .6, n.y); vec3 c = mix(b, a, h) * (n.y < 0. ? .45 : 1.); c += s * pow(max(dot(n, d), 0.), 24.); gl_FragColor = vec4(c, 1.); }",
+  });
+envS.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), envM));
+const pm = new THREE.PMREMGenerator(gl);
+let envT,
+  envAt = "",
+  hour = 18.2,
+  sun = new V3(),
+  dirty = true,
+  here = null;
+function sunAt(t, lat = 40.2, dec = -1) {
+  const h = (t - 12.2) * 15 * rad,
+    p = lat * rad,
+    d = dec * rad,
+    s = Math.sin(p) * Math.sin(d) + Math.cos(p) * Math.cos(d) * Math.cos(h),
+    e = -Math.cos(d) * Math.sin(h),
+    n = Math.cos(p) * Math.sin(d) - Math.sin(p) * Math.cos(d) * Math.cos(h);
+  return new V3(e, s, -n).normalize();
+}
+function setTime(t) {
+  hour = ((t % 24) + 24) % 24;
+  sun = sunAt(hour);
+  const a = Math.asin(sun.y) / rad,
+    day = sstep(a, -1, 9),
+    moon = sstep(-a, 4, 11),
+    real = U.uReal.value;
+  U.uHour.value = hour;
+  U.uNight.value = sstep(-a, -3.5, 5);
+  U.uWin.value = sstep(-a, -4, 9);
+  U.uFlood.value = sstep(-a, -1, 7) * 0.62;
+  U.uSun.value.copy(sun);
+  U.uDay.value = moon > 0 ? 0 : sstep(a, -1, 5);
+  U.uZen.value.copy(ramp(a, ZENITH));
+  U.uHor.value.copy(ramp(a, HORIZON));
+  U.uGlow.value.copy(ramp(a, GLOW));
+  if (here)
+    U.uLit.value =
+      moon > 0 ? 1 : sstep(hour, here.span[0] - 0.07, here.span[0] + 0.12) * (1 - sstep(hour, here.span[1] - 0.12, here.span[1] + 0.07));
+  const dir = moon > 0 ? U.uMoon.value.clone() : sun.clone().setY(Math.max(sun.y, 0.035)).normalize();
+  key.userData.dir = dir;
+  if (moon > 0) {
+    key.color.set("#a4bcee");
+    key.intensity = lerp(0.55, 0.8, real) * moon;
+  } else {
+    key.color.copy(
+      ramp(a, [
+        [-1, "#ff7d45"],
+        [3, "#ffa566"],
+        [9, "#ffd09a"],
+        [22, "#fff0db"],
+        [50, "#fff7ec"],
+      ]),
+    );
+    key.intensity = 6.2 * day;
+  }
+  U.uSunCol.value.copy(key.color).multiplyScalar(moon > 0 ? 0 : 6.2 * Math.max(day, 0.25 * U.uDay.value));
+  hemi.color.copy(
+    ramp(a, [
+      [-14, "#3a4b72"],
+      [-5, "#6f7ba6"],
+      [0, "#a5a6c6"],
+      [8, "#b9cbe8"],
+      [30, "#cfe0f5"],
+    ]),
+  );
+  hemi.groundColor.copy(
+    ramp(a, [
+      [-10, "#1b2130"],
+      [0, "#7d6a66"],
+      [10, "#b3a68f"],
+      [30, "#beb7a2"],
+    ]),
+  );
+  if (real > 0.5) hemi.color.lerp(new C3("#f3ead9"), 0.5);
+  hemi.intensity = ramp(a, [
+    [-14, 0.3],
+    [-7, 0.46],
+    [0, 0.72],
+    [10, 0.62],
+    [30, 0.78],
+  ]);
+  scene.environmentIntensity = ramp(a, [
+    [-12, 0.25],
+    [-3, 0.6],
+    [6, 0.8],
+    [30, 0.85],
+  ]);
+  gl.toneMappingExposure = lerp(
+    ramp(a, [
+      [-12, 1.3],
+      [-3, 1.25],
+      [6, 1.12],
+      [30, 0.98],
+    ]),
+    ramp(a, [
+      [-12, 1.5],
+      [-3, 1.3],
+      [6, 1.02],
+      [30, 0.86],
+    ]),
+    real,
+  );
+  const B = ramp(a, PAPER_LOW);
+  paper.a.value.copy(ramp(a, PAPER));
+  paper.b.value.copy(B);
+  table.userData.shade = 0.32 * sstep(a, 0, 16);
+  const dark = a < (real > 0.5 ? 3.5 : -1.5),
+    R = document.documentElement.style;
+  R.setProperty("--ink", dark ? "#f1ede2" : "#2b303a");
+  R.setProperty("--soft", dark ? "#d3d6de" : real > 0.5 || a < 5 ? "#2f343e" : "#565b63");
+  R.setProperty("--panel", dark ? "rgba(28,36,54,.74)" : "rgba(248,247,242,.82)");
+  R.setProperty("--halo", dark ? "rgba(10,16,30,.8)" : "rgba(255,255,255,.75)");
+  R.setProperty("--line", dark ? "rgba(220,224,235,.28)" : "rgba(60,64,72,.25)");
+  const id = Math.round(a / 0.8) + (real > 0.5 ? "r" : "m");
+  if (id !== envAt) {
+    envAt = id;
+    envM.uniforms.a.value
+      .copy(real > 0.5 ? U.uZen.value.clone().lerp(U.uHor.value, 0.62) : hemi.color)
+      .multiplyScalar(real > 0.5 ? 1.25 : 0.9 * hemi.intensity);
+    envM.uniforms.b.value.copy(real > 0.5 ? U.uHor.value : B).multiplyScalar(0.25 + 0.75 * sstep(a, -10, 6));
+    envM.uniforms.d.value.copy(dir);
+    envM.uniforms.s.value.copy(key.color).multiplyScalar(key.intensity * 0.6);
+    const n = pm.fromScene(envS, 0, 0.1, 50);
+    envT?.dispose();
+    envT = n;
+    scene.environment = n.texture;
+  }
+  mats.lens && (mats.lens.emissiveIntensity = 2.6 * U.uNight.value);
+  mats.flame && (mats.flame.emissiveIntensity = 1 + 7 * U.uNight.value);
+  const hh = Math.floor(hour),
+    mm = Math.floor((hour - hh) * 60);
+  $("#clock").textContent = ((hh + 11) % 12) + 1 + ":" + String(mm).padStart(2, "0") + (hh < 12 ? " am" : " pm");
+  $("#t").value = hour;
+  $("#t").setAttribute("aria-valuetext", $("#clock").textContent);
+  dirty = true;
+}
+let last = "";
+function fitShadow() {
+  // keep shadow detail on whatever the camera is looking at
+  const d = cam.position.distanceTo(ctl.target),
+    near = here && U.uReal.value > 0.9,
+    k = key.userData.dir,
+    R = near ? 2 ** (Math.round(Math.log2(clamp(d * 0.8, 0.016, 0.4)) * 4) / 4) : clamp(d * 0.55, 30, 430),
+    c = R > 380 ? new V3(x0 + W / 2, 0, zN + H / 2) : ctl.target.clone();
+  if (near) for (const a of ["x", "y", "z"]) c[a] = Math.round((c[a] / R) * 5) * (R / 5);
+  const id = [
+    near,
+    R.toFixed(near ? 4 : 0),
+    ...(near ? c.toArray() : [c.x, c.z]).map((v) => v.toFixed(near ? 4 : 0)),
+    k.x.toFixed(4),
+    k.y.toFixed(4),
+  ].join();
+  if (id === last) return;
+  last = id;
+  const far = near ? 2.4 : 700;
+  land.castShadow = side.castShadow = !near;
+  key.target.position.copy(c);
+  key.position.copy(c).addScaledVector(k, far);
+  const s = key.shadow.camera;
+  s.left = s.bottom = -R;
+  s.right = s.top = R;
+  s.near = far * 0.07;
+  s.far = far * 2.1;
+  s.updateProjectionMatrix();
+  key.shadow.normalBias = near ? R / 1500 : R / 260;
+  key.shadow.bias = near ? -0.000015 : -0.0004;
+  key.target.updateMatrixWorld();
+  gl.shadowMap.needsUpdate = true;
+  dirty = true;
+}
+
+// ---- going to a lighthouse ----
+const openSite = makeSites({ S, info, surface, mapLook, waterLook, plants: makePlants(), part });
+let at = null,
+  fly = null,
+  want = 0,
+  loading = null,
+  next = null,
+  touched = false,
+  focusLater = null;
+const mid = new V3(-2, 0, -38),
+  subHome = $("#sub").textContent;
+const cap = (s) =>
+  s
+    ? `${s.q.name}: ${s.after ? "after " + s.after : "a brick ward house"}. ${foot(s.t.tall)} tall, its light ${feet(s.high)} above the lake and seen ${s.miles} miles.`
+    : subHome;
+function show(s) {
+  at = s;
+  if (s) aim = s;
+  closing = false;
+  $("#home").hidden = $("#near").hidden = !s;
+  $("#sub").textContent = cap(s);
+  sharpen(sharpest);
+}
+async function settle(s) {
+  // fetch the building and its true ground, then hold them until the old ones can be changed unseen
+  if (here?.site === s) {
+    want++;
+    loading = next = null;
+    return;
+  }
+  if (loading === s) return;
+  const n = ++want;
+  loading = s;
+  next = null;
+  try {
+    const q = await openSite(s.i, await building(s.k));
+    if (n !== want) return q.dispose();
+    q.site = s;
+    next = q;
+    fail("");
+    if (calm || !here) swap();
+  } catch (e) {
+    if (n !== want) return;
+    loading = fly = null;
+    if (at === s) {
+      show(here && here.near.visible ? here.site : null);
+      if (calm) place(at ? siteView(at) : homeView());
+    }
+    aim = here?.site ?? null;
+    pick = true;
+    fail("The lighthouse at " + s.q.name + " did not load. Choose it again to retry.");
+    console.error(e);
+  }
+}
+function swap() {
+  const q = next,
+    s = q.site;
+  if (here) {
+    scene.remove(here.group);
+    here.dispose();
+  }
+  here = q;
+  next = loading = null;
+  scene.add(q.group);
+  U.uHole.value.copy(q.hole);
+  U.uOrigin.value.set(q.x, -q.y);
+  const c = middle(s);
+  U.uPlan.value.set(c.x, c.z, Math.cos(q.turn), Math.sin(q.turn));
+  U.uSize.value.set(s.t.long / 2, s.t.wide / 2, s.t.tall, s.t.lamp);
+  last = "";
+  for (const o of sites) {
+    o.far = Math.hypot(o.x - s.x, o.y - s.y);
+    o.clear = s.t.sees.includes(o.i);
+  }
+  setTime(hour);
+  if (calm && at === s) place(siteView(s));
+}
+function homeView() {
+  const a = innerWidth / innerHeight,
+    wide = a > 1.2,
+    d = Math.max(880, 760 / Math.max(a, 0.42)),
+    o = new V3(wide ? -18 : -20, Math.cos(54 * rad) * d, Math.sin(54 * rad) * d - 34);
+  return { t: new V3(mid.x + (wide ? -62 : 0), 0, mid.z + 34), d: o.length(), az: Math.atan2(o.x, o.z), pol: Math.acos(o.y / o.length()) };
+}
+const middle = (s) => {
+  // of the building's plan; the lamp is usually at one end of it
+  const f = (90 - s.t.front) * rad;
+  return new V3(s.x + (Math.cos(f) * s.t.mid) / 1000, 0, s.z - (Math.sin(f) * s.t.mid) / 1000);
+};
+function siteView(s, kind = "all") {
+  const f = s.t.front;
+  const h = s.t.view * rad,
+    k = innerWidth < innerHeight ? Math.min(2, 1.05 / (innerWidth / innerHeight)) : innerHeight < 500 ? 1.3 : 1,
+    { tall, long, wide, lamp, pad } = s.t,
+    c = middle(s);
+  if (kind === "light") {
+    const q = (s.t.front + Math.round((s.t.view - s.t.front) / 90) * 90 + (s.k === "logan" ? 27 : 14)) * rad; // through a pane, not onto a post
+    return { t: new V3(s.x, up(pad + lamp), s.z), d: (0.007 + tall * 0.00016) * Math.sqrt(k), az: Math.PI - q, pol: 86 * rad };
+  }
+  if (kind === "door") {
+    // a person's view from in front of the entrance, looking up, far enough back to see the top, on whichever side no bank stands in the way
+    const r = Math.sqrt(k),
+      d = Math.max(long / 2 + 18 * r, tall * 1.4 * r - s.t.mid),
+      side = Math.sin(h - f * rad) > 0 ? 1 : -1,
+      t = new V3(lerp(c.x, s.x, 0.7), up(pad + tall * 0.48), lerp(c.z, s.z, 0.7)),
+      land = (x, z) => (here?.site === s ? here.lake + here.ground((x - here.x) * 1000, (z + here.y) * 1000) : pad);
+    let e,
+      least = Infinity;
+    for (const a of [24, -24, 12, -12, 36, -36]) {
+      const g = (f + a * side) * rad,
+        q = new V3(c.x + (Math.sin(g) * d) / 1000, 0, c.z - (Math.cos(g) * d) / 1000);
+      q.y = Math.max(land(q.x, q.z) + 1.75, pad + 2.6);
+      let block = q.y - pad - 6;
+      for (const w of [-0.45, 0, 0.45]) {
+        const x = c.x + (Math.sin(f * rad) * long * 0.5 + Math.cos(f * rad) * wide * w) / 1000,
+          z = c.z - (Math.cos(f * rad) * long * 0.5 - Math.sin(f * rad) * wide * w) / 1000;
+        for (let n = 1; n < 12; n++) block = Math.max(block, land(lerp(q.x, x, n / 12), lerp(q.z, z, n / 12)) - lerp(q.y, pad + 2, n / 12));
+      }
+      if (block < least - 0.5) [e, least] = [q, block];
+      if (block < 0) break;
+    }
+    e.y = up(e.y);
+    const o = e.sub(t),
+      l = o.length();
+    return { t, d: l, az: Math.atan2(o.x, o.z), pol: Math.acos(o.y / l) };
+  }
+  return {
+    t: c.setY(up(pad + tall * 0.4)),
+    d: (Math.max(tall * 2.15, Math.hypot(long, wide) * 1.35) / 1000) * k,
+    az: Math.PI - h,
+    pol: 82.5 * rad,
+  };
+}
+const eye = (v) => new V3(Math.sin(v.az) * Math.sin(v.pol), Math.cos(v.pol), Math.cos(v.az) * Math.sin(v.pol)); // from the target toward the camera
+const vd = (d) => {
+  const r = 1 - sstep(Math.log(d), Math.log(9), Math.log(150));
+  return [lerp(1, MAP, sstep(Math.log(d), Math.log(12), Math.log(330))), r];
+};
+function look(d) {
+  // exaggeration, realism and lens all follow how far away the camera is
+  const [v, r] = vd(d),
+    old = U.uVE.value;
+  if (v === old && r === U.uReal.value) return;
+  const dy = ctl.target.y * (v / old - 1);
+  ctl.target.y += dy;
+  cam.position.y += dy;
+  U.uVE.value = v;
+  const cross_ = r > 0.5 !== U.uReal.value > 0.5 || Math.abs(r - (look.r ?? -1)) > 0.04;
+  U.uReal.value = r;
+  cam.fov = lerp(26, 40, r);
+  cam.updateProjectionMatrix();
+  if (cross_) {
+    look.r = r;
+    setTime(hour);
+  }
+  dirty = true;
+}
+function place(v) {
+  ctl.minDistance = 0.003;
+  look(v.d);
+  ctl.target.copy(v.t).setY(v.t.y * U.uVE.value);
+  cam.position.copy(ctl.target).addScaledVector(eye(v), v.d);
+  ctl.update();
+  was = v.d;
+  fitShadow();
+  dirty = true;
+}
+function view() {
+  const o = cam.position.clone().sub(ctl.target),
+    d = o.length();
+  return { t: ctl.target.clone().setY(ctl.target.y / U.uVE.value), d, az: Math.atan2(o.x, o.z), pol: Math.acos(clamp(o.y / d, -1, 1)) };
+}
+function to(v) {
+  if (calm) {
+    place(v);
+    return;
+  }
+  const a = view(),
+    sep = Math.hypot(v.t.x - a.t.x, v.t.z - a.t.z),
+    rise = Math.log(Math.max(1, (sep * 1.7) / Math.max(a.d, v.d))),
+    n = 80,
+    dist = (k) => Math.exp(lerp(Math.log(a.d), Math.log(v.d), k) + rise * Math.sin(Math.PI * k)),
+    run = [0];
+  for (let i = 1; i <= n; i++) run.push(run[i - 1] + dist((i - 0.5) / n)); // pan in step with height, so the ground slides by at an even pace
+  fly = {
+    a,
+    b: v,
+    k: 0,
+    dist,
+    pan: (k) => {
+      const u = k * n,
+        i = Math.min(n - 1, u | 0);
+      return lerp(run[i], run[i + 1], u - i) / run[n];
+    },
+    turn: ((((v.az - a.az) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI,
+    secs: 4.2 + rise * 0.8,
+  };
+}
+function go(s) {
+  const key = document.activeElement === s.el;
+  fail("");
+  show(s);
+  settle(s);
+  to(siteView(s));
+  if (key) $("#home").focus();
+}
+$("#home").onclick = () => {
+  const s = at,
+    key = document.activeElement !== document.body; // read before the button hides and drops the focus
+  touched = false;
+  fail("");
+  show(null);
+  want++;
+  loading = next = null;
+  to(homeView());
+  if (s && key) focusLater = s.el;
+};
+document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => at && here?.site === at && to(siteView(at, b.dataset.v))));
+
+// Zooming by hand goes all the way: from the whole lake the view closes on the lighthouse nearest the pointer and levels out as it comes down.
+let aim = null,
+  pick = true,
+  closing = false,
+  named = null,
+  was = 0;
+const tip = { x: innerWidth / 2, y: innerHeight / 2 };
+const nearest = () => {
+  let best = aim ?? sites[0],
+    least = Infinity;
+  cam.updateMatrixWorld();
+  for (const s of sites) {
+    pv.set(s.x, up(s.lamp) * U.uVE.value, s.z).project(cam);
+    const l = pv.z < 1 ? Math.hypot(((pv.x + 1) / 2) * innerWidth - tip.x, ((1 - pv.y) / 2) * innerHeight - tip.y) : Infinity;
+    if (l < least) [best, least] = [s, l];
+  }
+  return best;
+};
+const toward = (a, b, t) => a + (((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) * t;
+function glide(d) {
+  const p = was;
+  was = d;
+  if (fly || !p || Math.abs(d / p - 1) < 1e-6) return;
+  const v = view();
+  if (d < p && (!at || closing)) {
+    if (d > 90) {
+      // keep the place under the pointer where it is
+      pick = true;
+      cam.updateMatrixWorld();
+      const e = eye(v),
+        o = pv
+          .set((tip.x / innerWidth) * 2 - 1, 1 - (tip.y / innerHeight) * 2, 0.5)
+          .unproject(cam)
+          .sub(cam.position)
+          .normalize(),
+        y = ctl.target.y + e.y * p;
+      if (o.y > -0.05) return;
+      ctl.target.lerp(
+        o
+          .multiplyScalar(-y / o.y)
+          .add(ctl.target)
+          .addScaledVector(e, p),
+        1 - d / p,
+      );
+      cam.position.copy(ctl.target).addScaledVector(e, d);
+      return;
+    }
+    if (pick && !at) aim = nearest();
+    pick = false;
+    if (!at && d < 60) settle(aim);
+    const g = siteView(aim),
+      t = d < 50 ? clamp(Math.log(p / d) / Math.log(p / g.d), 0, 1) : 0;
+    v.t.lerp(g.t, d > g.d ? 1 - Math.pow(d / p, 1.8) : 1); // sideways, fast enough that the place never leaves the picture
+    v.pol = lerp(v.pol, g.pol, t);
+    v.az = toward(v.az, g.az, t);
+    if (!at && here?.site === aim && d < 1.5) {
+      show(aim);
+      closing = true;
+    }
+    if (d <= g.d) closing = false;
+  } else if (d > p && at) {
+    if (d > siteView(at).d) closing = true;
+    if (d < 0.8) return;
+    const g = homeView(),
+      t = clamp(Math.log(d / p) / Math.log(200 / p), 0, 1);
+    v.pol = lerp(v.pol, g.pol, t);
+    v.az = toward(v.az, g.az, t);
+  } else if (d > p && d > 90) {
+    // and back out to the whole lake, squarely in the picture
+    const g = homeView(),
+      t = p < g.d ? Math.min(1, Math.log(d / p) / Math.log(g.d / p)) : 1;
+    v.t.lerp(g.t, t);
+    v.pol = lerp(v.pol, g.pol, t);
+    v.az = toward(v.az, g.az, t);
+  } else return;
+  ctl.target.copy(v.t).setY(v.t.y * U.uVE.value);
+  cam.position.copy(ctl.target).addScaledVector(eye(v), d);
+  cam.lookAt(ctl.target);
+}
+gl.domElement.addEventListener(
+  "wheel",
+  (e) => {
+    if (named && Math.hypot(e.clientX - named.x, e.clientY - named.y) > 6) named = null;
+    if (!named) return Object.assign(tip, { x: e.clientX, y: e.clientY });
+    cam.updateMatrixWorld();
+    pv.set(named.s.x, up(named.s.lamp) * U.uVE.value, named.s.z).project(cam);
+    Object.assign(tip, { x: ((pv.x + 1) / 2) * innerWidth, y: ((1 - pv.y) / 2) * innerHeight });
+  },
+  { capture: true, passive: true },
+);
+for (const s of sites)
+  s.el.addEventListener(
+    "wheel",
+    (e) => {
+      // zooming over a name goes to its light, and keeps going there after the name is gone, until the pointer moves
+      e.preventDefault();
+      if (!at) named = { s, x: e.clientX, y: e.clientY };
+      gl.domElement.dispatchEvent(new WheelEvent("wheel", e));
+    },
+    { passive: false },
+  );
+gl.domElement.addEventListener(
+  "touchmove",
+  ({ touches: [a, b] }) => b && Object.assign(tip, { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }),
+  { passive: true },
+);
+gl.domElement.addEventListener("pointerdown", () => {
+  pick = true;
+  closing = false;
+});
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && at) $("#home").click();
+});
+let play = false;
+const setPlay = (v) => {
+  play = v;
+  $("#play").setAttribute("aria-pressed", v);
+  $("#play").textContent = v ? "Pause" : "Play the day";
+};
+$("#play").onclick = () => setPlay(!play);
+$("#t").oninput = (e) => {
+  setPlay(false);
+  setTime(+e.target.value);
+};
+document.querySelectorAll("[data-t]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      setPlay(false);
+      setTime(+b.dataset.t);
+    }),
+);
+ctl.addEventListener("change", () => {
+  dirty = true;
+});
+ctl.addEventListener("start", () => {
+  touched = true;
+  if (fly && (!at || here?.site === at)) fly = null;
+});
+const sharpest = Math.min(devicePixelRatio, 2),
+  head = { r: 0, b: 0 };
+function sharpen(r) {
+  took = count = 0;
+  if (r !== gl.getPixelRatio()) {
+    gl.setPixelRatio(r);
+    fit();
+  }
+}
+function fit() {
+  gl.setSize(innerWidth, innerHeight, false);
+  $("#c").style.width = "100%";
+  $("#c").style.height = "100%";
+  cam.aspect = innerWidth / innerHeight;
+  cam.updateProjectionMatrix();
+  paper.tall.value = innerHeight * gl.getPixelRatio();
+  spots.material.uniforms.dpr.value = gl.getPixelRatio();
+  const r = $("header").getBoundingClientRect();
+  Object.assign(head, { r: r.right, b: r.bottom });
+  dirty = true;
+}
+function size() {
+  fit();
+  if (!at && !fly && !touched) place(homeView());
+}
+addEventListener("resize", size);
+
+// ---- labels and scale ----
+const pv = new V3(),
+  SIDE = {
+    Newfoundland: -1,
+    Promontory: -1,
+    "Stone Hills": -1,
+    "Sand Mountain": -1,
+    Dugway: -1,
+    "Tule Valley": -1,
+    "Dead Cow Point": 0,
+    "Lead Mine Hills": -1,
+  },
+  NARROW = { "Lead Mine Hills": 0, Dugway: 1, "Sand Mountain": 1 },
+  NICE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5280, 2 * 5280, 5 * 5280, 10 * 5280, 20 * 5280, 50 * 5280, 100 * 5280];
+const boxes = [];
+function labels() {
+  const real = U.uReal.value,
+    d = cam.position.distanceTo(ctl.target),
+    map = !at && !fly && real < 0.5,
+    stand = at && !fly && here?.site === at && real > 0.9 && d < 1.5,
+    target = !fly && d > 1 ? (at ?? (d < 90 ? aim : null)) : null; // the one being approached keeps its name until it can be seen
+  boxes.length = 0;
+  if (map)
+    for (const s of sites) {
+      pv.set(s.x, up(s.lamp) * U.uVE.value, s.z).project(cam);
+      const x = ((pv.x + 1) / 2) * innerWidth,
+        y = ((1 - pv.y) / 2) * innerHeight;
+      boxes.push([x - 7, y - 7, x + 7, y + 7]); // a name never covers another light
+    }
+  for (const s of sites) {
+    const o = s.el,
+      far = stand && s.clear;
+    o.classList.toggle("far", !!far);
+    if (!map && !far && s !== target) {
+      o.style.visibility = "hidden";
+      continue;
+    }
+    pv.set(s.x, up(s.lamp) * U.uVE.value - (far ? (s.far * s.far) / (2 * EARTH) : 0), s.z).project(cam);
+    const x = ((pv.x + 1) / 2) * innerWidth,
+      y = ((1 - pv.y) / 2) * innerHeight,
+      floor = $("#bar").offsetTop;
+    let ok = pv.z < 1 && x > 0 && x < innerWidth && y > 0 && y < floor;
+    if (far) {
+      const t = Math.round(s.far / 1.609344) + " miles";
+      if (o.dataset.t !== t) {
+        o.dataset.t = t;
+        o.dataset.k ??= o.lastChild.textContent;
+      }
+      o.lastChild.textContent = t;
+      o.style.textAlign = "center";
+      o.style.visibility = ok ? "visible" : "hidden";
+      o.style.transform = `translate(${clamp(x, 60, innerWidth - 60)}px,${y - 14}px) translate(-50%,-100%)`;
+      continue;
+    }
+    if (o.dataset.k) {
+      o.lastChild.textContent = o.dataset.k;
+      delete o.dataset.k;
+      delete o.dataset.t;
+    }
+    if (ok) {
+      // beside its light, on whichever side is free; left out if every side is taken
+      const w = o.offsetWidth,
+        h = o.offsetHeight,
+        g = 12,
+        first = (innerWidth < 700 ? NARROW[s.q.name] : undefined) ?? SIDE[s.q.name] ?? 1,
+        spot = [first, -first || 1, 0, 2, -1, 1]
+          .map((k) =>
+            k === 1
+              ? [x + g, y - h / 2, "left"]
+              : k === -1
+                ? [x - g - w, y - h / 2, "right"]
+                : [x - w / 2, k ? y - g - h : y + g, "center"],
+          )
+          .find(
+            ([a, b]) =>
+              a > 2 &&
+              a + w < innerWidth - 2 &&
+              b > 4 &&
+              b + h < floor - 4 &&
+              !boxes.some((q) => a < q[2] && a + w > q[0] && b < q[3] && b + h > q[1]) &&
+              !(s !== target && a < head.r && b < head.b),
+          );
+      ok = !!spot;
+      if (spot) {
+        boxes.push([spot[0] - 3, spot[1] - 2, spot[0] + w + 3, spot[1] + h + 2]);
+        o.style.textAlign = spot[2];
+        o.style.transform = `translate(${spot[0]}px,${spot[1]}px)`;
+      }
+    }
+    o.style.visibility = ok ? "visible" : "hidden";
+  }
+  if (focusLater && focusLater.style.visibility === "visible") {
+    focusLater.focus();
+    focusLater = null;
+  }
+  const ft = ((2 * cam.position.distanceTo(ctl.target) * Math.tan((cam.fov * rad) / 2)) / innerHeight) * 3280.84,
+    n = NICE.filter((v) => v / ft < 150).pop() ?? NICE[0],
+    b = $("#scale");
+  b.style.width = n / ft + "px";
+  b.style.bottom = innerHeight - $("#bar").offsetTop + 10 + "px";
+  b.textContent = n < 5280 ? n.toLocaleString("en-US") + " ft" : n / 5280 + (n > 5280 ? " miles" : " mile");
+}
+
+// ---- every frame ----
+let took = 0,
+  count = 0;
+function pace(ms) {
+  // trade a little sharpness for smooth motion on machines that need it; each new place starts sharp again
+  took += Math.min(ms, 100);
+  if (++count < 50) return;
+  const mean = took / count;
+  took = count = 0;
+  if (mean > 19 && gl.getPixelRatio() > 0.75) sharpen(Math.max(0.75, gl.getPixelRatio() * Math.max(0.8, Math.sqrt(16 / mean))));
+}
+const cd = new V3(),
+  free = { ok: false, p: new V3(), t: new V3() };
+let busy = false,
+  t0 = performance.now(),
+  spin = 0,
+  frames = 0,
+  fps = 0,
+  ft = 0;
+function tick(now) {
+  requestAnimationFrame(tick);
+  const real = (now - t0) / 1000,
+    dt = Math.min(0.05, real);
+  t0 = now;
+  let held = false; // over the new place, waiting for its ground
+  if (play) setTime(hour + dt * (Math.asin(sun.y) < 0.25 && Math.asin(sun.y) > -0.3 ? 0.35 : 0.9));
+  if (fly) {
+    const k = Math.min(1, fly.k + Math.min(real, 0.1) / fly.secs),
+      e = k * k * (3 - 2 * k),
+      d = fly.dist(e);
+    held = at && here?.site !== at && d < 26 && d < fly.dist(fly.k ** 2 * (3 - 2 * fly.k));
+    if (!held) {
+      fly.k = k;
+      const p = fly.pan(e);
+      place({
+        t: new V3(lerp(fly.a.t.x, fly.b.t.x, p), lerp(fly.a.t.y, fly.b.t.y, p), lerp(fly.a.t.z, fly.b.t.z, p)),
+        d,
+        az: fly.a.az + fly.turn * e,
+        pol: lerp(fly.a.pol, fly.b.pol, e * e),
+      });
+      if (k === 1) fly = null;
+    }
+  }
+  const there = here?.site === (at ?? aim) && here.near.visible;
+  ctl.minDistance = at || fly || there ? 0.003 : Math.min(15, was || 15); // wait above for the ground to arrive
+  ctl.zoomToCursor = !!at && !closing;
+  ctl.maxPolarAngle = U.uReal.value > 0.9 ? 2.7 : 1.5;
+  ctl.zoomSpeed = lerp(1.2, 3, sstep(Math.log(was || 1), Math.log(0.3), Math.log(4)));
+  ctl.update();
+  let d = cam.position.distanceTo(ctl.target);
+  glide(d);
+  look(d);
+  if (next && (!here || !fly || fly.k > 0.4 || held) && !(at && !fly && here?.site === at)) swap();
+  if (at && !fly && here?.site === at && !loading && d > 170) show(null); // zoomed out by hand
+  // keep the eye at least a person's height above the ground
+  if (here && U.uReal.value > 0.9) {
+    const y =
+      up(here.lake + Math.max(0, here.ground((cam.position.x - here.x) * 1000, (cam.position.z + here.y) * 1000)) + 1.7) * U.uVE.value;
+    if (cam.position.y < y) {
+      cam.position.y = y;
+      cam.lookAt(ctl.target);
+    }
+    // and outside the walls: a step that would end inside the building is taken back
+    if (!fly && here.near.visible) {
+      const q = here.building.model.worldToLocal(pv.copy(cam.position)),
+        r = 0.9;
+      let top = 0;
+      for (const [a, b] of [
+        [0, 0],
+        [r, 0],
+        [-r, 0],
+        [0, r],
+        [0, -r],
+      ])
+        top = Math.max(top, here.building.solid(q.x + a, q.z + b));
+      const inside = top > 0 && q.y < top + 0.6;
+      if (inside && free.ok) {
+        cam.position.copy(free.p);
+        ctl.target.copy(free.t);
+        cam.lookAt(ctl.target);
+        was = cam.position.distanceTo(ctl.target);
+      } else if (!inside) {
+        free.p.copy(cam.position);
+        free.t.copy(ctl.target);
+        free.ok = true;
+      }
+    } else free.ok = false;
+  }
+  if (here) {
+    const v = U.uVE.value;
+    here.group.position.y = up(here.lake) * v;
+    here.near.visible = d < 25 && v < 1.6;
+    here.group.visible = d < 260;
+    if (here.group.visible) U.uHole.value.copy(here.hole);
+    else U.uHole.value.setScalar(1e9);
+  }
+  fitShadow();
+  const nt = U.uNight.value,
+    re = U.uReal.value,
+    move = !calm && !document.hidden;
+  if (!dirty && !(move && (nt > 0.004 || re > 0.5))) {
+    busy = false;
+    return;
+  }
+  if (move) {
+    spin += dt;
+    U.uTime.value += dt;
+  }
+  const F = spots.geometry.attributes.aFlash,
+    A = spots.geometry.attributes.aHere;
+  sites.forEach((s, i) => {
+    const a = s.q.aim * rad + (spin * Math.PI) / s.period,
+      y = up(s.lamp) * U.uVE.value,
+      b = beams[i];
+    U.uAim.value[i] = a % Math.PI;
+    cd.set(s.x, y, s.z);
+    b.position.copy(cd);
+    b.updateMatrixWorld();
+    b.material.uniforms.az.value = a;
+    cd.subVectors(cam.position, cd);
+    const f = Math.abs(Math.sin(a) * cd.x - Math.cos(a) * cd.z) / Math.hypot(cd.x, cd.z),
+      flash = Math.pow(f, 160);
+    F.array[i] = flash;
+    A.array[i] = here?.site === s ? 1 : 0;
+    U.uLamp.value[i].set(s.x, y, s.z, 0.3 + flash);
+    b.visible = nt > 0.004 && (re < 0.9 || here?.site === s);
+    b.material.uniforms.gain.value = here?.site === s ? 1 : 1 - re;
+  });
+  F.needsUpdate = A.needsUpdate = true;
+  spots.material.depthTest = re > 0.5;
+  side.visible = re < 0.85;
+  table.visible = re < 0.6;
+  table.material.opacity = table.userData.shade * (1 - re / 0.6);
+  dome.position.copy(cam.position);
+  if (busy && !fly) pace(real * 1000);
+  busy = true;
+  gl.render(scene, cam);
+  labels();
+  dirty = false;
+  frames++;
+  if (now - ft > 1000) {
+    fps = (frames * 1000) / (now - ft);
+    frames = 0;
+    ft = now;
+  }
+}
+setTime(Number.isFinite(parseFloat(ask.get("t"))) ? parseFloat(ask.get("t")) : 18.2);
+size();
+requestAnimationFrame(tick);
+const first = sites.find((s) => s.q.name === ask.get("at"));
+if (first) {
+  show(first);
+  settle(first).then(() => {
+    if (at !== first) return;
+    fly = null;
+    place(siteView(first));
+  });
+}
+window.lake = {
+  snap: () => {
+    gl.render(scene, cam);
+    return gl.domElement;
+  },
+  setTime,
+  U,
+  cam,
+  ctl,
+  sites,
+  here: () => here,
+  go: (n) => go(sites.find((s) => s.q.name === n)),
+  home: () => $("#home").click(),
+  info: () => ({
+    fps: +fps.toFixed(1),
+    tris: gl.info.render.triangles,
+    calls: gl.info.render.calls,
+    hour,
+    sunAlt: +(Math.asin(sun.y) / rad).toFixed(1),
+    flying: !!fly,
+    ve: U.uVE.value,
+    real: U.uReal.value,
+    d: cam.position.distanceTo(ctl.target),
+  }),
+};
