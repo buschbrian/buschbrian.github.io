@@ -1,6 +1,6 @@
 # Brian Busch Portfolio
 
-A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/` and `projects/zion-subway/` load from the owner's Cloudflare R2 bucket.
+A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/`, `projects/zion-subway/` and `projects/grand-wash-flood/` load from the owner's Cloudflare R2 bucket.
 
 The live site is at <https://buschbrian.github.io/>.
 
@@ -27,6 +27,7 @@ Each page is an `index.html` file in its own folder.
 - Page not found: `404.html`
 - Western Water Dashboard system atlas: `projects/western-water-dashboard-atlas/`
 - Grosvenor Arch 3D scene: `projects/grosvenor-arch/` (large binary splat and terrain files load from Cloudflare R2)
+- Grand Wash flood 3D scene: `projects/grand-wash-flood/` (page data loads from Cloudflare R2; `pipeline/README.md` covers setup on another computer, and see [the build notes](docs/grand-wash-flood-2026-12-23.md))
 - The Subway 3D scene: `projects/zion-subway/` (uses the Spark copy in `projects/grosvenor-arch/`; the streamed model loads from Cloudflare R2, and the full model in nine parts is the fallback)
 - 30 Day Map Challenge explorer: `projects/30-day-map-challenge-explorer/`
 - Beneath Japan 3D map: `projects/beneath-japan/`. `japan.mjs` runs the page, `scene.mjs` and `shaders.mjs` draw the block, `story.mjs` holds the chapters and `data.mjs` loads the files. `prepare.py` and then `prepare_layers.py` build the data. `fetch_events.py` and `prepare_events.py` add the USGS shaking, population and fault slip files, `prepare_tsunami.py` runs the 2011 tsunami model, and `prepare_cards.py` adds the eruptions and place names. See the build notes for [the USGS layers](docs/beneath-japan-usgs-2026-12-22.md) and [the volcanoes and cards](docs/beneath-japan-volcanoes-2026-12-22.md). Three.js loads from the explorer folder.
