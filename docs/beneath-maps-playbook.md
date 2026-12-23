@@ -1,6 +1,6 @@
 # Playbook for the Beneath maps
 
-How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/), [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/), [Beneath the Solomon Sea](/projects/beneath-solomon-sea/) and [Beneath Tonga](/projects/beneath-tonga/). The numbers and decisions behind them are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md), [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md), [the Solomon Sea](beneath-solomon-sea-2026-12-22.md) and [Tonga](beneath-tonga-2026-12-22.md).
+How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/), [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/), [Beneath the Solomon Sea](/projects/beneath-solomon-sea/), [Beneath Tonga](/projects/beneath-tonga/) and [Beneath Alaska](/projects/beneath-alaska/). The numbers and decisions behind them are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md), [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md), [the Solomon Sea](beneath-solomon-sea-2026-12-22.md), [Tonga](beneath-tonga-2026-12-22.md) and [Alaska](beneath-alaska-2026-12-22.md).
 
 ## Steps
 
@@ -41,6 +41,16 @@ Everything after `export default` in `region.mjs` has to stay plain JSON, becaus
 - `window` counts on past 180 where it crosses that line, so 185 is 175° W. The labels in `view` count the same way.
 - `townNames` is optional. It gives a town in full when no row of the catalog does.
 - A thin piece of a plate at the edge of the window can stay out of `plates`, with a sentence in the map notes.
+
+These are optional, and Alaska uses all of them. Without them a map works as the first ones do:
+
+- `projection` set to `laea` draws the map in an equal-area projection around the middle of the window. Use it far from the equator. See [Flat grid](#traps-in-the-sources).
+- `least` is the smallest magnitude, 4.5 if it is left out. Go lower only where a local network makes the catalog nearly complete, and say in the map notes where it is not. The magnitude buttons in `index.html` have to match.
+- `breaks` and `ramp` set the depth classes and colors in km, for a place whose earthquakes are all shallow or all deep.
+- `history` lists USGS ids of great earthquakes from before 2000, in order of date. They are in no count and show only while selected. Where the ShakeMap has a rupture area, the page can draw it.
+- `faults` is the path of a fault shapefile inside the `faults` folder of DATA. Each survey has its own classes, so read them and change the filter in `prepare_layers.py`.
+
+A chapter in `story.mjs` can also have its own `labels`, for a place that only that chapter talks about.
 
 **Done when** a search of the new folder, ignoring case, finds no name, id or window from the place it was copied from.
 
@@ -104,9 +114,10 @@ python -c "import http.server as h; h.SimpleHTTPRequestHandler.extensions_map['.
 
 1. Open the page at 1600 by 900 with reduced motion off, and wait until it stands still.
 2. Run `window.film = await (await import("/scripts/beneath/film.mjs")).openFilm("<slug>")` in the page.
-3. `film.skip(seconds)` jumps ahead. Look at one frame of every scene first and correct the keys.
-4. Reload, then repeat `film.step()` and a screenshot `film.frames` times. A film of 46 seconds has 1,380 frames and takes about 2 GB as PNG files. Recording took about 10 minutes for each film. The browser can close on the way, so move the frames out in small batches. `film.skip()` goes back to where it stopped.
-5. Put them together:
+3. For a place with its own `ramp`, give the film `depths`, or the depth key is wrong. Ask for a ShakeMap when the film starts, or its first frames come without it.
+4. `film.skip(seconds)` jumps ahead. Look at one frame of every scene first and correct the keys.
+5. Reload, then repeat `film.step()` and a screenshot `film.frames` times. A film of 46 seconds has 1,380 frames and takes about 2 GB as PNG files. Recording took about 10 minutes for each film. The browser can close on the way, so move the frames out in small batches. `film.skip()` goes back to where it stopped.
+6. Put them together:
 
 ```sh
 ffmpeg -framerate 30 -i %04d.png -c:v libx264 -preset veryslow -tune animation -crf 28 -pix_fmt yuv420p -movflags +faststart -an <slug>-overview.mp4
@@ -165,7 +176,7 @@ A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `R
 
 **Flat grid**
 
-- The block scales longitude at one latitude. That is about 1.5% off at the edges of the Solomon Sea map, 2% in Indonesia, 12% in Japan and 15% in Kamchatka. Say how much in the map notes. A real map projection would remove the error, but the relief and plate grids then have to be reprojected in the prepare scripts. Whether 15% is acceptable is the owner's decision.
+- The block scales longitude at one latitude. That is about 1.5% off at the edges of the Solomon Sea map, 2% in Indonesia, 12% in Japan and 15% in Kamchatka. Say how much in the map notes. For Alaska it would have been about 20%, so that map uses a Lambert azimuthal equal-area projection, with an error below 1%. `Frame` in `scripts/beneath/window.py` and `at` and `geo` in `data.mjs` hold the same math. The files then store kilometers of the projection, written as degrees of the flat grid, so the drawing code did not have to change. True north no longer points straight up everywhere, and the fault diagrams are turned to match. `prepare_solid.py` and `prepare_tsunami.py` cannot do this yet.
 
 **Longitude 180**
 
@@ -196,7 +207,7 @@ Counts for 2000 through 2025, from the survey on December 22, 2026.
 | Philippines | 117, 129, 4, 20 | 8,233 | 2,234 | 211 | 678 | 16 | 8 | 22 | 40 at 5 |
 | Western Indonesia | 93, 117, -12, 7 | 9,009 | 978 | 91 | 651 | 24 | 17 | 53 | 113 at 21 |
 | Peru and Ecuador | -82, -68, -16, 2 | 2,720 | 969 | 51 | 648 | 18 | 9 | 32 | 37 at 7 |
-| Alaska Peninsula | -168, -146, 51, 64 | 1,368 | 222 | 0 | 221 | 9 | 9 | 44 | 22 at 6 |
+| Alaska Peninsula (built, with a larger window and from magnitude 2.5) | -168, -146, 51, 64 | 1,368 | 222 | 0 | 221 | 9 | 9 | 44 | 22 at 6 |
 | New Zealand | 165, 180, -48, -34 | 2,090 | 597 | 18 | 584 | 6 | 4 | 16 | 13 at 4 |
 | Hindu Kush and Pamir | 66, 78, 33, 41 | 2,712 | 1,189 | 2 | 401 | 4 | 4 | 0 | 0 at 0 |
 
@@ -209,11 +220,11 @@ Hawaii, Iceland, Cascadia and southern Italy do not fit this design. At magnitud
 
 ## Shared code
 
-Indonesia, the Solomon Sea and Tonga load the same code from `assets/js/beneath/`. A change there reaches all three pages, so compare the other maps before and after with the same screenshots. Japan still has its own copy, because the tsunami is written into it. To move it over, the tsunami layer would first have to become an optional part of the shared code, as `solid` is.
+Indonesia, the Solomon Sea, Tonga and Alaska load the same code from `assets/js/beneath/`. A change there reaches all four pages, so compare the other maps before and after with the same screenshots. Japan still has its own copy, because the tsunami is written into it. To move it over, the tsunami layer would first have to become an optional part of the shared code, as `solid` is.
 
 ## Ideas to try
 
-- **A real map projection,** so that distances are right across the whole block. It helps Japan now and every place farther from the equator.
+- **The map projection for Japan.** The shared code has one now, and Japan would gain the most from it. It first has to move to the shared code.
 - **Plate uncertainty in the section.** A band around the plate top from the Slab2 uncertainty grids. For the Pacific plate from Japan to Kamchatka the median is 14 to 20 km, depending on depth.
 - **Seismic waves through the block.** P and S fronts spreading from the selected earthquake, with travel times from a standard Earth model. [Earthquake 3D Monitor](https://github.com/tanuu5/earthquake-monitor-3d) shows how clear this can be with constant speeds.
 - **A link to the exact view.** The address now keeps only the chapter. It could keep the earthquake, camera, cut and period.
