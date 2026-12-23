@@ -1,6 +1,6 @@
 # Playbook for the Beneath maps
 
-How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/), [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/) and [Beneath the Solomon Sea](/projects/beneath-solomon-sea/). The numbers and decisions behind them are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md), [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md) and [the Solomon Sea](beneath-solomon-sea-2026-12-22.md).
+How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/), [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/), [Beneath the Solomon Sea](/projects/beneath-solomon-sea/) and [Beneath Tonga](/projects/beneath-tonga/). The numbers and decisions behind them are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md), [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md), [the Solomon Sea](beneath-solomon-sea-2026-12-22.md) and [Tonga](beneath-tonga-2026-12-22.md).
 
 ## Steps
 
@@ -14,7 +14,7 @@ It counts earthquakes, default depths, fault models, volcanoes, eruptions and Sl
 
 A place fits this design when it has at least one Slab2 plate, earthquakes well below 70 km and a large earthquake with a fault model. Without a plate at depth the block is mostly empty, so the place needs a different catalog and a different story. See [Places](#places).
 
-Look for a Slab2 supplement as well: a file such as `sol_slab2_sup_02.23.18.csv` next to the depth grid means that the plate turns past vertical there, and step 3 then needs one more script. Four places in Slab2 have one: the Solomon Islands, Kermadec with Tonga, Izu-Bonin and the Mariana Islands.
+Look for a Slab2 supplement as well: a file such as `sol_slab2_sup_02.23.18.csv` next to the depth grid means that the plate turns past vertical there, and step 3 then needs one more script. Four places in Slab2 have one: the Solomon Islands, Kermadec with Tonga, Izu-Bonin and the Mariana Islands. The one for Kermadec runs only from 30° to 43° S, so the Tonga map does without it.
 
 Keep the output. Steps 2 and 3 need its arcs, plates and counts.
 
@@ -38,6 +38,8 @@ Everything after `export default` in `region.mjs` has to stay plain JSON, becaus
 - `view.out` is a cut so far out that it misses the block. The other sizes in `view` are camera distances.
 - `slip.shown` is the last second on the slider and `slip.end` has to be longer than the slip in every fault model. `prepare_events.py` prints that.
 - `solid` names a slab that turns past vertical. Leave it out for the others.
+- `window` counts on past 180 where it crosses that line, so 185 is 175° W. The labels in `view` count the same way.
+- `townNames` is optional. It gives a town in full when no row of the catalog does.
 - A thin piece of a plate at the edge of the window can stay out of `plates`, with a sentence in the map notes.
 
 **Done when** a search of the new folder, ignoring case, finds no name, id or window from the place it was copied from.
@@ -67,7 +69,7 @@ Compare what the page draws with something the scripts did not use:
 - ShakeMap grids against the coastline, so that none is upside down. Where the land is only small islands this test is weak. Then compare the strongest shaking with the epicenter, as read and flipped.
 - The highest ShakeMap value on land against the published maximum, in both directions.
 - Fault diagrams against the USGS nodal planes, if the tensor code changed.
-- Earthquakes below 70 km against the plate tops, as a share within 50 km.
+- Earthquakes below 70 km against the plate tops, as a share within 50 km. In a thick, old plate the deep ones can be inside it and far from its top, so count those inside the plate as drawn, too.
 - Packed places against the packed longitude, latitude, depth and magnitude.
 
 The results for Japan and Indonesia are in their notes. A new place should come close to them.
@@ -144,7 +146,7 @@ A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `R
 - It was built partly from the same earthquakes, so a good fit is not independent proof.
 - It ends near the trench. The ocean side of a plate is a sketch and is hatched on the map.
 - Its names come from places. Take plate names from USGS event summaries and Bird (2003).
-- It has an uncertainty for every point, and the maps do not show it yet.
+- It has an uncertainty for every point. The maps do not draw it. One chapter of the Tonga map gives it as a number, because there it is larger than the gap between the plate and the earthquakes below it.
 - A depth grid holds one depth for each place, so it stops where a slab turns past vertical. The rest is in a supplement of separate points, one line for each depth. Without it the Solomon Sea slab would end far above its deepest earthquakes. `prepare_solid.py` joins the two into one surface, by distance along the slab and depth, and fills a box of cells with the distance to it. The page draws the solid and the face of any cut from that box.
 - The supplement leaves gaps, such as up to about 50 km below the end of the grid, and has no thickness for close to half of its points. Say in the map notes what was filled in.
 - For a slab close to vertical, "above" and "below" mean little. Give the shortest distance in any direction. Do not give the depth of the slab under a volcano where the slab does not pass below it.
@@ -167,7 +169,7 @@ A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `R
 
 **Longitude 180**
 
-- The prepare scripts turn longitudes above 180 into negative ones, and USGS returns them that way. A window across the line, as Tonga needs, stops `prepare.py`. Before Tonga, make all the prepare scripts count from 0 to 360 and check the page, too.
+- USGS returns longitudes on both sides of the line, and the plate polygons are split there. `turner` in `scripts/beneath/window.py` moves every longitude into the numbers of the window, and the page turns them back only to print them. `prepare_solid.py` does not use it yet, so a place that needs both, such as Kermadec, has to add that first.
 
 ## What the pages say
 
@@ -186,7 +188,7 @@ Counts for 2000 through 2025, from the survey on December 22, 2026.
 | Japan (built) | 128, 147, 29, 46 | 12,311 | 1,424 | 350 | 645 | 27 | 13 | 98 | 64 at 16 |
 | Eastern Indonesia (built) | 117, 134, -12, 7 | 16,113 | 6,298 | 863 | 676 | 36 | 14 | 50 | 73 at 19 |
 | Kamchatka and the Sea of Okhotsk | 144, 166, 45, 58 | 6,302 | 1,144 | 148 | 656 | 18 | 12 | 92 | 93 at 22 |
-| Tonga, Fiji and Samoa | 176, 192, -26, -13 | 15,138 | 7,890 | 5,814 | 701 | 20 | 8 | 32 | 29 at 10 |
+| Tonga, Fiji and Samoa (built) | 176, 192, -26, -13 | 15,138 | 7,890 | 5,814 | 701 | 20 | 8 | 32 | 29 at 10 |
 | Chile | -77, -62, -39, -17 | 8,486 | 3,566 | 117 | 627 | 16 | 11 | 70 | 27 at 5 |
 | Central America and southern Mexico | -106, -82, 7, 21 | 5,195 | 1,001 | 0 | 284 | 18 | 16 | 77 | 126 at 18 |
 | New Britain and the Solomon Islands (built) | 144, 163, -12, -2 | 11,782 | 2,963 | 147 | 632 | 29 | 22 | 45 | 65 at 10 |
@@ -199,7 +201,6 @@ Counts for 2000 through 2025, from the survey on December 22, 2026.
 | Hindu Kush and Pamir | 66, 78, 33, 41 | 2,712 | 1,189 | 2 | 401 | 4 | 4 | 0 | 0 at 0 |
 
 - **Kamchatka** has the magnitude 8.8 earthquake of July 29, 2025, one of 8.3 at 598 km in 2013 and 22 volcanoes that erupted. The 2013 fault model has no patch file. On December 22, 2026, all six scripts ran for this window with only `region.mjs` and the `W,E,S,N=` line changed. The 2025 fault model slips for 259 seconds, so the clock and its slider need new ends. The page itself was not tried.
-- **Tonga** has the most deep earthquakes by far, more than 16 times as many as Japan at 300 km or deeper, and the 2022 eruption of Hunga Tonga-Hunga Ha'apai. Its window crosses longitude 180.
 - **Chile** has three large earthquakes with fault models and buoy records, in 2010, 2014 and 2015, and one plate that is easy to explain.
 
 Deep-ocean buoys switch to fast sampling during a tsunami. Such records exist for the days of 2025 Kamchatka (seven of seven stations checked), 2010 Maule, 2014 Iquique, 2015 Illapel, 2009 Samoa and 2021 Chignik. No wave has been modeled for any of them.
@@ -208,7 +209,7 @@ Hawaii, Iceland, Cascadia and southern Italy do not fit this design. At magnitud
 
 ## Shared code
 
-Indonesia and the Solomon Sea load the same code from `assets/js/beneath/`. A change there reaches both pages, so compare the other map before and after with the same screenshots. Japan still has its own copy, because the tsunami is written into it. To move it over, the tsunami layer would first have to become an optional part of the shared code, as `solid` is.
+Indonesia, the Solomon Sea and Tonga load the same code from `assets/js/beneath/`. A change there reaches all three pages, so compare the other maps before and after with the same screenshots. Japan still has its own copy, because the tsunami is written into it. To move it over, the tsunami layer would first have to become an optional part of the shared code, as `solid` is.
 
 ## Ideas to try
 

@@ -15,10 +15,13 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
+from window import turner
+
 sys.stdout.reconfigure(encoding="utf-8")
 out, src = Path(sys.argv[1]), Path(sys.argv[2]) / "products"
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
+turn = turner(W, E)
 STEP = 0.05  # degrees
 LEAST = 2.5  # intensities below this are not drawn, so the grids stop there
 
@@ -102,6 +105,7 @@ for i, event in enumerate(ids):
     info, item = index[event], {}
     if "shakemap" in info:
         grid, (x0, x1, y0, y1) = shaking(event)
+        x0, x1 = turn(x0), turn(x1)
         assert np.isfinite(grid).all() and x0 < x1 and y0 < y1, event
         # The grid values are rounded to 0.1. A light blur takes the steps out of the contours.
         soft = ndi.gaussian_filter(grid, 0.9)
@@ -152,13 +156,13 @@ for event in ids:
     for f in model["features"]:
         ring, p = f["geometry"]["coordinates"][0], f["properties"]
         assert len(ring) == 5 and ring[0] == ring[4]
-        rows.append([round(v, 4) for x, y, z in ring[:4] for v in (x, y, max(z, 0) / 1000)] + [round(p["slip"], 2), round(p["trup"], 1), round(p["rise"], 1)])
+        rows.append([round(v, 4) for x, y, z in ring[:4] for v in (turn(x), y, max(z, 0) / 1000)] + [round(p["slip"], 2), round(p["trup"], 1), round(p["rise"], 1)])
     start = model["metadata"]["epicenter"]
     # The "maximum-slip" field of older models holds something else, so take the largest patch.
     slip = np.array([r[12] for r in rows])
     ends = np.array([r[13] + r[14] for r in rows])
     i = ids.index(event)
-    faults[event] = {"start": [start["lon"], start["lat"], start["depth"]], "slip": float(slip.max()), "ends": float(ends[slip > 0.2 * slip.max()].max()), "patches": rows}
+    faults[event] = {"start": [turn(start["lon"]), start["lat"], start["depth"]], "slip": float(slip.max()), "ends": float(ends[slip > 0.2 * slip.max()].max()), "patches": rows}
     print(event, "patches", len(rows), "slip", slip.max(), "over by", faults[event]["ends"], "model depth", start["depth"], "catalog depth", round(float(depth[i]), 1))
 text = json.dumps({"retrieved": (src / "retrieved.txt").read_text(), "step": STEP, "events": events, "faults": faults}, separators=(",", ":"))
 (out / "events.json").write_text(text)

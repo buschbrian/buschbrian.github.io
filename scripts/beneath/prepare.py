@@ -12,9 +12,12 @@ from pathlib import Path
 
 import numpy as np
 
+from window import turner
+
 out, src, slab2 = (Path(a) for a in sys.argv[1:4])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
+turn = turner(W, E)
 
 # Earthquakes of M 4.5 and above
 rows, ids, kinds, skipped = [], [], [], []
@@ -28,6 +31,7 @@ for year in range(*region["years"]):
             skipped.append((f["id"], p["status"]))
             continue
         lon, lat, depth = f["geometry"]["coordinates"]
+        lon = turn(lon)
         assert W <= lon <= E and S <= lat <= N and p["mag"] >= 4.5
         assert p["type"] == "earthquake"
         rows.append((lon, lat, max(depth, 0.0), p["mag"], p["time"] / 1000 - 946684800))
@@ -52,7 +56,7 @@ blob = bytearray()
 for key in [k for plate in region["plates"] for k in plate["slabs"]]:
     path = next(slab2.rglob(f"{key}_slab2_dep_*.xyz"))
     a = np.genfromtxt(path, delimiter=",")
-    a[:, 0] = np.where(a[:, 0] > 180, a[:, 0] - 360, a[:, 0])
+    a[:, 0] = turn(a[:, 0])
     tenth = (np.abs(a[:, 0] * 10 - np.round(a[:, 0] * 10)) < 1e-3) & (np.abs(a[:, 1] * 10 - np.round(a[:, 1] * 10)) < 1e-3)
     a = a[tenth & (a[:, 0] >= W) & (a[:, 0] <= E) & (a[:, 1] >= S) & (a[:, 1] <= N) & np.isfinite(a[:, 2])]
     assert -a[:, 2].min() < region["floor"]
