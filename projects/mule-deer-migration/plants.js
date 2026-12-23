@@ -48,15 +48,16 @@ function sprout(seed) {
     N = [],
     C = [],
     U = [],
+    K = [],
     I = [];
   let q = 0;
   const R = () => rnd(q++, seed, 71),
     B = () => R() + R() - 1,
     dir = () => new V3(B(), B(), B());
   // a square of the twig sheet: root point, the way it grows, its size, the way its light falls
-  const card = (n, p, g, L, normal, tint, wide = 1) => {
+  const card = (n, p, g, L, normal, tint, wide = 1, side) => {
     const o = P.length / 3,
-      s = new V3().crossVectors(g, dir()).normalize(),
+      s = side || new V3().crossVectors(g, dir()).normalize(),
       flip = R() < 0.5 ? 1 : -1,
       u0 = (n % ACROSS) / ACROSS,
       v0 = floor(n / ACROSS) / DOWN,
@@ -77,13 +78,20 @@ function sprout(seed) {
       N.push(m.x, m.y, m.z);
       C.push(...tint.map((v) => v * mix(0.62, 1.12, e)));
       U.push(u0 + mix(in_, 1 - in_, (f * flip + 1) / 2) / ACROSS, v0 + mix(in_, 1 - in_, e) / DOWN);
+      K.push(0, 0);
     }
     I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
   };
-  const tube = (pts, rad, sides, tint) => {
+  // a stem. Its bark is laid out in cells: some number round it, and as many along it as keeps them in shape. The first
+  // and last side share a place, so the pattern closes without a seam. flute presses grooves into the stem
+  const tube = (pts, rad, sides, tint, cells = 3, flute = 0) => {
     const o = P.length / 3,
-      n = pts.length;
-    let s = null;
+      n = pts.length,
+      thin = 0.35 * max(...rad),
+      turn = R() * 6,
+      row = sides + 1;
+    let s = null,
+      v = R() * 90;
     pts.forEach((p, i) => {
       const d = pts[min(n - 1, i + 1)]
         .clone()
@@ -94,17 +102,26 @@ function sprout(seed) {
         : new V3().crossVectors(d, Math.abs(d.y) > 0.9 ? new V3(1, 0, 0) : up).normalize();
       const t = new V3().crossVectors(d, s),
         c = typeof tint === "function" ? tint(i / (n - 1)) : tint;
-      for (let k = 0; k < sides; k++) {
+      if (i) v += (p.distanceTo(pts[i - 1]) * cells) / (2 * PI * max(thin, (rad[i] + rad[i - 1]) / 2));
+      for (let k = 0; k <= sides; k++) {
         const a = (k / sides) * 2 * PI,
-          m = s.clone().multiplyScalar(cos(a)).addScaledVector(t, sin(a));
-        P.push(p.x + m.x * rad[i], p.y + m.y * rad[i], p.z + m.z * rad[i]);
-        N.push(m.x, m.y, m.z);
+          w = 3 * a + turn + i * 0.35,
+          r = rad[i] * (1 + flute * sin(w)),
+          m = s.clone().multiplyScalar(cos(a)).addScaledVector(t, sin(a)),
+          b = 3 * flute * cos(w),
+          f = s
+            .clone()
+            .multiplyScalar(cos(a) + b * sin(a))
+            .addScaledVector(t, sin(a) - b * cos(a))
+            .normalize();
+        P.push(p.x + m.x * r, p.y + m.y * r, p.z + m.z * r);
+        N.push(f.x, f.y, f.z);
         C.push(...c);
         U.push(0.0005, 0.001);
-        if (i) {
-          const a0 = o + (i - 1) * sides,
-            k2 = (k + 1) % sides;
-          I.push(a0 + k, a0 + sides + k, a0 + k2, a0 + k2, a0 + sides + k, a0 + sides + k2);
+        K.push(2 * cells + k / sides, v);
+        if (i && k < sides) {
+          const a0 = o + (i - 1) * row + k;
+          I.push(a0, a0 + row, a0 + 1, a0 + 1, a0 + row, a0 + row + 1);
         }
       }
     });
@@ -127,6 +144,7 @@ function sprout(seed) {
       ["normal", N, 3],
       ["color", C, 3],
       ["uv", U, 2],
+      ["rind", K, 2],
     ])
       g.setAttribute(k, new THREE.Float32BufferAttribute(v, n));
     g.setIndex(I);
@@ -168,9 +186,11 @@ export function juniper(level = 0, seed = 1) {
     if (level < 2)
       tube(
         line,
-        line.map((_, i) => 0.027 * (1 - 0.105 * i)),
-        level ? 5 : 8,
+        line.map((_, i) => 0.027 * (1 - 0.105 * i) + (i ? 0 : 0.006)),
+        level ? 5 : 15,
         bark,
+        22,
+        0.16,
       );
   }
   for (let i = 0; i < n; i++) {
@@ -192,7 +212,7 @@ export function juniper(level = 0, seed = 1) {
         if (e < best) [best, from] = [e, p];
       }
     const bough = bend(from, o.p, new V3(0.05 * B(), 0.05 * R(), 0.05 * B()), 4);
-    if (level < 2) tube(bough, [0.011, 0.009, 0.007, 0.005, 0.003], level ? 3 : 5, bark);
+    if (level < 2) tube(bough, [0.011, 0.009, 0.007, 0.005, 0.003], level ? 3 : 6, bark, 7);
     const m = [10, 4, 2][level];
     for (let i = 0; i < m; i++) {
       const z = 1 - 1.75 * ((i + R()) / m),
@@ -281,7 +301,7 @@ export function juniper(level = 0, seed = 1) {
 // a unit ponderosa: one tall, with a long bare trunk and an open crown
 export function pine(level = 0, seed = 1) {
   const { R, B, dir, card, tube, bend, done } = sprout(seed + 40),
-    twig = lin("#8b7561"),
+    twig = lin("#786655"),
     snag = lin("#94887a"),
     bark = (t) => mix3(lin("#8f6a53"), lin("#857362"), ss(0.45, 0.9, t)),
     lean = [0.02 * B(), 0.02 * B()],
@@ -294,8 +314,9 @@ export function pine(level = 0, seed = 1) {
       const t = i / rings;
       return 0.0175 * (1 - t) ** 0.85 + 0.0008 + 0.006 * exp(-t * 45);
     }),
-    [12, 7, 4][level],
+    [18, 7, 4][level],
     bark,
+    16,
   );
   const n = [54, 38, 22][level],
     low = 0.27 + 0.1 * R(),
@@ -319,6 +340,7 @@ export function pine(level = 0, seed = 1) {
         [0.0042, 0.0036, 0.003, 0.0022, 0.001].map((r) => r * mix(1.1, 0.5, t)),
         level ? 3 : 5,
         twig,
+        4,
       );
     const m = [10, 5, 2][level];
     for (let j = 0; j < m; j++) {
@@ -361,7 +383,7 @@ export function pine(level = 0, seed = 1) {
   clumps.forEach((c, i) => {
     const open = exp(-k0 * shut[i]),
       warm = B() * 0.05,
-      k = mix(0.42, 1.42, open) * (0.88 + 0.24 * R()) * [1, 0.88, 0.83][level],
+      k = mix(0.42, 1.12, open) * (0.88 + 0.24 * R()) * [1, 0.88, 0.83][level],
       tint = [k * (1 + warm), k, k * (1 - warm)],
       light = c.o.clone().multiplyScalar(0.7).addScaledVector(up, 0.75).addScaledVector(c.d, 0.4).normalize();
     const hang = (tile, L, m, loose) => {
@@ -372,7 +394,14 @@ export function pine(level = 0, seed = 1) {
       }
     };
     if (level === 0) {
-      hang(SHEET.pine, 0.037, 4, 0.8);
+      // each tuft is three cards crossed round one twig, so it is round from every side
+      for (let j = 0; j < 2; j++) {
+        const g = c.d.clone().addScaledVector(dir(), j ? 1.1 : 0.35).addScaledVector(up, 0.15).normalize(),
+          s = new V3().crossVectors(g, dir()).normalize(),
+          size = 0.036 * (0.8 + 0.4 * R()),
+          foot = c.p.clone().addScaledVector(g, -size * 0.4);
+        for (let k = 0; k < 3; k++) card(SHEET.pine, foot, g, size, light, tint, 1, s.clone().applyAxisAngle(g, (k * PI) / 3));
+      }
       hang(SHEET.pineMass, 0.05, 1, 0.8);
     } else hang(SHEET.pineMass, level === 1 ? 0.094 : 0.14, 2, 0.8);
   });
@@ -404,14 +433,19 @@ export function shrub(kind, level = 0, seed = 1) {
       tube(
         bend(new V3(0.03 * B(), -0.02, 0.03 * B()), e, dir().multiplyScalar(0.05), 3),
         [0.011, 0.008, 0.005, 0.002],
-        4,
-        lin("#6f6052"),
+        level ? 4 : 6,
+        lin("#7d6f60"),
+        6,
+        level ? 0 : 0.14,
       );
     }
   const shut = sky(clumps, 0.1);
   clumps.forEach((c, i) => {
     const open = exp(-(sage ? 0.09 : 0.04) * shut[i] * (64 / n)),
-      k = mix(sage ? 0.42 : 0.62, 1.12, open) * (0.86 + 0.28 * R()),
+      // shaded and old growth is duller and browner, and no two branches match
+      k = mix(sage ? 0.36 : 0.56, 1.16, open) * (0.8 + 0.4 * R()),
+      warm = 0.05 * B() + (sage ? 0.12 : 0.07) * (1 - open),
+      cool = 0.05 * B(),
       g = c.d.clone().addScaledVector(up, 0.7).addScaledVector(dir(), 0.3).normalize(),
       L = (sage ? [0.2, 0.3, 0.42] : [0.28, 0.4, 0.56])[level] * (0.85 + 0.3 * R());
     card(
@@ -420,7 +454,7 @@ export function shrub(kind, level = 0, seed = 1) {
       g,
       L,
       c.d.clone().addScaledVector(up, 0.35).normalize(),
-      [k, k, k],
+      [k * (1 + warm), k, k * (1 - warm + cool)],
     );
   });
   return done();
@@ -452,21 +486,23 @@ export function bunch(level = 0, seed = 1) {
     U = [],
     I = [],
     dark = lin("#7d6a48"),
-    pale = lin("#c9b68b");
-  const blade = (x, z, a, h, l, w, c, n, curl) => {
+    pale = lin("#c9b68b"),
+    rust = lin("#9c6c42"),
+    ash = lin("#b3ab99");
+  const blade = (x, z, a, h, l, w, c, n, curl, tip = c) => {
     const o = P.length / 3;
     let e = [x, 0, z];
     for (let i = 0; i <= n; i++) {
       const u = i / n,
         r = l * u ** 1.7,
         y = h * (u - curl * u ** 3),
-        q = w * (1 - u * 0.92) + 0.0002,
-        t = 0.42 + 0.75 * u;
+        q = w * min(1, (1 - u) * 1.35) * (0.72 + 0.6 * u) + 0.0002,
+        t = 0.4 + 0.78 * u;
       e = [x + cos(a) * r, y, z + sin(a) * r];
       for (const s of [1, -1]) {
         P.push(e[0] - sin(a) * q * s, y, e[2] + cos(a) * q * s);
         N.push(cos(a) * 0.45 - sin(a) * 0.3 * s, 0.85, sin(a) * 0.45 + cos(a) * 0.3 * s);
-        C.push(c[0] * t, c[1] * t, c[2] * t);
+        C.push(...c.map((v, j) => mix(v, tip[j], 0.75 * u * u) * t));
         U.push(0.0005, 0.001);
       }
       if (i) {
@@ -481,17 +517,21 @@ export function bunch(level = 0, seed = 1) {
     const a = i * 2.39996,
       r = wide * sqrt(R()),
       low = i < 17,
-      c = mix3(dark, pale, cl(0.25 + 0.6 * R())).map((v) => v * (0.85 + 0.3 * R()));
+      kind = R(),
+      c = mix3(mix3(dark, pale, cl(0.25 + 0.6 * R())), kind < 0.5 ? ash : rust, kind < 0.2 ? 0.6 : kind > 0.82 ? 0.55 : 0).map(
+        (v) => v * (0.85 + 0.3 * R()),
+      );
     blade(
       cos(a) * r,
       sin(a) * r,
       a + 1.4 * B(),
       low ? 0.07 + 0.1 * R() : 0.17 + 0.17 * R(),
       low ? 0.08 + 0.1 * R() : 0.04 + 0.17 * R(),
-      0.0022 + 0.0018 * R(),
+      0.0018 + 0.0026 * R() * R(),
       c,
-      3,
+      4,
       low ? 0.55 : 0.25 * R(),
+      R() < 0.4 ? rust : ash,
     );
   }
   for (let i = 0; i < 5; i++) {
@@ -500,22 +540,23 @@ export function bunch(level = 0, seed = 1) {
       b = a + B(),
       h = 0.25 + 0.14 * R(),
       e = blade(cos(a) * r, sin(a) * r, b, h, 0.03 + 0.09 * R(), 0.0014, pale, 5, 0.04);
-    for (let k = 0; k < 7; k++) {
-      const u = k / 7,
-        n0 = I.length,
-        s = blade(
-          e[0] - cos(b) * 0.02 * u,
-          e[2] - sin(b) * 0.02 * u,
-          R() * 6.28,
-          0.014 + 0.008 * R(),
-          0.003,
-          0.0009,
-          pale.map((v) => v * (0.8 + 0.35 * R())),
-          1,
-          0,
-        );
-      void s;
-      for (let v = I[n0] * 3; v < P.length; v += 3) P[v + 1] += e[1] - 0.075 * u;
+    // a narrow head of spikelets pressed along the stalk, the lowest ones longest, each ending in a fine awn
+    for (let k = 0; k < 13; k++) {
+      const u = k / 13,
+        n0 = P.length;
+      blade(
+        e[0] - cos(b) * 0.03 * u,
+        e[2] - sin(b) * 0.03 * u,
+        k * 2.39996 + R(),
+        0.017 + 0.012 * R() + 0.006 * u,
+        0.003 + 0.004 * u,
+        0.0013,
+        mix3(pale, rust, 0.5 * R()).map((v) => v * (0.85 + 0.4 * R())),
+        2,
+        0,
+        pale,
+      );
+      for (let v = n0; v < P.length; v += 3) P[v + 1] += e[1] - 0.095 * u - 0.004;
     }
   }
   const g = new THREE.BufferGeometry();
@@ -540,11 +581,12 @@ export function limb(seed = 1) {
     line.map((_, i) => 0.03 * (1 - i * 0.09)),
     7,
     c,
+    12,
   );
   for (let i = 0; i < 6; i++) {
     const p = line[2 + i],
       e = p.clone().add(new V3(0.18 + 0.12 * R(), 0.03 + 0.14 * R(), (i % 2 ? 1 : -1) * (0.08 + 0.16 * R())));
-    tube(bend(p, e, dir().multiplyScalar(0.05), 4), [0.011, 0.009, 0.006, 0.004, 0.001], 4, c);
+    tube(bend(p, e, dir().multiplyScalar(0.05), 4), [0.011, 0.009, 0.006, 0.004, 0.001], 4, c, 8);
   }
   return done();
 }
@@ -594,12 +636,14 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
     s.uniforms.turn = { value: sheet.turn };
     s.uniforms.wind = wind;
     s.vertexShader =
-      "varying vec3 vL;uniform float wind;\n" +
+      "attribute vec2 rind;varying vec2 vB;varying vec3 vL;uniform float wind;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        vB = rind;
         #ifdef USE_INSTANCING
         {
+          vB.y += fract(dot(instanceMatrix[3].xz, vec2(.37, .73))) * 40.;
           vec3 big = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), ip = instanceMatrix[3].xyz;
           vL = position * big + ip * .37;
           float g = .5 + sin(wind * 1.1 + ip.x * .31 + ip.z * .17) * .6 + sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) * .3 + sin(wind * 5.3 + dot(position, vec3(31., 17., 23.))) * .12;
@@ -611,27 +655,30 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
         #endif`,
       );
     s.fragmentShader =
-      `varying vec3 vL; uniform sampler2D turn; float leafy = 1.;
+      `varying vec2 vB; varying vec3 vL; uniform sampler2D turn; float leafy = 1., rise = 0.;
       float bh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
       float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      ` +
+      ${bark === 3 ? "" : BARK}
+` +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
           `bool solid = vMapUv.x < .0012 && vMapUv.y < .0022;
-          if (solid) leafy = 0.; else { vec4 tx = texture2D(map, vMapUv); diffuseColor *= tx; }`,
+          vec2 tp = vMapUv * vec2(${TILE * ACROSS}., ${TILE * DOWN}.);
+          float fine = max(length(dFdx(tp)), length(dFdy(tp))), edge = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
+          if (solid) leafy = 0.; else diffuseColor *= texture2D(map, vMapUv);`,
         )
         .replace(
           "#include <color_fragment>",
           `#include <color_fragment>
           ${
-            bark === 1
-              ? "if (solid) { float f = bn(vL * vec3(34., 3.2, 34.)), k = bn(vL * vec3(9., 1.1, 9.) + 5.); diffuseColor.rgb *= mix(.42, 1.35, smoothstep(.25, .75, f)) * mix(vec3(1.12, .92, .82), vec3(.92, .98, 1.02), k); }"
+            bark === 3
+              ? "if (solid) { float a = bn(vL * 9.), b = bn(vL * vec3(34., 60., 34.)), c = bn(vL * 150.), e = smoothstep(.55, .7, bn(vL * 17. + 4.)); diffuseColor.rgb *= (.55 + .6 * a) * (.62 + .7 * b) * (.7 + .6 * c) * mix(vec3(1.), vec3(.62, .66, .60), e * .7); }"
               : bark === 2
-                ? "if (solid) { vec3 w = vL + .16 * vec3(bn(vL * 4.), bn(vL * 2.5 + 9.), bn(vL * 4. + 17.)) + .03 * vec3(bn(vL * 21.), bn(vL * 13. + 9.), bn(vL * 21. + 5.)); float a = abs(bn(w * vec3(11., 2.3, 11.)) - .5), b = abs(bn(w * vec3(19., 6.5, 19.) + 3.) - .5), c = bn(vL * vec3(70., 34., 70.)), e = bn(vL * vec3(2.2, .7, 2.2) + 8.); diffuseColor.rgb *= mix(.34, 1.08, smoothstep(.0, .13, a)) * mix(.70, 1., smoothstep(.0, .08, b)) * (.72 + .5 * c) * mix(vec3(1.06, .95, .86), vec3(.86, .92, .98), smoothstep(.35, .7, e)); }"
-                : bark === 3
-                  ? "if (solid) { float a = bn(vL * 9.), b = bn(vL * vec3(34., 60., 34.)), c = bn(vL * 150.), e = smoothstep(.55, .7, bn(vL * 17. + 4.)); diffuseColor.rgb *= (.55 + .6 * a) * (.62 + .7 * b) * (.7 + .6 * c) * mix(vec3(1.), vec3(.62, .66, .60), e * .7); }"
-                  : "leafy = 1.;"
+                ? "if (solid) diffuseColor.rgb *= plates(vB, rise);"
+                : bark === 1
+                  ? "if (solid) diffuseColor.rgb *= strips(vB, rise);"
+                  : "if (vB.x > 0.) { float bare = step(16., vB.x); diffuseColor.rgb *= mix(strips(vB, rise), vec3(1.), .6 * bare); rise *= .3 - .3 * bare; } else leafy = 1.;"
           }`,
         )
         .replace(
@@ -642,10 +689,26 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
             vec3 T = q0 * s1.y - q1 * s0.y, B = q1 * s0.x - q0 * s1.x; float k = 1. / max(1e-12, max(length(T), length(B)));
             vec2 e = texture2D(turn, vMapUv).xy * 2. - 1.;
             normal = normalize(normal + (T * e.x + B * e.y) * k * sign(s0.x * s1.y - s1.x * s0.y) * .95);
+          } else {
+            // rise is the height of the bark in metres
+            vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0);
+            float k = dot(q0, a);
+            normal = normalize(max(abs(k), 1e-9) * normal - sign(k) * (dFdx(rise) * a + dFdy(rise) * b));
           }
           vec3 nonPerturbedNormal = normal;`,
         )
-        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT);
+        // leaves thinner than a pixel cover part of it, so they stay thin instead of merging. Cards seen edge on fade out
+        .replace(
+          "#include <alphatest_fragment>",
+          `if (!solid) {
+            float a = diffuseColor.a, grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(fract(vL.yz * 3.) * 9.), vec2(.06711056, .00583715))));
+            a = clamp((a - ${CUT}) / max(fwidth(a), mix(.02, .8, smoothstep(.8, 3., fine))) + .5 + .22 * smoothstep(4., 14., fine) * smoothstep(.12, .4, a), 0., 1.) * smoothstep(.02, .13, edge);
+            ${bake ? "if (a <= grain) discard;" : "a += (grain - .5) * .22 * step(.001, a) * step(a, .999); if (a < .06) discard;"}
+            diffuseColor.a = a;
+          }`,
+        )
+        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT)
+        .replace("#include <lights_fragment_begin>", DAPPLE);
     // a picture of the plant keeps its plain color or its surface direction, not its light
     if (bake)
       s.fragmentShader = s.fragmentShader.replace(
@@ -656,13 +719,78 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
   m.customProgramCacheKey = () => ["plant", bark, near, sway, bake].join();
   return m;
 }
+// bark is drawn from cells laid round the stem. p.x counts them and starts again after n, so there is no seam.
+// Each layer fades to its average color before its cells get smaller than a pixel
+const BARK = `
+      vec2 b2(vec2 i, float n){i.x=mod(i.x,n);vec3 p=fract(i.xyx*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.xx+p.yz)*p.zy);}
+      float bw(vec2 p, float n){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(b2(i,n).x,b2(i+vec2(1,0),n).x,f.x),mix(b2(i+vec2(0,1),n).x,b2(i+vec2(1,1),n).x,f.x),f.y);}
+      // x: how far inside its cell, y: a number for the cell
+      vec2 cell(vec2 p, float n){
+        vec2 i=floor(p),f=fract(p);float a=9.,b=9.,k=0.;
+        for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),h=b2(i+g,n),r=g+.12+.76*h-f;float d=length(r);if(d<a){b=a;a=d;k=fract(h.x*7.3+h.y*3.7);}else b=min(b,d);}
+        return vec2(b-a,k);
+      }
+      // ponderosa: flat plates about four times taller than wide, made of thin flakes, between wide dark furrows
+      vec3 plates(vec2 q, out float rise){
+        float n=floor(q.x*.5),old=smoothstep(5.,10.,n);
+        vec2 p=vec2(q.x-2.*n,q.y);p.x*=n;
+        float w=max(fwidth(p.x),fwidth(p.y)*.5),near=1.-smoothstep(.22,.7,w),close=1.-smoothstep(.07,.22,w);
+        p+=vec2(.75,1.3)*(vec2(bw(p*vec2(1.,.45),n),bw(p*vec2(1.,.45)+7.,n))-.5)+vec2(.34,.9)*(vec2(bw(p*vec2(4.,1.7)+3.,4.*n),bw(p*vec2(4.,1.7)+11.,4.*n))-.5);
+        vec2 a=cell(p*vec2(1.,.27),n);
+        float gap=.10+.28*bw(p*vec2(1.,.4)+19.,n),edge=mix(.66,smoothstep(.02,gap,a.x),near),tone=mix(.5,a.y,near),flake=.5,rim=.8,grit=.5;
+        if(close>0.){vec2 b=cell(p*vec2(3.,1.15)+vec2(0.,a.y*31.),3.*n);flake=mix(.5,b.y,close);rim=mix(.8,smoothstep(.0,.2,b.x),close);grit=mix(.5,bw(p*vec2(12.,5.),12.*n),close);}
+        rise=(.024+.004*flake+.003*grit)*edge*mix(.25,1.,old);
+        vec3 top=mix(vec3(.98,.92,.86),vec3(1.40,1.52,1.58),flake*.6+tone*.4)*mix(.8,1.,rim)*(.86+.28*grit);
+        return mix(vec3(.30,.24,.22),top,mix(.45+.55*edge,edge,old))*mix(.82,1.,old);
+      }
+      // juniper and sagebrush: long twisted strips of fiber, grey outside and red-brown where they have torn away
+      vec3 strips(vec2 q, out float rise){
+        float n=floor(q.x*.5);vec2 p=vec2((q.x-2.*n)*n+q.y*.16,q.y);
+        float w=fwidth(p.x),near=1.-smoothstep(.25,.8,w),close=1.-smoothstep(.06,.2,w);
+        p.x+=.9*(bw(vec2(p.x,p.y*.21),n)-.5)+.3*(bw(vec2(p.x*2.,p.y*.6)+5.,2.*n)-.5);
+        vec2 a=cell(p*vec2(1.,.10),n);
+        float edge=mix(.62,smoothstep(.0,.26,a.x),near),tone=mix(.5,a.y,near),f=.5,g=.5;
+        if(near>0.)f=mix(.5,bw(p*vec2(5.,.42),5.*n),near);
+        if(close>0.)g=mix(.5,bw(p*vec2(15.,1.1),15.*n),close);
+        float lift=edge*(.45+.55*tone);
+        rise=(.017*lift+.008*f+.003*g)*min(1.,n/22.);
+        return mix(vec3(.72,.50,.40),vec3(1.34,1.36,1.36),clamp(lift*.8+f*.8-.12,0.,1.))*mix(.36,1.,edge)*(.62+.5*f+.36*g);
+      }`;
+// light passes through a leaf to its far side, and a little of it slips through the leaves that shade it
 const LEAFLIGHT = `#include <lights_lambert_pars_fragment>
           void leafLight(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight r) {
-            float nl = dot(n, l.direction), front = saturate(mix(nl, (nl + .22) / 1.22, leafy)), through = leafy * (.20 * saturate(-nl) + .75 * pow(saturate(dot(v, -l.direction)), 4.));
+            float nl = dot(n, l.direction), front = saturate(mix(nl, (nl + .22) / 1.22, leafy)), through = leafy * (.36 * saturate(.12 - nl) + .75 * pow(saturate(dot(v, -l.direction)), 4.));
             r.directDiffuse += l.color * BRDF_Lambert(m.diffuseColor) * front + l.color * BRDF_Lambert(m.diffuseColor * vec3(1.2, 1.12, .6)) * through;
           }
           #undef RE_Direct
-          #define RE_Direct leafLight`;
+          #define RE_Direct leafLight`,
+  DAPPLE = THREE.ShaderChunk.lights_fragment_begin.replace(
+    /directLight\.color \*= (\( directLight\.visible && receiveShadow \) \? getShadow\( directionalShadowMap[^;]*);/,
+    "directLight.color *= mix(vec3(1.), vec3($1), 1. - vec3(.13, .15, .05) * leafy);",
+  );
+
+// a soft leaf edge leaves its alpha in the canvas, and the page behind would show through. Drawn last, this makes the
+// canvas solid again. Blending on every leaf would do the same at twice the cost
+export function seal() {
+  const o = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader: "void main(){gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader: "void main(){gl_FragColor=vec4(0.,0.,0.,1.);}",
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.ZeroFactor,
+      blendDst: THREE.OneFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.ZeroFactor,
+    }),
+  );
+  o.frustumCulled = false;
+  o.renderOrder = 10;
+  return o;
+}
 
 // ---- pictures of whole trees for the distance. Needles thinner than a pixel become soft edges in a picture, where the
 // twig sheet would turn them into solid leaves. Each tree is drawn four times too large from eight sides, then reduced.
@@ -780,7 +908,8 @@ export function portraitMesh(pics, list, height, show) {
           vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x + vec3(0., e.y, 0.) + vF * e.z));
           vec3 nonPerturbedNormal = normal;`,
         )
-        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT);
+        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT)
+        .replace("#include <lights_fragment_begin>", DAPPLE);
   };
   m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half;
   const o = new THREE.InstancedMesh(g, m, list.length),
