@@ -12,8 +12,8 @@ const types = { ".html": "text/html", ".css": "text/css", ".mjs": "text/javascri
 const page = "/projects/where-the-plates-went/";
 
 createServer(async (request, response) => {
-  const url = new URL(request.url, "http://localhost"), path = decodeURIComponent(url.pathname);
   try {
+    const url = new URL(request.url, "http://localhost"), path = decodeURIComponent(url.pathname);
     if (request.method === "POST") {
       const name = path.match(/^\/frame\/([\w-]+)$/)?.[1];
       if (!name) return response.writeHead(400).end();

@@ -19,11 +19,12 @@ const captions = [
   { from: 5, to: 9.3, title: "One continent comes apart", text: "Pangaea, drawn with today's coastlines. New ocean floor forms along the orange lines." },
   { from: 9.7, to: 13.8, title: "An ocean opens", text: "New York and Casablanca were about 950 mi (1,530 km) apart. They are 3,600 mi (5,800 km) apart now.", facts: ["950 mi (1,530 km)", "3,600 mi (5,800 km)"] },
   { from: 14.2, to: 18.6, title: "The surface clears", text: "Old floor sinks along the white lines with teeth. The blue sheets show where it should be." },
-  { from: 19, to: 22.8, title: "The ocean that closed", text: "The floor of the Tethys Ocean went down along the southern edge of Asia. Very little is left at the surface." },
-  { from: 23.2, to: 28.4, title: "India meets Asia", text: "At its fastest here, India moved about 5.9 in (149 mm) a year. The pink line marks continent pressing on continent.", facts: ["5.9 in (149 mm) a year"] },
-  { from: 30, to: 36.6, title: "A plate under North America", text: "Floor of the Farallon plate that went under 101 million years ago is now about 1,120 mi (1,800 km) below Virginia, at the sinking speed used here.", facts: ["101 million years ago", "1,120 mi (1,800 km) below Virginia"] },
+  { from: 19, to: 23.7, title: "The ocean that closed", text: "The floor of the Tethys Ocean went down along the southern edge of Asia. Very little is left at the surface." },
+  { from: 24.3, to: 29.2, title: "India meets Asia", text: "At its fastest in this model, India moved about 5.9 in (149 mm) a year. The pink line marks continent pressing on continent.", facts: ["5.9 in (149 mm) a year"] },
+  { from: 30, to: 36.6, title: "A plate under North America", text: "Only floor of the Farallon plate is shown here. The part that went under 101 million years ago is now about 1,120 mi (1,800 km) below Virginia, at the sinking speed used here.", facts: ["101 million years ago", "1,120 mi (1,800 km) below Virginia"] },
   { from: 38.4, to: 43.6, title: "Still on the way down", text: "Pale blue went under recently and purple long ago. Gray is the least certain.", link: "buschbrian.github.io" }
 ];
+const FARALLON = [30, 37.4];                                    // only this plate is shown, as in its chapter
 const eras = [["Triassic", 250, 201.4], ["Jurassic", 201.4, 143.1], ["Cretaceous", 143.1, 66], ["Paleogene", 66, 23], ["Neogene", 23, 2.6], ["", 2.6, 0]];
 
 // A smooth line through the keys that never swings past one of them.
@@ -86,9 +87,9 @@ export async function openFilm() {
       const [x, y] = el.style.transform.match(/-?[\d.]+(?=px)/g)?.map(Number) ?? [];
       if (!now || x === undefined) continue;
       const pin = el.className === "pin";
-      c.globalAlpha = ease(now) * ease(t / 1.2);
+      c.globalAlpha = ease(now) * ease(t / 1.2) * (el.className === "deep" ? 1 - ease(t - 37) : 1);
       font(el.className && !pin ? 500 : 600, 17);
-      c.strokeStyle = "#0b0809b0"; c.lineWidth = 4; c.strokeText(el.textContent, x, y + 18);
+      c.strokeStyle = "#0b0809d8"; c.lineWidth = 5; c.strokeText(el.textContent, x, y + 18);
       c.fillStyle = el.className === "sea" ? "#dfe9ec" : el.className === "deep" ? "#f0c9a8" : INK;
       c.fillText(el.textContent, x, y + 18);
       if (pin) { c.beginPath(); c.arc(x, y - 4, 5, 0, 7); c.lineWidth = 3; c.strokeStyle = BACK; c.stroke(); c.fill(); }
@@ -122,14 +123,21 @@ export async function openFilm() {
     if (line.link) { font(600, 25); c.fillStyle = ACCENT; c.fillText(line.link, 72, y + 22); }
     c.globalAlpha = 1;
   }
+  // The page draws once and the result goes on the sheet. Two passes make a slow change between all slabs and one plate.
+  function paint(only, alpha) {
+    const box = document.getElementById("farallon"), run = queue;
+    box.checked = only; box.onchange();
+    queue = []; clock += 10;
+    for (const f of run) f(clock);
+    c.globalAlpha = alpha; c.drawImage(source, 0, 0); c.globalAlpha = 1;
+  }
   function draw(frame) {
     const t = frame / FPS, age = track.time(t);
     globe.setTime(age); globe.setClear(track.clear(t)); globe.look(track.lon(t), track.lat(t), track.far(t));
-    const run = queue;
-    queue = []; clock += 10;
-    for (const f of run) f(clock);
+    const only = fade(t, ...FARALLON, 0.9);
     c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(source, 0, 0);
+    if (only < 1) paint(false, 1);
+    if (only > 0) paint(true, only);
     c.setTransform(2, 0, 0, 2, 0, 0);
     drawNames(t); drawTime(t, age); drawCaption(t);
     c.globalAlpha = 0.95 * ease(t / 1.2); font(400, 15); c.fillStyle = MUTED;
