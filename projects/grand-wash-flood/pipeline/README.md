@@ -39,7 +39,7 @@ These work in the address, joined with `&`:
 | Part | Effect |
 |---|---|
 | `view=storm`, `view=lot` or `view=wash` | Opens that view at once |
-| `spot=trucks` or `spot=fall` | Picks the viewpoint at the trailhead |
+| `spot=trucks`, `spot=fall` or `spot=slope` | Picks the viewpoint at the trailhead |
 | `t=755` | Sets the time, in minutes after midnight (755 is 12:35 p.m.) |
 | `shot` | Hides the controls and holds full resolution, for still images |
 
@@ -50,11 +50,17 @@ These work in the address, joined with `&`:
 | Clouds, rain shafts, radar colors | `storm.js` | Nothing |
 | Sky, haze and rain seen from the ground | `weather.js` | Nothing |
 | Cloud shape, how radar and satellite are combined | `pack_storm.py` | `pack_storm.py`, then `pack_sky.py` |
-| Trailhead look, waterfall, viewpoints | `trailhead.js` | Nothing |
+| Trailhead layout, light, viewpoints | `trailhead.js` | Nothing |
+| Cliffs: rock layers, stains, how the walls go dark in rain | `rock.js` | Nothing |
+| Soil, stones, ledges, the road, the parking area | `slope.js` | Nothing |
+| Flood surface, foam, driftwood | `water.js` | Nothing |
+| Waterfall and streams off the cliffs | `waterfall.js` | Nothing |
+| Where the streams off the cliffs run | `pack_runoff.py` | `pack_runoff.py` |
 | Vehicle paint, mud, glass, shadows underneath | `vehicles.js` (`cars.js` stands in if the models do not load) | Nothing |
 | Vehicle models | `pack_vehicles.py` | `pack_vehicles.py`, in Blender |
-| Canyon look, water, light, time bar | `scene.js` | Nothing |
-| Plants | `plants.js`, `twigs.js` | Nothing |
+| Canyon layout, light, time bar | `scene.js` | Nothing |
+| Plant shapes and colors | `plants.js`, `twigs.js` | Nothing |
+| Which plants grow where | `ground.js` | Nothing |
 | Rain amount, soaking in, roughness | The arguments of `flood_basin.py` | The flood steps below |
 
 ## Run the flood again
@@ -81,7 +87,7 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 1. `pack_canyon_photos.py ../local/source/photos/Capitol_Reef_NP11_1280.jpg`
 2. `pack_canyon.py`
 3. `pack_canyon_water.py a50`
-4. `pack_trailhead_walls.py`, `pack_trailhead.py` and `pack_trailhead_heights.py`
+4. `pack_trailhead_walls.py` (the page no longer loads its picture), `pack_trailhead.py` and `pack_trailhead_heights.py`
 5. `pack_trailhead_water.py a50`
 6. `pack_storm.py`
 7. `pack_sky.py`, which traces the sky over the wash through the storm and writes `sky.bin` beside the page's code, in Git

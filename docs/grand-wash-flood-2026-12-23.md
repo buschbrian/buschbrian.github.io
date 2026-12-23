@@ -11,9 +11,13 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 - **The trucks.** From that spot, only one stretch of road has a sheer wall 33 m behind it and 8 to 11 m up. It is near 481035 E, 4235156 N. The kinds of vehicle and their exact places are by eye.
 - **The vehicles.** They are open models of made-up makes, scaled to the length of a usual vehicle of each kind. Paint colors, mud, rain and the covers on the two pickup beds in the water are drawn in. The author pages on Sketchfab state the licenses; the files came from public GitHub projects that share them, because Sketchfab asks for a sign-in to download.
 - **Videos are reference only.** No footage or frame is in the scene, the repository or the storage. The two main ones are [the trailhead](https://www.youtube.com/watch?v=vegPOVoeij8) and [inside the wash](https://www.youtube.com/watch?v=AvQbhAm3W44). Neither has a clock time.
+- **Wet walls.** Wet sandstone in these canyons turns nearly black, in streaks. `rock.js` works out how wet the walls are from the scene's rain record. The rates of wetting and drying are by eye.
+- **Haze.** Radar gives only 1 to 4 mm an hour at the trailhead around 12:35, but the video shows thick haze. The scene follows the video and holds the haze for 40 minutes after rain.
+- **The end of the storm.** The radar data stops at 1:56 p.m. and the time bar runs to 2:19, so the cloud holds still for the last 23 minutes.
+- **Truck depth.** The trucks look shallower in the video than the model's 1.0 m at 12:35. The scene keeps the model's depth.
 - **Radar cannot see the lowest rain.** The Cedar City beam passes about 4 km above sea level here. The rain under the cloud, the cloud base and the small billows are drawn in.
 - **Data in Cloudflare R2.** The site is over the 1 GB that GitHub states for Pages, so the page loads its 61 MB from the public bucket that Grosvenor Arch and The Subway use. The source data and model results are in a private bucket.
-- **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Its plants began as a copy of the mule deer scene's and have changed since, so they are separate files.
+- **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Its plants were copied from the mule deer scene, most recently on December 23, and changed for this light and place, so they are separate files.
 
 ## What the run gives
 
@@ -33,9 +37,10 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 | Ground, lidar, aerial photos | USGS 3DEP and The National Map, public domain |
 | Balloon sounding | Grand Junction, from the Iowa Environmental Mesonet |
 | Canyon photos | [Capitol Reef NP01](https://commons.wikimedia.org/wiki/File:Capitol_Reef_NP01.jpg) and [NP11](https://commons.wikimedia.org/wiki/File:Capitol_Reef_NP11.jpg) by Nikater, public domain |
-| Trailhead rock photos | Four by bobistraveling on Wikimedia Commons, CC BY 2.0, cropped, evened out in light, recolored and tiled. Linked on the page |
+| Rock layers and dip | USGS Professional Paper 363, plate 1, and the National Park Service geology report of 2006. The heights of the contacts are estimates from the lidar |
+| Road surface | [National Park Service](https://web.archive.org/web/20220607172926/https://www.nps.gov/care/planyourvisit/scenicdrive.htm), archived June 7, 2022, which calls it a dirt spur road |
 | Road and trail lines | OpenStreetMap contributors, ODbL |
-| Close-up rock textures | Poly Haven, CC0 |
+| Close-up rock and ground textures | Poly Haven, CC0 |
 | Pickup, SUV, wagon and hatchback | [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280, CC BY 4.0. Rescaled, simplified and repainted |
 | Small SUV | [MMC Generic Small SUV Car](https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a) by MMC Works, CC BY 4.0. Interior and hidden parts removed, repainted |
 | Van | [Shvan '92 - Low poly model](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f) by Daniel Zhabotinsky, CC BY 4.0. Badges, plates and interior removed, repainted |

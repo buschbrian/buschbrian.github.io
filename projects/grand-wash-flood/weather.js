@@ -173,7 +173,7 @@ export async function makeWeather(NOISE, U, times) {
       const thick = max(cl(mm / 15) ** 0.6, lately);
       dome.uniforms.thick.value = cl(thick);
       dome.uniforms.haze.value.setRGB(low * 1.02, low, low * 1.005);
-      return { sky, from: [x, z], pale: dome.uniforms.haze.value, haze: 0.0003 + 0.0013 * thick };
+      return { sky, from: [x, z], pale: dome.uniforms.haze.value, haze: 0.0003 + 0.001 * thick };
     },
     flash(b, x, y) {
       dome.uniforms.bolt.value = b;
