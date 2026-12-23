@@ -83,7 +83,7 @@ test("Each walk meets its crossing on ground the scene has", () => {
 test("The page says what is counted and what is drawn in", () => {
   for (const words of ["The weekly counts are real", "I measured the bars", "not tracks of real deer", "half are drawn each way", "three times as tall"]) assert.ok(page.includes(words), words);
   assert.match(code, /EX = 3,/);
-  assert.match(code, /EACH = 25,/);
+  assert.match(code, /EACH = 50,/);
 });
 
 test("Crash records stay out of the scene", () => {

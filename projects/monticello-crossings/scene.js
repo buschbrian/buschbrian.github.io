@@ -7,7 +7,7 @@ import { makeHerd } from "../mule-deer-migration/herd.js";
 import { SUN } from "../mule-deer-migration/land.js";
 import { makeSky } from "../mule-deer-migration/sky.js";
 const EX = 3,
-  EACH = 25, // one small deer stands for this many counted passes
+  EACH = 50, // one small deer stands for this many counted passes
   PACE = 0.62, // weeks a second
   SPEED = 3.1, // km a week, chosen so a figure can be followed by eye
   GOLD = "#ffb05c",
@@ -259,7 +259,7 @@ export async function start(say = () => {}, show = () => {}) {
       return b;
     });
 
-  // one figure for every 25 passes: it meets the crossing in the week it was counted, and the way it comes is drawn in
+  // one figure for every 50 passes: it meets the crossing in the week it was counted, and the way it comes is drawn in
   const rand = (() => {
     let s = 191;
     return () => {
@@ -393,7 +393,7 @@ export async function start(say = () => {}, show = () => {}) {
     STOPS = ["arch", "culvert", "elk"],
     LONG = [47, 36, 46],
     SAY = {
-      herd: "Two ways under US 191, watched by cameras from February 2018 to July 2019. Each small deer stands for 25 passes. Gold went through. Blue did not.",
+      herd: "Two ways under US 191, watched by cameras from February 2018 to July 2019. Each small deer stands for 50 passes. Gold went through. Blue did not.",
       north: "This is the herd's corridor, mapped from collared deer. It meets US 191 again north of town, where the state lists more crossings and fence as a top need.",
       arch: "The 2016 steel arch: 10 feet high and 15 feet wide. Of 22,947 passes on camera, 22,528 went through.",
       culvert: "The old culvert, 7 feet high. Of 5,900 passes, 2,830 went through. The others turned back or walked on by.",
