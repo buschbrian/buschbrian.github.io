@@ -497,6 +497,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         cell = 0.2,
         R = 26,
         dry = pine ? 0.86 : 1,
+        lush = s.lush || 0, // how much more of the ground the grass covers
         // nothing grows on the road, or under it
         paved = (x, z) => {
           for (let i = 0; i < line.length - 1; i++) {
@@ -525,7 +526,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
             pt = gnoise(x * 0.16, z * 0.16) * 0.55 + gnoise(x * 0.55 + 9, z * 0.55) * 0.3 + gnoise(x * 1.9 + 3, z * 1.9) * 0.25,
             v = rnd(i, j, 4),
             r = 6.28 * rnd(i, j, 5);
-          if (h < 0.003 + 0.6 * sm(0.55, 0.69, pt)) {
+          if (h < 0.003 + 0.6 * sm(0.55 - lush, 0.69 - lush, pt)) {
             // thick in the middle of a patch, open ground between
             const big = 0.46 + 0.8 * v * v + 0.5 * sm(0.55, 0.75, pt);
             gr.push({

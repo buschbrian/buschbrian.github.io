@@ -446,18 +446,18 @@ export async function start(say = () => {}, show = () => {}) {
       [ax, az] = g.bed.at(from),
       a = g.arch;
     if (g.name === "culvert") {
-      // from beside the wash, with the mouth of the culvert in view
+      // from behind the ones that hang back, with the mouth of the culvert ahead
       const on = (u, v) => [a.x + a.ax * u - a.az * v, a.z + a.az * u + a.ax * v],
-        q = sm(0, 16, w),
-        [mx, mz] = on(-15.5, 0.8),
-        k = 0.45,
+        q = sm(0, 13, w),
+        [mx, mz] = on(-14, 0.4),
+        k = 0.5 * q,
         [lx, lz] = [mix(ax, mx, k), mix(az, mz, k)],
-        [ex, ez] = on(mix(-30, -25.5, q), mix(-7.5, -5.2, q)),
+        [ex, ez] = on(mix(-39, -29.6, q), mix(-5.5, 0.7, q)),
         turn = orb[0],
         [dx, dz] = [ex - lx, ez - lz],
         x = lx + (dx * cos(turn) - dz * sin(turn)) * orb[2],
         z = lz + (dx * sin(turn) + dz * cos(turn)) * orb[2];
-      return { eye: km(x, g.gy(x, z) + 1.55 + cl(orb[1], -0.4, 3), z), look: km(lx, g.gy(lx, lz) + 0.8, lz) };
+      return { eye: km(x, g.gy(x, z) + 1.4 + cl(orb[1], -0.4, 3), z), look: km(lx, g.gy(lx, lz) + 0.9, lz) };
     }
     const big = g.big,
       back = sm(7, 17, w),
