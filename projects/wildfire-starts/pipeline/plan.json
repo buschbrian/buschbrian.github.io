@@ -1,0 +1,12 @@
+{
+  "crs": "+proj=aea +lat_0=39.5 +lon_0=-111.5 +lat_1=37.5 +lat_2=41.5 +datum=NAD83 +units=m +no_defs",
+  "lonlat": [-114.9, 36.4, -108.1, 42.6],
+  "box": [-264000, -312000, 264000, 312000],
+  "cell": 160,
+  "towns": ["Salt Lake City", "Ogden", "Logan", "Provo", "Vernal", "Price", "Delta", "Richfield", "Moab", "Cedar City", "St. George", "Kanab", "Wendover", "Blanding", "Beaver"],
+  "storm": {
+    "utc": ["2024-08-17T10:00", "2024-08-18T08:00"],
+    "step": 10,
+    "levels": ["02.00", "03.00", "04.00", "05.00", "06.00", "07.00", "08.00", "09.00", "10.00", "12.00", "14.00", "16.00"]
+  }
+}

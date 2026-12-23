@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="33 years of Utah wildfire starts in 3D. Each one lights up on the terrain and rises with time, so repeat places form columns and lightning storms form sheets.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>Thirty-three fire seasons in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/wildfire-starts/">
+  <meta property="og:title" content="Thirty-three fire seasons in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="33 years of Utah wildfire starts in 3D. Each one lights up on the terrain and rises with time, so repeat places form columns and lightning storms form sheets.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/wildfire-starts-scene.jpg">
+  <meta property="og:image:alt" content="Yellow and red lights rise in a tall stack over a dark 3D map of Utah">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/wildfire-starts/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/wildfire-starts/fires.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/wildfire-starts-scene-480.webp 480w, /assets/images/r/wildfire-starts-scene-960.webp 960w, /assets/images/r/wildfire-starts-scene-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/wildfire-starts-scene.jpg" alt="Yellow and red lights rise in a tall stack over a dark 3D map of Utah" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>Thirty-three fire seasons</h1>
+    <p>Every recorded wildfire start in Utah with a known cause, from 1992 to 2024. Each one lights up on the terrain and rises as time passes. Places where people start fires year after year grow into columns, and lightning storms spread out in sheets.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/utah-wildfire-starts-by-cause/">See the maps</a>
+    </div>
+    <p class="hint" id="size-note">The scene is about 6 MB. The storm adds about 4 MB when you open it. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="fires" data-view="years" hidden>
+  <canvas id="view"></canvas>
+  <div id="labels"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/utah-wildfire-starts-by-cause/">The maps</a></div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" data-go="years" aria-pressed="true">33 years</button>
+      <button type="button" data-go="season" aria-pressed="false">One season</button>
+      <button type="button" data-go="calendar" aria-pressed="false">Calendar</button>
+      <button type="button" data-go="storm" aria-pressed="false">One storm</button>
+      <button type="button" data-go="burned" aria-pressed="false">Burned<span class="long"> land</span></button>
+      <button type="button" id="tour" aria-pressed="false"><span class="long">Play the </span>story</button>
+    </div>
+  </div>
+  <section id="panel" class="hud" aria-label="About this view">
+    <h2 id="view-name" tabindex="-1">33 years of starts</h2>
+    <div id="view-text"></div>
+    <div id="causes" role="group" aria-label="Causes to show">
+      <button type="button" role="switch" data-cause="0" aria-checked="true"><i style="--ink: #e8b030"></i><span>Natural</span><b></b></button>
+      <button type="button" role="switch" data-cause="1" aria-checked="true"><i style="--ink: #e5482f"></i><span>People</span><b></b></button>
+      <button type="button" role="switch" data-cause="2" aria-checked="false"><i style="--ink: #7f93b8"></i><span>Cause not recorded</span><b></b></button>
+      <p class="hint" id="causes-note"></p>
+    </div>
+    <div id="storm-key" class="key">
+      <p><i style="--ink: #a99bff"></i><span>Lightning strikes in Utah</span><b id="strike-count"></b></p>
+      <p><i style="--ink: #e8b030"></i><span>Natural starts found</span><b id="found-count"></b></p>
+    </div>
+    <div id="burn-key" class="key">
+      <p class="hint">Times burned in large fires</p>
+      <div id="burn-ramp"><span style="--ink: #7a2c14">Once</span><span style="--ink: #e0602a">Twice</span><span style="--ink: #f7ab48">3</span><span style="--ink: #fff0cf">4 or more</span></div>
+    </div>
+    <div id="season-pick"><button type="button" id="year-back" aria-label="Year before">&larr;</button><strong id="year-word"></strong><button type="button" id="year-on" aria-label="Year after">&rarr;</button></div>
+    <details>
+      <summary>About this scene</summary>
+      <ul class="about">
+        <li>The starts come from the Fire Program Analysis fire-occurrence database, 7th edition. Its Natural group includes more than lightning.</li>
+        <li>Places are good to about a mile. Dates are the day the fire was found, which can be later than the day it started.</li>
+        <li>Height above the ground is time, not altitude. The ground itself is stretched 4 times.</li>
+        <li>The glow on the ground is the density of starts in view, on the scale of the posted maps: 3 to 80 starts per 1,000 km² per year.</li>
+        <li>Larger lights are larger fires. The flat shapes are the mapped edges of 623 large fires, from Monitoring Trends in Burn Severity.</li>
+        <li>In the storm view, the cloud shapes are radar echoes from rain and hail. A cloud is larger than its echo.</li>
+        <li>Each ground strike has a recorded minute and a cell about 1 km wide. The second, the exact spot and the crooked path of each bolt are drawn.</li>
+        <li>Sensors do not catch every strike, and a strike near a fire does not prove that it started the fire.</li>
+        <li>Names appear only for fires of 1,000 acres or more.</li>
+      </ul>
+      <p class="credit">Fires: Karen C. Short, USDA Forest Service. Burned areas: MTBS, USGS and USDA Forest Service. Radar and lightning: NOAA MRMS, with strikes from the National Lightning Detection Network. Elevation: USGS 3D Elevation Program. Ground color: NASA Blue Marble. State line: UGRC. Highways and towns: U.S. Census Bureau. Lakes: Natural Earth.</p>
+    </details>
+  </section>
+  <div id="clock" class="hud" role="group" aria-label="Time">
+    <button type="button" id="play" aria-label="Play"></button>
+    <div id="track">
+      <svg id="bars" aria-hidden="true" preserveAspectRatio="none"></svg>
+      <input id="time" type="range" min="0" max="12054" step="1" value="12054" aria-label="Date">
+    </div>
+    <output id="when" for="time"></output>
+  </div>
+  <div id="caption" role="status"></div>
+  <div id="tip" role="status"></div>
+  <p id="say" class="visually-hidden" role="status"></p>
+</div>
+<script type="module" src="/projects/wildfire-starts/main.js"></script>
+</body>
+</html>

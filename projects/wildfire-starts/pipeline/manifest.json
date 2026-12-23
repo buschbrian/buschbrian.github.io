@@ -1,0 +1,22 @@
+{
+ "version": "v1",
+ "uploaded": false,
+ "files": {
+  "color.webp": [
+   319982,
+   "67b86174606c92ac4d4db76497eb2f76ace7d06925bd908683256f84d8870a9a"
+  ],
+  "heights.gz": [
+   2001129,
+   "f4396b1951cf8fe92b9f399327be612d4c0c355b83382501aca4bc8e1ccdb3a9"
+  ],
+  "radar.gz": [
+   3974999,
+   "55d1ac5eab9f49141259c0cf81604a89210685cafa936031b5d6c3a32e13e0f0"
+  ],
+  "shade.webp": [
+   2816694,
+   "97f69a94dc67e97b804cd005e1517f08426ca09b81bc59959fa5981c9ee035e6"
+  ]
+ }
+}
