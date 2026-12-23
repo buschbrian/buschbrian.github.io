@@ -759,6 +759,7 @@ let at = null,
   loading = null,
   next = null,
   touched = false,
+  held = false, // over the new place, waiting for its ground
   back = null, // where to return if the next place does not load
   focusLater = null;
 const mid = new V3(-2, 0, -38),
@@ -774,6 +775,11 @@ function show(s) {
   $("#home").hidden = $("#near").hidden = !s;
   $("#sub").textContent = cap(s);
   sharpen(sharpest);
+}
+function leave() {
+  show(null);
+  want++; // drops whatever is still loading
+  loading = next = null;
 }
 async function settle(s) {
   // fetch the building and its true ground, then hold them until the old ones can be changed unseen
@@ -964,9 +970,7 @@ $("#home").onclick = () => {
     key = document.activeElement !== document.body; // read before the button hides and drops the focus
   touched = false;
   fail("");
-  show(null);
-  want++;
-  loading = next = null;
+  leave();
   to(homeView());
   if (s && key) focusLater = s.el;
 };
@@ -994,6 +998,10 @@ const toward = (a, b, t) => a + (((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2
 function glide(d) {
   const p = was;
   was = d;
+  if (held && d > p * 1.001) {
+    fly = null;
+    leave(); // zoomed out while waiting
+  }
   if (fly || !p || Math.abs(d / p - 1) < 1e-6) return;
   const v = view();
   if (d < p && (!at || closing)) {
@@ -1041,6 +1049,7 @@ function glide(d) {
     v.az = toward(v.az, g.az, t);
   } else if (d > p && d > 90) {
     // and back out to the whole lake, squarely in the picture
+    if (loading || next) leave();
     const g = homeView(),
       t = p < g.d ? Math.min(1, Math.log(d / p) / Math.log(g.d / p)) : 1;
     v.t.lerp(g.t, t);
@@ -1291,7 +1300,7 @@ function tick(now) {
   const real = (now - t0) / 1000,
     dt = Math.min(0.05, real);
   t0 = now;
-  let held = false; // over the new place, waiting for its ground
+  held = false;
   if (play) setTime(hour + dt * (Math.asin(sun.y) < 0.25 && Math.asin(sun.y) > -0.3 ? 0.35 : 0.9));
   if (fly) {
     const k = Math.min(1, fly.k + Math.min(real, 0.1) / fly.secs),
@@ -1320,7 +1329,7 @@ function tick(now) {
   glide(d);
   look(d);
   if (next && (!here || !fly || fly.k > 0.4 || held) && !(at && !fly && here?.site === at)) swap();
-  if (at && !fly && here?.site === at && !loading && d > 170) show(null); // zoomed out by hand
+  if (at && !fly && d > 170) leave(); // zoomed out by hand
   // keep the eye at least a person's height above the ground
   if (here && U.uReal.value > 0.9) {
     const y =
