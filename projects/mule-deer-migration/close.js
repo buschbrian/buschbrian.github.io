@@ -680,6 +680,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         cards,
         litter,
         land,
+        ground,
         wide,
         mt,
         gy,
@@ -694,7 +695,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     }),
   );
 
-  // the light from the map stays with the deer until it is big enough to see
+  // a mark takes over from the small deer on the map until this one is big enough to see
   const mg = new THREE.BufferGeometry();
   mg.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
   const MU = { o: { value: 0 }, px: { value: 1 } },
@@ -815,7 +816,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         if (o.visible) o.pose(i + 1, q.k / (view * far), view, HAIRS, q.k);
       });
       s.wide.value = sm(1700, 8500, d);
-      for (const part of s.grp.children) part.visible = part === s.land || d < 2600;
+      for (const part of s.grp.children) part.visible = part === s.land || part === s.ground || d < 2600;
       if (s.cards) {
         show.value = 1 - sm(12, 40, cam.position.y / k - y);
         s.litter.much.value = mix(0.3, 1, show.value); // from high up it would ring every tree
@@ -829,7 +830,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       }
       mark.position.set(x, y + 0.7, z);
       const hp = (0.93 * vh) / (2 * d * Math.tan((cam.fov * PI) / 360));
-      MU.o.value = 1 - sm(14, 60, hp);
+      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(500, 3500, d));
       MU.px.value = pr;
       mark.visible = MU.o.value > 0.01;
       return d;
