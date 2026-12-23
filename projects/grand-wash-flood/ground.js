@@ -111,15 +111,15 @@ const TREES = [
     dip: tree ? 0.06 : 0.03,
     c: tree
       ? f > 3
-        ? tone(i, 5, "#efeccd", "#ffffff", 0.95, 1.25)
-        : tone(i, 5, "#e6dfc6", "#fff4dc", 1.45, 2)
+        ? tone(i, 5, "#f0e6c8", "#fdf4de", 0.95, 1.25)
+        : tone(i, 5, "#eee0b6", "#fff0ca", 1.6, 2.15)
       : f === GRASS
-        ? tone(i, 8, "#f3e6c8", "#fff6e6", 1.4, 1.9)
-        : tone(i, 8, "#ece6d2", "#fffaf0", 1.05, 1.45),
+        ? tone(i, 8, "#f8dfb8", "#fff0d6", 1.6, 2.1)
+        : tone(i, 8, "#eee0bf", "#fff3d8", 1.05, 1.45),
   }),
   blades = (k, x, y, a, b) => {
     const v = rnd(k, 3, 61);
-    return { x, y, r: 6.28 * rnd(k, 4, 61), f: k % 2, s: a + b * v, sy: a + b * v, dip: 0, c: tone(k, 5, "#f3e6c8", "#fff6e6", 1.25, 1.7) };
+    return { x, y, r: 6.28 * rnd(k, 4, 61), f: k % 2, s: a + b * v, sy: a + b * v, dip: 0, c: tone(k, 5, "#f8dfb8", "#fff0d6", 1.4, 1.85) };
   },
   stand = (S, height, size, level, mat, kinds, list, cast) => {
     const forms = {};

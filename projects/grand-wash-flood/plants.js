@@ -400,7 +400,7 @@ const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 const KINDS = {
   sage: { n: 11, high: 0.34, wide: 0.27, m: 7, stiff: 0, dead: 1, wood: "#7f7d6c", tile: ["sage", "sageMass"], L: [0.185, 0.29, 0.42], tint: [1.04, 1, 0.9] },
   rabbit: { n: 12, high: 0.33, wide: 0.27, m: 4, stiff: 0, dead: 0.8, wood: "#857f69", tile: ["rabbit", "rabbit"], L: [0.25, 0.36, 0.52], tint: [0.98, 0.95, 0.82] },
-  ephedra: { n: 15, high: 0.3, wide: 0.2, m: 3, stiff: 0.8, dead: 0.3, wood: "#7d7a58", tile: ["rabbit", "rabbit"], L: [0.26, 0.36, 0.5], tint: [0.96, 0.98, 0.62] },
+  ephedra: { n: 15, high: 0.3, wide: 0.2, m: 3, stiff: 0.8, dead: 0.3, wood: "#7d7a58", tile: ["rabbit", "rabbit"], L: [0.26, 0.36, 0.5], tint: [1, 0.9, 0.6] },
   buffalo: { n: 15, high: 0.3, wide: 0.31, m: 8, stiff: 0, dead: 0.25, wood: "#8b8478", tile: ["leaf", "leaf"], L: [0.15, 0.22, 0.36], tint: [0.86, 0.84, 0.72] },
   plume: { n: 13, high: 0.4, wide: 0.24, m: 4, stiff: 0.4, dead: 0.6, wood: "#94897a", tile: ["plume", "plume"], L: [0.25, 0.34, 0.5], tint: [1.12, 1.1, 1.06] },
 };
@@ -519,7 +519,7 @@ export function ash(level = 0, seed = 1) {
     for (let j = 0; j < (level ? 1 : 2); j++) {
       const g = c.d.clone().addScaledVector(dir(), j ? 0.8 : 0.2).normalize(),
         L = [0.12, 0.17, 0.3][level] * (0.75 + 0.5 * R());
-      card(SHEET.leaf, c.p.clone().addScaledVector(g, -0.35 * L), g, L, out, [k * (0.66 + 0.06 * B()), k * 0.72, k * 0.42]);
+      card(SHEET.leaf, c.p.clone().addScaledVector(g, -0.35 * L), g, L, out, [k * (0.71 + 0.06 * B()), k * 0.69, k * 0.48]);
     }
   });
   return done();
@@ -1014,7 +1014,7 @@ export function portraitMesh(pics, list, height, show) {
           vec4 px = texture2D(pics, p0) * w0 + texture2D(pics, p1) * w1;
           if (px.a < .03) discard;
           vec3 tone = px.rgb / px.a;
-          tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(1.06, 1., .86), .5 * smoothstep(50., 300., length(vViewPosition)));
+          tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(1.09, .99, .87), .5 * smoothstep(50., 300., length(vViewPosition)));
           diffuseColor.rgb *= tone * tone;
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
           diffuseColor.a = clamp(px.a * 1.12 + (grain - .5) * .22, 0., 1.) * show;`,
