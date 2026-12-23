@@ -1,0 +1,1055 @@
+// The Paunsaugunt deer migration over real terrain. Units: km; x east, z south, y up (3x).
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { closeUp, growParts } from "./close.js";
+import { SUN } from "./land.js";
+const EX = 3,
+  $ = (s) => document.querySelector(s),
+  Q = new URLSearchParams(location.search);
+const url = (n) => "/projects/mule-deer-migration/data/" + n,
+  get = async (n, k) => {
+    const r = await fetch(url(n));
+    if (!r.ok) throw new Error("The map data did not load.");
+    return r[k]();
+  };
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)),
+  ease = (u) => u * u * (3 - 2 * u);
+const HAZE = new THREE.Color("#84748a"),
+  calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export async function start(say = () => {}, show = () => {}) {
+  say("Loading the map and building the deer");
+  const small = innerWidth < 760,
+    load = (u) =>
+      new THREE.TextureLoader().loadAsync(u).catch(() => {
+        throw new Error("The map data did not load.");
+      }),
+    parts = growParts(load, url),
+    [S, CL, PA, hb, tex, paperT, bandT] = await Promise.all([
+      get("scene.json", "json"),
+      get("close.json", "json"),
+      get("paper.json", "json"),
+      get("heights.bin", "arrayBuffer"),
+      load(url(small ? "ground-lite.webp" : "ground.webp")),
+      load(url("paper.webp")),
+      load(url("corridors.webp")),
+    ]);
+  say("Placing the plants");
+  await new Promise((r) => setTimeout(r, 30));
+  const HV = Float32Array.from(new Uint16Array(hb), (v) => (v / 10000) * EX),
+    { gw, gh, step, w: WK, h: HK } = S;
+  const surf = (x, z) => {
+    // height on the mesh's own two triangles per cell
+    const u = clamp((x + WK / 2) / step, 0, gw - 1.001),
+      v = clamp((z + HK / 2) / step, 0, gh - 1.001),
+      i = u | 0,
+      j = v | 0,
+      fx = u - i,
+      fz = v - j,
+      k = j * gw + i;
+    const a = HV[k],
+      d = HV[k + 1],
+      b = HV[k + gw],
+      c = HV[k + gw + 1];
+    return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
+  };
+
+  const R = new THREE.WebGLRenderer({
+    antialias: true,
+    powerPreference: "high-performance",
+    preserveDrawingBuffer: Q.has("still"),
+  });
+  R.shadowMap.enabled = true;
+  R.shadowMap.type = THREE.PCFShadowMap;
+  R.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+  $("#experience").prepend(R.domElement);
+  R.domElement.id = "view";
+  R.domElement.setAttribute("role", "img");
+  R.domElement.setAttribute(
+    "aria-label",
+    "3D view of the mule deer migration between the Paunsaugunt Plateau and the Arizona line",
+  );
+  const scene = new THREE.Scene(),
+    cam = new THREE.PerspectiveCamera(38, 1, 0.08, 900);
+  scene.fog = new THREE.FogExp2(HAZE, 0.0042);
+  const ctl = new OrbitControls(cam, R.domElement);
+  ctl.enableDamping = true;
+  ctl.maxPolarAngle = 1.5;
+  ctl.minDistance = 1.2;
+  ctl.maxDistance = 190;
+
+  // sky
+  scene.add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(500, 32, 24),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: { h: { value: HAZE }, sunD: { value: SUN } },
+        vertexShader:
+          "varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}",
+        fragmentShader:
+          "uniform vec3 h,sunD;varying vec3 d;void main(){float e=degrees(asin(clamp(d.y,-1.,1.)));vec3 c=mix(h,vec3(.80,.42,.27),smoothstep(-.5,5.,e)*(1.-smoothstep(5.,18.,e))*.7);c=mix(c,vec3(.045,.05,.13),smoothstep(8.,34.,e));float mu=max(0.,dot(normalize(d),sunD));c+=vec3(1.,.60,.32)*(pow(mu,9.)*.16+pow(mu,160.)*.9);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\ngl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;\n}",
+      }),
+    ),
+  );
+
+  // the 2024 map: its picture, the corridor bands it showed, and how much of each is on the ground now
+  for (const t of [paperT, bandT]) t.anisotropy = R.capabilities.getMaxAnisotropy();
+  const PM = new THREE.Matrix3().set(...PA.m),
+    OLD = {
+      paper: { value: paperT },
+      bands: { value: bandT },
+      pm: { value: PM },
+      span: { value: new THREE.Vector2(WK, HK) },
+      old: { value: 0 },
+      band: { value: 0 },
+    };
+  let coarse, floor_; // ground, dissolving into haze toward its edges
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = R.capabilities.getMaxAnisotropy();
+  {
+    const P = new Float32Array(gw * gh * 3),
+      U = new Float32Array(gw * gh * 2),
+      I = new Uint32Array((gw - 1) * (gh - 1) * 6);
+    let n = 0;
+    for (let j = 0; j < gh; j++)
+      for (let i = 0; i < gw; i++) {
+        const k = j * gw + i;
+        P[3 * k] = i * step - WK / 2;
+        P[3 * k + 1] = HV[k];
+        P[3 * k + 2] = j * step - HK / 2;
+        U[2 * k] = i / (gw - 1);
+        U[2 * k + 1] = 1 - j / (gh - 1);
+      }
+    for (let j = 0; j < gh - 1; j++)
+      for (let i = 0; i < gw - 1; i++) {
+        const a = j * gw + i,
+          b = a + gw;
+        I[n++] = a;
+        I[n++] = b;
+        I[n++] = a + 1;
+        I[n++] = b;
+        I[n++] = b + 1;
+        I[n++] = a + 1;
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    g.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+    g.setIndex(new THREE.BufferAttribute(I, 1));
+    const m = new THREE.MeshBasicMaterial({
+      map: tex,
+      color: new THREE.Color(0.5, 0.46, 0.58),
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 2,
+    });
+    m.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, OLD);
+      s.fragmentShader =
+        "uniform sampler2D paper,bands;uniform mat3 pm;uniform vec2 span;uniform float old,band;\n" +
+        s.fragmentShader.replace(
+          "#include <fog_fragment>",
+          "vec2 q=min(vMapUv,1.-vMapUv);float ed=smoothstep(0.,.09,min(q.x*1.5,q.y));gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,max(ed,old));if(old>.001){vec3 w=pm*vec3((vMapUv.x-.5)*span.x,(.5-vMapUv.y)*span.y,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(paper,vec2(w.x/w.z,1.-w.y/w.z)).rgb,old);}if(band>.001){vec3 k=smoothstep(.3,.7,texture2D(bands,vMapUv).rgb);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(1.,.96,.45),vec3(1.,.67,.05),k.g),vec3(.91,.31,.03),k.b),k.r*band);}\n#include <fog_fragment>",
+        );
+    };
+    const full = g.index,
+      C2 = [];
+    for (let j = 0; j + 2 < gh; j += 2)
+      for (let i = 0; i + 2 < gw; i += 2) {
+        const a = j * gw + i,
+          b = a + 2 * gw;
+        C2.push(a, b, a + 2, b, b + 2, a + 2);
+      }
+    const half = new THREE.BufferAttribute(new Uint32Array(C2), 1);
+    coarse = (v) => {
+      const q = v ? half : full;
+      if (g.index !== q) g.setIndex(q);
+    };
+    scene.add(new THREE.Mesh(g, m));
+    const f = (floor_ = new THREE.Mesh(
+      new THREE.CircleGeometry(4000, 64).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: HAZE, fog: false }),
+    ));
+    f.position.y = 2;
+    scene.add(f);
+  }
+
+  // ribbons that hold their width on screen
+  const FADE = { value: 1 },
+    soft_ = [],
+    RES = { value: new THREE.Vector2() },
+    NOW = { value: 0 },
+    FALL = { value: 1 },
+    EVERY = { value: 0 };
+  const drape = (p, lift, max = 0.15) => {
+    const o = [];
+    for (let i = 0; i < p.length - 1; i++) {
+      const [a, b] = [p[i], p[i + 1]],
+        n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / max));
+      for (let k = 0; k < n; k++) {
+        const u = k / n,
+          x = a[0] + (b[0] - a[0]) * u,
+          z = a[1] + (b[1] - a[1]) * u;
+        o.push([x, surf(x, z) + lift, z, i + u]);
+      }
+    }
+    const e = p.at(-1);
+    o.push([e[0], surf(...e) + lift, e[1], p.length - 1]);
+    return o;
+  };
+  function ribbon(lines, width, frag, uni = {}) {
+    let n = 0;
+    for (const l of lines) n += l.p.length - 1;
+    const A = new Float32Array(n * 3),
+      B = new Float32Array(n * 3),
+      D = new Float32Array(n * 3);
+    let k = 0;
+    for (const l of lines)
+      for (let i = 0; i < l.p.length - 1; i++, k++) {
+        A.set(l.p[i].slice(0, 3), 3 * k);
+        B.set(l.p[i + 1].slice(0, 3), 3 * k);
+        D.set([l.t(l.p[i][3]), l.t(l.p[i + 1][3]), l.f ?? 1], 3 * k);
+      }
+    const g = new THREE.InstancedBufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    g.instanceCount = n;
+    for (const [q, v] of [
+      ["a", A],
+      ["b", B],
+      ["dt", D],
+    ])
+      g.setAttribute(q, new THREE.InstancedBufferAttribute(v, 3));
+    const m = new THREE.Mesh(
+      g,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: { fade: FADE, res: RES, now: NOW, fall: FALL, wide: { value: width }, haze: { value: HAZE }, ...uni },
+        vertexShader:
+          "attribute vec3 a,b,dt;uniform vec2 res;uniform float wide;varying float T,S,F,V;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(a,1.),q=projectionMatrix*modelViewMatrix*vec4(b,1.);if(p.w<.1&&q.w<.1){gl_Position=vec4(2.,2.,2.,1.);return;}if(p.w<.1)p=mix(q,p,(q.w-.1)/(q.w-p.w));if(q.w<.1)q=mix(p,q,(p.w-.1)/(p.w-q.w));vec2 d=(q.xy/q.w-p.xy/p.w)*res;d=length(d)>1e-4?normalize(d):vec2(1.,0.);vec4 c=position.x<.5?p:q;c.xy+=(vec2(-d.y,d.x)*position.y+d*(position.x*2.-1.)*.5)*wide/res*c.w;c.z-=.0006*c.w;gl_Position=c;T=mix(dt.x,dt.y,position.x);S=position.y;F=dt.z;V=c.w;}",
+        fragmentShader:
+          "uniform float now,fall,soft,fade,every;uniform vec3 haze;varying float T,S,F,V;void main(){vec3 c;float o;" +
+          frag +
+          "o*=(1.-smoothstep(.55,1.,abs(S)));c=mix(haze,c,exp(-V*V*.0000176));gl_FragColor=vec4(c,o*fade);\n#include <colorspace_fragment>\n}",
+      }),
+    );
+    m.frustumCulled = false;
+    m.renderOrder = 3;
+    scene.add(m);
+    return m;
+  }
+  const routes = S.routes.map((q) => {
+    const p = [];
+    for (let i = 0; i < q.p.length; i += 2) p.push([q.p[i], q.p[i + 1]]);
+    return { ...q, p, n: p.length - 1 };
+  });
+  ribbon(
+    S.roads.map((p) => ({ p: drape(p, 0.05), t: () => 0 })),
+    3.2,
+    "c=vec3(.93,.80,.68);o=.95;",
+  );
+  ribbon([{ p: drape(S.state, 0.05), t: (u) => u * 2.2 }], 1.6, "c=vec3(1.);o=fract(T)<.5?.6:0.;");
+  const SOFT = { value: 1 };
+  ribbon(
+    routes.map((q) => ({ p: drape(q.p, 0.06), t: (u) => q.a + ((q.b - q.a) * u) / q.n, f: q.f })),
+    2.6,
+    "float g=now-T,on=step(.5,1.-abs(F-fall));if(on+every<.01)discard;vec3 k=F>.5?vec3(1.,.36,.06):vec3(.32,.80,.30);float r=step(0.,g);float tr=r*exp(-g/2.2);c=mix(k,vec3(1.,.93,.78),tr*.75);o=(mix(.05,.38,r)+tr*.6)*soft*on;c=mix(c,vec3(1.,.72,.22),every*(1.-tr*on));o=max(o,every*.42);",
+    { soft: SOFT, every: EVERY },
+  );
+
+  // the fence stands up; the unbuilt part is only its outline
+  const wall = (p, h, col, op) => {
+    const d = drape(p, 0, 0.1),
+      v = [],
+      ix = [];
+    d.forEach((q, i) => {
+      v.push(q[0], q[1] - 0.1, q[2], q[0], q[1] + h, q[2]);
+      if (i) {
+        const k = 2 * i;
+        ix.push(k - 2, k, k - 1, k - 1, k, k + 1);
+      }
+    });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
+    g.setIndex(ix);
+    const m = new THREE.Mesh(
+      g,
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, side: THREE.DoubleSide, depthWrite: false }),
+    );
+    m.renderOrder = 2;
+    soft_.push([m.material, op]);
+    scene.add(m);
+  };
+  wall(S.fence, 0.55, "#e0402a", 0.55);
+  ribbon([{ p: drape(S.fence, 0.55, 0.1), t: () => 0 }], 4, "c=vec3(.86,.10,.05);o=1.;");
+  wall(S.planned, 0.55, "#ffd56b", 0.1);
+  ribbon([{ p: drape(S.planned, 0.55, 0.1), t: (u) => u * 0.9 }], 3, "c=vec3(1.,.72,.20);o=fract(T)<.55?1.:0.;");
+  for (const [x, z] of S.under) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff7ea" }));
+    m.position.set(x, surf(x, z) + 0.22, z);
+    scene.add(m);
+  }
+
+  // a column for each mile of road, one step taller for every crossing so far
+  scene.add(new THREE.HemisphereLight("#ffe9d2", "#6b5a78", 1.9));
+  const sun = new THREE.DirectionalLight("#ffd2a0", 2.6);
+  sun.position.copy(SUN).multiplyScalar(100);
+  scene.add(sun);
+  const PER = 0.13,
+    miles = [...new Set(S.hits.map((h) => Math.floor(h[1])))].sort((a, b) => a - b),
+    bars = miles.map((m) => {
+      const c = m >= 36 && m < 48.6 ? "#e8523a" : m >= 48 && m < 55.8 ? "#ffc94d" : "#cbb8a6",
+        b = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.34, 0.34, 1, 28).translate(0, 0.5, 0),
+          new THREE.MeshLambertMaterial({ color: c, transparent: true, opacity: 0.9 }),
+        );
+      const [x, z] = S.miles[m];
+      b.position.set(x, surf(x, z), z);
+      b.userData = { h: S.hits.filter((h) => Math.floor(h[1]) === m) };
+      scene.add(b);
+      return b;
+    });
+
+  // from above, every deer is a point of light at its place on the trail
+  const N = 160,
+    LP = new Float32Array(N * 3),
+    LK = new Float32Array(N),
+    lg = new THREE.BufferGeometry();
+  lg.setAttribute("position", new THREE.BufferAttribute(LP, 3));
+  lg.setAttribute("k", new THREE.BufferAttribute(LK, 1));
+  const LU = { c: { value: new THREE.Color() }, px: { value: 1 }, fade: { value: 1 } },
+    lights = new THREE.Points(
+      lg,
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        uniforms: LU,
+        vertexShader:
+          "attribute float k;uniform float px;varying float K;void main(){K=k;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);p.z-=.004*p.w;gl_Position=p;gl_PointSize=px*mix(30.,58.,step(1.5,k))*min(1.,k);}",
+        fragmentShader:
+          "uniform vec3 c;uniform float fade;varying float K;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q),h=step(1.5,K),core=1.-smoothstep(mix(.17,.10,h),mix(.24,.15,h),r),halo=pow(max(0.,1.-r),2.4)*.75,ring=h*(1.-smoothstep(.02,.045,abs(r-.42)));vec3 o=mix(c,vec3(1.),core*.85)*(core+halo)+vec3(1.,.97,.9)*ring;gl_FragColor=vec4(o,clamp(core+halo*.35+ring,0.,1.))*fade;\n#include <colorspace_fragment>\n}",
+      }),
+    );
+  lights.frustumCulled = false;
+  lights.renderOrder = 6;
+  scene.add(lights);
+  const at = (q, t) => {
+    const u = clamp((t - q.a) / (q.b - q.a)) * q.n,
+      i = Math.min(q.n - 1, u | 0),
+      f = u - i,
+      a = q.p[i],
+      b = q.p[i + 1],
+      x = a[0] + (b[0] - a[0]) * f,
+      z = a[1] + (b[1] - a[1]) * f;
+    return [x, z, u];
+  };
+
+  // calendar: fall, then the spring return
+  const SEG = [
+      [1, 257, 321],
+      [0, 86, 151],
+    ],
+    LEN = SEG.map((s) => s[2] - s[1]),
+    TOT = LEN[0] + LEN[1],
+    when = (d) => (d < LEN[0] ? [1, SEG[0][1] + d] : [0, SEG[1][1] + d - LEN[0]]);
+  const live = (f, t) => routes.filter((q) => q.f === f && q.a <= t && q.b > t),
+    under = (f, day) => routes.filter((q) => q.f === f && q.a < day + 1 && q.b > day).length;
+  const label = (t) =>
+    new Date(Date.UTC(2019, 0, 1) + Math.floor(t) * 864e5).toLocaleDateString("en-US", {
+      month: "long",
+      day: "numeric",
+      timeZone: "UTC",
+    });
+  const hist = Array.from({ length: TOT }, (_, d) => {
+    const [f, t] = when(d);
+    return under(f, t);
+  });
+
+  // everything on the map can be brought down from three times height to true height
+  const world = new THREE.Group();
+  let ys = 1;
+  for (const c of [...scene.children])
+    if (
+      (!c.isLight && c.geometry?.type !== "SphereGeometry" && c.geometry?.type !== "CircleGeometry") ||
+      (c.geometry?.type === "SphereGeometry" && c.geometry.parameters.radius < 1)
+    )
+      world.add(c);
+  scene.add(world);
+  // the 2024 map lies on the ground where it belongs, seen from the camera that drew it
+  const sheet = new THREE.Mesh(
+    new THREE.BufferGeometry(),
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { ...OLD, o: { value: 1 } },
+      vertexShader: "varying vec2 w;void main(){w=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+      fragmentShader:
+        "uniform sampler2D paper;uniform mat3 pm;uniform float o;varying vec2 w;void main(){vec3 q=pm*vec3(w,1.);gl_FragColor=vec4(texture2D(paper,vec2(q.x/q.z,1.-q.y/q.z)).rgb,o);}",
+    }),
+  );
+  {
+    const inv = new THREE.Matrix3().set(...PA.inv),
+      c = [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+        [0, 1],
+      ].map(([u, v]) => {
+        const p = new THREE.Vector3(u, v, 1).applyMatrix3(inv);
+        return [p.x / p.z, 0, p.y / p.z];
+      });
+    sheet.geometry.setAttribute("position", new THREE.Float32BufferAttribute(c.flat(), 3));
+    sheet.geometry.setIndex([0, 2, 1, 0, 3, 2]);
+    sheet.frustumCulled = false;
+    sheet.visible = false;
+    scene.add(sheet);
+  }
+  const HERO = CL.route,
+    hq = routes[HERO],
+    near = await closeUp({ data: CL, url, load, at, route: hq, surf, fence: S.fence, haze: HAZE, parts: await parts }),
+    DAY = (t) => t - SEG[0][1];
+
+  // place names
+  const LB = [];
+  const lab = (s, x, z, up, cls = "") => {
+    const e = document.createElement("div");
+    e.className = "lab " + cls;
+    e.textContent = s;
+    $("#labels").append(e);
+    LB.push({ e, p: new THREE.Vector3(x, surf(x, z) + up, z) });
+  };
+  for (const [n, [x, z]] of Object.entries(S.places))
+    if (n !== "Johnson Canyon") lab(n, x, z, 0.7, /Plateau|Mountain/.test(n) ? "big" : "");
+  const mid = (p) => p[p.length >> 1];
+  lab("US 89, fenced", ...S.fence[Math.floor(S.fence.length * 0.16)], 1.5, "road");
+  lab("Fence planned", ...mid(S.planned), 1.5, "gap");
+  {
+    const p = S.state[Math.floor(S.state.length * 0.63)];
+    lab("Utah", p[0], p[1] - 1.1, 0.2);
+    lab("Arizona", p[0], p[1] + 1.6, 0.2);
+  }
+
+  // views
+  const F = mid(S.fence),
+    G = mid(S.planned),
+    Vw = {
+      herd: [
+        [36, 21, 57],
+        [25, 5, -7],
+      ],
+      road: [
+        [F[0] + 13, 14, F[1] + 25],
+        [F[0] + 1, 4.6, F[1] - 3],
+      ],
+      gap: [
+        [G[0] - 7, 9.5, G[1] + 19],
+        [G[0] + 1.5, 5, G[1] - 4],
+      ],
+      deer: null,
+    };
+  const STOP = [
+    "One deer leaves the high plateau for the winter.",
+    "The same deer on the way down, among the junipers below the cliffs.",
+    "The same deer nears US 89 and its fence.",
+  ];
+  const SAY = {
+    old: [
+      "My 2024 map of mule deer corridors in Utah. Yellow is light use, and the darkest orange is the heaviest.",
+      "Under the corridors are single trips. This scene has 280 of them.",
+    ],
+    herd: [
+      "Each fall, many of these deer leave the high plateau and walk to the desert along the Arizona line.",
+      "In spring, they walk back.",
+    ],
+    deer: ["", ""],
+    road: [
+      "Fence steers deer to crossings under US 89. Each column grows with every tracked trip across that mile.",
+      "The same road again, going north.",
+    ],
+    gap: [
+      "West of the fence, tracked deer crossed open highway. As of April 2026, 7.2 more miles of fence were planned here.",
+      "West of the fence, tracked deer crossed open highway. As of April 2026, 7.2 more miles of fence were planned here.",
+    ],
+  };
+  const sq = {
+    i: 0,
+    c: 0,
+    ph: "down",
+    w: 0,
+    u: 1,
+    next: null,
+    p0: new THREE.Vector3(),
+    q0: new THREE.Vector3(),
+    t: CL.stops[0].t,
+  };
+  let rate = 2.2,
+    orb = [0, 0, 1];
+  let view = "",
+    D_ = Q.has("d") ? +Q.get("d") : 0,
+    playing = !Q.has("still") && !calm,
+    fly = null;
+  function press(v) {
+    document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+  }
+  function go(v, cut) {
+    if (view === "old" && v !== "old" && !cut && !calm) {
+      Object.assign(om, { next: v, dir: 1, wait: 0, B: ends(Vw.herd[0], Vw.herd[1]) });
+      press(v);
+      return;
+    }
+    if (view === "old" && v !== "old") land();
+    if (view === "deer" && v !== "deer" && sq.c > 0.02 && !cut && !calm) {
+      sq.next = v;
+      sq.ph = "leave";
+      document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+      return;
+    }
+    if (v === "old" && view !== "old") {
+      const [p, q] = cut || calm || !view ? Vw.herd : [cam.position.toArray(), ctl.target.toArray()];
+      Object.assign(om, { u: cut || calm ? 0 : 1, dir: -1, next: "herd", wait: 0, B: ends(p, q) });
+      fly = null;
+    }
+    view = v;
+    orb = [0, 0, 1];
+    held = false;
+    if (v === "deer") {
+      Object.assign(sq, {
+        i: 0,
+        c: 0,
+        ph: cut || calm ? "walk" : "down",
+        w: 0,
+        u: cut || calm ? 1 : 0,
+        next: null,
+        t: CL.stops[0].t,
+      });
+      if (cut || calm) sq.c = 1;
+      sq.p0.copy(cam.position);
+      sq.q0.copy(ctl.target);
+      D_ = DAY(sq.t);
+    }
+    document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
+    ctl.enabled = v !== "deer" && v !== "old";
+    if (Vw[v]) {
+      const [p, q] = Vw[v];
+      if (cut || calm) {
+        cam.position.set(...p);
+        ctl.target.set(...q);
+        fly = null;
+      } else
+        fly = {
+          u: 0,
+          p0: cam.position.clone(),
+          q0: ctl.target.clone(),
+          p1: new THREE.Vector3(...p),
+          q1: new THREE.Vector3(...q),
+        };
+    }
+  }
+  const lens = () => (innerWidth / innerHeight < 1 ? 56 : 38);
+  function size() {
+    const w = innerWidth,
+      h = innerHeight;
+    R.setSize(w, h);
+    cam.aspect = w / h;
+    cam.fov = lens();
+    cam.updateProjectionMatrix();
+    RES.value.set(w, h);
+    chart();
+  }
+  const cv = $("#tl canvas"),
+    cx = cv.getContext("2d");
+  function chart() {
+    const w = cv.clientWidth,
+      h = cv.clientHeight,
+      r = Math.min(2, devicePixelRatio);
+    cv.width = w * r;
+    cv.height = h * r;
+    cx.setTransform(r, 0, 0, r, 0, 0);
+    const mx = Math.max(...hist),
+      gap = 14,
+      W = (w - gap) / TOT;
+    hist.forEach((n, d) => {
+      const x = d * W + (d >= LEN[0] ? gap : 0);
+      cx.fillStyle = d < LEN[0] ? "#ffb05c" : "#a6e3a1";
+      cx.globalAlpha = d <= D_ ? 0.95 : 0.34;
+      const b = Math.max(1.5, (n / mx) * (h - 18));
+      cx.fillRect(x, h - 16 - b, Math.max(1, W - 1.5), b);
+    });
+    cx.globalAlpha = 0.85;
+    cx.fillStyle = "#f6efe3";
+    cx.font = "600 11.5px Bahn";
+    for (const [d, s] of [
+      [0, "Sep 15"],
+      [16, "Oct"],
+      [47, "Nov"],
+      [LEN[0], "Mar 28"],
+      [LEN[0] + 4 + 0, ""],
+      [LEN[0] + 34, "May"],
+    ])
+      if (s !== "Oct" || d * W > cx.measureText("Sep 15").width + 6) cx.fillText(s, d * W + (d >= LEN[0] ? gap : 0), h - 2);
+  }
+  const P3 = new THREE.Vector3();
+  let last = 0,
+    cd = -1,
+    sayKey = "",
+    held = false;
+  function draw(dt) {
+    if (view === "deer") follow(dt);
+    else if (view === "old") turn(dt);
+    else {
+      ys = 1;
+      world.scale.y = 1;
+      EVERY.value = Math.max(0, EVERY.value - dt / 2.8);
+    }
+    const shown = view === "old" ? sm(0.8, 1, om.u) : 1;
+    const [f, t] = when(Math.min(D_, TOT - 0.001));
+    NOW.value = t;
+    FALL.value = f;
+    SOFT.value = (view === "herd" ? 0.8 : 1) * shown;
+    document.body.classList.toggle("old", view === "old" && om.u < 0.8);
+    document.body.classList.toggle("spring", !f);
+    document.body.classList.toggle("walk", view === "deer");
+    if (view === "deer")
+      document
+        .querySelectorAll("[data-s]")
+        .forEach((b) => b.setAttribute("aria-pressed", +b.dataset.s === sq.i && sq.ph !== "on"));
+    document.body.classList.toggle("near", view === "deer" && sq.c > 0.5);
+    if (view === "herd" && !fly && playing && !held && !calm) {
+      ctl.autoRotate = true;
+      ctl.autoRotateSpeed = -0.22;
+    }
+    if (view !== "herd" || held || !playing || fly) ctl.autoRotate = false;
+    if (view !== "deer" && fly) {
+      fly.u = Math.min(1, fly.u + dt / 2.6);
+      const e = ease(fly.u);
+      cam.position.lerpVectors(fly.p0, fly.p1, e);
+      cam.position.y += Math.sin(Math.PI * e) * 5;
+      ctl.target.lerpVectors(fly.q0, fly.q1, e);
+      if (fly.u >= 1) fly = null;
+    }
+    if (view === "deer") cam.lookAt(ctl.target);
+    else if (view !== "old") {
+      ctl.update();
+      const m = surf(cam.position.x, cam.position.z) + 0.6;
+      if (cam.position.y < m) cam.position.y = m;
+    }
+    cam.updateMatrixWorld();
+    const L = live(f, t);
+    let n = 0;
+    for (const q of L) {
+      if (n >= N) break;
+      const [x, z] = at(q, t);
+      LP.set([x, surf(x, z) + 0.05, z], 3 * n);
+      LK[n++] = Math.min(1, (t - q.a) * 4, (q.b - t) * 4) * (view === "deer" && q === hq ? 2 : 1);
+    }
+    lg.setDrawRange(0, n);
+    lg.attributes.position.needsUpdate = lg.attributes.k.needsUpdate = true;
+    LU.c.value.set(f ? "#ffb05c" : "#a6e3a1");
+    LU.px.value = R.getPixelRatio();
+    LU.fade.value = view === "deer" ? 1 - clamp((sq.c - 0.62) * 5) : shown;
+    for (const b of bars) {
+      let c = 0;
+      for (const h of b.userData.h) if (f ? h[2] === 1 && h[0] <= t : h[2] === 1 || h[0] <= t) c++;
+      b.visible = c > 0;
+      b.scale.y = Math.max(0.001, c * PER);
+    }
+    const d0 = Math.floor(D_);
+    if (d0 !== cd) {
+      cd = d0;
+      $("#day").textContent = label(t);
+      const c = hist[Math.min(TOT - 1, d0)];
+      $("#n").textContent = c + (c === 1 ? " trip" : " trips") + " under way";
+      $("#est").hidden = view !== "deer";
+      chart();
+      $("#scrub").setAttribute("aria-valuetext", label(t));
+    }
+    $("#scrub").value = D_ / TOT;
+    $("#est").hidden = view !== "deer";
+    const key = view + f + (view === "deer" ? sq.i : view === "old" ? om.u > 0.5 : "");
+    if (key !== sayKey) {
+      sayKey = key;
+      $("#say").textContent =
+        view === "deer" ? STOP[sq.i] : view === "old" ? SAY.old[om.u > 0.5 ? 1 : 0] : (SAY[view] || SAY.herd)[f ? 0 : 1];
+    }
+    if (view !== "deer") scene.fog.density = 0.0042 * (view === "old" ? sm(0.55, 1, om.u) : 1);
+    const seen = [];
+    for (const l of LB) {
+      P3.copy(l.p);
+      P3.y *= ys;
+      const d = cam.position.distanceTo(P3);
+      P3.project(cam);
+      const off =
+        P3.z > 1 ||
+        Math.abs(P3.x) > 1.05 ||
+        P3.y < -0.62 ||
+        P3.y > 0.97 ||
+        d > 125 ||
+        (P3.y > 0.6 && Math.abs(P3.x) > 0.45) ||
+        (view === "deer" && sq.c > 0.55) ||
+        (view === "old" && om.u < 0.93) ||
+        (((P3.x + 1) / 2) * innerWidth < 490 && ((1 - P3.y) / 2) * innerHeight > innerHeight - 280) ||
+        seen.some((s) => Math.abs(s[0] - P3.x) * innerWidth < 230 && Math.abs(s[1] - P3.y) * innerHeight < 42);
+      if (!off) seen.push([P3.x, P3.y]);
+      l.e.style.opacity = off ? 0 : 1;
+      if (!off)
+        l.e.style.transform =
+          "translate(-50%,-100%) translate(" +
+          (((P3.x + 1) / 2) * innerWidth).toFixed(1) +
+          "px," +
+          (((1 - P3.y) / 2) * innerHeight).toFixed(1) +
+          "px)";
+    }
+    const low = view === "deer" && sq.c > 0.02;
+    for (const c of world.children)
+      if (c.material?.map !== tex) {
+        if ((low && sq.c > 0.62) || (view === "old" && shown <= 0 && EVERY.value <= 0)) c.visible = false;
+        else if (!bars.includes(c)) c.visible = true;
+      }
+    FADE.value = low ? 1 - sm(0.24, 0.6, sq.c) : 1;
+    for (const [m, o] of soft_) m.opacity = o * FADE.value * shown;
+    for (const b of bars) b.material.opacity = 0.9 * FADE.value * shown;
+    coarse(low && sq.c > 0.62);
+    R.autoClear = true;
+    R.render(scene, cam);
+    if (low) {
+      near.frame(
+        sq.i,
+        sq.t,
+        dt,
+        cam.position,
+        ctl.target,
+        ys,
+        playing && sq.ph === "walk",
+        innerHeight,
+        R.getPixelRatio(),
+        sq.still || 0,
+      );
+      near.cam.quaternion.copy(cam.quaternion);
+      near.cam.fov = cam.fov;
+      near.cam.aspect = cam.aspect;
+      near.cam.updateProjectionMatrix();
+      R.autoClear = false;
+      R.clearDepth();
+      R.toneMapping = THREE.NeutralToneMapping;
+      R.toneMappingExposure = 1.0;
+      R.render(near.scene, near.cam);
+      R.toneMapping = THREE.NoToneMapping;
+      R.autoClear = true;
+    }
+  }
+
+  // one continuous shot: from the map down to a single deer at life size, a short walk, then up and along its track to the next stop
+  // from the 2024 map down to the herd, or back up: the paper sharpens into corridors, the ground rises, and the corridors come apart into trips
+  const om = { u: 1, dir: 1, next: "herd", wait: 0, B: null },
+    A_ = { p: new THREE.Vector3(...PA.cam.p), q: new THREE.Quaternion(...PA.cam.q) },
+    fwd = new THREE.Vector3();
+  fwd.set(0, 0, -1).applyQuaternion(A_.q);
+  A_.d = -A_.p.y / fwd.y;
+  A_.t = A_.p.clone().addScaledVector(fwd, A_.d);
+  const ends = (p, q) => {
+    const o = { p: new THREE.Vector3(...p), t: new THREE.Vector3(...q) };
+    o.d = o.p.distanceTo(o.t);
+    o.q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(o.p, o.t, new THREE.Vector3(0, 1, 0)));
+    return o;
+  };
+  function land() {
+    ys = 1;
+    world.scale.y = 1;
+    sheet.visible = false;
+    OLD.old.value = OLD.band.value = 0;
+    floor_.position.y = 2;
+    Object.assign(cam, { near: 0.08, far: 900, fov: lens() });
+    cam.updateProjectionMatrix();
+    view = "";
+  }
+  function turn(dt) {
+    if (om.wait > 0) {
+      om.wait -= dt;
+      if (om.wait <= 0) go("herd");
+    } else om.u = clamp(om.u + dt * (om.dir > 0 ? 1 / 8.5 : -1 / 4.5));
+    const { B, u } = om;
+    if (u >= 1 && om.dir > 0) {
+      const v = om.next;
+      land();
+      cam.position.copy(B.p);
+      ctl.target.copy(B.t);
+      EVERY.value = 1;
+      if (v === "herd") go("herd", true);
+      else go(v);
+      return;
+    }
+    const e = ease(u),
+      d = Math.exp(Math.log(A_.d) + (Math.log(B.d) - Math.log(A_.d)) * e),
+      k = (d - B.d) / (A_.d - B.d),
+      a = cam.aspect,
+      tA = Math.max(PA.cam.tan / (a < 1 ? 0.74 : 0.97), (PA.cam.tan * PA.w) / PA.h / a / 0.96),
+      tB = Math.tan((lens() * Math.PI) / 360);
+    cam.quaternion.slerpQuaternions(A_.q, B.q, sm(0.34, 1, u));
+    ctl.target.lerpVectors(B.t, A_.t, k);
+    cam.position.copy(ctl.target).addScaledVector(fwd.set(0, 0, -1).applyQuaternion(cam.quaternion), -d);
+    cam.fov = (2 * Math.atan(tA + (tB - tA) * sm(0.05, 0.9, u)) * 180) / Math.PI;
+    cam.near = Math.max(0.08, d * 0.02);
+    cam.far = Math.max(900, d * 5);
+    cam.updateProjectionMatrix();
+    ys = 0.02 + 0.98 * sm(0.5, 0.94, u);
+    world.scale.y = ys;
+    OLD.old.value = 1 - sm(0.46, 0.72, u);
+    OLD.band.value = sm(0.26, 0.44, u) * (1 - sm(0.76, 0.97, u));
+    EVERY.value = sm(0.66, 0.86, u);
+    sheet.material.uniforms.o.value = OLD.old.value;
+    sheet.visible = OLD.old.value > 0;
+    sheet.position.y = 2.6 * ys - 0.1;
+    floor_.position.y = 2 * ys - 0.4 * (1 - ys);
+  }
+  const mixA = (a, b, u) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * u,
+    sm = (a, b, v) => ease(clamp((v - a) / (b - a)));
+  function follow(dt) {
+    const go_ = playing ? dt : 0,
+      s = CL.stops[sq.i];
+    sq.u = Math.min(1, sq.u + dt / 1.4);
+    if (sq.ph === "down") {
+      sq.c = Math.min(1, sq.c + (sq.hold ? 0 : dt) / 6.5);
+      if (sq.c >= 1) {
+        sq.ph = "walk";
+        sq.w = 0;
+      }
+    } else if (sq.ph === "walk") {
+      sq.w += go_;
+      sq.still = s.name === "highway" ? sm(10, 11.2, sq.w) : 0;
+      sq.t += (go_ * (1 - sq.still) * 0.00102) / Math.max(0.05, pace(hq, sq.t));
+      if (sq.w > 15) sq.ph = "up";
+    } else if (sq.ph === "leave") {
+      sq.c = Math.max(0, sq.c - dt / 2.4);
+      if (sq.c <= 0) {
+        const v = sq.next;
+        view = "";
+        ys = 1;
+        go(v);
+      }
+    } else if (sq.ph === "up") {
+      sq.c = Math.max(0, sq.c - go_ / 3.6);
+      if (sq.c <= 0) {
+        if (sq.i === CL.stops.length - 1) {
+          view = "";
+          ys = 1;
+          go("herd");
+          return;
+        }
+        sq.ph = "on";
+        sq.w = 0;
+        sq.t0 = sq.t;
+      }
+    } else if (sq.ph === "on") {
+      sq.w += go_;
+      const j = sq.i + 1,
+        u = clamp(sq.w / 4);
+      sq.t = sq.t0 + (CL.stops[j].t - sq.t0) * ease(u);
+      if (u >= 1) {
+        sq.i = j;
+        sq.t = CL.stops[j].t;
+        sq.ph = "down";
+      }
+    }
+    if (view === "deer") D_ = DAY(sq.t);
+    const c = sq.c,
+      e = ease(c);
+    ys = 1 - (2 / 3) * sm(0.05, 0.5, c);
+    world.scale.y = ys;
+    const [x, z] = at(hq, sq.t),
+      g = near.stops[sq.i],
+      here = c > 0.02,
+      km = here ? ((g.e0 + g.gy((x - g.x) * 1000, (z - g.z) * 1000)) / 1000) * 3 * ys : surf(x, z) * ys,
+      wide = surf(x, z) * ys,
+      y = wide + (km - wide) * sm(0.3, 0.8, c);
+    const [x2, z2] = at(hq, sq.t + 0.0003),
+      raw = Math.atan2(z2 - z, x2 - x);
+    if (sq.at !== sq.i) {
+      sq.at = sq.i;
+      sq.hd = raw;
+      sq.sd = 0;
+    }
+    sq.hd = mixA(sq.hd, raw, 1 - Math.exp(-dt * 3));
+    const hd = sq.hd,
+      wide_ = CL.stops[sq.i].name === "highway" ? 2.25 : 1.25,
+      lit = (p) => Math.cos(hd + p) * SUN.x + Math.sin(hd + p) * SUN.z,
+      sd = sq.sd || (sq.sd = wide_ * (lit(1.25) > lit(-1.25) ? 1 : -1));
+    const az = mixA(
+        Math.PI / 2,
+        hd +
+          sd +
+          orb[0] -
+          (sq.ph === "walk" ? (sq.w - 7.5) * 0.025 * Math.sign(sd) : -7.5 * 0.025 * Math.sign(sd) * (sq.ph === "down" ? 1 : -1)),
+        sm(0.1, 0.95, c),
+      ),
+      el = 0.72 * (1 - sm(0.35, 1, c)) + 0.1 + orb[1] * 0.35 * c,
+      r = Math.exp(Math.log(30) + (Math.log(0.0036 * orb[2]) - Math.log(30)) * e);
+    ctl.target.set(x, y + 0.00072 * sm(0.5, 1, c), z);
+    cam.position.set(x + Math.cos(az) * Math.cos(el) * r, y + Math.sin(el) * r + 0.0004 * c, z + Math.sin(az) * Math.cos(el) * r);
+    if (c > 0.5) {
+      const m = ((g.e0 + g.gy((cam.position.x - g.x) * 1000, (cam.position.z - g.z) * 1000)) / 1000) * 3 * ys + 0.0007;
+      cam.position.y = Math.max(cam.position.y, m);
+    } else cam.position.y = Math.max(cam.position.y, surf(cam.position.x, cam.position.z) * ys + 0.05);
+    if (sq.u < 1) {
+      const u = ease(sq.u);
+      cam.position.lerpVectors(sq.p0, cam.position.clone(), u);
+      ctl.target.lerpVectors(sq.q0, ctl.target.clone(), u);
+    }
+    scene.fog.density = 0.0042 + 0.01 * c;
+    cam.near = Math.max(0.02, Math.min(0.08, r * 0.5));
+    cam.updateProjectionMatrix();
+  }
+  const pace = (q, t) => {
+    const e = 0.0006,
+      a = at(q, t - e),
+      b = at(q, t + e);
+    return Math.hypot(b[0] - a[0], b[1] - a[1]) / (2 * e);
+  }; // km a day
+  let grab = null;
+  R.domElement.addEventListener("pointerdown", (e) => {
+    if (view === "deer") {
+      grab = [e.clientX, e.clientY];
+      R.domElement.setPointerCapture(e.pointerId);
+    }
+  });
+  addEventListener("pointerup", () => {
+    grab = null;
+  });
+  R.domElement.addEventListener("pointermove", (e) => {
+    if (!grab || view !== "deer") return;
+    orb[0] += (e.clientX - grab[0]) * 0.006;
+    orb[1] = clamp(orb[1] + (e.clientY - grab[1]) * 0.006, -0.5, 2.4);
+    grab = [e.clientX, e.clientY];
+  });
+  R.domElement.addEventListener(
+    "wheel",
+    (e) => {
+      if (view === "deer") {
+        e.preventDefault();
+        orb[2] = clamp(orb[2] * Math.exp(e.deltaY * 0.001), 0.55, 3);
+      }
+    },
+    { passive: false },
+  );
+  let load_ = 16,
+    res = 1,
+    wait = 0; // drop resolution a little if a machine cannot keep up
+  function tick(ms) {
+    const dt = Math.min(0.1, (ms - last) / 1000);
+    if (document.visibilityState === "visible" && ms - last < 400) load_ += (ms - last - load_) * 0.05;
+    last = ms;
+    if (++wait > 90) {
+      wait = 0;
+      const r = load_ > 23.5 && res > 0.65 ? res - 0.12 : load_ < 18 && res < 1 ? res + 0.06 : res;
+      if (r !== res) {
+        res = Math.min(1, r);
+        R.setPixelRatio(Math.min(devicePixelRatio, 1.75) * res);
+        size();
+      }
+    }
+    if (!frozen) advance(dt);
+    requestAnimationFrame(tick);
+  }
+  let frozen = false;
+  function advance(dt) {
+    if (playing && view !== "deer" && view !== "old") {
+      D_ += dt * rate;
+      if (D_ >= TOT) D_ = 0;
+    }
+    draw(dt);
+  }
+  const ft = (m) => (Math.round((m * 3.28084) / 10) * 10).toLocaleString("en-US") + " ft",
+    NAMES = { plateau: "High plateau", cliffs: "Junipers", highway: "US 89" };
+  near.stops.forEach((s, i) => {
+    const [x, z] = at(hq, s.t),
+      b = document.createElement("button");
+    b.dataset.s = i;
+    b.innerHTML = "<b>" + NAMES[s.name] + "</b> " + ft(s.e0 + s.gy((x - s.x) * 1000, (z - s.z) * 1000));
+    b.onclick = () => {
+      Object.assign(sq, { hold: false, i, at: -1, w: 0, still: 0, next: null, t: s.t, c: 1, ph: "walk" });
+      orb = [0, 0, 1];
+    };
+    $("#stops").append(b);
+  });
+  const setPlay = (v) => {
+    playing = v;
+    $("#play").textContent = v ? "Pause" : "Play";
+  };
+  $("#play").onclick = () => setPlay(!playing);
+  document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => go(b.dataset.v)));
+  $("#scrub").oninput = (e) => {
+    const d = +e.target.value * TOT;
+    if (view === "deer") go("herd", true);
+    D_ = d;
+  };
+  ctl.addEventListener("start", () => {
+    fly = null;
+    held = true;
+  });
+  addEventListener("resize", size);
+  await document.fonts.load("600 12px Bahn");
+  show();
+  size();
+  const first = Q.get("view") || (calm ? "herd" : "old");
+  go(first, true);
+  if (first === "old" && !Q.has("still")) om.wait = 2.6;
+  setPlay(playing);
+  draw(0);
+  const g_ = R.getContext(),
+    x_ = g_.getExtension("WEBGL_debug_renderer_info");
+  if (Q.has("still") || Q.has("test"))
+    globalThis.__deer = {
+      draw,
+      go,
+      setPlay,
+      day: (d) => {
+        D_ = d;
+      },
+      freeze: () => {
+        frozen = true;
+        res = 1;
+        R.setPixelRatio(1);
+        size();
+      },
+      step: advance,
+      set: (d, v) => {
+        if (v) go(v, true);
+        if (view !== "deer") D_ = d;
+        setPlay(false);
+        draw(0);
+        draw(0);
+      },
+      close: (i, c = 1, w = 0, o) => {
+        if (view !== "deer") go("deer", true);
+        setPlay(false);
+        Object.assign(sq, { hold: true, at: -1, i, c, ph: c >= 1 ? "walk" : "down", w: 0, u: 1, t: CL.stops[i].t });
+        setPlay(true);
+        for (let k = 0; k < w * 30; k++) (follow(1 / 30), near.frame(sq.i, sq.t, 1 / 30, cam.position, ctl.target, ys, true));
+        setPlay(false);
+        if (o) orb = o;
+        draw(0);
+      },
+      sq,
+      near,
+      under,
+      routes: routes.length,
+      deer: new Set(routes.map((q) => q.d)).size,
+      hits: S.hits.length,
+      gpu: x_ && g_.getParameter(x_.UNMASKED_RENDERER_WEBGL),
+      info: () => R.info.render,
+      res: () => [res, load_],
+      cam,
+      ctl,
+      om,
+    };
+  requestAnimationFrame((ms) => {
+    last = ms;
+    tick(ms);
+  });
+}

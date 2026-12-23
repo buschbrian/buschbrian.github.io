@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A 2024 map of mule deer corridors in Utah opens into a 3D scene of 280 tracked trips. Follow one deer from the Paunsaugunt Plateau to US 89 at life size.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>South for the winter in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/mule-deer-migration/">
+  <meta property="og:title" content="South for the winter in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="A 2024 map of mule deer corridors in Utah opens into a 3D scene of 280 tracked trips. Follow one deer from the Paunsaugunt Plateau to US 89 at life size.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/mule-deer-migration-scene.jpg">
+  <meta property="og:image:alt" content="A mule deer walks through dry grass in front of junipers in a 3D scene">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/mule-deer-migration/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/mule-deer-migration/deer.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/mule-deer-migration-scene-480.webp 480w, /assets/images/r/mule-deer-migration-scene-960.webp 960w, /assets/images/r/mule-deer-migration-scene-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/mule-deer-migration-scene.jpg" alt="A mule deer walks through dry grass in front of junipers in a 3D scene" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>South for the winter</h1>
+    <p>In 2024 I mapped mule deer corridors across Utah. This scene starts on that map and drops into its southwest corner, where 280 tracked trips cross the land. Pick one deer and walk with it from the high plateau to US 89.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/south-for-the-winter/">Watch the film</a>
+    </div>
+    <p class="hint">The scene downloads about 11 MB, or 7 MB on a small screen. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="deer" hidden>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="top" class="hud">
+    <div>
+      <a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/south-for-the-winter/">How it was made</a>
+      <div id="date"><p id="day"></p><p><span id="n"></span><span id="est" hidden>Dates along a trip are estimates</span></p></div>
+    </div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" data-v="old" aria-pressed="false">2024 map</button>
+      <button type="button" data-v="herd" aria-pressed="false">The herd</button>
+      <button type="button" data-v="deer" aria-pressed="false">Walk with a deer</button>
+      <button type="button" data-v="road" aria-pressed="false">The fence</button>
+      <button type="button" data-v="gap" aria-pressed="false">The gap</button>
+    </div>
+  </div>
+  <div id="bar" class="hud">
+    <p id="say" role="status"></p>
+    <div id="row">
+      <button type="button" id="play">Pause</button>
+      <span id="stops" role="group" aria-label="Stops on the walk"></span>
+      <details id="about">
+        <summary>About this scene</summary>
+        <div>
+          <ul>
+            <li>The scene shows 280 trips by 79 collared deer from 2018 to 2020, all on one calendar.</li>
+            <li>Each trip has a first and a last date. The dates and positions between them are spread along the route, so they are estimates.</li>
+            <li>The data does not say which deer are does or bucks. The model follows a photo of a doe.</li>
+            <li>On the wide map, land stands three times as tall as it is. Up close, the land and the deer are life size.</li>
+            <li>Tree positions come from aerial photos. The grass, sage, rocks, fence posts and walking motion are drawn in.</li>
+            <li>The columns on US 89 count tracked crossings in each mile. They are not a count of every deer.</li>
+          </ul>
+          <p>It grew out of my <a href="/notes/utah-time-and-space/">2024 map</a>.</p>
+          <p class="credit">Routes and corridors: Ungulate Migrations of the Western United States, Volume 2, USGS, with Utah DWR and Arizona Game and Fish. Roads: UDOT. Aerial photos: USGS National Map and USDA NAIP. Elevation: USGS 3DEP.</p>
+        </div>
+      </details>
+    </div>
+    <div id="tl"><canvas aria-hidden="true"></canvas><input id="scrub" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Day of the migration"></div>
+  </div>
+</div>
+<script type="module" src="/projects/mule-deer-migration/main.js"></script>
+</body>
+</html>

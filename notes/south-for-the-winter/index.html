@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="A 2024 map of mule deer corridors in Utah, rebuilt as a 3D scene. 280 tracked trips cross the land, and one deer walks from the Paunsaugunt Plateau to US 89 at life size.">
+    <meta name="theme-color" content="#ffffff">
+    <title>South for the winter | Brian Busch, GISP</title>
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+    <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+    <link rel="icon" href="/favicon-16x16.png?v=3" type="image/png" sizes="16x16">
+    <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Brian Busch">
+    <meta property="og:url" content="https://buschbrian.github.io/notes/south-for-the-winter/">
+    <meta property="og:title" content="South for the winter">
+    <meta property="og:description" content="A 2024 map of mule deer corridors in Utah, rebuilt as a 3D scene. 280 tracked trips cross the land, and one deer walks from the Paunsaugunt Plateau to US 89 at life size.">
+    <meta property="og:image" content="https://buschbrian.github.io/assets/images/mule-deer-build.jpg">
+    <meta property="og:image:alt" content="A mule deer model cut into its build steps from tail to nose, with bones, body parts, skin and fur">
+    <meta property="og:image:width" content="1920">
+    <meta property="og:image:height" content="1080">
+    <meta property="article:author" content="Brian Busch">
+    <meta property="article:published_time" content="2026-12-22T12:00:00-07:00">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="canonical" href="https://buschbrian.github.io/notes/south-for-the-winter/">
+    <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/assets/css/site.css">
+    <link rel="stylesheet" href="/projects/mule-deer-migration/note.css">
+    <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "South for the winter",
+  "description": "A 2024 map of mule deer corridors in Utah, rebuilt as a 3D scene. 280 tracked trips cross the land, and one deer walks from the Paunsaugunt Plateau to US 89 at life size.",
+  "image": "https://buschbrian.github.io/assets/images/mule-deer-build.jpg",
+  "datePublished": "2026-12-22",
+  "dateModified": "2026-12-22",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://buschbrian.github.io/notes/south-for-the-winter/"
+  },
+  "author": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "publisher": {
+    "@id": "https://buschbrian.github.io/#brian"
+  },
+  "isPartOf": {
+    "@type": "CollectionPage",
+    "@id": "https://buschbrian.github.io/notes/",
+    "name": "Notes"
+  }
+}
+    </script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true"></span><span>Brian Busch <em>GISP</em></span></a>
+      <button class="nav-toggle" type="button" aria-label="Open menu" aria-expanded="false" data-nav-toggle><span></span><span></span><span></span></button>
+      <nav class="site-nav" aria-label="Primary navigation" data-nav-menu><a href="/projects/">Projects</a><a aria-current="page" href="/notes/">Notes</a><a href="/involvement/">Involvement</a><a href="/about/">About</a></nav>
+    </header>
+
+    <main id="main" class="post-page">
+      <article class="post-article">
+        <header class="post-header">
+          <p class="eyebrow">Personal project | 3D map and film</p>
+          <h1>South for the winter</h1>
+          <p class="post-deck">My 2024 map of mule deer corridors, rebuilt as a 3D scene. The corridors come apart into single trips, and one deer walks from the Paunsaugunt Plateau to US 89 at life size.</p>
+          <nav class="map-links" aria-label="Related maps and scenes">
+            <a href="/projects/mule-deer-migration/">Open the interactive 3D scene</a>
+            <a href="/notes/utah-time-and-space/">2024 map note</a>
+          </nav>
+          <div class="post-meta-grid">
+            <div><span>Area</span><strong>Paunsaugunt Plateau to the Arizona line, southern Utah</strong></div>
+            <div><span>Data</span><strong>USGS migration routes, 3DEP elevation and aerial photos, and UDOT roads</strong></div>
+            <div><span>Made with</span><strong>Three.js, Python (Shapely, NumPy) and FFmpeg, with Claude for the code, film and layout</strong></div>
+            <div><span>Published</span><strong><time datetime="2026-12-22">December 22, 2026</time></strong></div>
+          </div>
+        </header>
+        <figure class="post-hero-image post-map-animation is-wide">
+          <video controls muted playsinline preload="none" width="1600" height="900" poster="/assets/images/mule-deer-migration-film-poster.jpg" aria-label="A silent film with captions, 73 seconds long. A 2024 map of mule deer corridors in Utah lies flat. The camera falls into its southwest corner, the land rises and the corridors come apart into 280 separate trips. An early version shows a deer as big as a hill. A new model is built in stages from bones to fur. The camera then follows one deer from a pine plateau to junipers and to the fence along US 89, and ends on columns that count tracked crossings of the highway." aria-describedby="film-caption">
+            <source src="/assets/video/mule-deer-migration.mp4" type="video/mp4">
+            <p><a href="/assets/video/mule-deer-migration.mp4">Download the video</a>.</p>
+          </video>
+          <figcaption id="film-caption">From the 2024 map to the new one, silent with captions. <a href="/assets/video/mule-deer-migration.mp4" download>Download the video (16 MB)</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>Starting from the old map</h2>
+          <p>In 2024 I made a map of mule deer corridors for the 30 Day Map Challenge theme &ldquo;Time and Space.&rdquo; It covered all of Utah, so the Paunsaugunt herd in the title was a small cluster near the bottom. It showed where deer travel, but nothing about single trips, dates or the deer themselves.</p>
+          <p>The new scene opens on that same page. The layout was a tilted view, so I matched six corners of the state to their coordinates and worked back to the camera. It sat about 540 miles up. Each corner lands within half a pixel, which lets the old map lie on the new terrain while the camera drops into it.</p>
+        </div>
+        <section class="post-gallery" aria-label="From the 2024 map to single trips">
+          <div class="post-gallery-grid">
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-2024-map-480.webp 480w, /assets/images/r/mule-deer-2024-map-960.webp 960w, /assets/images/r/mule-deer-2024-map-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-2024-map.jpg" alt="The 2024 map of Utah lying flat on a plain background, with yellow and orange deer corridors over satellite imagery." width="1920" height="1080" loading="lazy"></picture><figcaption>The 2024 map, seen from its own camera.</figcaption></figure>
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-corridors-fall-480.webp 480w, /assets/images/r/mule-deer-corridors-fall-960.webp 960w, /assets/images/r/mule-deer-corridors-fall-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-corridors-fall.jpg" alt="The southwest part of the 2024 map up close. The Paunsaugunt corridors are sharp and bright while the rest of the map is soft." width="1920" height="1080" loading="lazy"></picture><figcaption>The Paunsaugunt corridors sharpen as the camera drops.</figcaption></figure>
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-corridors-land-480.webp 480w, /assets/images/r/mule-deer-corridors-land-960.webp 960w, /assets/images/r/mule-deer-corridors-land-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-corridors-land.jpg" alt="Yellow and orange corridors draped over 3D terrain, running from a high plateau to a highway." width="1920" height="1080" loading="lazy"></picture><figcaption>The page fades and the land rises.</figcaption></figure>
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-trips-480.webp 480w, /assets/images/r/mule-deer-trips-960.webp 960w, /assets/images/r/mule-deer-trips-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-trips.jpg" alt="Thin orange trip lines and small lights cross the same terrain toward US 89, where red columns stand along the fence." width="1920" height="1080" loading="lazy"></picture><figcaption>The corridors come apart into trips. Each light is one trip under way.</figcaption></figure>
+          </div>
+        </section>
+        <div class="post-content">
+          <h2>280 trips by 79 deer</h2>
+          <p>The routes come from GPS collars that Utah and Arizona wildlife agencies put on deer, published by the U.S. Geological Survey. They cover 280 spring and fall trips by 79 deer from 2018 to 2020. The scene puts all three years on one calendar. The published metadata says these deer travel 36 miles on average, starting in early October and heading back in mid-April.</p>
+          <h2>Building a deer</h2>
+          <p>My first 3D version drew each deer about as big as a hill, and it did not look much like a deer. The next one had to hold up at life size, so I built it in code in five steps. The proportions and coat come from my own photo of a doe.</p>
+        </div>
+        <figure class="post-hero-image" id="build">
+          <div class="build-view"><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-build-480.webp 480w, /assets/images/r/mule-deer-build-960.webp 960w, /assets/images/r/mule-deer-build-1440.webp 1440w" sizes="(max-width: 820px) 100vw, 1112px"><img src="/assets/images/mule-deer-build.jpg" alt="A mule deer model cut into its build steps from tail to nose: bones, colored body parts, plain skin, and a furred neck and head." width="1920" height="1080" loading="lazy"></picture></div>
+          <div class="build-controls">
+            <button id="build-open" type="button" hidden>Build the deer in 3D</button>
+            <div class="build-stages" role="group" aria-label="Build steps" hidden>
+              <button type="button" data-stage="0" aria-pressed="true">Bones</button>
+              <button type="button" data-stage="1" aria-pressed="false">Parts</button>
+              <button type="button" data-stage="2" aria-pressed="false">Skin</button>
+              <button type="button" data-stage="3" aria-pressed="false">Coat</button>
+              <button type="button" data-stage="4" aria-pressed="false">Fur</button>
+            </div>
+            <p id="build-say" role="status">The model from tail to nose: bones, parts, skin and fur.</p>
+          </div>
+        </figure>
+        <div class="post-content">
+          <h2>One deer, three stops</h2>
+          <p>The scene follows one of the 280 trips. The camera comes down to the deer at three places on its fall route: pines on the high plateau at 7,960 feet, junipers at 6,590 feet, and US 89 at 5,480 feet. The deer, the slope and the tree spacing are at true size there. The junipers, pines, sagebrush and grass are built in code like the deer, with colors matched to my own photos.</p>
+        </div>
+        <section class="post-gallery" aria-label="Two of the three stops">
+          <div class="post-gallery-grid">
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-plateau-480.webp 480w, /assets/images/r/mule-deer-plateau-960.webp 960w, /assets/images/r/mule-deer-plateau-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-plateau.jpg" alt="A mule deer walks through dry grass in front of tall pines in the 3D scene." width="1920" height="1080" loading="lazy"></picture><figcaption>High plateau, 7,960 feet.</figcaption></figure>
+            <figure><picture><source type="image/webp" srcset="/assets/images/r/mule-deer-fence-480.webp 480w, /assets/images/r/mule-deer-fence-960.webp 960w, /assets/images/r/mule-deer-fence-1440.webp 1440w" sizes="(max-width: 640px) 100vw, 480px"><img src="/assets/images/mule-deer-fence.jpg" alt="A mule deer walks through sage and dry grass toward a tall wire fence and junipers at dusk in the 3D scene." width="1920" height="1080" loading="lazy"></picture><figcaption>Near the US 89 fence, 5,480 feet.</figcaption></figure>
+          </div>
+        </section>
+        <div class="post-content">
+          <h2>Where the highway cuts across</h2>
+          <p>US 89 runs between the summer and winter range. In 2013 the state finished 12.5 miles of tall fence that steers deer to crossings under the road. By June 2018, cameras had logged 78,610 successful passages, and the reported crash rate had fallen 53 percent.</p>
+          <p>The fence does not cover the whole route. Of the 167 tracked trips that met US 89 east of Kanab, 41 did so on the open stretch west of the fence. In April 2026 the state described plans for another 7.2 miles of fence there.</p>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/mule-deer-us-89-480.webp 480w, /assets/images/r/mule-deer-us-89-960.webp 960w, /assets/images/r/mule-deer-us-89-1440.webp 1440w" sizes="(max-width: 820px) 100vw, 1112px"><img src="/assets/images/mule-deer-us-89.jpg" alt="US 89 in the 3D scene. Red columns stand along the fenced stretch on the right, and two tall yellow columns stand on the open stretch where more fence is planned." width="1920" height="1080" loading="lazy"></picture>
+          <figcaption>Tracked crossings in each mile of US 89. Red miles are fenced. Yellow miles are where more fence is planned.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>A print of the same herd</h2>
+          <p>The project began as a 36 by 24 inch print, and that version is here too. It has a land profile and a highway inset that the 3D scene leaves out.</p>
+        </div>
+        <figure class="post-hero-image">
+          <picture><source type="image/webp" srcset="/assets/images/r/south-for-the-winter-print-480.webp 480w, /assets/images/r/south-for-the-winter-print-960.webp 960w, /assets/images/r/south-for-the-winter-print-1440.webp 1440w" sizes="(max-width: 820px) 100vw, 1112px"><img src="/assets/images/south-for-the-winter-print.jpg" alt="Print titled South for the winter. Dark trip lines run from the Paunsaugunt Plateau to the Arizona line over shaded terrain, with photos, a height profile and a close-up of US 89." width="3600" height="2400" loading="lazy"></picture>
+          <figcaption>Photographs: Brian Busch. The doe at top left was photographed in Great Basin National Park, Nevada. <a href="/assets/images/south-for-the-winter-print.jpg">Open the print (2.1 MB)</a>.</figcaption>
+        </figure>
+        <div class="post-content">
+          <h2>Limits</h2>
+          <ul>
+            <li>Each published route has a first and a last date. The scene spreads the days between them evenly along the line, so the date at any stop is an estimate.</li>
+            <li>GPS fixes were about two hours apart, so the place where a line meets the highway is approximate.</li>
+            <li>The collared deer are a sample. The columns count their crossings, not every deer that crossed.</li>
+            <li>The data does not say whether the deer in the scene is a doe or a buck.</li>
+            <li>Tree positions come from aerial photos. The trees themselves, the grass, sage, rocks and fence posts, and the way the deer walks, are drawn in.</li>
+            <li>On the wide map, land stands three times as tall as it is.</li>
+          </ul>
+          <p class="source-note">Routes and corridors: <a href="https://doi.org/10.5066/P9TKA3L8">Ungulate Migrations of the Western United States, Volume 2</a>, U.S. Geological Survey, with the Utah Division of Wildlife Resources and the Arizona Game and Fish Department. Crossing study: Cramer and Hamlin (2019), Utah Department of Transportation. Fence plans: Utah Division of Wildlife Resources, April 2026. Roads and mileposts: UDOT. Aerial photos: USGS National Map and USDA NAIP. Elevation: USGS 3DEP.</p>
+          <nav class="read-next" aria-labelledby="read-next">
+            <h2 id="read-next">Read next</h2>
+            <ul>
+              <li><a href="/notes/utah-time-and-space/">Utah Time and Space</a></li>
+              <li><a href="/notes/wasatch-avalanche-paths/">Avalanche Paths on the Road to Alta</a></li>
+              <li><a href="/notes/where-utah-gets-dark/">Where Utah gets dark</a></li>
+              <li><a href="/notes/">All notes</a></li>
+            </ul>
+          </nav>
+        </div>
+      </article>
+    </main>
+
+    <footer class="site-footer"><p>Brian Busch | GISP | Geospatial Web Development &amp; Cartography</p><div class="footer-right"><nav class="social-links" aria-label="Social links"><a href="https://www.dustandstarlight.com" target="_blank" rel="noreferrer" aria-label="Dust and Starlight photography"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M9.4 3h5.2l1.3 2.4H20A2 2 0 0 1 22 7.4V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.4a2 2 0 0 1 2-2h4.1zM12 8.4a5.1 5.1 0 1 0 0 10.2 5.1 5.1 0 0 0 0-10.2zm0 2.1a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></a><a href="https://www.linkedin.com/in/brian-busch1/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4.98 3.5a2.5 2.5 0 1 1 0 5.001 2.5 2.5 0 0 1 0-5zM3 9h4v12H3zM9 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.5c0-1.3-.02-3-1.9-3-1.9 0-2.2 1.4-2.2 2.9V21H9z"/></svg></a><a href="https://github.com/buschbrian" target="_blank" rel="noreferrer" aria-label="GitHub"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg></a><a href="https://x.com/brianjbusch" target="_blank" rel="noreferrer" aria-label="X (Twitter)"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a><a href="https://www.instagram.com/brianbusch1/" target="_blank" rel="noreferrer" aria-label="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="17.5" cy="6.5" r="1.3" fill="currentColor"/></svg></a></nav><a href="/about/#contact">Get in touch</a><a href="/notes/">Back to notes</a></div></footer>
+    <script src="/assets/js/site.js"></script>
+    <script type="module" src="/projects/mule-deer-migration/turntable.js"></script>
+  </body>
+</html>
