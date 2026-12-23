@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
 import { HALT, STRIDE, herdRig, mind } from "./gait.js";
 import { SUN, rock } from "./land.js";
+import { aimSun, skyLight } from "./sky.js";
 import {
   bunch,
   cone,
@@ -19,6 +20,7 @@ import {
   shrub,
   twigSheet,
 } from "./plants.js";
+import { archShape, highway } from "./road.js";
 import { rnd } from "./twigs.js";
 const { abs, sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -53,44 +55,16 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     cam = new THREE.PerspectiveCamera(38, 1, 0.3, 9000),
     G = new THREE.Group();
   S.add(G);
-  S.fog = new THREE.FogExp2("#a98588", 0.00028);
-  {
-    const g = document.createElement("canvas");
-    g.width = 256;
-    g.height = 128;
-    const c = g.getContext("2d"),
-      l = c.createLinearGradient(0, 0, 0, 128);
-    [
-      [0, "#4c4f74"],
-      [0.34, "#8d7488"],
-      [0.47, "#e0a184"],
-      [0.5, "#caa08c"],
-      [0.53, "#6b5346"],
-      [1, "#3f332c"],
-    ].forEach(([a, b]) => l.addColorStop(a, b));
-    c.fillStyle = l;
-    c.fillRect(0, 0, 256, 128);
-    const u = (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0.5) * 256,
-      r = c.createRadialGradient(u, 43, 2, u, 43, 40);
-    r.addColorStop(0, "#fff3d8");
-    r.addColorStop(0.2, "rgba(255,208,150,.8)");
-    r.addColorStop(1, "rgba(255,180,120,0)");
-    c.fillStyle = r;
-    c.fillRect(0, 0, 256, 128);
-    const t = new THREE.CanvasTexture(g);
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    t.colorSpace = THREE.SRGBColorSpace;
-    S.environment = t;
-    S.environmentIntensity = 0.28;
-  }
-  S.add(new THREE.HemisphereLight("#c3bcd6", "#5e4f4a", 1.6));
-  const sun = new THREE.DirectionalLight("#ffd3a6", 3.9);
+  S.fog = new THREE.FogExp2("#8c93a6", 0.00028);
+  S.environment = skyLight(renderer);
+  const dome = new THREE.HemisphereLight("#bcc4d8", "#8a6a55"),
+    sun = new THREE.DirectionalLight("#ffdaad");
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 150 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 150 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.014;
-  S.add(sun, sun.target, seal());
+  S.add(dome, sun, sun.target, seal());
   const rig = herdRig(1 + MATES.length),
     { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
@@ -286,6 +260,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       const litter = { map: { value: null }, much: { value: 0 } };
       const wide = { value: 0 }; // 0 up close, 1 when the patch is far away and has to melt into the map
       const mt = new THREE.MeshLambertMaterial({ map, transparent: true, color: new THREE.Color(1.0, 0.96, 0.92) });
+      mt.customProgramCacheKey = () => (arch ? "land with arch" : "land");
       mt.onBeforeCompile = (o) => {
         o.uniforms.soil = soil;
         o.uniforms.feet = feet;
@@ -299,12 +274,13 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         o.vertexShader =
           "varying vec3 vW;\n" + o.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position;");
         o.fragmentShader =
+          archShape(arch || null).glsl +
           "uniform float wide,much;uniform sampler2D shadeA,shadeB,litter;uniform vec3 spot;" +
           GROUND +
           o.fragmentShader
             .replace(
               "#include <color_fragment>",
-              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.36*mates[i].z*exp(-dot(dm,dm)/(.2*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
+              "#include <color_fragment>\nif(inArch(vW))discard;vec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.44*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.34);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.46*mates[i].z*exp(-dot(dm,dm)/(.32*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
                 s.size.toFixed(1) +
                 "+.5).r*.9+(.3+.62*smoothstep(.38,.64,gn(gp*.45+7.)*.65+gn(gp*1.9)*.35))*(1.-smoothstep(16.,48.,length(gp-spot.xy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.052)*(.65+.7*big),lt*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.23,.13)*(.1+1.25*t1.a),lt*.8*smoothstep(.05,.45,t1.a));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
                 s.size.toFixed(1) +
@@ -635,7 +611,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         const [b0, b1] = split(bush[k], 9);
         inst(shapes[k][0], skin.shrub, b0, true, mid0, 4);
         inst(shapes[k][1], skin.shrub, b1, true, mid0, 6);
-        for (const q of bush[k]) dim(shade[1], q.x, q.z, 0.36 * q.s, 0.5);
+        for (const q of bush[k]) dim(shade[1], q.x, q.z, 0.46 * q.s, 0.6);
       }
       inst(shapes.sage[2], skin.shrub, wideSage, false, mid0, 8);
       inst(
@@ -657,6 +633,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       inst(shapes.limb[0], skin.shrub, wood, true, mid0, 1);
       inst(shapes.log[0], skin.rock, logs, true, mid0, 1);
       inst(shapes.cone[0], skin.rock, cones, false, mid0, 4);
+      for (const q of rk) if (q.s > 0.35) dim(shade[1], q.x, q.z, 0.24 * q.s, 0.5);
       for (const q of logs) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.3);
       for (const q of gr) dim(shade[1], q.x, q.z, 0.17 * q.s, 0.32);
       for (const q of wood) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.25);
@@ -674,17 +651,20 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         t.needsUpdate = true;
         o.tex.value = t;
       }
-      if (line.length)
-        road(
-          grp,
-          line.filter(([x, z]) => Math.abs(x) < h2 + 300 && Math.abs(z) < h2 + 300),
-          landY,
-        );
+      let us89 = null;
+      if (line.length) {
+        const part = line.filter(([x, z]) => abs(x) < h2 + 300 && abs(z) < h2 + 300),
+          [p, q] = [part[0], part[part.length - 1]],
+          // the roadbed in the lidar lies 1.95 m southeast of the mapped line
+          side = -(q[1] - p[1]) + (q[0] - p[0]) > 0 ? 1 : -1;
+        us89 = highway(grp, { line: part, gy: landY, arch: arch || null, shift: 1.95 * side, setback: 24, wind });
+      }
       return {
         ...s,
         bed,
         arch,
         inArch,
+        gloom: us89?.gloom || (() => 1),
         company,
         plain,
         cards,
@@ -765,12 +745,17 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         herd.furs[i].matrix.copy(M);
         mates.value[i].set(o.x, o.z, herd.on ? o.k : 0);
       });
+      // less sky reaches a deer under the road
+      [{ x, z }, ...others].forEach((o, i) => {
+        const g = s.gloom(o.x, o.z);
+        body.geometry.attributes.tint.setX(i, (i ? MATES[i - 1].light : 1) * mix(0.35, 1, g));
+        (i ? herd.furs[i - 1] : fur).material.uniforms.gloom.value = g;
+      });
+      body.geometry.attributes.tint.needsUpdate = true;
       herd.at = others;
       body.count = herd.on ? 1 + others.length : 1;
       body.instanceMatrix.needsUpdate = true;
       feet.value[4].set(x, 0, z);
-      sun.target.position.set(x, y * k, z);
-      sun.position.copy(sun.target.position).addScaledVector(SUN, 75);
       const oy = s.e0 * k;
       cam.position.set((eye.x - s.x) * 1000, eye.y * 1000 - oy, (eye.z - s.z) * 1000);
       P.set((look.x - s.x) * 1000, look.y * 1000 - oy, (look.z - s.z) * 1000);
@@ -797,7 +782,15 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       cam.near = max(0.25, d * 0.02);
       cam.far = max(9000, d * 4);
       fur.visible = d < 60;
+      aimSun(sun, Z.set(x, y * k, z), cam.position, d);
       sun.shadow.intensity = 1 - sm(90, 320, d);
+      {
+        // from high up the light settles to match the map around the patch
+        const q = sm(250, 2400, d);
+        sun.intensity = mix(5.4, 3.7, q);
+        dome.intensity = mix(2.15, 1.45, q);
+        S.environmentIntensity = mix(0.45, 0.2, q);
+      }
       if (fur.visible) {
         const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
         fur.pose(0, 1 / (view * d), view);
@@ -1103,93 +1096,3 @@ const gnoise = (x, z) => {
 };
 const GROUND =
   "varying vec3 vW;uniform sampler2D soil;uniform vec3 feet[5],mates[3];float gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}\n";
-
-// US 89 with its deer fence: the road line is UDOT's, the set-back of the fence is a guess
-function road(grp, line, gy) {
-  const L = [];
-  for (let i = 0; i < line.length - 1; i++) {
-    const [a, b] = [line[i], line[i + 1]],
-      n = max(1, Math.ceil(hypot(b[0] - a[0], b[1] - a[1]) / 4));
-    for (let k = 0; k < n; k++) L.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]);
-  }
-  const nrm = L.map((p, i) => {
-      const a = L[max(0, i - 2)],
-        b = L[min(L.length - 1, i + 2)],
-        l = hypot(b[0] - a[0], b[1] - a[1]);
-      return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
-    }),
-    strip = (o0, o1, lift, m, edge) => {
-      const A = [],
-        I = [];
-      L.forEach((p, i) => {
-        const y =
-          max(gy(p[0], p[1]), gy(p[0] + nrm[i][0] * 5, p[1] + nrm[i][1] * 5), gy(p[0] - nrm[i][0] * 5, p[1] - nrm[i][1] * 5)) +
-          lift;
-        for (const o of [o0, o1]) {
-          const X = p[0] + nrm[i][0] * o,
-            Z = p[1] + nrm[i][1] * o;
-          A.push(X, edge && Math.abs(o) > 7 ? gy(X, Z) - 0.25 : y, Z);
-        }
-        if (i) {
-          const k = 2 * i;
-          I.push(k - 2, k - 1, k, k, k - 1, k + 1);
-        }
-      });
-      const g = new THREE.BufferGeometry();
-      g.setAttribute("position", new THREE.Float32BufferAttribute(A, 3));
-      g.setIndex(I);
-      g.computeVertexNormals();
-      const s = new THREE.Mesh(g, m);
-      s.receiveShadow = true;
-      grp.add(s);
-    };
-  const mat = (c) => new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide });
-  strip(-6.2, 6.2, 0.35, mat("#4b4746"));
-  strip(-10.5, -6.2, 0.35, mat("#8a6a55"), true);
-  strip(6.2, 10.5, 0.35, mat("#8a6a55"), true);
-  strip(-0.12, 0.12, 0.38, mat("#d9a53a"));
-  for (const e of [-5.3, 5.3]) strip(e - 0.08, e + 0.08, 0.38, mat("#e8e2d6"));
-  for (const side of [-24, 24]) {
-    const pts = L.map((p, i) => [p[0] + nrm[i][0] * side, p[1] + nrm[i][1] * side]),
-      post = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.045, 0.045, 2.6, 6).translate(0, 1.2, 0),
-        mat("#7a6a5a"),
-        pts.length,
-      ),
-      M = new THREE.Matrix4();
-    pts.forEach((p, i) => post.setMatrixAt(i, M.makeTranslation(p[0], gy(...p), p[1])));
-    post.castShadow = true;
-    grp.add(post);
-    const A = [],
-      U = [],
-      I = [];
-    let u = 0;
-    pts.forEach((p, i) => {
-      if (i) u += hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-      const y = gy(...p);
-      A.push(p[0], y, p[1], p[0], y + 2.4, p[1]);
-      U.push(u, 0, u, 2.4);
-      if (i) {
-        const k = 2 * i;
-        I.push(k - 2, k, k - 1, k - 1, k, k + 1);
-      }
-    });
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(A, 3));
-    g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
-    g.setIndex(I);
-    grp.add(
-      new THREE.Mesh(
-        g,
-        new THREE.ShaderMaterial({
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-          vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-          fragmentShader:
-            "varying vec2 q;void main(){vec2 g=q/vec2(.15,.15),w=fwidth(g),d=abs(fract(g-.5)-.5)/max(w,vec2(1e-4));float l=1.-min(min(d.x,d.y),1.),k=clamp(max(w.x,w.y)*1.4,0.,1.);gl_FragColor=vec4(.42,.34,.30,mix(l*.8,.20,k));\n#include <colorspace_fragment>\n}",
-        }),
-      ),
-    );
-  }
-}
