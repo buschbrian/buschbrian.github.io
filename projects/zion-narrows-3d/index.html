@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="/projects/zion-narrows-3d/narrows.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
 </head>
-<body>
+<body data-day="14">
 <main id="intro">
   <picture>
     <source type="image/webp" srcset="/assets/images/r/zion-narrows-3d-480.webp 480w, /assets/images/r/zion-narrows-3d-960.webp 960w, /assets/images/r/zion-narrows-3d-1440.webp 1440w" sizes="100vw">
@@ -91,9 +91,9 @@
     <canvas id="strip" aria-hidden="true"></canvas>
     <ol id="ticks" aria-hidden="true"></ol>
     <div id="sliders">
-      <label for="place">Place <input id="place" type="range" min="0" max="2394" step="1" value="1262"><output id="place-out" for="place"></output></label>
-      <label for="hour">Time <input id="hour" type="range" min="330" max="1290" step="1" value="975"><output id="time-word" for="hour"></output></label>
-      <label for="day">Date <input id="day" type="range" min="1" max="365" step="1" value="127"><output id="day-out" for="day"></output></label>
+      <div><label for="place">Place</label><input id="place" type="range" min="0" max="2394" step="1" value="1262"><output id="place-out" for="place"></output></div>
+      <div><label for="hour">Time</label><input id="hour" type="range" min="330" max="1290" step="1" value="975"><output id="time-word" for="hour"></output></div>
+      <div><label for="day">Date</label><input id="day" type="range" min="1" max="365" step="1" value="127"><output id="day-out" for="day"></output></div>
     </div>
   </section>
   <div id="caption" role="status"></div>

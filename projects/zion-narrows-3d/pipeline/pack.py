@@ -25,7 +25,7 @@ def unit(T,c):
     g=16 if c<0 else 128; v=np.where(onedge[u][:,None],(V[u]*16).round()/16,(V[u]*g).round()/g); a=np.floor(v.min(0)); q=((v-a)*g).round().astype("i8"); assert q.max()<65536
     return dict(v=len(u),t=len(t),lo=[int(x) for x in a],hi=[int(np.ceil(x)) for x in v.max(0)],grid=g),u16(q)+octa(NR[u]).T.tobytes()+u8(att[u])+u8(W8[u])+idx(t)
 def put(name,b): d=gzip.compress(b,9,mtime=0); open(BIG+name,"wb").write(d); return len(d)
-R=river(); meta=dict(chunk=CH,step=step,skyb=SB,scale=SC); 
+R=river(); meta=dict(chunk=CH,step=step,skyb=SB,scale=SC);
 b=b""; far=[]
 for (c,l),T in sorted(parts.items()):
     if l in "02": m,d=unit(T,c); m["part"]=c; m["at"]=len(b); b+=d; far.append(m)

@@ -57,7 +57,7 @@ ed=np.unique(np.sort(np.r_[T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]].astype("i8"),1),axi
 def smooth(E,ptr,adj,n):
     O=np.empty_like(E); m=E.shape[1]
     for v in nb.prange(len(E)):
-        w=1.; 
+        w=1.;
         for k in range(m): O[v,k]=E[v,k]
         for i in range(ptr[v],ptr[v+1]):
             a=adj[i]; c=n[v,0]*n[a,0]+n[v,1]*n[a,1]+n[v,2]*n[a,2]

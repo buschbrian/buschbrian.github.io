@@ -55,7 +55,7 @@
 #ticks li:first-child { transform: none; }
 #ticks li:last-child { transform: translateX(-100%); }
 #sliders { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 26px; font-size: 13px; }
-#sliders label { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: 28px; }
+#sliders > div { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: 28px; }
 #sliders output { min-width: 5.6em; font-weight: 650; text-align: right; }
 
 .canyon #caption { top: auto; bottom: 252px; }
@@ -75,6 +75,7 @@
   .canyon #top { flex-direction: row; align-items: center; gap: 6px; }
   .canyon .long { display: none; }
   .canyon #back { padding: 6px 8px; }
+  .canyon #top > div:first-child { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .canyon #nav { max-width: none; }
   .canyon #nav button { padding: 6px 7px; font-size: 11.5px; letter-spacing: 0; }
   .canyon #panel { top: 62px; right: var(--gap); width: auto; max-height: 25vh; padding: 9px 12px; }
@@ -83,10 +84,10 @@
   #facts { margin-top: 6px; gap: 2px 12px; font-size: 12.5px; }
   #dock { bottom: 10px; padding: 9px 12px; }
   #sliders { grid-template-columns: 1fr; gap: 2px; }
-  #sliders label { grid-template-columns: 3em 1fr auto; }
+  #sliders > div { grid-template-columns: 3em 1fr auto; }
   #strip { height: 64px; }
 }
-@media (max-width: 380px) {
+@media (max-width: 480px) {
   .canyon #top { flex-wrap: wrap; }
   .canyon #nav { flex: 1 0 100%; justify-content: flex-start; }
   .canyon #panel { top: 108px; }

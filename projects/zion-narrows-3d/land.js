@@ -51,4 +51,3 @@ export async function makeLand(shared, onBytes, aniso) {
   mesh.frustumCulled = false;
   return mesh;
 }
-

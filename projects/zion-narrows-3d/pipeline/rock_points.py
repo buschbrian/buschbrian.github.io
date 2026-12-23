@@ -16,7 +16,7 @@ for s in np.unique(src):
     h=np.sin(q); w=abs(h)>.08; v=np.median(d[w,:2]/h[w,None],axis=0); v/=np.linalg.norm(v)
     e=np.c_[v[0]*h,v[1]*h,np.cos(q)]; side[int(s)]=v; print(s,m.sum(),"side",v.round(3),"median error deg",np.degrees(np.median(np.arccos(np.clip((e*d).sum(1),-1,1)))).round(2))
 del raw,g,rn,nr; say("beams")
-V=np.zeros((65536,2),"f4"); 
+V=np.zeros((65536,2),"f4");
 for s,v in side.items(): V[s]=v
 src=src[order]; q=np.radians(ang[order]).astype("f4"); B=np.c_[V[src]*np.sin(q)[:,None],np.cos(q)].astype("f4"); del ang
 np.save(N+"work/beam.npy",B); say("beam saved")
