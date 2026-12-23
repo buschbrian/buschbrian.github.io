@@ -75,11 +75,30 @@ uv run --no-project --python ../local/venv python flood_basin.py 0.6 a60 8 0.001
 uv run --no-project --python ../local/venv python score.py a60
 uv run --no-project --python ../local/venv python flood_local.py lot a60 8
 uv run --no-project --python ../local/venv python flood_local.py wash a60 8
-uv run --no-project --python ../local/venv python pack_canyon_water.py a60
-uv run --no-project --python ../local/venv python pack_trailhead_water.py a60
+uv run --no-project --python ../local/venv python pack_canyon_water.py a60full
+uv run --no-project --python ../local/venv python pack_trailhead_water.py a60full
 ```
 
 `flood_basin.py` covers the whole drainage in 6 m cells and feeds the two 1 m models in `flood_local.py`. `score.py` prints when water reaches each place, to hold against the clues in `docs/grand-wash-flood-2026-12-23.md`. On a 20-thread laptop using 10 threads, the three models took 7, 6 and 3 minutes.
+
+`flood_local.py` used to lose about a third of its water at the edge of the map beside the inlet. It now closes that edge and writes `nest_lot_a60full.npz` and `nest_wash_a60full.npz`. This version has not been run from start to end yet. Add `leaky` to its line to make the version published in v2 again.
+
+The trail view has its own 1 m model of the whole wash, and the page's water in all three views comes from it. To rebuild that water, run these in order instead:
+
+```sh
+uv run --no-project --python ../local/venv python flood_zone.py
+uv run --no-project --python ../local/venv python flood_basin.py 0.6 a60 6 0.001 3 0.035 books
+uv run --no-project --python ../local/venv python flood_trail.py a60 6
+uv run --no-project --python ../local/venv python flood_from_trail.py a60
+uv run --no-project --python ../local/venv python pack_canyon_water.py a60trail
+uv run --no-project --python ../local/venv python pack_trailhead_water.py a60trail
+uv run --no-project --python ../local/venv python pack_runoff.py
+uv run --no-project --python ../local/venv python pack_trail_water.py a60
+uv run --no-project --python ../local/venv python pack_trail_facts.py a60
+uv run --no-project --python ../local/venv python pack_trail_stream.py
+```
+
+[The trail flood note](../../../docs/grand-wash-trail-flood.md) has the results, the limits and the solver test. `flood_test.py` runs the made-up cases.
 
 Add `smooth` to the end of the `flood_basin.py` line to damp the sloshing in steep channels. It changes the flood a lot, so do not mix the two kinds of run. The build notes say why the scene does not use it.
 

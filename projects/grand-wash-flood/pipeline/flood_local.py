@@ -1,15 +1,21 @@
 # The flood on 1 m ground at two places: 'lot' (the trailhead, the parked trucks and the Bear Canyon fall) and 'wash' (the canyon view).
 # Water comes in from the 6 m basin model, averaged over 10 minutes because that model sloshes in steep one-cell channels.
-# flood_local.py site basin_tag threads
+# flood_local.py site basin_tag threads [roughness] [leaky]
+# Writes work/nest_{site}_{basin_tag}full.npz. The first version let water run out over the edge of the map beside its inlet, 37 percent of the
+# main inflow at the trailhead and 26 percent in the canyon. "leaky" runs that version again and writes nest_{site}_{basin_tag}.npz, as
+# published in v2. NOT YET RUN from start to end: the edge near an inlet is now closed, neighboring flows are not averaged (see flood_test.py), and the run stops if
+# more than 2 percent of the water is lost there.
 from paths import W
 import numpy as np, sys, time
 from numba import set_num_threads
-from swe import step
+from swe import core, spans
 from scipy.ndimage import uniform_filter1d
 
 site, tag = sys.argv[1:3]
 set_num_threads(int(sys.argv[3]))
 LOT = site == "lot"
+LEAKY = "leaky" in sys.argv[4:]
+more = [a for a in sys.argv[4:] if a != "leaky"]
 
 D = np.load(W + "work/dem1.npz")
 (ex, ey, XW, YN, nx, ny) = (481000, 4235000, -160, 420, 620, 560) if LOT else (482000, 4235800, -260, 350, 560, 320)
@@ -59,7 +65,16 @@ edge = np.zeros_like(mask)
 edge[:3] = edge[-3:] = True
 edge[:, :3] = edge[:, -3:] = True
 edge[0:6] = True
-Mn = float(sys.argv[4]) if len(sys.argv) > 4 else 0.045
+j, i = np.meshgrid(np.arange(nx) + XW + 0.5, YN - np.arange(ny) - 0.5)
+away = np.min([np.hypot(j - j[k].mean(), i - i[k].mean()) for k in K], axis=0)  # distance to the nearest inlet
+if not LEAKY:
+    edge &= away > 45
+    mask[0] = mask[-1] = mask[:, 0] = mask[:, -1] = False  # a wall, where the edge is not drained
+beside = edge & (away < 90)  # water that leaves here counts as lost
+sp = spans(np.ones_like(mask))
+soaked = np.zeros(len(sp))
+fed = lost = out_ = 0.0
+Mn = float(more[0]) if more else 0.045
 T = 715.0
 end = 861.0
 out = 715.5
@@ -79,9 +94,12 @@ while T < end:
     f = [np.interp(T, m, q[:, k]) for k in range(len(K))]
     for k, Q in zip(K, f):
         h[k] += Q * dt / k.sum()
+        fed += Q * dt
     ox[:] = qx
     oy[:] = qy
-    hm = step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, Mn, -1.0, 0.0)
+    hm = core(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, Mn, -1.0, 0.0, 0.2 if LEAKY else 0.0, 1.2, sp, soaked)
+    lost += h[beside].sum(dtype="f8")
+    out_ += h[edge].sum(dtype="f8")
     h[edge] = 0
     T += dt / 60
     st += 1
@@ -110,10 +128,14 @@ while T < end:
                 "wall %.0f" % (time.time() - W0),
                 flush=True,
             )
+        if fed > 5000 and lost > 0.02 * fed and not LEAKY:
+            sys.exit("too much water lost at the edge beside an inlet: %.0f of %.0f m3" % (lost, fed))
+left = h.sum(dtype="f8")
+print("water fed %.0f m3 = out at the far edges %.0f + lost beside an inlet %.0f + stored %.0f, residual %.1f" % (fed, out_ - lost, lost, left, fed - out_ - left))
 H = np.array(H)
 TM = np.array(TM)
 np.savez_compressed(
-    W + f"work/nest_{site}_{tag}.npz",
+    W + f"work/nest_{site}_{tag}{'' if LEAKY else 'full'}.npz",
     h=H.astype("f2"),
     u=np.array(U),
     v=np.array(V),
