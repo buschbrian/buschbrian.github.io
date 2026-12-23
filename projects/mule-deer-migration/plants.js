@@ -1,8 +1,9 @@
-// Juniper, ponderosa pine, sagebrush, rabbitbrush and dry grass, grown in code. Twigs come from one
-// sheet (twigs.js) and hang on grown branches. Colors were matched to my own photos.
+// Juniper, ponderosa pine, Gambel oak, sagebrush, rabbitbrush and dry grass, grown in code. Twigs come from one sheet
+// (twigs.js), the oak's from a second one, and hang on grown branches. Colors other than the oak's were matched to my
+// own photos.
 import * as THREE from "three";
 import { SUN } from "./land.js";
-import { ACROSS, CUT, DOWN, SHEET, TILE, drawDirt, drawTwigs, rnd } from "./twigs.js";
+import { ACROSS, CUT, DOWN, OAK, SHEET, TILE, drawDirt, drawTwigs, rnd } from "./twigs.js";
 const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
@@ -13,13 +14,14 @@ const { sin, cos, min, max, hypot, floor, sqrt, exp, PI } = Math,
   V3 = THREE.Vector3,
   up = new V3(0, 1, 0);
 
-export async function twigSheet() {
+// "oak" gives the sheet of the oaks, without the dirt
+export async function twigSheet(kind = "") {
   let work = null;
   const { levels, bump, w, h, dirt } = await new Promise((done, fail) => {
-    work = new Worker(new URL("./twigs.js", import.meta.url), { type: "module" });
+    work = new Worker(new URL("./twigs.js", import.meta.url), { type: "module", name: kind });
     work.onmessage = (e) => done(e.data);
     work.onerror = fail;
-  }).catch(() => ({ ...drawTwigs(), dirt: drawDirt() }));
+  }).catch(() => (kind ? drawTwigs(true) : { ...drawTwigs(), dirt: drawDirt() }));
   work?.terminate();
   const map = new THREE.DataTexture(levels[0].data, w, h, THREE.RGBAFormat);
   map.mipmaps = levels;
@@ -32,6 +34,8 @@ export async function twigSheet() {
     t.anisotropy = 4;
     t.needsUpdate = true;
   }
+  // large leaves smear when their card is seen at a slant, so the oak's cards fade out sooner
+  if (!dirt) return { map, turn, edge: ".2, .36" };
   const n = Math.sqrt(dirt.length / 4),
     soil = new THREE.DataTexture(dirt, n, n, THREE.RGBAFormat);
   soil.wrapS = soil.wrapT = THREE.RepeatWrapping;
@@ -44,7 +48,7 @@ export async function twigSheet() {
 }
 
 // ---- growing
-function sprout(seed) {
+function sprout(seed, across = ACROSS, down = DOWN) {
   const P = [],
     N = [],
     C = [],
@@ -60,8 +64,8 @@ function sprout(seed) {
     const o = P.length / 3,
       s = side || new V3().crossVectors(g, dir()).normalize(),
       flip = R() < 0.5 ? 1 : -1,
-      u0 = (n % ACROSS) / ACROSS,
-      v0 = floor(n / ACROSS) / DOWN,
+      u0 = (n % across) / across,
+      v0 = floor(n / across) / down,
       in_ = 3 / TILE;
     for (const [f, e] of [
       [-1, 0],
@@ -78,7 +82,7 @@ function sprout(seed) {
         .normalize();
       N.push(m.x, m.y, m.z);
       C.push(...tint.map((v) => v * mix(0.62, 1.12, e)));
-      U.push(u0 + mix(in_, 1 - in_, (f * flip + 1) / 2) / ACROSS, v0 + mix(in_, 1 - in_, e) / DOWN);
+      U.push(u0 + mix(in_, 1 - in_, (f * flip + 1) / 2) / across, v0 + mix(in_, 1 - in_, e) / down);
       K.push(0, 0);
     }
     I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
@@ -346,6 +350,117 @@ export function juniper(level = 0, seed = 1) {
       hang(SHEET.juniper, t.long * 1.22, 3, 0.55);
       hang(SHEET.juniperMass, t.long * 1.45, 1, 0.5);
     } else hang(SHEET.juniperMass, level === 1 ? 0.17 : 0.34, 1, 0.45);
+  });
+  return done();
+}
+
+// a unit thicket of Gambel oak: one across and one tall. Crooked stems rise from one patch of roots and carry their leaves
+// in bunches at the ends of the twigs, over a skirt of young shoots. It needs its own sheet, twigSheet("oak")
+export function oak(level = 0, seed = 1) {
+  const { R, B, dir, card, tube, done } = sprout(seed + 280, 2, 2),
+    bark = lin(level ? "#7c7873" : "#94908a");
+  let q = 0;
+  const r = () => rnd(q++, seed, 97),
+    b = () => r() + r() - 1,
+    v = () => new V3(b(), b(), b()),
+    lop = r() * 6.28,
+    wood = [],
+    tips = [],
+    // a crooked line of n steps that keeps turning back toward the light
+    walk = (p, d, l, n, kink, lift) => {
+      const line = [p];
+      for (let i = 0; i < n; i++) {
+        d = d.clone().addScaledVector(v(), kink).addScaledVector(up, lift).normalize();
+        line.push((p = p.clone().addScaledVector(d, l / n)));
+      }
+      return line;
+    },
+    stems = 15 + floor(4 * r()),
+    shoots = 16;
+  for (let i = 0; i < stems + shoots; i++) {
+    const young = i >= stems,
+      a = i * 2.39996 + 0.8 * b(),
+      u = young ? 0.7 + 0.75 * r() : sqrt((i + 0.3) / stems),
+      side = 1 + 0.3 * cos(a - lop) + 0.16 * sin(3 * a + lop),
+      out = new V3(cos(a), 0, sin(a)),
+      root = out.clone().multiplyScalar(0.25 * u * side).add(new V3(0.05 * b(), -0.02, 0.05 * b())),
+      tall = young ? 0.14 + 0.2 * r() : (1 - 0.4 * u * u) * (0.66 + 0.34 * r()) * mix(1, side, 0.6),
+      line = walk(root, up.clone().addScaledVector(out, 0.42 * u).addScaledVector(v(), 0.5).normalize(), tall, young ? 3 : 9, 0.52, 0.16),
+      fat = young ? 0.0035 : 0.0065 + 0.0065 * r() * r() + 0.003 * tall,
+      m = young ? 3 : 7,
+      bough = { warm: b(), light: b() };
+    wood.push({ line, fat, deep: young ? 1 : 0 });
+    for (let k = 0; k <= m; k++) {
+      // boughs start above the bare part of the stem, longest in the middle of the crown
+      const t = k === m ? 1 : mix(young ? 0.3 : 0.36 + 0.12 * u, 0.95, (k + 0.6 * r()) / m),
+        j = min(line.length - 2, floor(t * (line.length - 1))),
+        p = line[j].clone().lerp(line[j + 1], t * (line.length - 1) - j),
+        w = a + (k % 2 ? 1.1 : -1.1) + 0.9 * b(),
+        d = new V3(cos(w), 0.45 + 0.4 * b(), sin(w)).addScaledVector(out, 0.5 * u).normalize(),
+        l = young ? 0.05 + 0.05 * r() : k === m ? 0.06 : (0.1 + 0.13 * r()) * (1.25 - 0.6 * t),
+        limb = walk(p, k === m ? up.clone().addScaledVector(v(), 0.5).normalize() : d, l, 4, 0.55, 0.12);
+      wood.push({ line: limb, fat: fat * (1 - 0.62 * t) * 0.62, deep: 1 });
+      for (let e = 0; e < (young ? 1 : 3); e++) {
+        const s = limb[e ? 1 + e : 4],
+          g = e ? limb[2 + e].clone().sub(limb[1 + e]).normalize().addScaledVector(v(), 1.2).normalize() : limb[4].clone().sub(limb[3]).normalize(),
+          twig = e ? walk(s, g, 0.035 + 0.04 * r(), 1, 0.5, 0.1) : null;
+        if (twig) wood.push({ line: twig, fat: 0.0016, deep: 2 });
+        tips.push({ p: twig ? twig[1] : s, d: g, bough, dry: r() });
+      }
+    }
+  }
+  // every level fits the same unit box, with room for the leaves
+  const at95 = (f) => tips.map(f).sort((a, b) => a - b)[floor(tips.length * 0.95)],
+    high = 0.82 / at95((t) => t.p.y),
+    wide = 0.41 / at95((t) => hypot(t.p.x, t.p.z)),
+    fit = (p) => {
+      const y = p.y * high,
+        l = hypot(p.x, p.z) * wide,
+        k = wide * (l > 0.41 ? (0.41 + 0.4 * (l - 0.41)) / l : 1);
+      p.set(p.x * k, y > 0.82 ? 0.82 + 0.45 * (y - 0.82) : y, p.z * k);
+    };
+  for (const p of new Set([...wood.flatMap((w) => w.line), ...tips.map((t) => t.p)])) fit(p);
+
+  if (level < 2)
+    for (const { line, fat, deep } of wood) {
+      if (level && deep) continue;
+      const at = level ? [0, 2, 5, 8] : line.map((_, i) => i),
+        n = line.length - 1;
+      tube(
+        at.map((i) => line[i]),
+        at.map((i) => (deep ? fat * (1 - (0.7 * i) / n) : fat * (1 - (0.62 * i) / n) + (i ? 0 : 0.003))),
+        level ? 3 : [7, 3, 3][deep],
+        bark,
+        [16, 9, 6][deep],
+        level || deep ? 0 : 0.05,
+      );
+    }
+  const shut = sky(tips, 0.09),
+    every = [1, 3, 9][level];
+  tips.forEach((t, i) => {
+    if (i % every) return;
+    const open = exp(-0.045 * shut[i]),
+      rust = t.dry < 0.15,
+      bare = t.dry > 0.6,
+      warm = 0.07 * t.bough.warm + 0.05 * B(),
+      k = mix(level ? 0.3 : 0.42, level ? 1.32 : 1.2, open) * mix(0.86, 1.08, t.p.y) * (1 + 0.16 * t.bough.light) * (0.85 + 0.3 * R()) * (level ? 0.9 : 1),
+      // far cards hold more than one bunch, so they take the brown of dry leaves as a tint
+      brown = level && t.dry < 0.24 ? [1.3, 0.92, 0.9] : [1, 1, 1],
+      tint = [k * (1 + warm), k, k * (1 - warm)].map((c, j) => c * brown[j]),
+      light = new V3(t.p.x, (t.p.y - 0.4) * 0.8, t.p.z).normalize().addScaledVector(t.d, 0.5).addScaledVector(up, 0.3).normalize();
+    const hang = (tile, L, m, loose) => {
+      for (let j = 0; j < m; j++) {
+        const g = t.d.clone().addScaledVector(dir(), j ? loose : 0.3).addScaledVector(up, 0.25).normalize(),
+          size = L * (0.75 + 0.5 * R());
+        // a card faces out of the crown, more or less, so few are seen edge on
+        card(tile, t.p.clone().addScaledVector(g, -size * [0.22, 0.34, 0.5][level]), g, size, light, tint, 1, light.clone().addScaledVector(dir(), 0.8).cross(g).normalize());
+      }
+    };
+    if (level) hang(OAK.mass, level === 1 ? 0.25 : 0.42, 1, 0.5);
+    else {
+      hang(bare ? OAK.twig : rust ? OAK.rust : OAK.leaf, 0.145, i % 3 ? 1 : 2, 0.9);
+      if (!bare && i % 2) hang(OAK.twig, 0.15, 1, 0.9);
+    }
   });
   return done();
 }
@@ -959,7 +1074,9 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
     alphaTest: CUT,
     alphaToCoverage: !bake,
   });
-  const alone = bark === 1 && !near && !bake;
+  const alone = bark === 1 && !near && !bake,
+    { width, height } = sheet.map.image,
+    { edge = ".02, .13" } = sheet;
   m.onBeforeCompile = (s) => {
     s.uniforms.turn = { value: sheet.turn };
     s.uniforms.herd = HERD;
@@ -1001,7 +1118,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
         .replace(
           "#include <map_fragment>",
           `bool solid = vMapUv.x < .0012 && vMapUv.y < .0022;
-          vec2 tp = vMapUv * vec2(${TILE * ACROSS}., ${TILE * DOWN}.);
+          vec2 tp = vMapUv * vec2(${width}., ${height}.);
           float fine = max(length(dFdx(tp)), length(dFdy(tp))), edge = abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition)));
           if (solid) leafy = 0.; else diffuseColor *= texture2D(map, vMapUv);`,
         )
@@ -1039,7 +1156,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           "#include <alphatest_fragment>",
           `if (!solid) {
             float a = diffuseColor.a, grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(fract(vL.yz * 3.) * 9.), vec2(.06711056, .00583715))));
-            a = clamp((a - ${CUT}) / max(fwidth(a), mix(.02, .8, smoothstep(.8, 3., fine))) + .5 + .22 * smoothstep(4., 14., fine) * smoothstep(.12, .4, a), 0., 1.) * smoothstep(.02, .13, edge);
+            a = clamp((a - ${CUT}) / max(fwidth(a), mix(.02, .8, smoothstep(.8, 3., fine))) + .5 + .22 * smoothstep(4., 14., fine) * smoothstep(.12, .4, a), 0., 1.) * smoothstep(${edge}, edge);
             ${bake ? "if (a <= grain) discard;" : "a += (grain - .5) * .22 * step(.001, a) * step(a, .999); if (a < .06) discard;"}
             diffuseColor.a = a;
           }`,
@@ -1053,7 +1170,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
         bake === "color" ? "gl_FragColor = vec4(sqrt(diffuseColor.rgb), 1.);" : "gl_FragColor = vec4(normal * .5 + .5, leafy);",
       );
   };
-  m.customProgramCacheKey = () => ["plant", bark, near, sway, bake].join();
+  m.customProgramCacheKey = () => ["plant", bark, near, sway, bake, width].join();
   return m;
 }
 // bark is drawn from cells laid round the stem. p.x counts them and starts again after n, so there is no seam.
