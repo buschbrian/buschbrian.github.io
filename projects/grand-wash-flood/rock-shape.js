@@ -61,4 +61,3 @@ export function relief(x, y, z, nx, ny, off) {
   }
   return h + (gn3(x * 0.11 + 5, y * 0.11 + 5, b * 0.085) - 0.5) * 0.9;
 }
-
