@@ -351,10 +351,10 @@ const join = (a, b) => {
 // the ponderosas a stand is made of. low is where the live crown starts, wide how far its longest limbs reach, blunt how
 // flat its top is, girth the trunk, gaps the share of limbs it has lost
 const PINES = [
-    { low: 0.4, wide: 0.235, blunt: 3.2, girth: 0.0205, gaps: 0.22, limbs: 40 },
-    { low: 0.3, wide: 0.2, blunt: 1.7, girth: 0.0175, gaps: 0.12, limbs: 48 },
-    { low: 0.47, wide: 0.24, blunt: 4.5, girth: 0.022, gaps: 0.3, limbs: 38, fork: true },
-    { low: 0.1, wide: 0.19, blunt: 1.05, girth: 0.015, gaps: 0.04, limbs: 54, young: true },
+    { low: 0.4, wide: 0.255, blunt: 3.2, girth: 0.0205, gaps: 0.22, limbs: 40 },
+    { low: 0.3, wide: 0.225, blunt: 1.7, girth: 0.0175, gaps: 0.12, limbs: 48 },
+    { low: 0.47, wide: 0.255, blunt: 4.5, girth: 0.022, gaps: 0.3, limbs: 38, fork: true },
+    { low: 0.1, wide: 0.2, blunt: 1.05, girth: 0.015, gaps: 0.04, limbs: 54, young: true },
     { low: 0.3, wide: 0.17, blunt: 1.6, girth: 0.0185, gaps: 0.45, limbs: 34, dead: true },
   ],
   FORMS = PINES.length;
@@ -744,8 +744,8 @@ export function cone(seed = 1) {
     C = [],
     I = [],
     dark = lin("#3a281d"),
-    mid = lin(seed % 2 ? "#89633f" : "#7d6a58"),
-    pale = lin(seed % 2 ? "#c39a6c" : "#ab9a86"),
+    mid = lin(seed % 2 ? "#7a5d48" : "#75675a"),
+    pale = lin(seed % 2 ? "#b59778" : "#a59888"),
     N = 68,
     L = 0.094,
     open = seed % 2 ? 1 : 0.8,
@@ -982,12 +982,12 @@ const PLATES = `
         float w=max(fwidth(p.x),fwidth(p.y)*.5),near=1.-smoothstep(.25,.8,w),close=1.-smoothstep(.03,.12,w);
         vec2 slow=vec2(bw(p*vec2(1.,.3),n),bw(p*vec2(1.,.3)+7.,n));
         p+=vec2(.5,1.3)*(slow-.5)+vec2(.24,.5)*(vec2(bw(p*vec2(3.,1.1)+3.,3.*n),bw(p*vec2(3.,1.1)+11.,3.*n))-.5);
-        float ragged=near*(.13*(bw(p*vec2(7.,5.),7.*n)-.5)+.07*(bw(p*vec2(17.,13.),17.*n)-.5));
+        float ragged=near*(.12*(bw(p*vec2(6.,3.),6.*n)-.5)+.06*(bw(p*vec2(17.,13.),17.*n)-.5));
         // upright furrows are long and wide, the breaks across a plate short and fine
         vec3 a=crack(p*vec2(1.,.24),n);
         float vary=smoothstep(.2,.8,bw(p*vec2(1.,.3)+19.,n)),upright=smoothstep(.2,.8,a.z),
           gap=mix(.05,.36,vary*upright)*mix(1.,.6,smoothstep(.2,.7,up)),
-          edge=mix(1.,smoothstep(-.02-w*.7,gap+.05+w*1.5,a.x+ragged*(.4+upright)),mix(.35,1.,max(upright,.6*vary))),tone=a.y,layer=.5,rim=1.,grit=.5;
+          edge=mix(1.,smoothstep(gap*.6-.045-w,gap*.6+.045+w,a.x+ragged*(.4+upright)),mix(.35,1.,max(upright,.6*vary))),tone=a.y,layer=.5,rim=1.,grit=.5;
         if(near>0.){
           vec3 b=crack(p*vec2(3.,1.05)+vec2(0.,5.),3.*n);
           float fine=mix(.05,.5,smoothstep(.3,.7,slow.y))*mix(.5,1.,b.z);
@@ -995,22 +995,22 @@ const PLATES = `
           tone=mix(tone,b.y,.45);
         }
         if(close>0.){
-          float f=5.*bw(p*vec2(3.,1.2)+a.y*9.,3.*n)+2.6*bw(p*vec2(8.,3.6)+5.,8.*n),s=fract(f),fw=fwidth(f),t=smoothstep(0.,min(.9,.2+3.*fw),s);
+          float f=4.4*bw(p*vec2(3.,2.1)+a.y*9.,3.*n)+3.2*bw(p*vec2(8.,6.5)+5.,8.*n),s=fract(f),fw=fwidth(f),t=smoothstep(0.,min(.9,.2+3.*fw),s);
           layer=mix(.5,(floor(f)+t)/7.6,close);
           rim=1.-.38*close*(1.-smoothstep(0.,.16+fw,s))*(1.-smoothstep(.3,.8,fw));
           tone=mix(tone,fract(floor(f)*.37+a.y*3.),.35*close);
           grit=mix(.5,bw(p*vec2(22.,9.),22.*n),close);
         }
         edge=mix(.68,edge,near);tone=mix(.5,tone,near);
-        rise=(mix(.012,.030,age)*edge+.010*layer*edge+.0016*grit)*mix(.3,1.,trunk);
+        rise=(mix(.010,.021,age)*edge+.006*layer*edge+.0022*grit)*mix(.3,1.,trunk);
         if(trunk<.5)return mix(vec3(.5,.46,.44),vec3(1.12,1.1,1.08),edge)*(.8+.4*tone)*rim*(.85+.3*grit);
         float gray=smoothstep(.45,.8,bw(p*vec2(1.,.4)+31.,n)*.7+.3*tone+.1*(vT.z-.5));
-        vec3 top=mix(vec3(.29,.135,.078),vec3(.45,.27,.145),smoothstep(.1,.9,tone*.5+.35*slow.x+.5*(vT.z-.3)));
-        top=mix(top,vec3(.27,.205,.165),.75*gray);
-        top=mix(top,vec3(.40,.195,.098),.6*smoothstep(.35,.75,up));
+        vec3 top=mix(vec3(.25,.132,.088),vec3(.40,.275,.18),smoothstep(.2,1.,tone*.5+.35*slow.x+.5*(vT.z-.3)));
+        top=mix(top,vec3(.27,.222,.19),.8*gray);
+        top=mix(top,vec3(.33,.18,.108),.55*smoothstep(.35,.75,up));
         top=mix(vec3(.155,.105,.078)*(.7+.6*tone),top,age);
         edge=mix(edge*edge,edge,.35);
-        return mix(vec3(.052,.031,.022),top*rim*(.86+.28*grit),edge)*mix(.94,1.06,layer);
+        return mix(vec3(.045,.03,.024),top*rim*(.72+.56*grit),edge)*mix(.94,1.06,layer);
       }`,
   // bare wood: silver grain with long checks along it, brown where it has weathered less
   WOOD = `
@@ -1144,37 +1144,48 @@ export function portraitMesh(pics, list, height, show) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show });
     s.vertexShader =
-      "attribute vec2 row;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;\n" +
+      "attribute vec2 row;attribute vec3 build;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;\n" +
       s.vertexShader.replace(
         "#include <project_vertex>",
         `vec3 ip = instanceMatrix[3].xyz, F = normalize(vec3(cameraPosition.x - ip.x, 0., cameraPosition.z - ip.z)), S = vec3(F.z, 0., -F.x);
         float wide = length(instanceMatrix[0].xyz), high = length(instanceMatrix[1].xyz),
           // half the trees are mirror pictures of the others
           a = row.y * (atan(F.z, F.x) + atan(-instanceMatrix[0].z, instanceMatrix[0].x)) / 6.2831853 * ${SIDES}., i = floor(a);
-        blend = smoothstep(.45, .55, a - i);
-        vec2 at = vec2(.5 + (uv.x - .5) * row.y, (uv.y + row.x) / ${pics.rows}.);
+        blend = a - i;
+        vec2 at = vec2(.5 + (uv.x - .5) * row.y, uv.y);
         hand = row.y;
+        // each tree has its own width, lean and height of bare trunk
+        wide *= build.x;
+        vR = vec2(row.x, build.z);
         q0 = vec2((mod(i, ${SIDES}.) + at.x) / ${SIDES}., at.y);
         q1 = vec2((mod(i + 1., ${SIDES}.) + at.x) / ${SIDES}., at.y);
         vS = S; vF = F; vP = vec3(position.x * ${(2 * pics.half / 0.24).toFixed(2)}, position.y, 0.);
-        vec4 mvPosition = modelViewMatrix * vec4(ip + S * (position.x * wide * ${(2 * pics.half).toFixed(3)}) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
+        vec4 mvPosition = modelViewMatrix * vec4(ip + S * (position.x * wide * ${(2 * pics.half).toFixed(3)} + build.y * position.y * high) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
         gl_Position = projectionMatrix * mvPosition;`,
       );
     s.fragmentShader =
-      "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;float leafy=1.;\n" +
+      "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;float leafy=1.;\n" +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
-          `vec4 px = mix(texture2D(pics, q0), texture2D(pics, q1), blend);
-          if (px.a < .03 || fract(q0.y * float(${pics.rows})) > .97) discard; // the next picture starts above
+          `if (q0.y > .97) discard; // the next picture starts above
+          float row = (pow(max(q0.y, 1e-3), vR.y) + vR.x) / ${pics.rows}., t = smoothstep(.38, .62, blend);
+          // from one side to the next, tufts shrink into their middles as the new ones grow out, so none is see-through
+          vec2 p0 = vec2(q0.x, row), p1 = vec2(q1.x, row);
+          float w0 = smoothstep(0., .06, textureLod(pics, p0, 4.5).a * 1.1 - t * 1.2 + .1), w1 = smoothstep(0., .06, textureLod(pics, p1, 4.5).a * 1.1 + t * 1.2 - 1.1);
+          vec4 c0 = texture2D(pics, p0) * w0, c1 = texture2D(pics, p1) * w1;
+          w0 *= mix(1., 1. - c1.a, step(.5, t)); w1 *= mix(1. - c0.a, 1., step(.5, t));
+          vec4 px = texture2D(pics, p0) * w0 + texture2D(pics, p1) * w1;
+          if (px.a < .03) discard;
           vec3 tone = px.rgb / px.a;
+          tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(.93, 1., 1.02), .33 * smoothstep(50., 400., length(vViewPosition)));
           diffuseColor.rgb *= tone * tone;
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
           diffuseColor.a = clamp(px.a * 1.12 + (grain - .5) * .22, 0., 1.) * show;`,
         )
         .replace(
           "#include <normal_fragment_begin>",
-          `vec4 tn = mix(texture2D(turn, q0), texture2D(turn, q1), blend) / px.a;
+          `vec4 tn = (texture2D(turn, p0) * w0 + texture2D(turn, p1) * w1) / px.a;
           vec3 e = tn.xyz * 2. - 1.;
           leafy = tn.a;
           vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x * hand + vec3(0., e.y, 0.) + vF * e.z));
@@ -1194,6 +1205,7 @@ export function portraitMesh(pics, list, height, show) {
   m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half;
   const o = new THREE.InstancedMesh(g, m, list.length),
     row = new Float32Array(2 * list.length),
+    build = new Float32Array(3 * list.length),
     M = new THREE.Matrix4(),
     Q = new THREE.Quaternion();
   list.forEach((v, i) => {
@@ -1201,8 +1213,10 @@ export function portraitMesh(pics, list, height, show) {
     o.setColorAt(i, v.c);
     row[2 * i] = pineForm(v.sy, i) % pics.rows;
     row[2 * i + 1] = rnd(i, 8, 77) < 0.5 ? -1 : 1;
+    build.set([0.88 + 0.6 * rnd(i, 9, 77), 0.09 * (rnd(i, 10, 77) - 0.5), 0.72 + 0.6 * rnd(i, 11, 77)], 3 * i);
   });
   g.setAttribute("row", new THREE.InstancedBufferAttribute(row, 2));
+  g.setAttribute("build", new THREE.InstancedBufferAttribute(build, 3));
   o.frustumCulled = false;
   return o;
 }
