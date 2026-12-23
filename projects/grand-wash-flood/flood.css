@@ -65,7 +65,7 @@
 #trail .how { margin: 0 0 6px; font-size: 12.5px; line-height: 1.35; text-shadow: 0 0 4px #0b0f1c, 0 0 10px #0b0f1c; }
 #trail .acts { display: flex; gap: 6px; margin-top: 6px; }
 #trail .acts > * { pointer-events: auto; }
-#trail > .acts:has(#stop) { max-width: 360px; }
+#trail > .acts:has(#stop) { max-width: 400px; }
 #stop { flex: 1; min-width: 0; min-height: 40px; }
 #follow { flex: 1; }
 #mapshow { display: none; }
