@@ -7,8 +7,9 @@ const { sin, cos, hypot, atan2, PI, exp } = Math;
 export const STRIDE = 0.94,
   REST = 0.15, // strides a second that close.js still counts while the tracked deer stands
   HALT = 8 / 48; // a point in the walk with every hoof near the ground, where a deer can stop and start
-const SWING = 0.8, // how far the shoulder blade turns, in radians, and slides, for each meter the hoof is ahead
-  SLIDE = 0.12;
+const SWING = 1, // how far the shoulder blade turns, in radians, and slides, for each meter the hoof is ahead
+  SLIDE = 0.075,
+  SINK = 0.11; // how far the pastern gives under a loaded leg, in radians
 const DUTY = 0.64,
   REACH = (STRIDE * DUTY) / 2,
   rot = ([x, y], a) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)],
@@ -37,40 +38,42 @@ const D0 = DUTY,
 // hoof and cannon angles in degrees through one stride of a leg, tuned so that no joint jumps or runs out of reach
 const HOOF = {
   F: [
-    [0, 4],
+    [0, -2],
     [0.05, 0],
     [D0 * 0.78, 0],
-    [D0, -43],
-    [sw(0.38), -12],
-    [sw(0.86), 13],
+    [D0, -39.6],
+    [sw(0.306), -40.8],
+    [sw(0.376), -36.3],
+    [sw(0.958), -6.1],
   ],
   H: [
-    [0, 3],
+    [0, -0.4],
     [0.05, 0],
     [D0 * 0.74, 0],
-    [D0, -39.5],
-    [sw(0.35), -43],
-    [sw(0.85), -5.8],
+    [D0, -45.6],
+    [sw(0.276), -54.6],
+    [sw(0.861), -11.5],
+    [sw(0.93), -5.2],
   ],
 };
 const CAN = {
   F: [
-    [0, 17],
-    [D0 * 0.5, 1.7],
-    [D0 * 0.85, -7.1],
-    [D0, -15.7],
-    [sw(0.5), -32],
-    [sw(0.706), -15.2],
-    [sw(0.812), 2.8],
+    [0, 19],
+    [D0 * 0.5, -2.9],
+    [D0 * 0.85, -19.2],
+    [D0, -26.8],
+    [sw(0.389), -27.5],
+    [sw(0.731), -1.3],
+    [sw(0.8), 10],
   ],
   H: [
-    [0, 16.9],
-    [D0 * 0.5, -6.6],
-    [D0 * 0.85, -25.7],
-    [D0, -36.5],
-    [sw(0.245), -43.2],
-    [sw(0.841), 4.4],
-    [sw(0.925), 12.5],
+    [0, 17.1],
+    [D0 * 0.5, -10.1],
+    [D0 * 0.85, -14.6],
+    [D0, -35.8],
+    [sw(0.139), -43.2],
+    [sw(0.859), 4.9],
+    [sw(0.928), 12],
   ],
 };
 const swing = (s) => mix(s, ss(0, 1, s), 0.75), // how far through its swing a hoof is, and how high
@@ -114,15 +117,19 @@ function side(clip, t) {
       };
     });
   return {
-    y: w ? -0.016 + 0.009 * c2(0.05) : br * 0.5,
-    pitch: w ? 1.1 * rad * c2(0.08) : clip === 2 ? -1.5 * rad : 0,
-    hip: w ? 1.2 * rad * c2(0.3) : 0,
+    // each end of the trunk is highest over the middle of its own legs' steps, so the chest rises as the hips sink
+    y: w ? -0.016 + 0.003 * c2(-0.05) : br * 0.5,
+    pitch: w ? 1.1 * rad * c2(-0.05) : clip === 2 ? -1.5 * rad : 0,
+    hip: w ? 1.4 * rad * c2(-0.07) : 0,
+    // the weight moves over the standing leg, first at the hips and then at the chest
+    swayHip: w ? 0.011 * c1(-0.3) : 0,
+    swayChest: w ? 0.01 * c1(-0.52) : 0,
     // the hips swing with the hind legs, the chest against them
-    sway: w ? 0.011 * c1(0.1) : clip === 1 ? 0.005 * c1(0) : 0,
     yawHip: w ? 3.4 * rad * c1(0.02) : 0,
     yawChest: w ? -2.3 * rad * c1(0.24) : 0,
-    rollHip: w ? 2.6 * rad * c1(0.14) : 0,
-    rollChest: w ? 1.7 * rad * c1(0.36) : 0,
+    // each end drops a little on the side of the leg in the air, and the hips drop most
+    rollHip: w ? 3.6 * rad * c1(0.16) : 0,
+    rollChest: w ? 1.5 * rad * c1(-0.02) : 0,
     neck: gait
       ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
       : clip === 1
@@ -130,7 +137,11 @@ function side(clip, t) {
         : [-46, -33, -20].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
     head: gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(6 * PI * t),
     ear: gait ? 5 * c2(0.4) : 0,
-    tail: w ? 4 * c2(0.2) : 0,
+    // the tail hangs from the hips and follows them late, its tip later still
+    tail: w ? 3 * c2(-0.17) : 0,
+    tip: w ? 5 * c2(-0.25) : 0,
+    wag: w ? -0.055 * c1(0.04) : 0,
+    wagTip: w ? -0.1 * c1(-0.05) : 0,
     legs,
   };
 }
@@ -208,6 +219,7 @@ const X = Array.from({ length: BONES.length }, () => new THREE.Matrix4()),
   M = new THREE.Matrix4(),
   N = new THREE.Matrix4(),
   E = new THREE.Euler(),
+  T = new THREE.Matrix4(),
   P = new THREE.Vector3();
 // turn about a point: yaw, roll and pitch in radians
 const about = (m, x, y, z, yaw, roll, pitch = 0) =>
@@ -222,8 +234,9 @@ export function herdRig(n) {
   const past = Array.from({ length: n }, () => ({ k: 0, phase: 0, clock: 0 })),
     hooves = Array.from({ length: n }, () => LEGS.map(() => [0, 0, 0]));
   // look = [yaw, pitch] of the head against the body, ears = [left, right] and tail are turns, bend is the curve of
-  // the path under the deer in radians a meter, ground(x, z) is how far the land is above the plane of the deer's feet
-  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, chew = 0, bend = 0, breath = 0, ground, clock, idle }) => {
+  // the path under the deer in radians a meter, chew opens the jaw and grind moves it sideways, both in radians, tip is
+  // the turn of the end of the tail, shift is how far a standing deer leans to its left in meters, ground(x, z) is how far the land is above the plane of the deer's feet
+  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, tip = tail, chew = 0, grind = 0, shift = 0, bend = 0, breath = 0, ground, clock, idle }) => {
     const t = ((phase % 1) + 1) % 1,
       p = k < 0.002 ? side(a, t) : k > 0.998 ? side(b, t) : blend(side(a, t), side(b, t), k),
       put = (bone, extra, rest, now, turn) => {
@@ -252,10 +265,17 @@ export function herdRig(n) {
       chest = new THREE.Matrix4(),
       pelvis = new THREE.Matrix4(),
       loin = new THREE.Matrix4();
-    about(chest, 0, 0.78, 0, p.yawChest + bend * 0.22, p.rollChest + tilt);
-    about(pelvis, 0, 0.78, 0, p.yawHip - bend * 0.3, p.rollHip + tilt);
-    about(loin, 0, 0.78, 0, (p.yawHip + p.yawChest) / 2 - bend * 0.04, (p.rollHip + p.rollChest) / 2 + tilt);
-    for (const q of [chest, loin, pelvis]) q.elements[14] += p.sway;
+    about(chest, 0.2, 0.78, 0, p.yawChest + bend * 0.22, p.rollChest + tilt - shift * 0.8);
+    about(pelvis, -0.24, 0.78, 0, p.yawHip - bend * 0.3, p.rollHip + tilt - shift * 2.4);
+    chest.elements[14] += p.swayChest + shift * 0.7;
+    pelvis.elements[14] += p.swayHip + shift;
+    {
+      // the loin joins the back of the ribs to the front of the hips
+      const front = P.set(0.1, 0.78, 0).applyMatrix4(chest).z,
+        back = P.set(-0.18, 0.78, 0).applyMatrix4(pelvis).z;
+      about(loin, -0.04, 0.78, 0, atan2(back - front, 0.28), (p.rollHip + p.rollChest) / 2 + tilt - shift * 1.6);
+      loin.elements[14] += (front + back) / 2;
+    }
     put(B.chest, chest, rest, now, p.pitch);
     put(B.pelvis, pelvis, hipRest, hipNow, p.pitch + p.hip);
     put(B.loin, loin, hipRest, hipNow, p.pitch + p.hip / 2);
@@ -274,7 +294,8 @@ export function herdRig(n) {
       put(B[name], reach, J[name], at, turn);
       up = [J[name], at, turn];
     });
-    put(B.jaw, reach, J.jaw, ap(J.jaw, ...up), turn - chew);
+    const jawAt = ap(J.jaw, ...up);
+    put(B.jaw, T.copy(reach).multiply(about(M, jawAt[0], jawAt[1], 0, grind, 0)), J.jaw, jawAt, turn - chew);
     const earAt = ap(J.ear, ...up);
     [
       ["earL", 1],
@@ -285,22 +306,25 @@ export function herdRig(n) {
       put(B[name], M.premultiply(reach), J.ear, earAt, turn + (p.ear + (i ? -3 : 3)) * rad - v * 0.12);
     });
     const tailAt = ap(J.tail, hipRest, hipNow, p.pitch + p.hip);
-    about(M, tailAt[0], tailAt[1], 0, 0, tail);
-    const tailTurn = p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35;
-    put(B.tail, M.premultiply(pelvis), J.tail, tailAt, tailTurn);
-    put(B.tail2, M, J.tail2, plus(rot(sub(J.tail2, J.tail), tailTurn), tailAt), tailTurn);
+    about(T, tailAt[0], tailAt[1], 0, 0, tail + p.wag);
+    const tailTurn = p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35,
+      tipAt = plus(rot(sub(J.tail2, J.tail), tailTurn), tailAt);
+    put(B.tail, T.premultiply(pelvis), J.tail, tailAt, tailTurn);
+    put(B.tail2, T.multiply(about(M, tipAt[0], tipAt[1], 0, 0, tip - tail + p.wagTip)), J.tail2, tipAt, tailTurn + p.tip * rad - Math.abs(tip) * 0.25);
 
     LEGS.forEach(([n, s], i) => {
       const fr = n[0] === "F",
         R = fr ? J.F : J.H,
         l = p.legs[i],
+        load = cl(l.load + s * shift * 14),
+        hoof = l.hoof + SINK * load,
         z = s * 0.077,
         root = fr ? ap(J.blade, rest, now, p.pitch) : ap(R[0], hipRest, hipNow, p.pitch + p.hip);
       if (fr) {
         // the shoulder blade slides and turns on the ribs: forward with the leg, and up when the leg carries weight
         const swung = p.pitch + l.dx * SWING;
         root[0] += l.dx * SLIDE;
-        root[1] += 0.013 * (l.load - 0.45);
+        root[1] += 0.013 * (load - 0.45);
         put(B[s > 0 ? "bladeL" : "bladeR"], chest, J.blade, root, swung);
         const point = plus(root, rot(sub(R[0], J.blade), swung));
         [root[0], root[1]] = point;
@@ -312,7 +336,7 @@ export function herdRig(n) {
         fall = P.y - toe[1],
         splay = atan2(out, fall);
       toe[1] = P.y - hypot(out, fall);
-      const fet = plus(toe, rot(sub(R[3], R[4]), l.hoof)),
+      const fet = plus(toe, rot(sub(R[3], R[4]), hoof)),
         l1 = hypot(...sub(R[1], R[0])),
         l2 = hypot(...sub(R[2], R[1]));
       let kn = plus(fet, rot(sub(R[2], R[3]), l.can));
@@ -332,7 +356,7 @@ export function herdRig(n) {
       put(j, leg, R[0], top, th - ang(R[0], R[1]));
       put(j + 1, leg, R[1], mid, ang(mid, kn) - ang(R[1], R[2]));
       put(j + 2, leg, R[2], kn, shin);
-      put(j + 3, leg, R[3], ft, l.hoof);
+      put(j + 3, leg, R[3], ft, hoof);
       P.set(R[4][0], R[4][1], z).applyMatrix4(X[j + 3]);
       // height is above the land under the hoof, for its shade
       hooves[row][i] = [P.x, P.y - land[i], P.z, P.y];
