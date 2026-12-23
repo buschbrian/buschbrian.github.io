@@ -678,7 +678,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
                 ? "if (solid) diffuseColor.rgb *= plates(vB, rise);"
                 : bark === 1
                   ? "if (solid) diffuseColor.rgb *= strips(vB, rise);"
-                  : "if (vB.x > 0.) { diffuseColor.rgb *= mix(vec3(1.), strips(vB, rise), vB.x > 16. ? .6 : 1.); rise *= .3; } else leafy = 1.;"
+                  : "if (vB.x > 0.) { float bare = step(16., vB.x); diffuseColor.rgb *= mix(strips(vB, rise), vec3(1.), .6 * bare); rise *= .3 - .3 * bare; } else leafy = 1.;"
           }`,
         )
         .replace(
