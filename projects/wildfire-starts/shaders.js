@@ -9,11 +9,11 @@ float ground(vec2 p, float level) { return textureLod(uH, uvOf(p), level).r * uU
 // The time that puts a start in the air. A new start is on the ground. It rises to uTall as it ages through uSpan days.
 // uFold swaps the age for the place in the calendar: January at the top and December at the bottom.
 const TIME = `
-uniform float uNow, uSpan, uRise, uFold, uTall, uFlare; uniform vec3 uCause;
+uniform float uNow, uSpan, uRise, uFold, uTall, uFlare; uniform vec3 uCause, uKeep; // uKeep: first day, last day, and how dark the starts outside them are
 const float DECK = 17.; // above the highest peak, so starts from one day lie flat
 float place(float age, float season) { return mix(age / uSpan, 1. - season, uFold); }
 float height(float land, float a) { return mix(land, DECK, smoothstep(0., .045, a) * uRise) + a * uTall * uRise; }
-float shown(float age) { return age < 0. ? 0. : 1. - smoothstep(1., 1.02, age / uSpan); }
+float shown(float age) { float day = uNow - age; return age < 0. ? 0. : (1. - smoothstep(1., 1.02, age / uSpan)) * (day >= uKeep.x && day < uKeep.y ? 1. : 1. - uKeep.z); }
 vec3 tint(float cause) { return cause < .5 ? vec3(1., .60, .10) : cause < 1.5 ? vec3(1., .115, .035) : vec3(.30, .42, .66); }
 float allow(float cause) { return cause < .5 ? uCause.x : cause < 1.5 ? uCause.y : uCause.z; }
 `;

@@ -93,7 +93,7 @@ export function createScene(canvas, data) {
   const U = {
     uH: V(heights), uUp: V(UP), uShade: V(photo(data.shade)), uColor: V(photo(data.color, true)), uMask: V(tex(new THREE.CanvasTexture(paper), { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true })),
     uDense: V(dense.texture), uFresh: V(fresh.texture), uBurned: V(burned), uBack: V(new THREE.Color(0.0035, 0.0048, 0.0105)),
-    uNow: V(12054), uSpan: V(12054), uRise: V(0), uFold: V(0), uTall: V(TALL), uFlare: V(60), uCause: V(new THREE.Vector3(1, 1, 0)), uYears: V(33),
+    uNow: V(12054), uSpan: V(12054), uRise: V(0), uFold: V(0), uTall: V(TALL), uFlare: V(60), uCause: V(new THREE.Vector3(1, 1, 0)), uKeep: V(new THREE.Vector3()), uYears: V(33),
     uHeat: V(1), uScar: V(0), uCount: V(0), uSoot: V(1), uDaylight: V(0), uScale: V(1), uGlow: V(1), uFew: V(1), uStorm: V(0), uMinute: V(-1),
   };
   const mat = (vertexShader, fragmentShader, uniforms = {}, o = {}) => new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { ...U, ...uniforms }, ...o });
