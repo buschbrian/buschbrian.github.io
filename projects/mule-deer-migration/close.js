@@ -4,6 +4,7 @@ import * as THREE from "three";
 import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
 import { HALT, STRIDE, herdRig, mind } from "./gait.js";
 import { SUN, rock } from "./land.js";
+import { aimSun, skyLight } from "./sky.js";
 import {
   bunch,
   cone,
@@ -53,44 +54,16 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     cam = new THREE.PerspectiveCamera(38, 1, 0.3, 9000),
     G = new THREE.Group();
   S.add(G);
-  S.fog = new THREE.FogExp2("#a98588", 0.00028);
-  {
-    const g = document.createElement("canvas");
-    g.width = 256;
-    g.height = 128;
-    const c = g.getContext("2d"),
-      l = c.createLinearGradient(0, 0, 0, 128);
-    [
-      [0, "#4c4f74"],
-      [0.34, "#8d7488"],
-      [0.47, "#e0a184"],
-      [0.5, "#caa08c"],
-      [0.53, "#6b5346"],
-      [1, "#3f332c"],
-    ].forEach(([a, b]) => l.addColorStop(a, b));
-    c.fillStyle = l;
-    c.fillRect(0, 0, 256, 128);
-    const u = (Math.atan2(SUN.z, SUN.x) / (2 * PI) + 0.5) * 256,
-      r = c.createRadialGradient(u, 43, 2, u, 43, 40);
-    r.addColorStop(0, "#fff3d8");
-    r.addColorStop(0.2, "rgba(255,208,150,.8)");
-    r.addColorStop(1, "rgba(255,180,120,0)");
-    c.fillStyle = r;
-    c.fillRect(0, 0, 256, 128);
-    const t = new THREE.CanvasTexture(g);
-    t.mapping = THREE.EquirectangularReflectionMapping;
-    t.colorSpace = THREE.SRGBColorSpace;
-    S.environment = t;
-    S.environmentIntensity = 0.28;
-  }
-  S.add(new THREE.HemisphereLight("#c3bcd6", "#5e4f4a", 1.6));
-  const sun = new THREE.DirectionalLight("#ffd3a6", 3.9);
+  S.fog = new THREE.FogExp2("#8c93a6", 0.00028);
+  S.environment = skyLight(renderer);
+  const dome = new THREE.HemisphereLight("#bcc4d8", "#8a6a55"),
+    sun = new THREE.DirectionalLight("#ffdaad");
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 150 });
+  Object.assign(sun.shadow.camera, { near: 1, far: 150 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.014;
-  S.add(sun, sun.target, seal());
+  S.add(dome, sun, sun.target, seal());
   const rig = herdRig(1 + MATES.length),
     { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
@@ -780,8 +753,6 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       body.count = herd.on ? 1 + others.length : 1;
       body.instanceMatrix.needsUpdate = true;
       feet.value[4].set(x, 0, z);
-      sun.target.position.set(x, y * k, z);
-      sun.position.copy(sun.target.position).addScaledVector(SUN, 75);
       const oy = s.e0 * k;
       cam.position.set((eye.x - s.x) * 1000, eye.y * 1000 - oy, (eye.z - s.z) * 1000);
       P.set((look.x - s.x) * 1000, look.y * 1000 - oy, (look.z - s.z) * 1000);
@@ -808,7 +779,15 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       cam.near = max(0.25, d * 0.02);
       cam.far = max(9000, d * 4);
       fur.visible = d < 60;
+      aimSun(sun, Z.set(x, y * k, z), cam.position, d);
       sun.shadow.intensity = 1 - sm(90, 320, d);
+      {
+        // from high up the light settles to match the map around the patch
+        const q = sm(250, 2400, d);
+        sun.intensity = mix(5.4, 3.7, q);
+        dome.intensity = mix(2.15, 1.45, q);
+        S.environmentIntensity = mix(0.45, 0.2, q);
+      }
       if (fur.visible) {
         const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
         fur.pose(0, 1 / (view * d), view);
