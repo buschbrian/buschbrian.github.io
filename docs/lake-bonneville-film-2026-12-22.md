@@ -13,10 +13,12 @@ This note is about the film on [the video page](/projects/lake-bonneville/videos
 ## Make it again
 
 1. `node scripts/where-the-plates-went/record.mjs FRAMES` serves the site. FRAMES is a folder outside the repository, and the frames take about 7.4 GB.
-2. Open `/projects/lake-bonneville/?film` at the address it prints, and wait for the map.
+2. It prints the address of the plates page. Open `/projects/lake-bonneville/?film` on the same port, and wait for the map.
 3. In the page, run `const film = await (await import("/scripts/lake-bonneville/film.mjs")).openFilm(); await film.part(0, 4320)`. Four tabs with a quarter each are faster. `film.error` tells what went wrong, and `film.part(n, n + 1)` makes one frame.
 4. Put the frames together:
 
 ```sh
 ffmpeg -framerate 60 -i FRAMES/%04d.jpg -vf "fps=30,scale=1600:900:out_color_matrix=bt709:out_range=tv:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -tune animation -crf 30 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an lake-bonneville-overview.mp4
 ```
+
+For the version kept outside the repository, use `scale=1920:1080` with the same color options, no `fps` filter, and `-crf 19`.

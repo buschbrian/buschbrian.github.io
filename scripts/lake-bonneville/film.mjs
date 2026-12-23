@@ -87,14 +87,14 @@ export async function openFilm() {
     { from: 14, to: 18.6, title: "Mountains become islands", text: "The lake spreads south into the Sevier basin." },
     { from: 19, to: 22.2, title: "About " + near(high.area_km2 / 2.589988, 100) + " square miles", text: "At its highest the lake covered " + near(high.area_km2, 100) + " km² in this model." },
     { from: 23, to: 27.9, title: "Salt Lake City, underwater", text: "About " + feet(cityNow) + " of water stood over this spot." },
-    { from: 28.7, to: 32.2, title: "Red Rock Pass, Idaho", text: "Just north of here the lake reaches a low divide and spills over." },
+    { from: 28.7, to: 32.2, title: "Red Rock Pass, Idaho", text: "Just north of here the lake is about to spill over a low divide." },
     { from: 32.6, to: 40.8, title: "The Bonneville Flood", text: "The lake drops " + feet(flood[0] - flood[1]) + " in one modeled year. The route is approximate and its width is illustrative." },
     { from: 45, to: 48.4, title: "The lake settles, then shrinks", text: "The red line marks the shore it left behind." },
     { from: 49, to: 52.6, title: "What is left", text: "As the climate warms, the water draws back to the lowest ground." },
     { from: 53.4, to: 57, title: "The lake was heavy", text: "In the model its weight bent the ground down by as much as " + feet(high.maxRise) + ". The sheet below is stretched 800 times." },
     { from: 57.3, to: 61.2, title: "The ground springs back", text: "The land rose most where the lake was deepest, so the old shoreline is no longer level." },
     { from: 62, to: 67.6, title: "35,000 years in one solid", text: "Each layer is the ground the lake covered at one time. The oldest is at the bottom, and the rust band is the flood." },
-    { from: 68, to: 71.5, title: "Lake Bonneville", text: "Levels after Currey, Oviatt, Miller and the Utah Geological Survey. Rebound after Bills and others (2018). Terrain from USGS. Relief is exaggerated three times.", link: "buschbrian.github.io" }
+    { from: 68, to: 71.5, title: "Lake Bonneville", text: "Levels after Currey, Oviatt, Miller and the Utah Geological Survey. Rebound after Bills and others (2018). Terrain from USGS and NOAA. Relief is exaggerated three times.", link: "buschbrian.github.io" }
   ];
   const hydro = data.info.hydro, sheet = document.createElement("canvas"), c = sheet.getContext("2d", { alpha: false });
   sheet.width = W * 2; sheet.height = H * 2;
@@ -130,9 +130,9 @@ export async function openFilm() {
       const now = Math.min(Math.max((shown.get(el) ?? 0) + (on ? 1 : -1) / (FPS * 0.25), 0), 1);
       shown.set(el, now);
       const x = parseFloat(el.style.left), y = parseFloat(el.style.top), text = el.textContent.replace(/([\d,]+) m\b(?!\))/, (_, m) => el.classList.contains("note") ? feet(+m.replace(",", "")) : _),
-        show = ease(now) * fade(t, 8.6, 68.2, 0.8) * (t < PALE[1] ? ease((800 - y) / 60) : 1);   // no names under the captions
+        show = ease(now) * (text === "Wasatch Range" ? 1 - fade(t, 50, 54, 0.5) : 1) * fade(t, 8.6, 68.2, 0.8) * (t < PALE[1] ? ease((800 - y) / 60) : 1);   // no names under the captions
       if (!show || !text || Number.isNaN(x)) continue;
-      if (pin) { chip(text, x, y - 46, show); continue; }
+      if (pin) { chip(text, x, y - 46, show * fade(t, 22.7, 28.3, 0.35)); continue; }
       if (el.classList.contains("note")) { chip(text, x, last.includes(el) ? y - 30 : y + 32, show); continue; }
       c.globalAlpha = show;
       const middle = ["range", "water", "state"].some(k => el.classList.contains(k)), flip = el.classList.contains("flip");
@@ -160,7 +160,7 @@ export async function openFilm() {
     c.lineTo(X(age), y1); c.lineTo(x0, y1); c.closePath(); c.fillStyle = blue + "40"; c.fill();
     c.fillStyle = dark ? "#b2401f" : RUST; c.fillRect(X(age) - 1.5, y1 - tall - 6, 3, tall + 6);
     font(500, 15); c.fillStyle = soft; c.fillText("Lake level, 35,000 years ago", x0, H - 16); c.textAlign = "right"; c.fillText("2026", x1, H - 16);
-    const years = Math.round(age), step = years > 18205 || years < 18190 ? 100 : 1;
+    const years = Math.round(age), step = t > 30 && t < 50 && years <= 18205 && years >= 18190 ? 1 : 100;   // single years only in the flood itself
     c.fillStyle = ink; font(700, 84);
     digits(years <= 50 ? "2026" : step === 1 ? whole.format(years) : whole.format((years < 18190 ? Math.floor : Math.round)(years / 100) * 100), W - 68, 122, 53);
     font(500, 24); c.fillStyle = soft; c.textAlign = "right";
@@ -212,7 +212,7 @@ export async function openFilm() {
     c.globalAlpha = 1 - pale; c.fillStyle = g; c.fillRect(0, H * 0.56, W, H * 0.44);
     g = c.createRadialGradient(W, 0, 0, W, 0, 700);
     g.addColorStop(0, "#08161dc8"); g.addColorStop(1, "#08161d00");
-    c.globalAlpha = fade(t, 5, 99, 0.7) * (1 - pale); c.fillStyle = g; c.fillRect(W - 700, 0, 700, 700);
+    c.globalAlpha = fade(t, 5, 99, 0.7) * (1 - fade(t, 22.4, 28.2, 0.5)) * (1 - pale); c.fillStyle = g; c.fillRect(W - 700, 0, 700, 700);
     g = c.createLinearGradient(0, H - 150, 0, H);
     g.addColorStop(0, "#f9f6ef00"); g.addColorStop(1, "#f9f6efc0");
     c.globalAlpha = pale * fade(t, 0, 68.4, 0.6); c.fillStyle = g; c.fillRect(0, H - 150, W, 150); c.globalAlpha = 1;
