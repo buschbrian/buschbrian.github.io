@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { rnd } from "./twigs.js";
 const { min, max } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v));
-export const SUN = new THREE.Vector3(-0.83, 0.47, 0.3).normalize(); // the same sun that lit the ground texture
+export const SUN = new THREE.Vector3(-0.83, 0.34, 0.3).normalize(); // about 21 degrees up, from the same side as the light in the ground texture
 
 export function rock(seed, detail = 2) {
   const g = new THREE.IcosahedronGeometry(1, detail),
