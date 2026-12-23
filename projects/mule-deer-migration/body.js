@@ -747,11 +747,10 @@ const worn = (x, y, z) => {
     }
   return w;
 };
-// three burrs: on the left of the brisket, the right of the neck and the right thigh
+// two burrs: on the left of the brisket and the right of the neck
 const BURRS = [
   [0.345, 0.742, 1],
   [0.402, 0.868, -1],
-  [-0.372, 0.655, -1],
 ];
 // how much of the photo shows in the coat on the side of the body
 export const PHOTO = 0.6;

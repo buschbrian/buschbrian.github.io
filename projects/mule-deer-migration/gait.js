@@ -467,8 +467,8 @@ export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
     idle: who ? 0 : REST * still,
     look: [
       way * glance + (1 - glance) * drift(0) + graze * 0.16 * roam(clock, who, 35, bout, 1.6),
-      // the head dips as it swings round, then comes up to look
-      (0.1 * alert - 0.3 * neck * (1 - neck) * Math.abs(way)) * (1 - graze) + tug * 0.05 * (1 - cos(clock * 8.5)) + graze * 0.03 * (1 + roam(clock, who, 36, bout * 0.7, 1.2)),
+      // the head dips as it swings round, then comes up to look with the nose still angled down
+      (0.1 * alert - (0.3 * neck * (1 - neck) + 0.24 * neck) * Math.abs(way)) * (1 - graze) + tug * 0.05 * (1 - cos(clock * 8.5)) + graze * 0.03 * (1 + roam(clock, who, 36, bout * 0.7, 1.2)),
       way * neck + (1 - neck) * drift(0.25) + graze * 0.16 * roam(clock - 0.2, who, 35, bout, 1.6),
     ],
     ears,

@@ -28,7 +28,7 @@ S.herd = { n: 190, init() { mode("map"); D.go("herd", true); }, at(i) { const t 
 // the build: hold on each stage, then sweep to the next
 const lift = (s) => { vh.firstChild.style.transform = s; };
 S.build = { n: 348, init() { mode("view"); V.size(); lift("translateY(-5.5%) scale(.88)"); }, at(i) { const t = i * dt, k = [1.9, 4.1, 6.3, 8.5].reduce((s, a) => s + clamp((t - a) / 1.15), 0); V.draw(k, .1 + t * .95, 1.62 - t * .052);
-  cap([[.33, 2.1, "So I built one in code, from the bones up."], [2.3, 4.3, "100 body parts"], [4.5, 6.5, "One skin over all of them"], [6.7, 8.7, "A coat from my own photo of a mule deer"], [8.9, 11.8, "And fur"]], t); return [k]; } };
+  cap([[.33, 2.1, "So I built one in code, from the bones up."], [2.3, 4.3, "128 body parts"], [4.5, 6.5, "One skin over all of them"], [6.7, 8.7, "A coat from my own photo of a mule deer"], [8.9, 11.8, "And fur"]], t); return [k]; } };
 // one deer, one trip: long moves run fast, walks run at true speed
 let v = 1, T = 0;
 const STOPS = [["High plateau", "8,290 feet"], ["Junipers below the cliffs", "6,590 feet"], ["US 89", "5,480 feet. A tall fence steers deer to crossings under the road."], ["A crossing under US 89", "Modeled on a real steel arch. The path through it is drawn in."]];
