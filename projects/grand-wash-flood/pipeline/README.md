@@ -65,7 +65,9 @@ python pack_canyon_water.py a60
 python pack_trailhead_water.py a60
 ```
 
-`flood_basin.py` covers the whole drainage in 6 m cells and feeds the two 1 m models in `flood_local.py`. `score.py` prints when water reaches each place, to hold against the clues in `docs/grand-wash-flood-2026-12-23.md`. RUNTIMES
+`flood_basin.py` covers the whole drainage in 6 m cells and feeds the two 1 m models in `flood_local.py`. `score.py` prints when water reaches each place, to hold against the clues in `docs/grand-wash-flood-2026-12-23.md`. On a 20-thread laptop using 10 threads, the three models took 7, 6 and 3 minutes.
+
+Add `smooth` to the end of the `flood_basin.py` line to damp the sloshing in steep channels. It changes the flood a lot, so do not mix the two kinds of run. The build notes say why the scene does not use it.
 
 ## Build the page data from the start
 

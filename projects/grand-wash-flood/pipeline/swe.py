@@ -6,7 +6,7 @@ from numba import njit, prange
 
 
 @njit(parallel=True, fastmath=True)
-def step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, n, ia, fr):
+def step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, n, ia, fr, sharp=False):
     g = 9.81
     ny, nx = z.shape
     for i in prange(1, ny - 1):
@@ -15,12 +15,15 @@ def step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, n, ia, fr):
                 continue
             for d in range(2):
                 a, b = (i, j + 1) if d == 0 else (i + 1, j)
-                q = (
-                    0.8 * ox[i, j] + 0.1 * (ox[i, j - 1] + ox[i, j + 1])
-                    if d == 0
-                    else 0.8 * oy[i, j] + 0.1 * (oy[i - 1, j] + oy[i + 1, j])
-                )  # q-centered smoothing keeps steep reaches from sloshing
                 q0 = ox[i, j] if d == 0 else oy[i, j]
+                if sharp:
+                    q = q0
+                else:  # q-centered smoothing keeps steep reaches from sloshing
+                    q = (
+                        0.8 * ox[i, j] + 0.1 * (ox[i, j - 1] + ox[i, j + 1])
+                        if d == 0
+                        else 0.8 * oy[i, j] + 0.1 * (oy[i - 1, j] + oy[i + 1, j])
+                    )
                 if not mask[a, b]:
                     if d == 0:
                         qx[i, j] = 0.0
@@ -34,7 +37,7 @@ def step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, n, ia, fr):
                     q = 0.0
                 else:
                     q = (q - g * hf * dt * (e1 - e0) / dx) / (1 + g * dt * n * n * abs(q0) / hf ** (7.0 / 3.0))
-                    lim = 1.2 * hf * np.sqrt(g * hf)
+                    lim = (1.5 if sharp else 1.2) * hf * np.sqrt(g * hf)
                     q = min(max(q, -lim), lim)
                 if d == 0:
                     qx[i, j] = q

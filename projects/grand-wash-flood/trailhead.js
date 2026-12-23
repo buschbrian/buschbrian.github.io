@@ -316,7 +316,7 @@ export async function makeTrailhead(K) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), skyM);
   dome.frustumCulled = false;
   S.add(dome);
-  // places to stand. The first two are where the video was filmed from, solved from its angles (scripts/camfix.py).
+  // places to stand. The first two are where the video was filmed from, solved from its angles (pipeline/find_camera.py).
   // x, y, height above the ground (or above 1600 m when over 30), look at x, y, z, field of view
   const SEE = {
       lot: [-344, 114, 194, 105, 124, 64, 15],

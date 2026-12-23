@@ -1,4 +1,6 @@
-# Rain-on-ground flood model of the whole Grand Wash basin, 6 m cells. flood_basin.py scale tag threads ia_m loss_mm_h roughness
+# Rain-on-ground flood model of the whole Grand Wash basin, 6 m cells.
+# flood_basin.py scale tag threads ia_m loss_mm_h roughness [smooth]
+# "smooth" damps the sloshing in steep one-cell channels, but it also slows and lowers the flood. The scene does not use it.
 # Slots narrower than a cell are kept open by cutting the drainage path down through them.
 # Local inertial form of the shallow water equations (Bates and others, 2010; de Almeida, 2012).
 from paths import W
@@ -14,6 +16,7 @@ tag = sys.argv[2]
 IA = float(sys.argv[4])
 FR = float(sys.argv[5])
 RN = float(sys.argv[6])
+SHARP = "smooth" not in sys.argv[7:]
 D = np.load(W + "work/dem2.npz")
 z2 = D["z"]
 x0, y1 = float(D["x0"]), float(D["y1"])
@@ -186,10 +189,10 @@ while T < end:
     if kn != k:
         k = kn
         rain = rainfield(min(k, len(cube) - 1))
-    dt = min(0.5 * dx / np.sqrt(9.81 * max(hm, 0.05)), 1.0)
+    dt = min((0.6 if SHARP else 0.5) * dx / np.sqrt(9.81 * max(hm, 0.05)), 1.0)
     ox[:] = qx
     oy[:] = qy
-    hm = step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, RN, IA, FR)
+    hm = step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, RN, IA, FR, SHARP)
     if T >= nexth or True:
         o = h[drain].sum() * dx * dx
         h[drain] = 0
