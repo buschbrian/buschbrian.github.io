@@ -330,7 +330,7 @@ void main() {
 // cheaper than thousands of sphere meshes and looks round at any zoom.
 export const quakeVertex = `
 attribute float aMag, aTime, aClass;
-uniform float uT0, uT1, uGlow, uPx, uMinPx, uMinMag, uPass, uSlice, uMute, uGrow;
+uniform float uT0, uT1, uOld, uGlow, uPx, uMinPx, uMinMag, uPass, uSlice, uMute, uGrow;
 uniform vec3 uPick; // time and magnitude of the earthquake that stays bright when the others are dark, and its size
 uniform vec3 uRamp[6];
 uniform float uOn[5], uDepth[6];
@@ -341,7 +341,8 @@ void main() {
   float behind = uCut.z - dot(uCut.xy, xz);
   bool near = uCut.w < 0.5 || behind < uSlice;
   int k = int(aClass + 0.5);
-  bool hide = aTime < uT0 || aTime > uT1 || aMag < uMinMag || uOn[k] < 0.5 || (uCut.w > 0.5 && behind < 0.0)
+  // An earthquake from before 2000 shows only while it is selected.
+  bool hide = (aTime < 0.0 ? aTime != uOld : aTime < uT0 || aTime > uT1 || aMag < uMinMag || uOn[k] < 0.5) || (uCut.w > 0.5 && behind < 0.0)
     || (uPass < 0.5 && near) || (uPass > 0.5 && uPass < 1.5 && !near);
   vHot = uGlow > 0.0 ? exp((aTime - uT1) / uGlow) : 0.0;
   if (uPass > 2.5 && vHot < 0.03) hide = true;
@@ -490,7 +491,7 @@ void main() {
 }`;
 export const ruptureFragment = `
 uniform vec3 uSlipLow, uSlipMid, uSlipHigh;
-uniform float uSlipMax, uFade, uOver;
+uniform float uSlipMax, uFade, uOver, uSolid;
 varying float vSlip, vFront;
 varying vec2 vXZ;
 varying vec3 vAt;
@@ -513,7 +514,7 @@ void main() {
   float s = clamp(vSlip / uSlipMax, 0.0, 1.0);
   vec3 color = s < 0.5 ? mix(uSlipLow, uSlipMid, s * 2.0) : mix(uSlipMid, uSlipHigh, s * 2.0 - 1.0);
   color = mix(color, vec3(1.0), vFront * 0.35);
-  gl_FragColor = vec4(color, clamp(smoothstep(0.0, 0.08, s) * 0.92 + vFront * 0.35, 0.0, 0.95) * uFade);` + finish + `}`;
+  gl_FragColor = vec4(color, clamp(smoothstep(0.0, 0.08, s) * 0.92 + vFront * 0.35, 0.0, 0.95) * uFade * uSolid);` + finish + `}`;
 
 // Volcanoes. One mountain is drawn many times, each turned by its own angle. The foot follows the
 // ground, so a cone sits in the hills instead of on top of them. The cones are symbols, not to scale.

@@ -4,18 +4,45 @@
 // "region" and "story" modules are, and the data files sit beside the page.
 //
 // World units are kilometers: x runs east, y runs up and z runs south. The grid is flat,
-// with longitude scaled at the latitude of its middle.
-import region from "region";
+// with longitude scaled at the latitude of its middle. A place far from the equator can ask for a map
+// projection instead. Its files then hold kilometers in the projection written as degrees of this grid,
+// so all the code that draws stays the same. at turns a real place into those numbers and geo turns them
+// back. window.py has the same math.
+import place from "region";
 
-export { region };
 const KM = 111.195;
-export const [WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT] = region.window;
+export const projected = place.projection === "laea";
+export const [WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT] = place.window;
 const LON0 = (WEST_LON + EAST_LON) / 2, LAT0 = (SOUTH_LAT + NORTH_LAT) / 2;
 const EAST = KM * Math.cos(LAT0 * Math.PI / 180);
 export const X = lon => (lon - LON0) * EAST;
 export const Z = lat => (LAT0 - lat) * KM;
 export const lonAt = x => x / EAST + LON0;
 export const latAt = z => LAT0 - z / KM;
+const RADIUS = KM * 180 / Math.PI, rad = Math.PI / 180, sin0 = Math.sin(LAT0 * rad), cos0 = Math.cos(LAT0 * rad);
+export const at = (lon, lat) => {
+  if (!projected) return [lon, lat];
+  const a = (lon - LON0) * rad, sin = Math.sin(lat * rad), cos = Math.cos(lat * rad), k = RADIUS * Math.sqrt(2 / (1 + sin0 * sin + cos0 * cos * Math.cos(a)));
+  return [LON0 + k * cos * Math.sin(a) / EAST, LAT0 + k * (cos0 * sin - sin0 * cos * Math.cos(a)) / KM];
+};
+export const geo = (u, v) => {
+  if (!projected) return [u, v];
+  const x = X(u), y = -Z(v), r = Math.max(Math.hypot(x, y), 1e-9), a = 2 * Math.asin(r / 2 / RADIUS), sin = Math.sin(a), cos = Math.cos(a);
+  return [LON0 + Math.atan2(x * sin, r * cos0 * cos - y * sin0 * sin) / rad, Math.asin(cos * sin0 + y * sin * cos0 / r) / rad];
+};
+// How far true north leans to the right of the top of the map, in radians.
+export const northAt = (u, v) => {
+  if (!projected) return 0;
+  const [lon, lat] = geo(u, v), [a, b] = at(lon, lat + 0.01);
+  return Math.atan2(X(a) - X(u), Z(v) - Z(b));
+};
+// The places in region.mjs are plain longitudes and latitudes.
+export const region = !projected ? place : {
+  ...place,
+  labels: Object.fromEntries(Object.entries(place.labels).map(([kind, list]) => [kind, list.map(([text, lon, lat]) => [text, ...at(lon, lat)])])),
+  plateLabels: place.plateLabels.map(([plate, key, lon, lat, depth]) => [plate, key, ...at(lon, lat), depth]),
+  section: [...at(...place.section), place.section[2]]
+};
 export const FLOOR = region.floor; // depth of the bottom of the block, in km
 export const latText = (lat, digits = 1) => Math.abs(lat).toFixed(digits) + "° " + (lat < 0 ? "S" : "N");
 // A window across the 180th meridian counts on past 180, so 185 is 175° W.
@@ -33,13 +60,13 @@ const EPOCH = Date.UTC(2000, 0, 1);
 export const secs = (y, m = 0, d = 1, h = 0) => (Date.UTC(y, m, d, h) - EPOCH) / 1000;
 export const toDate = t => new Date(EPOCH + t * 1000);
 
-export const breaks = [70, 150, 300, 450, Infinity];
-export const classNames = [0, 70, 150, 300, 450].map((d, k) => breaks[k] < Infinity ? Math.round(miles(d)) + "–" + Math.round(miles(breaks[k])) + " mi (" + d + "–" + breaks[k] + " km)" : Math.round(miles(d)) + " mi (" + d + " km) or more");
+export const breaks = [...region.breaks || [70, 150, 300, 450], Infinity];
+export const classNames = [0, ...breaks.slice(0, 4)].map((d, k) => breaks[k] < Infinity ? Math.round(miles(d)) + "–" + Math.round(miles(breaks[k])) + " mi (" + d + "–" + breaks[k] + " km)" : Math.round(miles(d)) + " mi (" + d + " km) or more");
 // One hue from dark to light. The deepest earthquakes are the fewest, so they get the brightest step.
 export const depthColors = ["#cc5b22", "#ec8734", "#fbad58", "#ffd08c", "#fff1de"];
 // Each color belongs to the middle of its range, and the colors in between are blended.
 // The first pair is the color at sea level.
-export const depthRamp = [[0, "#a53f1a"], ...[35, 110, 225, 375, 525].map((d, k) => [d, depthColors[k]])];
+export const depthRamp = (region.ramp || [0, 35, 110, 225, 375, 525]).map((d, k) => [d, k ? depthColors[k - 1] : "#a53f1a"]);
 export const depthClass = d => breaks.findIndex(b => d < b);
 
 // Modified Mercalli intensity from 4 up, with the words USGS uses. It is light to dark, and each
@@ -94,8 +121,19 @@ export async function loadData(progress) {
         // The last day of an eruption belongs to it.
         eruptions: recent.map(([from, to, vei, going]) => ({ from, to: to + 86400, vei, going })) };
     }),
-    mechanisms: layers.mechanisms, boundaries: layers.boundaries, coast: layers.coast
+    mechanisms: layers.mechanisms, boundaries: layers.boundaries, faults: layers.faults, coast: layers.coast
   };
+
+  // Great earthquakes from before the period of the map come after all the others. They have a time before 2000,
+  // and the map shows one only while it is selected.
+  const older = products.history || [], longer = (list, k) => { const a = new Float64Array(n + older.length); a.set(list); older.forEach((r, i) => { a[n + i] = r[k]; }); return a; };
+  data.total = n + older.length;
+  data.older = older.map((r, i) => n + i);
+  if (older.length) {
+    data.ids.push(...older.map(r => r[0]));
+    for (const [k, name] of ["lon", "lat", "depth", "mag", "time"].entries()) data[name] = longer(data[name], k + 1);
+    data.kind = Uint8Array.from([...data.kind, ...older.map(r => data.kinds.indexOf(r[6]))]);
+  }
 
   // Slab2 depth grids at 0.1 degrees, one for each modeled slab. The captions read these.
   const slabGrid = {};
@@ -154,7 +192,7 @@ export async function loadData(progress) {
 
   // Where the USGS catalog says each earthquake was: a town with a distance and a direction, or only a region.
   const town = new Uint16Array(nb, 0, n), away = new Uint16Array(nb, 2 * n, n), way = new Uint8Array(nb, 4 * n, n);
-  data.place = i => ({ name: places.names[town[i]], km: away[i], way: compassPoints[way[i]] });
+  data.place = i => i >= n ? { name: "", km: 0 } : ({ name: places.names[town[i]], km: away[i], way: compassPoints[way[i]] });
   const assigned = new Set(places.assigned);
   data.depthAssigned = i => assigned.has(i);
 

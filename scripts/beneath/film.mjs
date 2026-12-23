@@ -1,6 +1,8 @@
 // Plays a short film of a Beneath map one frame at a time, so that the recording does not depend on how
 // fast the computer draws. A film is a list of camera keys, captions and moments in films/<place>.mjs.
 // To record one, see "Make the video" in docs/beneath-maps-playbook.md.
+import { depthRamp, both } from "/assets/js/beneath/data.mjs";
+
 export const FPS = 30;
 
 // A smooth line through the keys that never swings past one of them.
@@ -54,6 +56,13 @@ export async function openFilm(place) {
   document.head.append(style);
   document.body.append(box);
   const [say, count, key, end, black] = ["say", "count", "key", "end", "black"].map(c => box.querySelector("." + c));
+  // A shallower place than the first maps has its own key: the depths to name, in km, from 0 on.
+  if (def.depths) {
+    const last = def.depths.at(-1), at = d => Math.min(d / last * 100, 100).toFixed(1) + "%";
+    key.children[1].style.background = "linear-gradient(90deg, " + depthRamp.map(([d, c]) => c + " " + at(d)).join(", ") + ")";
+    key.children[2].replaceChildren(...def.depths.map(d => { const s = document.createElement("span"); s.textContent = d ? both(d).replace(" mi", "").replace(" km", "") : "0"; return s; }));
+  }
+  if (def.credit) end.children[3].textContent += " · " + def.credit;
   end.children[0].textContent = def.title;
   end.children[1].textContent = def.address;
   map.nav.setEnabled(false);

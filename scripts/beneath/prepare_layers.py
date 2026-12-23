@@ -19,12 +19,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-from window import turner
+from window import Frame
 
 out, src, slab2, pb2002 = (Path(a) for a in sys.argv[1:5])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
-turn = turner(W, E)
+frame = Frame(region)
 KM = 111.195
 EAST = KM * np.cos(np.radians((S + N) / 2))
 scene = json.loads((out / "scene.json").read_text())
@@ -44,7 +44,7 @@ with open(src / "gmrt" / "gmrt.asc") as fh:
     raw = np.fromstring(fh.read(), dtype=np.float32, sep=" ")
 ncols, nrows, cell = int(head["ncols"]), int(head["nrows"]), float(head["cellsize"])
 raw = raw.reshape(nrows, ncols)
-assert (raw > -12000).all() and (raw < 5000).all()
+assert (raw > -12000).all() and (raw < 6300).all()
 # A few seafloor cells are spikes from single soundings.
 middle = ndi.median_filter(raw, 7)
 spikes = (np.abs(raw - middle) > 450) & (raw < 0) & (middle < 0) & (ndi.uniform_filter((np.abs(raw - middle) > 450).astype(np.float32), 15) < 0.12)
@@ -73,7 +73,11 @@ def sample(cols, rows, blur):
     lon = np.linspace(W, E, cols)
     lat = np.linspace(N, S, rows)
     g = ndi.gaussian_filter(raw, blur) if blur else raw
-    jj, ii = np.meshgrid((y0 - lat) / cell, (lon - x0) / cell, indexing="ij")
+    if frame.projected:
+        lon, lat = frame.back(*np.meshgrid(lon, lat))
+        jj, ii = (y0 - lat) / cell, (lon - x0) / cell
+    else:
+        jj, ii = np.meshgrid((y0 - lat) / cell, (lon - x0) / cell, indexing="ij")
     return ndi.map_coordinates(g, [jj, ii], order=1, mode="nearest").astype(np.float32)
 
 
@@ -196,7 +200,16 @@ def slab_thickness(key):
     path = next(slab2.rglob(f"{key}_slab2_thk_*.xyz"))
     full = np.full((PR, PC), np.nan)
     data = np.genfromtxt(path, delimiter=",")
-    lon = turn(data[:, 0])
+    if frame.projected:
+        # Slab2 has a value every 0.05 degrees. Each goes to the nearest node of the map, where they are averaged.
+        ok = np.isfinite(data[:, 2])
+        u, v = frame.to(data[ok, 0], data[ok, 1])
+        i, j = np.round((u - W) * 10).astype(int), np.round((v - S) * 10).astype(int)
+        inside = (i >= 0) & (i < PC) & (j >= 0) & (j < PR)
+        at = j[inside] * PC + i[inside]
+        many = np.bincount(at, minlength=PR * PC)
+        return np.where(many, np.bincount(at, data[ok, 2][inside], PR * PC) / np.maximum(many, 1), np.nan).reshape(PR, PC)
+    lon = frame.turn(data[:, 0])
     i, j = (lon - W) * 10, (data[:, 1] - S) * 10
     ok = (np.abs(i - np.round(i)) < 0.01) & (np.abs(j - np.round(j)) < 0.01) & (i > -0.5) & (i < PC - 0.5) & (j > -0.5) & (j < PR - 0.5) & np.isfinite(data[:, 2])
     full[np.round(j[ok]).astype(int), np.round(i[ok]).astype(int)] = data[ok, 2]
@@ -212,6 +225,13 @@ def plate_polygon(codes):
             continue
         geometry = f["geometry"]
         for poly in [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]:
+            if frame.projected:
+                # A straight side between two corners in degrees is a curve in the projection.
+                ring = np.array(poly[0], float)
+                ring = np.concatenate([a + (b - a) * np.linspace(0, 1, 1 + int(np.abs(b - a).max() * 5), endpoint=False)[:, None] for a, b in zip(ring[:-1], ring[1:])])
+                u, v = frame.to(ring[:, 0], ring[:, 1])
+                draw.polygon(list(zip((u - W) * 10 * k + k / 2, (v - S) * 10 * k + k / 2)), fill=255)
+                continue
             # The file splits a plate at 180 degrees, so each part is drawn at every number its place can have.
             for shift in (-360, 0, 360):
                 draw.polygon([((x + shift - W) * 10 * k + k / 2, (y - S) * 10 * k + k / 2) for x, y in poly[0]], fill=255)
@@ -278,7 +298,7 @@ for f in json.loads((pb2002 / "boundaries.json").read_text())["features"]:
         k = max(1, int(np.hypot((b - a)[0] * EAST, (b - a)[1] * KM) // 5))
         dense.append(a + (b - a) * np.linspace(0, 1, k + 1)[1:, None])
     pts = np.concatenate(dense)
-    pts[:, 0] = turn(pts[:, 0])
+    pts = np.stack(frame.to(pts[:, 0], pts[:, 1]), -1)
     inside = (pts[:, 0] >= W) & (pts[:, 0] <= E) & (pts[:, 1] >= S) & (pts[:, 1] <= N)
     run = []
     for p, ok in zip(pts, inside):
@@ -290,6 +310,33 @@ for f in json.loads((pb2002 / "boundaries.json").read_text())["features"]:
     if run:
         lines.append({"sub": f["properties"]["Type"] == "subduction", "line": np.round(run, 3).ravel().tolist()})
 layers["boundaries"] = [x for x in lines if len(x["line"]) > 4]
+
+# ---------------------------------------------------------------- active faults on land and in the shelf
+# Only where region.mjs names a shapefile under DATA_DIR/faults. Class B in these databases means that nobody
+# has shown the feature to be an active fault, so those stay out.
+if "faults" in region:
+    from shapefile import lines as records
+
+    traces, kept, left = [], 0, 0
+    for row, parts in records(src / "faults" / region["faults"]):
+        # The same file has the axes of folds, outlines around clusters of earthquakes and the plate boundary.
+        if row["AGE"] == "Class B" or any(word in row["NAME"].lower() for word in ("seismic zone", "anticline", "syncline", "megathrust")):
+            left += 1
+            continue
+        kept += 1
+        for pts in parts:
+            u, v = frame.to(pts[:, 0], pts[:, 1])
+            run = []
+            for k, (p, ok) in enumerate(zip(np.stack([u, v], -1), frame.holds(u, v))):
+                # A point every kilometer is enough at the scale of the map.
+                if ok and (not run or k == len(pts) - 1 or np.hypot((p - run[-1])[0] * EAST, (p - run[-1])[1] * KM) > 1):
+                    run.append(p)
+                if (not ok or k == len(pts) - 1) and run:
+                    if len(run) > 1:
+                        traces.append(np.round(run, 3).ravel().tolist())
+                    run = []
+    layers["faults"] = traces
+    print("faults", kept, "left out", left, "lines in the window", len(traces), "points", sum(len(t) for t in traces) // 2)
 
 # ---------------------------------------------------------------- volcanoes
 raw_slab = {k: slab_depth(k) for k in scene["slabs"]}
@@ -309,11 +356,11 @@ arcs = region["arcs"]
 volcanoes = []
 for f in json.loads((src / "gvp" / "volcanoes.json").read_text(encoding="utf-8"))["features"]:
     p = f["properties"]
-    lon, lat = turn(p["Longitude"]), p["Latitude"]
+    lon, lat = frame.to(p["Longitude"], p["Latitude"])
     if not (W <= lon <= E and S <= lat <= N):
         continue
     d = next((v for v in (under(k, lon, lat) for k in arcs.get(p["Subregion"], ())) if v), None)
-    volcanoes.append([p["Volcano_Name"], round(lon, 3), round(lat, 3), p["Elevation"], p["Last_Eruption_Year"], None if d is None else round(d), p["Subregion"].replace(" Volcanic Arc", "")])
+    volcanoes.append([p["Volcano_Name"], round(float(lon), 3) if frame.projected else round(lon, 3), round(float(lat), 3) if frame.projected else round(lat, 3), p["Elevation"], p["Last_Eruption_Year"], None if d is None else round(d), p["Subregion"].replace(" Volcanic Arc", "")])
 layers["volcanoes"] = volcanoes
 for arc in sorted({v[6] for v in volcanoes}):
     d = [v[5] for v in volcanoes if v[6] == arc and v[5]]

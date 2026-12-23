@@ -1,7 +1,7 @@
 // Builds and draws the 3D block. map.mjs tells it what to show; this file knows how.
 import * as T from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
-import { region, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps } from "./data.mjs";
+import { region, projected, northAt, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps } from "./data.mjs";
 import * as S from "./shaders.mjs";
 import { solidMesh } from "./solid.mjs";
 
@@ -201,13 +201,13 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   }
 
   // ---- earthquakes
-  const order = [...Array(data.n).keys()].sort((a, b) => data.mag[b] - data.mag[a]);
+  const order = [...Array(data.total).keys()].sort((a, b) => data.mag[b] - data.mag[a]);
   const quakes = geometry({
     position: [order.flatMap(i => [X(data.lon[i]), data.depth[i], Z(data.lat[i])]), 3],
     aMag: [order.map(i => data.mag[i]), 1], aTime: [order.map(i => data.time[i]), 1], aClass: [order.map(i => depthClass(data.depth[i])), 1]
   });
   const q = {
-    uT0: { value: 0 }, uT1: { value: 1e10 }, uGlow: { value: 0 }, uPx: { value: 1 }, uMinPx: { value: 1.25 }, uMinMag: { value: 0 },
+    uT0: { value: 0 }, uT1: { value: 1e10 }, uOld: { value: 1 }, uGlow: { value: 0 }, uPx: { value: 1 }, uMinPx: { value: 1.25 }, uMinMag: { value: 0 },
     uSlice: { value: 150 }, uMute: { value: 0 }, uPick: { value: new T.Vector3(-1, 0, 1) }, uGrow: { value: 1 }, uRamp: { value: depthRamp.map(([, c]) => new T.Color(c)) }, uDepth: { value: depthRamp.map(([d]) => d) }, uOn: { value: [1, 1, 1, 1, 1] }
   };
   const solid = { alphaToCoverage: true };
@@ -219,7 +219,11 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   const veil = add(new T.Points(quakes, material(S.quakeVertex, S.quakeFragment, { ...q, uPass: { value: 1 }, uGhost: { value: 0.62 } }, clear)), 5.5);
   const halo = add(new T.Points(quakes, material(S.quakeVertex, S.haloFragment, { ...q, uPass: { value: 3 } }, { ...clear, depthTest: false, blending: T.AdditiveBlending })), 10);
 
-  const m = data.mechanisms;
+  // The tensors have true north. In a projection that is not quite the top of the map, so each ball turns with it.
+  const m = !projected ? data.mechanisms : data.mechanisms.map(([i, kind, xx, yy, zz, xy, yz, xz]) => {
+    const a = northAt(data.lon[i], data.lat[i]), c = Math.cos(a), s = Math.sin(a);
+    return [i, kind, c * c * xx - 2 * c * s * xz + s * s * zz, yy, s * s * xx + 2 * c * s * xz + c * c * zz, c * xy - s * yz, s * xy + c * yz, c * s * (xx - zz) + (c * c - s * s) * xz];
+  });
   const mechanisms = add(new T.Points(geometry({
     position: [m.flatMap(([i]) => [X(data.lon[i]), data.depth[i], Z(data.lat[i])]), 3],
     aMag: [m.map(([i]) => data.mag[i]), 1], aTime: [m.map(([i]) => data.time[i]), 1], aKind: [m.map(r => r[1]), 1],
@@ -228,9 +232,9 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   mechanisms.visible = false;
 
   // ---- fault patches of one earthquake
-  const clock = { value: 1e4 }, slipFade = { value: 1 }, slipMax = { value: 1 }, slipOver = { value: 0 };
+  const clock = { value: 1e4 }, slipFade = { value: 1 }, slipMax = { value: 1 }, slipOver = { value: 0 }, slipSolid = { value: 1 };
   const slip = add(new T.Mesh(new T.BufferGeometry(),
-    material(S.ruptureVertex, S.ruptureFragment, { uClock: clock, uFade: slipFade, uSlipMax: slipMax, uOver: slipOver, uSlipLow: color(slipTint[0]), uSlipMid: color(slipTint[1]), uSlipHigh: color(slipTint[2]) }, { ...clear, side: T.DoubleSide })), 6);
+    material(S.ruptureVertex, S.ruptureFragment, { uClock: clock, uFade: slipFade, uSlipMax: slipMax, uOver: slipOver, uSolid: slipSolid, uSlipLow: color(slipTint[0]), uSlipMid: color(slipTint[1]), uSlipHigh: color(slipTint[2]) }, { ...clear, side: T.DoubleSide })), 6);
   slip.visible = false;
   let faultShown = null;
   function setFault(patches) {
@@ -249,7 +253,11 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     }
     slip.geometry.dispose();
     slip.geometry = geometry({ position: [at, 3], aSlip: [size, 1], aStart: [start, 1], aRise: [rise, 1] }, index);
-    slipMax.value = Math.max(...patches.map(r => r[12]));
+    // A rupture area comes without slip and has the value 1 everywhere. It gets the pink of half the scale, and
+    // stays clear enough to see what lies behind it.
+    const area = patches.every(r => r[12] === 1);
+    slipMax.value = Math.max(...patches.map(r => r[12])) * (area ? 2 : 1);
+    slipSolid.value = area ? 0.55 : 1;
     dirty = true;
   }
   setFault(data.fault(data.index(region.featured)).patches);
@@ -296,6 +304,20 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   }
   const boundaries = add(new T.Mesh(geometry({ position: [ribbon, 3], aDepth: [new Float32Array(ribbon.length / 3).fill(-1), 1] }, ribbonIndex),
     material(S.drapeVertex, S.drapeFragment, { uTint: color("#f3ead2"), uOpacity: { value: 0.9 }, uRaise: { value: 5 } }, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })), 1);
+
+  // ---- active faults, as thinner ribbons without teeth
+  let faults = null;
+  if (data.faults) {
+    const strip = [], stripIndex = [];
+    for (const line of data.faults) for (let i = 0; i < line.length; i += 2) {
+      const a = Math.max(i - 2, 0), b = Math.min(i + 2, line.length - 2), [x, z] = [X(line[i]), Z(line[i + 1])];
+      const dx = X(line[b]) - X(line[a]), dz = Z(line[b + 1]) - Z(line[a + 1]), d = Math.hypot(dx, dz) || 1, nx = -dz / d * 1.1, nz = dx / d * 1.1, k = strip.length / 3;
+      strip.push(x + nx, 0, z + nz, x - nx, 0, z - nz);
+      if (i) stripIndex.push(k - 2, k - 1, k, k, k - 1, k + 1);
+    }
+    faults = add(new T.Mesh(geometry({ position: [strip, 3], aDepth: [new Float32Array(strip.length / 3).fill(-1), 1] }, stripIndex),
+      material(S.drapeVertex, S.drapeFragment, { uTint: color("#d3b0ff"), uOpacity: { value: 0.85 }, uRaise: { value: 4 } }, { ...clear, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 })), 1);
+  }
 
   // ---- volcanoes: a mountain with gullies and a crater, its smoke, and a line down to the plate
   const cones = new T.Group(), erupting = new T.InstancedBufferAttribute(new Float32Array(data.volcanoes.length * 3), 3), drift = { value: 0 };
@@ -600,6 +622,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
         drops: () => { dropLines.visible = on; },
         mechanisms: () => { mechanisms.visible = on; q.uMute.value = on ? 0.93 : 0; q.uPick.value.x = -1; },
         boundaries: () => { boundaries.visible = on; },
+        faults: () => { if (faults) faults.visible = on; },
         slip: () => { slip.visible = on; },
         halo: () => { halo.visible = on; }
       })[name]();
