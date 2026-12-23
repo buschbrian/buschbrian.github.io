@@ -7,7 +7,8 @@ const { sin, cos, sqrt, hypot, atan2, PI, exp, floor } = Math;
 
 // ---- motion: a four-beat walk, standing, and browsing, baked to a texture of bone matrices
 export const FR = 48,
-  STRIDE = 0.94;
+  STRIDE = 0.94,
+  HALT = 8 / 48; // a point in the walk with every hoof near the ground, where a deer can stop and start
 const DUTY = 0.64,
   rot = ([x, y], a) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)],
   sub = (a, b) => [a[0] - b[0], a[1] - b[1]],
@@ -71,10 +72,15 @@ const CAN = {
   ],
 };
 function pose(clip, t) {
+  // clip 3 grazes on halted walking legs: body and legs held at HALT, neck and head as in browse
   const M = [],
-    w = clip === 0,
-    c2 = (o) => cos(4 * PI * (t + o)),
-    c1 = (o) => cos(2 * PI * (t + o));
+    halt = clip === 3,
+    w = clip === 0 || halt,
+    gait = clip === 0,
+    u = halt ? HALT : t,
+    c2 = (o) => cos(4 * PI * (u + o)),
+    c1 = (o) => cos(2 * PI * (u + o));
+  if (halt) clip = 2;
   const T = (rest, now, a, z = 0) => ({ rest, now, a, z }),
     ap = (m, p) => plus(rot(sub(p, m.rest), m.a), m.now);
   const br = sin(2 * PI * t) * 0.0025,
@@ -82,12 +88,12 @@ function pose(clip, t) {
     body = T([0, 0.75], [0, 0.75 + (w ? -0.016 + 0.009 * c2(0.05) : br * 0.5)], pc, w ? 0.008 * c1(0.1) : 0);
   M[B.chest] = body;
   M[B.pelvis] = T([-0.1, 0.8], ap(body, [-0.1, 0.8]), pc + (w ? 1.2 * rad * c2(0.3) : 0), body.z);
-  const nk = w
-      ? [-5, -1, 2].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
+  const nk = gait
+      ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
       : clip === 1
         ? [0, 0, 0].map((a, i) => a + 1.2 * sin(2 * PI * t + i))
         : [-46, -33, -20].map((a, i) => a + 2.4 * sin(2 * PI * t * 2 + i)),
-    hdA = w ? 5 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(2 * PI * t * 3);
+    hdA = gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(2 * PI * t * 3);
   let par = body,
     a = pc;
   ["neck1", "neck2", "neck3"].forEach((n, i) => {
@@ -99,8 +105,8 @@ function pose(clip, t) {
     const u = (((t + o) % 1) + 1) % 1;
     return u < 0.12 ? sin((u / 0.12) * PI) : 0;
   };
-  M[B.earL] = T(J.ear, ap(hd, J.ear), hd.a + 0.13 + (w ? 5 * c2(0.4) : 24 * flick(0.2)) * rad, body.z);
-  M[B.earR] = T(J.ear, ap(hd, J.ear), hd.a - 0.15 + (w ? 5 * c2(0.46) : 24 * flick(0.63)) * rad, body.z);
+  M[B.earL] = T(J.ear, ap(hd, J.ear), hd.a + 0.05 + (gait ? 5 * c2(0.4) : 24 * flick(0.2)) * rad, body.z);
+  M[B.earR] = T(J.ear, ap(hd, J.ear), hd.a - 0.06 + (gait ? 5 * c2(0.46) : 24 * flick(0.63)) * rad, body.z);
   const pv = M[B.pelvis];
   M[B.tail] = T(J.tail, ap(pv, J.tail), pv.a + (w ? 4 * c2(0.2) : 9 * flick(0.4)) * rad, body.z + (w ? 0.006 * c1(0.3) : 0));
   LEGS.forEach(([n], i) => {
@@ -108,7 +114,7 @@ function pose(clip, t) {
       R = fr ? J.F : J.H,
       up = fr ? body : pv,
       off = { HL: 0, FL: 0.22, HR: 0.5, FR: 0.72 }[n],
-      ph = (((t - off) % 1) + 1) % 1,
+      ph = (((u - off) % 1) + 1) % 1,
       A = (STRIDE * DUTY) / 2;
     let toe = [...R[4]],
       hoof = 0,
@@ -155,8 +161,8 @@ function pose(clip, t) {
 }
 export function motion() {
   const W = BONES.length * 2,
-    D = new Float32Array(W * FR * 3 * 4);
-  for (let c = 0; c < 3; c++)
+    D = new Float32Array(W * FR * 4 * 4);
+  for (let c = 0; c < 4; c++)
     for (let f = 0; f < FR; f++)
       pose(c, f / FR).forEach((m, b) => {
         const C_ = cos(m.a),
@@ -164,7 +170,7 @@ export function motion() {
           o = ((c * FR + f) * W + b * 2) * 4;
         D.set([C_, S_, m.now[0] - C_ * m.rest[0] + S_ * m.rest[1], m.now[1] - S_ * m.rest[0] - C_ * m.rest[1], m.z, 0, 0, 0], o);
       });
-  const t = new THREE.DataTexture(D, W, FR * 3, THREE.RGBAFormat, THREE.FloatType);
+  const t = new THREE.DataTexture(D, W, FR * 4, THREE.RGBAFormat, THREE.FloatType);
   t.needsUpdate = true;
   // where each hoof is through the walk, for its shade on the ground
   t.hooves = Array.from({ length: FR }, (_, f) => {
@@ -191,7 +197,7 @@ const HAIR =
   "float s=texture2D(hairM,p.xy).r,v=texture2D(hairM,p.yx).r,d=texture2D(hairM,vec2(p.x*.62+p.y*.78,p.y*.62-p.x*.78)).r;s=mix(mix(s,d,h),v,l);return s*w.z+texture2D(hairM,p.xz).r*w.y+texture2D(hairM,p.yz).r*w.x;}\n";
 // lids, tear line, nostrils and mouth, painted per pixel where the mesh is too coarse
 const FACE =
-  `if(vR.x>.6&&vK<1.5){vec3 q=vec3(vR.xy,abs(vR.z));vec2 e=q.xy-vec2(${EYE.x},${EYE.y});e.y+=.18*e.x;float er=length(e/vec2(.0232,e.y>0.?.0192:.0162));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.013,.011),1.-smoothstep(.93,1.10,er));` +
+  `if(vR.x>.6&&vK<1.5){vec3 q=vec3(vR.xy,abs(vR.z));vec2 e=q.xy-vec2(${EYE.x},${EYE.y});e.y+=.18*e.x;float er=length(e/vec2(.0186,e.y>0.?.0132:.0112));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.013,.011),1.-smoothstep(.93,1.10,er));` +
   "vec2 n=vec2(q.x-.801+(q.y-1.004)*.2,q.y-1.004);float ns=length(vec2(n.x/.0075,(n.y-n.x*.5)/.0052))+abs(q.z-.0125)*42.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.004),(1.-smoothstep(.75,1.15,ns)));}";
 export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
@@ -227,23 +233,27 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
           "#include <color_fragment>\nfloat fz=vF>.0015?1.:0.;vec3 n0=normalize(vN0);" +
             "float h1=mix(hr(vR,n0,4.5),strand(vR,n0,16.),.65),h2=mix(hr(vR+.37,n0,11.),strand(vR+.37,n0,34.),.75);" +
             "float side=smoothstep(.42,.74,abs(n0.z))*(1.-smoothstep(.875,.925,vR.y))*step(0.,n0.z*vR.z+.002),reg=(1.-smoothstep(.215,.350,vR.x+smoothstep(.62,.9,vR.y)*.02))*smoothstep(.38,.48,vR.y)*smoothstep(-.545,-.50,vR.x)*fz;" +
-            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.15+.30*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;" +
-            "vec3 own=diffuseColor.rgb*mix(1.,(.62+.76*h1)*(.72+.56*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*1.12*mix(1.,vA,.45)*(.70+.60*h2),pw);" +
-            "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.8)*mix(1.,.78,fz);" +
+            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;" +
+            "vec3 own=diffuseColor.rgb*mix(1.,(.62+.76*h1)*(.72+.56*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*vec3(1.16,1.06,1.)*mix(1.,vA,.8)*(.70+.60*h2),pw);" +
+            "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.95)*mix(1.,.72,fz);" +
             FACE +
             "diffuseColor.rgb*=vT.x*mix(vec3(1.),vec3(1.05,1.,.94),vT.y);\n",
         )
         .replace(
           "#include <roughnessmap_fragment>",
-          "#include <roughnessmap_fragment>\nif(vK>1.5)roughnessFactor=.06;else if(vK>.5)roughnessFactor=.42;\n",
+          "#include <roughnessmap_fragment>\nif(vK>1.5)roughnessFactor=.12;else if(vK>.5)roughnessFactor=.42;\n",
         )
         .replace(
           "#include <normal_fragment_maps>",
           "#include <normal_fragment_maps>\n{float hh_=mix(h1,h2,.5)*.0006*fz;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hh_)*r1+dFdy(hh_)*r2);if(abs(dt)>1e-14)normal=normalize(abs(dt)*normal-clamp(gr,-.6*abs(dt),.6*abs(dt)));}\n",
         )
         .replace(
+          "#include <lights_fragment_end>",
+          "#include <lights_fragment_end>\n{float up=(vec4(normal,0.)*viewMatrix).y,deep=mix(1.,mix(.5,1.,smoothstep(-.75,.45,up)),step(vK,1.5));vec3 amb=reflectedLight.indirectDiffuse;reflectedLight.indirectDiffuse=mix(vec3(dot(amb,vec3(.3,.59,.11))),amb,.6)*deep;reflectedLight.directDiffuse*=mix(.72,1.,deep);}\n",
+        )
+        .replace(
           "#include <opaque_fragment>",
-          "float fr=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),2.6);\n#if NUM_DIR_LIGHTS>0\n{vec3 T=normalize(vH+normal*(h2-.5)*.5),Lh=normalize(directionalLights[0].direction+normalize(vViewPosition));float th=dot(T,Lh),sn=sqrt(max(0.,1.-th*th)),wr=smoothstep(-.15,.45,dot(normal,directionalLights[0].direction));float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.02)*.6,0.,1.);outgoingLight+=directionalLights[0].color*fz*wr*sh*(pow(sn,60.)*.018+pow(sn,14.)*.085*diffuseColor.rgb*2.)*(.4+1.2*h2);}\n#endif\noutgoingLight+=rimC*fr*rimK*fz*(.25+.75*smoothstep(-.3,.7,(vec4(normal,0.)*viewMatrix).y))*(.5+h1)*(diffuseColor.rgb*1.3+.03);\nif(vK>1.5){vec3 vd=normalize(vViewPosition),rf=reflect(-vd,normal),up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float sk=smoothstep(-.05,.75,dot(rf,up));outgoingLight+=vec3(.30,.33,.42)*sk*(.05+.6*pow(1.-max(dot(vd,normal),0.),3.))+vec3(1.,.95,.86)*(.85*smoothstep(.985,.991,dot(normal,normalize(vd*.45+normalize(vH)*.8+up*.34)))+.05*smoothstep(.80,1.,dot(normal,normalize(vd*.4+normalize(vH)*.8-up*.40))));}\n#include <opaque_fragment>",
+          "float fr=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),2.6);\n#if NUM_DIR_LIGHTS>0\n{vec3 T=normalize(vH+normal*(h2-.5)*.5),Lh=normalize(directionalLights[0].direction+normalize(vViewPosition));float th=dot(T,Lh),sn=sqrt(max(0.,1.-th*th)),wr=smoothstep(-.15,.45,dot(normal,directionalLights[0].direction));float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.02)*.6,0.,1.);outgoingLight+=directionalLights[0].color*fz*wr*sh*(pow(sn,60.)*.018+pow(sn,14.)*.085*diffuseColor.rgb*2.)*(.4+1.2*h2);}\n#endif\noutgoingLight+=rimC*fr*rimK*fz*(.25+.75*smoothstep(-.3,.7,(vec4(normal,0.)*viewMatrix).y))*(.5+h1)*(diffuseColor.rgb*1.3+.03);\nif(vK>1.5){vec3 vd=normalize(vViewPosition),rf=reflect(-vd,normal),up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float sk=smoothstep(-.05,.75,dot(rf,up));outgoingLight+=(vec3(.30,.33,.42)*sk*(.05+.35*pow(1.-max(dot(vd,normal),0.),3.))+vec3(1.,.95,.86)*(.3*smoothstep(.96,.992,dot(normal,normalize(vd*.45+normalize(vH)*.8+up*.34)))+.05*smoothstep(.80,1.,dot(normal,normalize(vd*.4+normalize(vH)*.8-up*.40)))));}\n#include <opaque_fragment>",
         );
   };
   m.customProgramCacheKey = () => "deer";
@@ -257,6 +267,11 @@ export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
   cv.height = 192;
   const cx = cv.getContext("2d", { willReadFrequently: true });
   cx.drawImage(tex.coat.image, 0, 0, 256, 192);
+  // soften the smudges of light in the photo, keep its colours
+  cx.globalAlpha = 0.65;
+  cx.drawImage(tex.coat.image, 0, 0, 24, 18);
+  cx.drawImage(cv, 0, 0, 24, 18, 0, 0, 256, 192);
+  cx.globalAlpha = 1;
   const job = { cell, count, photo: cx.getImageData(0, 0, 256, 192).data };
   let work = null;
   const { index, skin, hair } = await new Promise((done, fail) => {
@@ -273,10 +288,12 @@ export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
 }
 
 // ---- fur: one instance per hair. The hair rides the same bones as the skin.
-export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig) {
+// from is another fur mesh: the new one has its own pose but reads the same hair buffers
+export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
   const count = root.length / 3;
   const g = new THREE.InstancedBufferGeometry(),
-    add = (n, a, w, norm = false) => g.setAttribute(n, new THREE.InstancedBufferAttribute(a, w, norm));
+    add = (n, a, w, norm = false) =>
+      g.setAttribute(n, from ? from.geometry.attributes[n] : new THREE.InstancedBufferAttribute(a, w, norm));
   // x is the side of the blade, y runs from root to tip
   g.setAttribute(
     "position",
@@ -329,7 +346,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig) {
         vec2 cs = rm.xy / max(length(rm.xy), 1e-4);
         mat3 mv = mat3(modelViewMatrix);
         vec3 N = normalize(mv * vec3(cs.x * hn.x - cs.y * hn.y, cs.y * hn.x + cs.x * hn.y, hn.z));
-        float s = position.y, bow = hs.y * .4;
+        float s = position.y, bow = hs.y * .16;
         vec3 p = hr + ht * s + hn * (bow * s * (1. - s)), t = ht + hn * (bow * (1. - 2. * s));
         vec4 at = vec4(rm.x * p.x - rm.y * p.y + rm.z, rm.y * p.x + rm.x * p.y + rm.w, p.z + rz, 1.);
         vec4 mvPosition = modelViewMatrix * at;
@@ -341,22 +358,25 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig) {
         gl_Position = projectionMatrix * mvPosition;
 
         vec3 base = hc.rgb * hc.rgb;
-        float tone = mix(1., hc.a + .5, calm);
-        base *= tone * mix(.60, 1.10, smoothstep(0., .6, s)) * (1. + calm * (s > .7 && s < .8 ? .22 : 0.) - calm * (s > .9 ? .16 : 0.));
+        float tone = hc.a + .5, ring = calm * smoothstep(.011, .022, hs.y) * (1. - smoothstep(.26, .52, dot(base, vec3(.3, .59, .11))));
+        base *= tone * mix(.50, 1.12, smoothstep(0., .7, s)) * (1. + ring * (s > .7 && s < .8 ? .16 : s > .9 ? -.4 : 0.));
+        // the sun is behind the camera, so the shape shows by its darker underside
+        float deep = mix(.5, 1., smoothstep(-.75, .45, (vec4(N, 0.) * viewMatrix).y));
         vec3 col = vec3(0.); vSun = vec3(0.);
         #if NUM_HEMI_LIGHTS > 0
-          col += base * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, .5 + .5 * dot(N, hemisphereLights[0].direction)) * .36;
+          col += base * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, .5 + .5 * dot(N, hemisphereLights[0].direction)) * .34;
+          col = mix(vec3(dot(col, vec3(.3, .59, .11))), col, .6) * deep;
         #endif
         #if NUM_DIR_LIGHTS > 0
           vec3 L = directionalLights[0].direction, S = directionalLights[0].color, H = normalize(L + V);
           #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
             vec3 wn = N * mat3(viewMatrix);
-            vec4 sc = directionalShadowMatrix[0] * (modelMatrix * at + vec4(wn * .022, 0.));
+            vec4 sc = directionalShadowMatrix[0] * (modelMatrix * at + vec4(wn * .012, 0.));
             vShade = sc.xyz / sc.w - vec3(0., 0., .0006);
           #endif
           float nl = max(0., (dot(N, L) + .18) / 1.18), th = dot(normalize(T + N * (hc.a - .5) * .3), H), sn = sqrt(max(0., 1. - th * th));
           float edge = pow(1. - abs(dot(N, V)), 2.);
-          vSun = S * (base * nl * .3183 + (pow(sn, 60.) * .012 + pow(sn, 14.) * .10 * base) * nl * s + base * s * edge * (.10 + .55 * pow(max(0., dot(-L, V)), 3.)));
+          vSun = S * (base * nl * .3183 + (pow(sn, 60.) * .012 + pow(sn, 14.) * .10 * base) * nl * s + base * s * edge * (.06 + .55 * pow(max(0., dot(-L, V)), 3.))) * mix(.72, 1., deep);
         #endif
         vCol = col;
         #include <clipping_planes_vertex>
@@ -391,8 +411,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig) {
   const src = rig.image.data,
     W = rig.image.width * 4;
   // pose the hair like the skin: phase, clip a, clip b and their mix. pixels is how tall one metre is on screen,
-  // view is the width of one pixel at one metre
-  m.pose = (ph, a, b, w, pixels = 900, view = 1 / 900) => {
+  // view is the width of one pixel at one metre. most caps the share of hairs, and scale is the size of the deer
+  m.pose = (ph, a, b, w, pixels = 900, view = 1 / 900, most = 1, scale = 1) => {
     const f = (((ph % 1) + 1) % 1) * FR,
       i = floor(f) % FR,
       k = f - floor(f),
@@ -406,9 +426,9 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig) {
       U.pz.value[q] = v[4];
     }
     // far away, fewer and wider hairs cover the same skin
-    const part = cl(pixels / 620, 0.12, 1);
+    const part = Math.min(cl(pixels / 620, 0.12, 1), most);
     g.instanceCount = floor(count * part);
-    U.wide.value = 1 / sqrt(part);
+    U.wide.value = scale / sqrt(part);
     U.px.value = view;
     U.calm.value = mix(0.35, 1, ss(250, 1100, pixels));
   };
