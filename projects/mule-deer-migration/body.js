@@ -675,6 +675,7 @@ export function build(cell = 0.008) {
   F("bi", bi, 4);
   F("bw", bw, 4);
   geo.setIndex(I);
+  geo.setAttribute("mus", new THREE.BufferAttribute(muscles(geo.attributes.position.array), 4));
   return geo;
 }
 
@@ -896,7 +897,6 @@ export function hairs(geo, photo, count, seed = 7) {
 export function make({ cell, count, photo }) {
   const geo = build(cell),
     hair = count ? hairs(geo, photo, count) : null;
-  geo.setAttribute("mus", new THREE.BufferAttribute(muscles(geo.attributes.position.array), 4));
   if (hair) hair.mus = muscles(hair.root);
   return {
     index: geo.index.array,
