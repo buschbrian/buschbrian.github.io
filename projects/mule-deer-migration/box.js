@@ -16,8 +16,10 @@ const JAMB = 0.35,
   REACH = 7.4,
   LEAN = 0.577,
   THICK = 0.3,
-  // the ground in front and behind meets inside the concrete
-  SEAM = 0.17;
+  // the ground in front and behind meets inside the concrete, and past the tips where both are the natural ground. That is
+  // more than one square of the mesh past them, or a crack would show
+  SEAM = 0.17,
+  PAST = 0.4;
 // half the length of the concrete barrier
 export const BARRIER = 9.6;
 
@@ -30,16 +32,17 @@ export function dig(o, gy) {
     level = (u, v) => gy(...o.at(u, v)) - o.y,
     head = min(o.rise + HEAD, max(o.rise + 0.7, level(0, 0) - 0.1)),
     wall = (b) => A + cl(b - b0, 0, REACH) * LEAN,
-    tips = [-1, 1].map((e) => [-1, 1].map((s) => cl(level(e * wall(b1), s * b1), 0.4, head - 0.6))),
+    tips = [-1, 1].map((e) => [-1, 1].map((s) => cl(level(e * (wall(b1) - SEAM), s * b1), 0.4, head - 0.6))),
     tip = (u, v) => tips[+(u > 0)][+(v > 0)],
     // the top of the concrete
     line = (u, v) => mix(head, tip(u, v) + 0.05, cl((abs(v) - b0) / REACH)),
     ease = (d) => (d * d) / (d + 1),
     // the fill is raised or lowered to lie just under that top
-    pull = (a, b) => sm(6.8, wall(b) - SEAM, a) * (1 - sm(b1 - 1, b1, b)),
+    pull = (a, b) => (b < b1 ? sm(6.8, wall(b) - SEAM, a) : 0),
     roof = (u, v) => {
-      const p = pull(abs(u), abs(v));
-      return level(u, v) + (p && (line(u, v) - 0.12 - level((u < 0 ? -1 : 1) * (wall(abs(v)) - SEAM), v)) * p);
+      const p = pull(abs(u), abs(v)),
+        gap = p && line(u, v) - level((u < 0 ? -1 : 1) * (wall(abs(v)) - SEAM), v);
+      return level(u, v) + p * min((gap - 0.12) * (1 - sm(b1 - 1, b1, abs(v))), gap - 0.03);
     },
     front = (u, v) => {
       const [a, b] = [abs(u), abs(v)],
@@ -52,10 +55,10 @@ export function dig(o, gy) {
         rough = 0.3 * (soft(u * 0.45, v * 0.45) - 0.5) + 0.12 * (soft(u * 1.3, v * 1.3) - 0.5);
       return mix(cut + rough * sm(0.2, 1.2, far) * sm(0.1, 1, abs(y - cut)), y, sm(b1 - 1.2, b1, b));
     },
-    behind = (a, b) => b < b1 && a < wall(b) - SEAM,
+    behind = (a, b) => b < b1 + PAST && a < wall(b) - SEAM,
     on = (f) => (x, z) => o.y + f(...o.to(x, z)),
     cell = (test) => (i, j) => test(...o.to(i + 0.5, j + 0.5).map(abs)),
-    inside = (a, b) => a < A + 20.75 && b < b1 + 0.75;
+    inside = (a, b) => a < A + 20.75 && b < b1 + PAST + 0.75;
   return {
     crest: A - 0.6,
     head,
@@ -70,10 +73,10 @@ export function dig(o, gy) {
     pieces: [
       [
         on(front),
-        cell((a, b) => inside(a, b) && (a > wall(b) - 1.2 || b > b1 - 0.8)),
+        cell((a, b) => inside(a, b) && (a > wall(b) - 1.2 || b > b1 + PAST - 0.8)),
         (u, v) => [max(sm(0.15, 1.2, abs(level(u, v) - front(u, v))), (1 - sm(A + 8, A + 17, abs(u))) * (1 - sm(b1 - 3, b1, abs(v)))), 0, -1],
       ],
-      [on(roof), cell((a, b) => b < b1 + 0.75 && a < wall(b) + 0.8), (u, v) => [pull(abs(u), abs(v)), 0, -2]],
+      [on(roof), cell((a, b) => b < b1 + PAST + 0.75 && a < wall(b) + 0.8), (u, v) => [pull(abs(u), abs(v)) * (1 - sm(b1 - 1, b1, abs(v))), 0, -2]],
     ],
     // no plants or shadows of wire on the concrete or in the way through
     clear: (a, b) => b > b1 + 0.3 || (abs(a - wall(b)) > 0.6 && (a < A || a > A + 5 || b > o.half + 1)),
@@ -81,7 +84,7 @@ export function dig(o, gy) {
 }
 // the same split for the ground's shader. q runs along the box, up from its floor and across it
 export const SPLIT = (o) => `
-  bool behind(vec3 q){float b=abs(q.z);return b<${num(o.half + JAMB + REACH)}&&abs(q.x)<${num(o.long - SEAM)}+clamp(b-${num(o.half + JAMB)},0.,${num(REACH)})*${num(LEAN)};}
+  bool behind(vec3 q){float b=abs(q.z);return b<${num(o.half + JAMB + REACH + PAST)}&&abs(q.x)<${num(o.long - SEAM)}+clamp(b-${num(o.half + JAMB)},0.,${num(REACH)})*${num(LEAN)};}
   `;
 
 function builder() {
