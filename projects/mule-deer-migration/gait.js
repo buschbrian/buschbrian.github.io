@@ -418,6 +418,13 @@ export function lookUp(clock, who) {
     from = 4 + 4 * chance(who, Math.floor(u) + 200);
   return pulse((u % 1) * span, from, from + 5, 1.6);
 }
+// where a deer thinks the camera is. It follows a fast camera at its own pace, so the head never jumps
+export const heed = (at, to, dt) => {
+  if (at === undefined || !dt) return to;
+  const by = Math.atan2(sin(to - at), cos(to - at)),
+    next = at + cl(by, -0.9 * dt, 0.9 * dt);
+  return Math.atan2(sin(next), cos(next));
+};
 export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
   // one glance in each stretch of nine to twelve seconds
   const span = 9.5 + 2.2 * chance(who, 1),

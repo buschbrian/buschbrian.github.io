@@ -2,7 +2,7 @@
 // trees come from USGS lidar. Grass, sage and stones are drawn in. They were not surveyed.
 import * as THREE from "three";
 import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
-import { HALT, STRIDE, herdRig, lookUp, mind } from "./gait.js";
+import { HALT, STRIDE, heed, herdRig, lookUp, mind } from "./gait.js";
 import { SUN, rock } from "./land.js";
 import { aimSun, skyLight } from "./sky.js";
 import {
@@ -717,7 +717,8 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   G.add(mark);
   let cur = null,
     ph = 0,
-    yaw = null;
+    yaw = null,
+    heeds = [];
   return {
     stops,
     scene: S,
@@ -731,6 +732,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         s.grp.visible = true;
         cur = s;
         yaw = null;
+        heeds = [];
       }
       const [x, z] = s.loc(t),
         k = ys * 3;
@@ -782,7 +784,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           dx = cam.position.x - o.x,
           dz = cam.position.z - o.z,
           // where the camera is, as a turn of the head
-          seen = Math.atan2(-(e * dx + c * dz), c * dx - e * dz),
+          seen = (heeds[i] = heed(heeds[i], Math.atan2(-(e * dx + c * dz), c * dx - e * dz), dt)),
           [phase, clip, next, share, eat] = o.anim;
         rig.pose(i, {
           phase,

@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { B, LEGS } from "../projects/mule-deer-migration/body.js";
-import { HALT, STRIDE, herdRig, lookUp, mind } from "../projects/mule-deer-migration/gait.js";
+import { HALT, STRIDE, heed, herdRig, lookUp, mind } from "../projects/mule-deer-migration/gait.js";
 
 const STEPS = 200;
+const read = (name) => readFileSync(new URL("../projects/mule-deer-migration/" + name, import.meta.url), "utf8");
 
 // The deer walks in a straight line over land(x, z). Returns how far each hoof strays while it is on the ground.
 function walk(land) {
@@ -254,4 +256,30 @@ test("a deer that looks at the camera turns away smoothly as the camera passes b
         last = yaw;
       }
     }
+});
+
+test("a deer's head does not jump when the camera moves fast", () => {
+  const dt = 1 / 60;
+  for (let who = 0; who < 4; who++)
+    for (let clock = 0; clock < 40; clock += 0.5)
+      for (const way of [-1, 1]) {
+        // the camera swings halfway round the deer in a twentieth of a second
+        let at = heed(undefined, 0, dt),
+          last = mind(clock, who, at).look[0];
+        for (let k = 1; k < 300; k++) {
+          at = heed(at, way * Math.min(3, k), dt);
+          const yaw = mind(clock, who, at).look[0];
+          assert.ok(Math.abs(yaw - last) < 0.07, `deer ${who} at ${clock} s turns ${Math.abs(yaw - last)}`);
+          last = yaw;
+        }
+        assert.ok(Math.abs(at - way * 3) < 1e-6, "it catches up");
+      }
+});
+
+test("hairs that share a pixel can also be cut in the viewer", () => {
+  // three.js fades diffuseColor at a cut when alpha to coverage is on, so a shader of our own has to declare it first
+  const code = read("deer.js"),
+    at = code.indexOf("#include <clipping_planes_fragment>");
+  assert.ok(at > 0 && code.includes("alphaToCoverage = true"));
+  assert.ok(code.slice(0, at).includes("vec4 diffuseColor ="));
 });

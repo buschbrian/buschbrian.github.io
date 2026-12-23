@@ -241,12 +241,13 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
       #include <fog_pars_fragment>
       #include <clipping_planes_pars_fragment>
       void main() {
+        vec4 diffuseColor = vec4(1., 1., 1., vCover); // the clipping code fades its alpha at a cut
         #include <clipping_planes_fragment>
         float lit = 1.;
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           lit = texture(directionalShadowMap[0], vShade);
         #endif
-        gl_FragColor = vec4(vCol * gloom * mix(3.6, 1., lit * vTurn) + vSun * lit, vCover); // in shade the eye opens to the sky
+        gl_FragColor = vec4(vCol * gloom * mix(3.6, 1., lit * vTurn) + vSun * lit, diffuseColor.a); // in shade the eye opens to the sky
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
