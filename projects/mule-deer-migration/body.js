@@ -329,8 +329,8 @@ function coat(x, y, z, nx, ny, nz) {
 // ---- muscles that swell under the skin: center line, radius, how far they stand out at full flex and slide along that
 // line, in meters. gait.js says how hard each one works. Seven on the left, seven on the right, then the ribs, which breathe.
 export const FLEX = [
-  { a: [0.236, 0.85], c: [0.286, 0.74], r: 0.045, out: 0.005, slide: 0.003 }, // front of the shoulder
-  { a: [0.19, 0.74], c: [0.16, 0.61], r: 0.06, out: 0.008, slide: 0.006 }, // triceps
+  { a: [0.25, 0.85], c: [0.294, 0.745], r: 0.05, out: 0.0045, slide: 0.003 }, // front of the shoulder
+  { a: [0.176, 0.73], c: [0.158, 0.615], r: 0.06, out: 0.008, slide: 0.006 }, // triceps
   { a: [0.196, 0.54], c: [0.2, 0.44], r: 0.045, out: 0.005, slide: 0.004 }, // forearm
   { a: [-0.24, 0.85], c: [-0.37, 0.825], r: 0.06, out: 0.006, slide: 0.005 }, // rump
   { a: [-0.24, 0.765], c: [-0.23, 0.665], r: 0.068, out: 0.009, slide: 0.006 }, // front of the thigh
