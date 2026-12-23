@@ -64,5 +64,5 @@ If the view changes, change the picture description too. It is in `index.html` t
 
 ## Not done
 
-- The home page does not list this scene.
+- The home page has no card for this scene. Its Lake Bonneville card links here.
 - The files are in the repository, not in Cloudflare R2. The repository is already past the 1 GB that GitHub states for Pages.
