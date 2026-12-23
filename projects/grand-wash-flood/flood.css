@@ -78,7 +78,7 @@
 @media (max-width: 760px), (max-height: 620px) {
   #trail { margin-bottom: 8px; }
   #trail > :is(#map, .acts) { max-width: 252px; }
-  #trail > .acts:has(#stop) { max-width: 300px; }
+  #trail > .acts:has(#stop) { max-width: 360px; }
   #map, #trail .how { display: none; }
   #trail.mapped #map { display: block; height: 150px; }
   #mapshow { display: block; }
@@ -93,6 +93,11 @@
   #experience:has(#trail:not([hidden])) #clock { font-size: 26px; margin-top: 4px; }
   #experience:has(#trail:not([hidden])) #nav button { padding: 4px 7px; letter-spacing: .02em; }
   #trailtext p { font-size: 12.5px; margin-top: 2px; }
+  #stop { letter-spacing: 0; }
+}
+/* a phone on its side: longer lines leave room for the buttons under them */
+@media (max-height: 420px) and (max-width: 760px) {
+  #trailtext { max-width: none; }
 }
 @media (max-height: 700px) and (max-width: 760px) {
   #trail.mapped #map { height: 120px; }
@@ -101,6 +106,9 @@
 #trail .how.touch { display: none; }
 @media (pointer: coarse) {
   #trail .how { display: none; }
-  #trail .how.touch { display: block; }
+}
+/* a phone on its side has no room for it, nor has a small one with the map open */
+@media (pointer: coarse) and (min-height: 621px) {
+  #trail:not(.mapped) .how.touch { display: block; }
 }
 .shot :is(#top, #bar, #shade) { display: none; }

@@ -51,8 +51,8 @@ export async function makeTrail(K) {
     stale = false;
   const address = () => {
     const u = new URL(location.href);
+    if (u.searchParams.get("view") !== "trail") return; // another view is on its way
     for (const k of ["s", "x", "y", "yaw", "pitch", "up"]) u.searchParams.delete(k);
-    u.searchParams.set("view", "trail");
     u.searchParams.set("t", Math.round(K.getTime()));
     for (const [k, v] of Object.entries(walk.link())) u.searchParams.set(k, v);
     history.replaceState(null, "", u);
