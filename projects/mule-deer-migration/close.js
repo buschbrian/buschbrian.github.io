@@ -279,7 +279,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           o.fragmentShader
             .replace(
               "#include <color_fragment>",
-              "#include <color_fragment>\nif(inArch(vW))discard;vec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.36*mates[i].z*exp(-dot(dm,dm)/(.2*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
+              "#include <color_fragment>\nif(inArch(vW))discard;vec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.44*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.34);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.46*mates[i].z*exp(-dot(dm,dm)/(.32*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
                 s.size.toFixed(1) +
                 "+.5).r*.9+(.3+.62*smoothstep(.38,.64,gn(gp*.45+7.)*.65+gn(gp*1.9)*.35))*(1.-smoothstep(16.,48.,length(gp-spot.xy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.052)*(.65+.7*big),lt*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.23,.13)*(.1+1.25*t1.a),lt*.8*smoothstep(.05,.45,t1.a));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
                 s.size.toFixed(1) +
@@ -609,7 +609,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         const [b0, b1] = split(bush[k], 9);
         inst(shapes[k][0], skin.shrub, b0, true, mid0, 4);
         inst(shapes[k][1], skin.shrub, b1, true, mid0, 6);
-        for (const q of bush[k]) dim(shade[1], q.x, q.z, 0.36 * q.s, 0.5);
+        for (const q of bush[k]) dim(shade[1], q.x, q.z, 0.46 * q.s, 0.6);
       }
       inst(shapes.sage[2], skin.shrub, wideSage, false, mid0, 8);
       inst(
@@ -631,6 +631,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       inst(shapes.limb[0], skin.shrub, wood, true, mid0, 1);
       inst(shapes.log[0], skin.rock, logs, true, mid0, 1);
       inst(shapes.cone[0], skin.rock, cones, false, mid0, 4);
+      for (const q of rk) if (q.s > 0.35) dim(shade[1], q.x, q.z, 0.24 * q.s, 0.5);
       for (const q of logs) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.3);
       for (const q of gr) dim(shade[1], q.x, q.z, 0.17 * q.s, 0.32);
       for (const q of wood) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.25);
