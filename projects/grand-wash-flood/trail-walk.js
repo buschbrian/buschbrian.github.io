@@ -546,7 +546,7 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
             v = cl(gap * 2.5, -28, 28);
           s = abs(gap) < 0.1 ? along : s + v * d;
           const p = at(s),
-            // coming back from off the trail is no faster than a run
+            // coming back from off the trail is a glide, not a jump
             k = min(1 - exp(-d * 5), ((abs(v) + 8) * d) / (off(p.x, p.y) || 1));
           x += (p.x - x) * k;
           y += (p.y - y) * k;
