@@ -11,6 +11,7 @@ import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeWeather } from "./weather.js";
 import { rockScans, rockShader, carve } from "./rock.js";
+import { makeWater } from "./water.js";
 const Q = new URLSearchParams(location.search),
   { min, max, hypot, floor, sin, cos, PI } = Math;
 if (Q.has("shot")) document.body.classList.add("shot");
@@ -427,7 +428,13 @@ const M = new THREE.Matrix4(),
   E = new THREE.Euler(),
   V = new THREE.Vector3(),
   Z = new THREE.Vector3();
+const snags = []; // what stands up out of the flood, for the broken water around it
 function scatter(forms, mat, list, cast) {
+  for (const { x, y, s, sy } of list)
+    if (s > 0.35) {
+      const rock = mat === stoneSkin;
+      snags.push({ x, y, r: rock ? s * 0.5 : 0.12 + 0.07 * s, top: hN(x, y) + (rock ? s * 0.3 : (sy ?? s) * 0.7) });
+    }
   const cells = new Map();
   list.forEach((v, i) => {
     const k = [i % forms.length, floor(v.x / 26), floor(v.y / 26)].join();
@@ -611,178 +618,108 @@ const levelAt = (x, y) => {
   return lerp(f(tA), f(tB), U.mixT.value);
 };
 
-// the flood: level from the model, waves and foam drawn in. s runs down the wash, t across it
-const mid = [];
-{
-  let y = 0,
-    s0 = 0;
-  for (let i = 0; i < low.length; i++) {
-    let a = 0,
-      n = 0;
-    for (let k = -9; k <= 9; k++) {
-      const q = low[i + k];
-      if (q) {
-        a += q[1];
-        n++;
-      }
-    }
-    y = a / n;
-    if (i) s0 += hypot(2, y - mid[i - 1][1]);
-    mid.push([low[i][0], y, s0]);
-  }
-}
-const along = (x, y) => {
-  const f = cl((x - mid[0][0]) / 2, 0, mid.length - 1.001),
-    i = f | 0,
-    a = f - i,
-    p = mid[i],
-    q = mid[i + 1],
-    my = lerp(p[1], q[1], a),
-    dx = q[0] - p[0],
-    dy = q[1] - p[1],
-    l = hypot(dx, dy);
-  return [lerp(p[2], q[2], a) + ((y - my) * dy) / l, ((y - my) * dx) / l, dx / l, dy / l];
-};
-const wx0 = -150,
-  wy0 = 100,
-  ws_ = 0.8,
-  wnx = 440,
-  wny = 180,
-  hT = new THREE.DataTexture(
-    Float32Array.from(nz, (v) => v / 100),
-    N.nx,
-    N.ny,
-    THREE.RedFormat,
-    THREE.FloatType,
-  );
+// the flood: level from the model, everything finer drawn in (water.js)
+const hT = new THREE.DataTexture(
+  Float32Array.from(nz, (v) => v / 100),
+  N.nx,
+  N.ny,
+  THREE.RedFormat,
+  THREE.FloatType,
+);
 hT.minFilter = hT.magFilter = THREE.LinearFilter;
 hT.needsUpdate = true;
-const WAVE =
-  NOISE +
-  `uniform float time,power;
-vec2 g2(vec2 p){float a=gh(p)*6.2831853;return vec2(cos(a),sin(a));}float pn(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(dot(g2(i),f),dot(g2(i+vec2(1,0)),f-vec2(1,0)),u.x),mix(dot(g2(i+vec2(0,1)),f-vec2(0,1)),dot(g2(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y);}
-float ridge(vec2 p){float n=pn(p);return .30-sqrt(n*n+.012);}
-float fb(vec2 p){float s=0.,a=.6;for(int i=0;i<3;i++){s+=a*pn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
-// swells that ride the current, and trains of waves that stand still while the water runs through them
-float swell(vec2 q,float dep){float k=smoothstep(.15,1.6,dep)*power,T=time;float ride=fb(vec2((q.x-T*4.6)*.13,q.y*.24))*.46+fb(vec2((q.x-T*5.4)*.36+7.,q.y*.5))*.30;
- float env=smoothstep(.46,.74,gn(vec2(q.x*.045-T*.02,q.y*.11+3.)));float ph=q.x*.92+2.2*gn(vec2(q.x*.07,q.y*.16))+.7*sin(T*.7+q.y*.3)-abs(q.y)*.10;float w=sin(ph);float stand=env*(w*.5+.5)*(w*.5+.5)*.62;return (ride+stand)*k;}
-float chop(vec2 q,float dep){float T=time;vec2 b=vec2(q.x+.9*pn(vec2(q.x*.17-T*.8,q.y*.3)),q.y+1.1*pn(vec2(q.x*.12-T*.6+5.,q.y*.25)));return ridge(vec2((b.x-T*4.7)*.62,b.y*.85))*.19+ridge(vec2((b.x-T*5.3)*1.35+3.,b.y*1.7))*.13+ridge(vec2((b.x-T*5.8)*3.1,b.y*3.6+9.))*.055+pn(vec2((b.x-T*6.2)*7.5,b.y*8.5))*.030+pn(vec2((b.x-T*6.4)*17.,b.y*19.))*.008;}`;
-const waterMat = new THREE.ShaderMaterial({
-  transparent: true,
-  fog: false,
-  uniforms: {
-    lvA: U.A,
-    lvB: U.B,
-    lvK: U.mixT,
-    hT: { value: hT },
-    time: U.time,
-    storm: U.storm,
-    power: { value: 1 },
-    sunD: { value: new THREE.Vector3() },
-    sunC: { value: new THREE.Color() },
-    skyC: { value: new THREE.Color() },
-    fogC: { value: S.fog.color },
-    fogD: { value: 0 },
+const wide_ = (x, y) => {
+    if (x > N.x0 && x < N.x0 + (N.nx - 1) * N.s && y > N.y0 && y < N.y0 + (N.ny - 1) * N.s) return hN(x, y);
+    const i = cl(floor((x - F.x0) / F.s), 0, F.nx - 1),
+      j = cl(floor((F.y1 - y) / F.s), 0, F.ny - 1);
+    return fz[j * F.nx + i];
   },
-  vertexShader:
-    WAVE +
-    LEVEL +
-    `attribute vec4 st;uniform sampler2D hT;varying vec3 vP;varying vec4 vS;varying float vD;void main(){vec2 p=vec2(position.x,-position.z);float l=level(p);float g=texture2D(hT,(p-vec2(${N.x0}.,${N.y0}.))/vec2(${((N.nx - 1) * N.s).toFixed(1)},${((N.ny - 1) * N.s).toFixed(1)})).r;float d=l-g;vD=d;vS=st;vec3 w=vec3(position.x,l+swell(st.xy,max(d,0.)),position.z);vP=w;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader:
-    WAVE +
-    LEVEL +
-    `uniform sampler2D hT;uniform float storm,fogD;uniform vec3 sunD,sunC,skyC,fogC;varying vec3 vP;varying vec4 vS;varying float vD;
-  float ground(vec2 p){return texture2D(hT,(p-vec2(${N.x0}.,${N.y0}.))/vec2(${((N.nx - 1) * N.s).toFixed(1)},${((N.ny - 1) * N.s).toFixed(1)})).r;}
-  float all_(vec2 q,float d){return swell(q,d)+chop(q,d)*(.35+.65*smoothstep(.1,.9,d));}
-  void main(){vec2 p=vec2(vP.x,-vP.z);float d=level(p)-ground(p);if(d<-.25)discard;float dd=max(d,0.);vec2 q=vS.xy;vec3 v=cameraPosition-vP;float dist=length(v);v/=dist;float e=.035+dist*.0045;
-   float far_=smoothstep(8.,60.,dist);e*=1.+far_*1.6;float h=all_(q,dd),hx=(all_(q+vec2(e,0.),dd)-h)/e,hy=(all_(q+vec2(0.,e),dd)-h)/e;vec2 f=vS.zw;vec2 g=f*hx+vec2(-f.y,f.x)*hy;vec3 n=normalize(vec3(-g.x,1.,g.y));
-   vec3 calm=normalize(mix(n,vec3(0.,1.,0.),.22));float nv=max(dot(calm,v),.04);float fr=.03+.74*pow(1.-nv,3.2)*mix(1.,.60,smoothstep(20.,120.,dist));vec3 r=reflect(-v,normalize(mix(n,vec3(0.,1.,0.),.3)));r.y=abs(r.y);
-   // the canyon walls fill most of the sky, so low reflections show rock and high ones show sky
-   float open=smoothstep(.30,1.25,r.y/max(.10,abs(r.z))*.55)*(1.-.15*far_);vec3 rock=mix(vec3(.30,.19,.13),vec3(.13,.115,.11),storm*.7);vec3 env=mix(rock,skyC*vec3(.90,.86,.84),open*mix(.8,.6,far_));
-   float silt=.5+.5*fb(vec2((q.x-time*4.8)*.22,q.y*.5))+.35*fb(vec2((q.x-time*5.)*.8,q.y*2.4));vec3 mud=mix(vec3(.42,.170,.108),vec3(.80,.430,.320),smoothstep(.2,.9,silt))*(.50+1.0*smoothstep(-.35,.42,h));
-   float lit=.05+.42*n.y+.62*dot(normalize(vec3(-g.x,.6,g.y)),normalize(vec3(sunD.x,.8,sunD.z)));vec3 c=mud*(skyC*1.05+sunC*max(dot(n,sunD),0.))*lit;
-   // foam gathers on breaking crests, along the banks and in long streaks
-   float lace=gn(vec2((q.x-time*4.9)*1.7,q.y*3.6))*.55+gn(vec2((q.x-time*5.2)*4.9,q.y*8.7+4.))*.30+gn(vec2((q.x-time*5.3)*13.,q.y*21.))*.15;float crest=smoothstep(.16,.46,-hx)*.75+smoothstep(.22,.52,h)*.45;float bank=1.-smoothstep(.06,.55,dd);float streak=smoothstep(.60,.80,gn(vec2((q.x-time*4.8)*.09,q.y*.75)))*.45;
-   float fizz=gn(vec2((q.x-time*5.2)*23.,q.y*31.))*.5+gn(vec2((q.x-time*5.2)*51.,q.y*67.))*.5;float foam=smoothstep(.66,.84,lace*.80+(crest*.8+bank*.55+streak)*.40)*mix(1.,smoothstep(.30,.62,fizz),smoothstep(40.,6.,dist))*smoothstep(260.,20.,dist);c=mix(c,vec3(.80,.66,.56)*(skyC*1.05+sunC*.6),foam*.60);
-   c=mix(c,env,fr*(1.-foam*.7));c+=sunC*pow(max(dot(r,sunD),0.),90.)*.9*(1.-storm);
-   c=mix(c,fogC,1.-exp(-fogD*fogD*dist*dist));gl_FragColor=vec4(c,smoothstep(-.25,.05,d));
-   #include <colorspace_fragment>
-  }`,
-});
-{
-  const P = new Float32Array(wnx * wny * 3),
-    T = new Float32Array(wnx * wny * 4),
-    I = [];
-  for (let j = 0, k = 0; j < wny; j++)
-    for (let i = 0; i < wnx; i++, k++) {
-      const x = wx0 + i * ws_,
-        y = wy0 + j * ws_;
-      P.set([x, 0, -y], 3 * k);
-      T.set(along(x, y), 4 * k);
-      if (i < wnx - 1 && j < wny - 1) I.push(k, k + 1, k + wnx, k + 1, k + wnx + 1, k + wnx);
+  top_ = new Float32Array(W.nx * W.ny).map((_, i) => {
+    let t = 0;
+    for (let f = 0; f < W.n; f++) t = max(t, lev[f * W.nx * W.ny + i]);
+    return t / 100;
+  }),
+  highest = (x, y) =>
+    top_[cl(floor((W.y1 - y) / W.s), 0, W.ny - 1) * W.nx + cl(floor((x - W.x0) / W.s), 0, W.nx - 1)];
+// how fast the canyon water runs, by Manning's formula from the model's own depth, surface slope and roughness (0.035)
+const pace_ = (d, drop) => min(6, (d ** 0.667 * Math.sqrt(cl(drop / 20, 0.002, 0.035))) / 0.035);
+const water = (() => {
+  const x0 = -150,
+    y0 = 100,
+    s = 0.65,
+    nx = 540,
+    ny = 220,
+    P = [],
+    I = [],
+    id = new Int32Array(nx * ny).fill(-1),
+    n = W.nx * W.ny,
+    wet = [],
+    on = (x, y) => highest(x, y) > hN(x, y) - 0.4;
+  for (let j = 0, k = 0; j < ny; j++)
+    for (let i = 0; i < nx; i++, k++) {
+      const x = x0 + i * s,
+        y = y0 + j * s;
+      if (!on(x, y) && !on(x + 1.5, y) && !on(x - 1.5, y) && !on(x, y + 1.5) && !on(x, y - 1.5)) continue;
+      id[k] = P.length / 3;
+      P.push(x, 0, -y);
+      if (i % 3 === 0 && j % 3 === 0 && highest(x, y) - hN(x, y) > 0.45) wet.push([x, y]);
+      if (!i || !j) continue;
+      const q = [k - nx - 1, k - nx, k - 1, k].map((v) => id[v]);
+      if (min(...q) >= 0) I.push(q[0], q[1], q[2], q[1], q[3], q[2]);
     }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(P, 3));
-  g.setAttribute("st", new THREE.BufferAttribute(T, 4));
-  g.setIndex(I);
-  const o = new THREE.Mesh(g, waterMat);
-  o.frustumCulled = false;
-  o.renderOrder = 2;
-  S.add(o);
-}
-// driftwood, drawn in: branches and logs carried down the wash
-const drift = Array.from({ length: 46 }, (_, i) => ({
-    s: 330 * rnd(i, 1, 71),
-    t: (rnd(i, 2, 71) - 0.5) * 11,
-    v: 3.7 + 1.1 * rnd(i, 3, 71),
-    r: 6.28 * rnd(i, 4, 71),
-    l: 0.5 + 2.6 * rnd(i, 5, 71) ** 3,
-    w: 0.025 + 0.1 * rnd(i, 5, 71) ** 3,
-  })),
-  driftM = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.7, 1, 1, 7, 6).rotateZ(PI / 2),
-    new THREE.MeshStandardMaterial({ color: "#6a5140", roughness: 0.8 }),
-    drift.length,
-  );
-{
-  const p = driftM.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i);
-    p.setY(i, p.getY(i) + 0.9 * sin(x * 5) + 0.5 * sin(x * 11 + 2));
-    p.setZ(i, p.getZ(i) + 0.8 * sin(x * 4 + 1));
-  }
-  driftM.geometry.computeVertexNormals();
-}
-driftM.frustumCulled = false;
-driftM.castShadow = false;
-S.add(driftM);
-function float_() {
-  const T = U.time.value;
-  drift.forEach((q, i) => {
-    const s = (q.s + T * q.v) % 330,
-      k = mid.findIndex((m) => m[2] >= s),
-      a = mid[max(1, k)],
-      b = mid[max(1, k) - 1],
-      u = (s - b[2]) / (a[2] - b[2]),
-      dx = a[0] - b[0],
-      dy = a[1] - b[1],
-      l = hypot(dx, dy),
-      x = lerp(b[0], a[0], u) - (dy / l) * q.t,
-      y = lerp(b[1], a[1], u) + (dx / l) * q.t,
-      L = levelAt(x, y),
-      deep = L - hN(x, y) > 0.3;
-    const turn = Math.atan2(dy, dx) + 0.5 * sin(T * 0.5 + q.r);
-    driftM.setMatrixAt(
-      i,
-      M.compose(
-        V.set(x, deep ? L + 0.04 + 0.12 * sin(T * 1.7 + q.r * 5) : -50, -y),
-        qt.setFromEuler(E.set(0, turn, 0.1 * sin(T * 1.3 + q.r))),
-        Z.set(q.l, q.w, q.w),
-      ),
-    );
+  const dir = (x, y) => {
+    const k = cl(floor((W.y1 - y) / W.s), 0, W.ny - 1) * W.nx + cl(floor((x - W.x0) / W.s), 0, W.nx - 1);
+    return [flow[k], flow[n + k]];
+  };
+  return makeWater({
+    S,
+    aniso: AN,
+    front:
+      LEVEL +
+      `uniform sampler2D hT;float lev(vec2 p){return level(p);}float bedz(vec2 p){return texture2D(hT,(p-vec2(${N.x0}.,${N.y0}.))/vec2(${((N.nx - 1) * N.s).toFixed(1)},${((N.ny - 1) * N.s).toFixed(1)})).r;}bool outside(vec2 p){return false;}
+float speed(vec2 p,vec4 st,float d){return min(6.,pow(d,.667)*sqrt(clamp((level(p-st.zw*10.)-level(p+st.zw*10.))/20.,.002,.035))/.035);}\n`,
+    uniforms: {
+      lvA: U.A,
+      lvB: U.B,
+      lvK: U.mixT,
+      hT: { value: hT },
+      time: U.time,
+      sunD: { value: new THREE.Vector3() },
+      sunC: { value: new THREE.Color() },
+      skyC: { value: new THREE.Color() },
+      fogC: { value: S.fog.color },
+      fogD: { value: 0 },
+    },
+    field: {
+      ...W,
+      dx: flow.subarray(0, n),
+      dy: flow.subarray(n),
+      w: top_.map((t, k) => {
+        const x = W.x0 + ((k % W.nx) + 0.5) * W.s,
+          y = W.y1 - (floor(k / W.nx) + 0.5) * W.s;
+        return t > wide_(x, y) ? 1 : 0.03;
+      }),
+    },
+    ground: wide_,
+    base: (x, y) => max(hN(x, y), highest(x, y)) + 0.5,
+    box: [-152, 246, 356, 148],
+    snags: snags.filter(({ x, y, top }) => {
+      const l = highest(x, y);
+      return l - hN(x, y) > 0.15 && top > l - 0.15;
+    }),
+    shape: { P, I },
+    wet,
+    level: levelAt,
+    depth: (x, y) => levelAt(x, y) - hN(x, y),
+    current(x, y, d) {
+      const [u, v] = dir(x, y),
+        q = pace_(d, levelAt(x - u * 10, y - v * 10) - levelAt(x + u * 10, y + v * 10));
+      return [u * q, v * q];
+    },
+    drops: 1100,
   });
-  driftM.instanceMatrix.needsUpdate = true;
-}
+})();
+const waterMat = water.mat;
 
 weather.rain(S, { depth: [13, 42, 120], lean: 0.12 });
 
@@ -1055,7 +992,7 @@ R.setAnimationLoop((t) => {
   ease(d);
   U.time.value += d;
   wind.value += d;
-  float_();
+  if (mode === "wash") water.step(d);
   if (playing) setTime(now + d * 1.5 > 859 ? 715 : now + d * 1.5);
   if (mode === "storm") {
     storm.flash(now, t / 1000);
