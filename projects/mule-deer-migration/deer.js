@@ -67,7 +67,7 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
         )
         .replace(
           "#include <lights_fragment_end>",
-          "#include <lights_fragment_end>\n{float up=(vec4(normal,0.)*viewMatrix).y,deep=mix(1.,mix(.5,1.,smoothstep(-.75,.45,up)),step(vK,1.5));vec3 amb=reflectedLight.indirectDiffuse;reflectedLight.indirectDiffuse=mix(vec3(dot(amb,vec3(.3,.59,.11))),amb,.6)*deep;reflectedLight.directDiffuse*=mix(.72,1.,deep);}\n",
+          "#include <lights_fragment_end>\n{float up=(vec4(normal,0.)*viewMatrix).y,deep=mix(1.,mix(.5,1.,smoothstep(-.75,.45,up)),step(vK,1.5));vec3 amb=reflectedLight.indirectDiffuse;reflectedLight.indirectDiffuse=mix(vec3(dot(amb,vec3(.3,.59,.11))),amb,.6)*deep;reflectedLight.directDiffuse*=mix(.72,1.,deep);float hit=dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.01);reflectedLight.indirectDiffuse*=mix(1.7,1.,smoothstep(0.,.18,hit));}\n",
         )
         .replace(
           "#include <opaque_fragment>",
@@ -215,7 +215,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           lit = texture(directionalShadowMap[0], vShade);
         #endif
-        gl_FragColor = vec4(vCol + vSun * lit, 1.);
+        gl_FragColor = vec4(vCol * mix(2.3, 1., lit) + vSun * lit, 1.); // in shade the eye opens to the sky
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

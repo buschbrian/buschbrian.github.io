@@ -148,12 +148,17 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     Z = new V3(),
     col = new THREE.Color();
 
+  const seen_ = new Map(),
+    pictures = (n) => {
+      if (!seen_.has(n)) seen_.set(n, load(url("stop-" + n + ".webp")));
+      return seen_.get(n);
+    };
   const stops = await Promise.all(
-    data.stops.map(async (s) => {
-      const [buf, map] = await Promise.all([
-        fetch(url("stop-" + s.name + ".bin")).then((r) => r.arrayBuffer()),
-        load(url("stop-" + s.name + ".webp")),
-      ]);
+    data.stops.map(async (own) => {
+      // the crossing lies in the same patch of land as the highway stop, with its own fine ground and its own path
+      const s = own.like ? { ...data.stops.find((q) => q.name === own.like), ...own } : own,
+        bin = (n) => fetch(url(n + ".bin")).then((r) => r.arrayBuffer()),
+        [buf, map, close_] = await Promise.all([bin("stop-" + (s.like || s.name)), pictures(s.like || s.name), bin("fine-" + s.name)]);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = 16;
       const n = s.n,
@@ -170,7 +175,11 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           H[k] =
             ((surf(s.x + ((i - half) * st) / 1000, s.z + ((j - half) * st) / 1000) * 1000) / 3) * (1 - ed) + raw[k] * ed - e0;
         }
-      const gy = (x, z) => {
+      // lidar ground every metre around the walk, easing into the 10 m grid at its edge
+      const { cx: fx_, cz: fz_, n: fn, low } = s.fine,
+        fine = Float32Array.from(new Uint16Array(close_), (v) => v / 100 + low - e0),
+        fh = (fn - 1) / 2,
+        wideY = (x, z) => {
         const u = cl((x + h2) / st, 0, n - 1.001),
           v = cl((z + h2) / st, 0, n - 1.001),
           i = u | 0,
@@ -183,7 +192,28 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           b = H[k + n],
           c = H[k + n + 1];
         return fx + fz <= 1 ? a + (d - a) * fx + (b - a) * fz : c + (b - c) * (1 - fx) + (d - c) * (1 - fz);
-      };
+      },
+        landY = (x, z) => {
+          const u = x - fx_ + fh,
+            v = z - fz_ + fh,
+            e = min(u, v, fn - 1 - u, fn - 1 - v);
+          if (e <= 0) return wideY(x, z);
+          const i = min(u | 0, fn - 2),
+            j = min(v | 0, fn - 2),
+            k = j * fn + i,
+            f = mix(mix(fine[k], fine[k + 1], u - i), mix(fine[k + fn], fine[k + fn + 1], u - i), v - j);
+          return e < 14 ? mix(wideY(x, z), f, sm(0, 14, e)) : f;
+        },
+        arch = s.arch && { ...s.arch, floor: (s.arch.floor[0] + s.arch.floor[1]) / 2 - e0 },
+        // along and across the barrel of the crossing
+        inArch = (x, z) => [(x - arch.x) * arch.ax + (z - arch.z) * arch.az, (z - arch.z) * arch.ax - (x - arch.x) * arch.az],
+        // what a deer stands on: the land, or the floor of the crossing under the road
+        gy = (x, z) => {
+          const y = landY(x, z);
+          if (!arch) return y;
+          const [u, v] = inArch(x, z);
+          return abs(u) < 13 && abs(v) < arch.span / 2 ? min(y, mix(arch.floor, y, sm(9.5, 13, abs(u)))) : y;
+        };
       const grp = new THREE.Group();
       grp.visible = false;
       G.add(grp);
@@ -206,6 +236,46 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       g.setAttribute("uv", new THREE.BufferAttribute(U, 2));
       g.setIndex(new THREE.BufferAttribute(I, 1));
       g.computeVertexNormals();
+      // leave a hole for the fine ground
+      g.setIndex(
+        new THREE.BufferAttribute(
+          I.filter((_, q) => {
+            const k = I[q - (q % 6)],
+              x = (k % n) * st - h2 - fx_,
+              z = floor(k / n) * st - h2 - fz_;
+            return x < -fh || x >= fh || z < -fh || z >= fh;
+          }),
+          1,
+        ),
+      );
+      const g1_ = new THREE.BufferGeometry();
+      {
+        const A = new Float32Array(fn * fn * 3),
+          N = new Float32Array(fn * fn * 3),
+          U = new Float32Array(fn * fn * 2),
+          I = new Uint32Array((fn - 1) * (fn - 1) * 6);
+        let q = 0;
+        for (let j = 0; j < fn; j++)
+          for (let i = 0; i < fn; i++) {
+            const k = j * fn + i,
+              x = i - fh + fx_,
+              z = j - fh + fz_,
+              dx = landY(x - 1, z) - landY(x + 1, z),
+              dz = landY(x, z - 1) - landY(x, z + 1),
+              l = hypot(dx, 2, dz);
+            A.set([x, landY(x, z), z], 3 * k);
+            N.set([dx / l, 2 / l, dz / l], 3 * k);
+            U.set([(x + h2) / s.size, 1 - (z + h2) / s.size], 2 * k);
+            if (i < fn - 1 && j < fn - 1) {
+              I.set([k, k + fn, k + 1, k + fn, k + fn + 1, k + 1], q);
+              q += 6;
+            }
+          }
+        g1_.setAttribute("position", new THREE.BufferAttribute(A, 3));
+        g1_.setAttribute("normal", new THREE.BufferAttribute(N, 3));
+        g1_.setAttribute("uv", new THREE.BufferAttribute(U, 2));
+        g1_.setIndex(new THREE.BufferAttribute(I, 1));
+      }
       const shade = [
           { cx: 0, cz: 0, size: s.size, n: 1024 },
           { cx: 0, cz: 0, size: 72, n: 1024 },
@@ -246,15 +316,20 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       const land = new THREE.Mesh(g, mt);
       land.receiveShadow = true;
       land.renderOrder = -1;
-      grp.add(land);
+      const ground = new THREE.Mesh(g1_, mt);
+      ground.receiveShadow = true;
+      ground.renderOrder = -1;
+      grp.add(land, ground);
 
       // the walk: the deer's track from this moment on, in metres from the patch centre
-      const loc = (t) => {
+      const bed = s.bed && trail(s.bed),
+        loc = (t) => {
+          if (bed) return bed.at(START + (t - s.t) * 1000);
           const [x, z] = at(route, t);
           return [(x - s.x) * 1000, (z - s.z) * 1000];
         },
         path = [];
-      for (let i = -40; i <= 90; i++) path.push(loc(s.t + i * 0.0004 * 1));
+      for (let i = -40; i <= 90; i++) path.push(loc(s.t + i * (bed ? 0.001 : 0.0004)));
       const away = (x, z) => {
         let d = 1e9;
         for (let i = 0; i < path.length - 1; i++) {
@@ -336,13 +411,13 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       };
       const [x0, z0] = loc(s.t);
       let Rm = 1;
-      for (let i = 0; i < s.trees.length; i += 3) Rm = max(Rm, hypot(s.trees[i] - x0, s.trees[i + 1] - z0));
+      for (let i = 0; i < s.trees.length; i += 4) Rm = max(Rm, hypot(s.trees[i] - x0, s.trees[i + 1] - z0));
       const near = [],
         mid = [],
         far = [],
         pine = s.name === "plateau",
         kind = pine ? "pine" : "juniper";
-      for (let i = 0; i < s.trees.length; i += 3) {
+      for (let i = 0; i < s.trees.length; i += 4) {
         const x = s.trees[i],
           z = s.trees[i + 1],
           r = s.trees[i + 2],
@@ -350,8 +425,8 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         if (away(x, z) < 5.2 + r * 0.6) continue;
         const rim = sm(0.55, 1, d / Rm);
         if (rnd(i, 7, 9) < rim) continue;
-        const h = pine ? r * (3.6 + 2.2 * rnd(i, 1, 9)) : r * (1.4 + 0.6 * rnd(i, 1, 9)),
-          w = pine ? h * 0.85 : r * 2.1;
+        const h = s.trees[i + 3],
+          w = pine ? h * 0.85 * cl(r / (0.24 * h), 0.75, 1.25) : 2.1 * cl(r, 0.4 * h, 0.7 * h);
         (d < 30 ? near : d < 130 ? mid : far).push({
           x,
           z,
@@ -393,6 +468,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         hx = (xa - x0) / v0,
         hz = (za - z0) / v0,
         off = (x, z) => {
+          if (bed) return away(x, z);
           const u = cl((x - x0) * hx + (z - z0) * hz, -8, 26);
           return hypot(x - x0 - hx * u, z - z0 - hz * u);
         };
@@ -402,11 +478,24 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         bush = { sage: [], rabbit: [] },
         rk = [],
         wood = [],
-        mx = x0 + hx * 9,
-        mz = z0 + hz * 9,
+        mx = bed ? arch.x : x0 + hx * 9,
+        mz = bed ? arch.z : z0 + hz * 9,
         cell = 0.2,
         R = 26,
         dry = pine ? 0.86 : 1;
+      const line = (s.like || s.name) === "highway" ? fence.map(([x, z]) => [(x - s.x) * 1000, (z - s.z) * 1000]) : [],
+        // nothing grows on the road, or under it
+        paved = (x, z) => {
+          for (let i = 0; i < line.length - 1; i++) {
+            const [ax, az] = line[i],
+              ux = line[i + 1][0] - ax,
+              uz = line[i + 1][1] - az,
+              l = hypot(ux, uz),
+              u = ((x - ax) * ux + (z - az) * uz) / l;
+            if (u > -5 && u < l + 5 && abs(((x - ax) * uz - (z - az) * ux) / l) < 9.5) return true;
+          }
+          return false;
+        };
       Object.assign(shade[1], { cx: mx, cz: mz });
       spot.value.set(mx, mz, shade[1].size);
       for (let j = -Math.ceil(50 / cell); j * cell < 50; j++)
@@ -414,7 +503,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           const x = mx + (i + 1.6 * rnd(i, j, 2)) * cell,
             z = mz + (j + 1.6 * rnd(i, j, 3)) * cell,
             d = off(x, z);
-          if (d > R) continue;
+          if (d > R || (line.length && paved(x, z)) || (bed && d < 0.9 && rnd(i, j, 12) > 0.12)) continue;
           const f = sm(R, R - 7, d),
             h = rnd(i, j, 1),
             // patches, and bunches within the patches
@@ -463,7 +552,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           d = 14 + 130 * sqrt(rnd(i, 2, 51)),
           x = mx + cos(a) * d,
           z = mz + sin(a) * d;
-        if (off(x, z) < 17) continue;
+        if (off(x, z) < 17 || (line.length && paved(x, z))) continue;
         if (i < 2600 && gnoise(x * 0.06, z * 0.06) > 0.4)
           wideSage.push({ x, z, r: a * 9, s: 0.9 + 1.2 * rnd(i, 3, 51), c: tint(i, 5) });
         else if (gnoise(x * 0.09 + 20, z * 0.09) > 0.54 && d < 100)
@@ -526,7 +615,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           ...logs.map(log),
           ...wood.map(branch),
         ];
-      const company = companions({ loc, t0: s.t, gy, lit, behind: s.name === "highway", solid, grass: gr });
+      const company = bed ? file(bed, gy, s.t) : companions({ loc, t0: s.t, gy, lit, behind: s.name === "highway", solid, grass: gr });
       // logs and branches lie where they fall, but not across a path one of the deer has to take
       for (const [list, line] of [
         [logs, log],
@@ -582,16 +671,17 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         t.needsUpdate = true;
         o.tex.value = t;
       }
-      if (s.name === "highway")
+      if (line.length)
         road(
           grp,
-          fence
-            .map(([x, z]) => [(x - s.x) * 1000, (z - s.z) * 1000])
-            .filter(([x, z]) => Math.abs(x) < h2 + 300 && Math.abs(z) < h2 + 300),
-          gy,
+          line.filter(([x, z]) => Math.abs(x) < h2 + 300 && Math.abs(z) < h2 + 300),
+          landY,
         );
       return {
         ...s,
+        bed,
+        arch,
+        inArch,
         company,
         plain,
         cards,
@@ -740,6 +830,47 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     stats: () => stops.map((s) => [s.name, s.near, s.far, s.grass, s.shrubs]),
   };
 }
+// a smooth line through a list of points, read by metres from its start
+const START = 19; // where the tracked deer is on the bed of the wash when the stop opens
+function trail(list) {
+  const curve = new THREE.CatmullRomCurve3(list.map(([x, z]) => new V3(x, 0, z)), false, "centripetal"),
+    long = curve.getLength(),
+    P = curve.getSpacedPoints(400).map((p) => [p.x, p.z]);
+  return {
+    long,
+    at(m) {
+      const u = cl((m / long) * 400, 0, 399.999),
+        i = floor(u);
+      return [mix(P[i][0], P[i + 1][0], u - i), mix(P[i][1], P[i + 1][1], u - i)];
+    },
+  };
+}
+// Under the road the other deer walk behind the tracked one, one after another
+function file(bed, gy, t0) {
+  const line = [
+    { gap: 2.7, side: 0.25, at: 0.31 },
+    { gap: 7.1, side: -0.3, at: 0.83 },
+    { gap: 4.7, side: 0.42, at: 0.6 },
+  ];
+  const where = (t) => {
+    const d = START + (t - t0) * 1000;
+    return MATES.map((m, i) => {
+      const q = line[i],
+        u = d - q.gap,
+        [ax, az] = bed.at(u + 0.45),
+        [bx, bz] = bed.at(u - 0.45),
+        yaw = Math.atan2(bz - az, ax - bx),
+        x = (ax + bx) / 2 + sin(yaw) * q.side,
+        z = (az + bz) / 2 + cos(yaw) * q.side,
+        r = 0.42 * m.k,
+        pitch = Math.atan2(gy(x + cos(yaw) * r, z - sin(yaw) * r) - gy(x - cos(yaw) * r, z + sin(yaw) * r), 2 * r);
+      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim: [(((q.at + u / (STRIDE * m.k)) % 1) + 1) % 1, 0, 1, 0], d, u };
+    });
+  };
+  where.meets = ([ax, az, bx, bz]) => Array.from({ length: 60 }, (_, i) => bed.at(i)).some(([x, z]) => hypot(x - (ax + bx) / 2, z - (az + bz) / 2) < 1.3);
+  return where;
+}
+
 // Where the other deer are once the tracked one has walked from t0 to t. Each keeps to a lane beside the route that
 // bends round shrubs, logs, trees and the other deer
 function companions({ loc, t0, gy, lit, behind, solid, grass }) {
