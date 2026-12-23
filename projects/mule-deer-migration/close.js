@@ -11,6 +11,7 @@ import {
   limb,
   log,
   pine as ponderosa,
+  pineForm,
   plantMaterial,
   portraitMesh,
   portraits,
@@ -114,7 +115,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     grown = (make, levels) => levels.map((n, l) => Array.from({ length: n }, (_, i) => make(l, i + 1))),
     shapes = {
       juniper: grown(juniper, [3, 2, 2]),
-      pine: grown(ponderosa, [3, 2, 2]),
+      pine: grown(ponderosa, [5, 2, 2]),
       sage: grown((l, i) => shrub("sage", l, i), [2, 2, 1]),
       rabbit: grown((l, i) => shrub("rabbit", l, i), [2, 1, 1]),
       grass: grown(bunch, [3, 3, 1]),
@@ -359,7 +360,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         const heap = new Map();
         list.forEach((v, i) => {
           const k = slices > 1 ? floor(((Math.atan2(v.z - mid[1], v.x - mid[0]) / (2 * PI) + 0.5) * slices) % slices) : 0,
-            f = floor(rnd(i, 5, 77) * forms.length) % forms.length,
+            f = (v.f ?? floor(rnd(i, 5, 77) * forms.length)) % forms.length,
             id = k * forms.length + f;
           if (!heap.has(id)) heap.set(id, []);
           heap.get(id).push(v);
@@ -429,6 +430,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         const h = s.trees[i + 3],
           w = pine ? h * 0.85 * cl(r / (0.24 * h), 0.75, 1.25) : 2.1 * cl(r, 0.4 * h, 0.7 * h);
         (d < 30 ? near : d < 130 ? mid : far).push({
+          f: pine ? pineForm(h, i) : undefined,
           x,
           z,
           r: 6.28 * rnd(i, 2, 9),
