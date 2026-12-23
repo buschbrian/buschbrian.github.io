@@ -150,7 +150,7 @@ export function drawTwigs() {
   };
   tile(SHEET.juniper, () => {
     clump(64, 0.34, 0.33, 0.2, 1.75, 19);
-    // dead grey twigs, and berries that are blue-grey with a waxy bloom
+    // dead gray twigs, and berries that are blue-gray with a waxy bloom
     for (let i = 0; i < 5; i++) {
       let p = [0.5 + 0.28 * B(), 0.25 + 0.4 * R(), 0.1 + 0.1 * R()],
         d = norm([B(), 0.8, 0.4 * B()]);
@@ -282,7 +282,7 @@ export function drawTwigs() {
         d = norm([0.55 * B() + (p[0] - 0.5) * 1.3, 1, 0.5 * B()]);
       const tall = i > 107,
         l = tall ? 0.6 + 0.24 * R() : 0.2 + 0.4 * R() + 0.12 * R() * R(),
-        // straw, with some blades bleached grey and some still rusty
+        // straw, with some blades bleached gray and some still rusty
         kind = R(),
         c = shade(
           blend(blend(hex(0xa18c62), hex(0xd2c194), R()), kind < 0.2 ? hex(0xb9b3a2) : hex(0xa9784a), kind < 0.2 ? 0.7 : kind > 0.8 ? 0.5 : 0),

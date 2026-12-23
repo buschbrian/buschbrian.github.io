@@ -96,7 +96,7 @@ export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
   cv.height = 192;
   const cx = cv.getContext("2d", { willReadFrequently: true });
   cx.drawImage(tex.coat.image, 0, 0, 256, 192);
-  // soften the smudges of light in the photo, keep its colours
+  // soften the smudges of light in the photo, keep its colors
   cx.globalAlpha = 0.65;
   cx.drawImage(tex.coat.image, 0, 0, 24, 18);
   cx.drawImage(cv, 0, 0, 24, 18, 0, 0, 256, 192);
@@ -245,8 +245,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
   m.frustumCulled = false;
   m.receiveShadow = true;
   m.renderOrder = -1; // before the skin, which then only fills the gaps
-  // read the pose of one deer from the rig. pixels is how tall one metre is on screen, view is the width of one pixel
-  // at one metre. most caps the share of hairs, and scale is the size of the deer
+  // read the pose of one deer from the rig. pixels is how tall one meter is on screen, view is the width of one pixel
+  // at one meter. most caps the share of hairs, and scale is the size of the deer
   m.pose = (row, pixels = 900, view = 1 / 900, most = 1, scale = 1) => {
     U.pal.value.set(rig.data.subarray(row * rig.width * 4, (row + 1) * rig.width * 4));
     // far away, fewer and wider hairs cover the same skin

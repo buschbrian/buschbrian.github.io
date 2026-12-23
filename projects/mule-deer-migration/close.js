@@ -1,5 +1,5 @@
-// Life size: one deer on real ground, in metres. Colour and tree positions come from aerial imagery, heights from the
-// national elevation model. Grass, sage and stones are drawn in; they were not surveyed.
+// Life size: one deer on real ground, in meters. Ground color comes from aerial photos. Near the walk, the ground and the
+// trees come from USGS lidar. Grass, sage and stones are drawn in. They were not surveyed.
 import * as THREE from "three";
 import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
 import { HALT, STRIDE, herdRig, mind } from "./gait.js";
@@ -32,7 +32,7 @@ const { abs, sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
 const mix = (a, b, t) => a + (b - a) * t,
   V3 = THREE.Vector3;
 
-// the three other deer are drawn in: size, start in metres ahead of the tracked deer, metres off its route on the far
+// the three other deer are drawn in: size, start in meters ahead of the tracked deer, meters off its route on the far
 // side from the camera, pace, point in the walk, coat light and warmth
 const MATES = [
   { k: 1, a: 3.8, b: 2.8, pace: 1, at: HALT, light: 0.96, warm: 0.2, graze: true },
@@ -144,7 +144,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         raw = Float32Array.from(new Uint16Array(buf), (v) => v / 10),
         H = new Float32Array(n * n),
         e0 = raw[(n * n) >> 1],
-        half = (n - 1) / 2; // true metres, easing into the wide map at the edge
+        half = (n - 1) / 2; // true meters, easing into the wide map at the edge
       for (let j = 0; j < n; j++)
         for (let i = 0; i < n; i++) {
           const k = j * n + i,
@@ -152,7 +152,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           H[k] =
             ((surf(s.x + ((i - half) * st) / 1000, s.z + ((j - half) * st) / 1000) * 1000) / 3) * (1 - ed) + raw[k] * ed - e0;
         }
-      // lidar ground every metre around the walk, easing into the 10 m grid at its edge
+      // lidar ground every meter around the walk, easing into the 10 m grid at its edge
       const { cx: fx_, cz: fz_, n: fn, low } = s.fine,
         fine = Float32Array.from(new Uint16Array(close_), (v) => v / 100 + low - e0),
         fh = (fn - 1) / 2,
@@ -311,7 +311,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         grp.add(bank);
       }
 
-      // the walk: the deer's track from this moment on, in metres from the patch centre
+      // the walk: the deer's track from this moment on, in meters from the patch center
       const bed = s.bed && trail(s.bed),
         loc = (t) => {
           if (bed) return bed.at(START + (t - s.t) * 1000);
@@ -600,18 +600,23 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         },
         log = (q) => stick(q, 0.54, 0.1),
         branch = (q) => stick(q, 0.5, 0.15),
+        clump = (q) => disc(q, 0.42 * q.s),
+        stone = (q) => disc(q, q.s > 0.35 ? 0.5 * q.s : 0),
         solid = [
           ...near.map((q) => disc(q, (pine ? 0.25 : 0.5) * q.s)),
-          ...[...bush.sage, ...bush.rabbit].map((q) => disc(q, 0.42 * q.s)),
-          ...rk.filter((q) => q.s > 0.35).map((q) => disc(q, 0.5 * q.s)),
+          ...[...bush.sage, ...bush.rabbit].map(clump),
+          ...rk.filter((q) => q.s > 0.35).map(stone),
           ...logs.map(log),
           ...wood.map(branch),
         ];
       const company = bed ? file(bed, gy, s.t) : companions({ loc, t0: s.t, gy, lit, behind: s.name === "highway", solid, grass: gr });
-      // logs and branches lie where they fall, but not across a path one of the deer has to take
+      // logs, branches, shrubs and stones are decoration, so any in a path one of the deer has to take is left out
       for (const [list, line] of [
         [logs, log],
         [wood, branch],
+        [bush.sage, clump],
+        [bush.rabbit, clump],
+        [rk, stone],
       ])
         for (let i = list.length - 1; i >= 0; i--) if (company.meets(line(list[i]))) list.splice(i, 1);
       const split = (l, d) => [l.filter((q) => q.d < d), l.filter((q) => q.d >= d)],
@@ -833,7 +838,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     stats: () => stops.map((s) => [s.name, s.near, s.far, s.grass, s.shrubs]),
   };
 }
-// a smooth line through a list of points, read by metres from its start
+// a smooth line through a list of points, read by meters from its start
 const START = 19; // where the tracked deer is on the bed of the wash when the stop opens
 function trail(list) {
   const curve = new THREE.CatmullRomCurve3(list.map(([x, z]) => new V3(x, 0, z)), false, "centripetal"),
@@ -880,7 +885,7 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
   const step = 0.25,
     BACK = 10,
     N = 160;
-  // the route by metres from t0: times[n] and line[n] are n steps of 0.25 m, less BACK
+  // the route by meters from t0: times[n] and line[n] are n steps of 0.25 m, less BACK
   const line = [],
     times = [];
   for (const dir of [-1, 1]) {
@@ -1040,12 +1045,19 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
       lanes[n] = wide(j);
       j = back[n][j];
     }
+    // the search moves sideways in small jumps. Round them off, or a turning body drags its planted hooves
+    for (let pass = 0; pass < 2; pass++)
+      lanes.splice(0, lanes.length, ...lanes.map((_, n) => {
+        const r = min(6, n, lanes.length - 1 - n),
+          part = lanes.slice(n - r, n + r + 1);
+        return part.reduce((a, e) => a + e, 0) / part.length;
+      }));
     const b = (v) => {
         const f = cl((v + BACK) / step - first, 0, lanes.length - 1.001),
           i = floor(f);
         return mix(lanes[i], lanes[i + 1], f - i);
       },
-      // metres actually walked along the lane, slope and all, so the feet do not slide
+      // meters actually walked along the lane, slope and all, so the feet do not slide
       path = [],
       len = [0];
     for (let n = 0; n <= last; n++) {

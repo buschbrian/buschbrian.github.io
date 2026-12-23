@@ -1,4 +1,4 @@
-// US 89 at the East New wildlife crossing: road, guardrail, deer fence and the steel arch under the road, in metres.
+// US 89 at the East New wildlife crossing: road, guardrail, deer fence and the steel arch under the road, in meters.
 // The arch is 15 ft 7 in wide, 8 ft 6 in high and 52 ft long (Cramer and Hamlin 2019, UDOT report UT-19.19). In the
 // lidar the fill beside the mouths falls 1 m in 1.45 and passes through the ends of a crown 52 ft long, so the arch is cut
 // to that slope and its feet reach farther out. The fence is UDOT's Type G (drawings FG 1A and 2A). The rest is judged
@@ -23,7 +23,7 @@ const LANE = 3.7,
   EDGE = 6.6,
   // the middle of the road above the ground it lies on, so that the gravel at its sides clears the ground too
   THICK = 0.15,
-  // the arch: how far its ends lean back for each metre of height, and its 6 by 2 in corrugations
+  // the arch: how far its ends lean back for each meter of height, and its 6 by 2 in corrugations
   BEVEL = 1.45,
   PITCH = 0.1524,
   DEEP = 0.0254,
@@ -73,7 +73,7 @@ function curve({ x, z, ax, az, floor: y, rise = 2.59, span = 4.75, length = 15.8
     long: length / 2 + BEVEL * rise,
     crown: length / 2,
     top: (b) => (abs(b) < half ? c + sqrt(R * R - b * b) : 0),
-    // metres along the barrel and across it
+    // meters along the barrel and across it
     to: (px, pz) => [(px - x) * ux + (pz - z) * uz, (pz - z) * ux - (px - x) * uz],
     at: (a, b) => [x + ux * a - uz * b, z + uz * a + ux * b],
   };
@@ -113,7 +113,7 @@ export function crossingGround(shader, arch) {
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(soil_, mat_, bare * .75), matted);
         matted *= mix(.7, .95, bare);
       }
-      // trodden red dirt under the road, carried a few metres out of each mouth
+      // trodden red dirt under the road, carried a few meters out of each mouth
       float gone = abs(aq.x) - ${num(o.long)}, red_ = mix(.5, 1., smoothstep(0., -3.2, gone)) * (1. - smoothstep(0., 4.5, gone)) * (1. - smoothstep(${num(o.half - 0.9)}, ${num(o.half + 0.7)}, abs(aq.z) + .5 * step(vO.z, 0.)) * step(vO.z, 0.));
       if (red_ > 0. && (gone > 0. || vO.z > 0.)) {
         float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
@@ -244,20 +244,16 @@ function chips(n = 512, cells = 80) {
   return m;
 }
 
-// The road, guardrail, fence and arch, added to group. line is the road's center line, moved sideways by shift metres
+// The road, guardrail, fence and arch, added to group. line is the road's center line, moved sideways by shift meters
 // along (-dz, dx), which is +z for a line that runs along +x. gy(x, z) is the height of the bare ground, with the fill.
 // Returns
-//   land(x, z)       the ground, dressed to fit the mouths of the arch
 //   stand(x, z)      what a deer stands on: the land, or the floor of the arch
-//   covers(x, z)     whether ground() replaces the metre of ground around this point
+//   covers(x, z)     whether ground() replaces the meter of ground around this point
 //   ground(uv)       that piece of ground and the floor of the arch as one shape, for the ground's own material. uv(x, z)
 //                    gives the place in the ground's picture
 //   wire(x, z)       distance to the nearest fence, up to 3 m, and 0 in front of the mouths
 //   gloom(x, z)      how much sky light reaches a place: 1 in the open, about 0.7 in the middle of the arch. The true
 //                    figure is under 0.1, which would show as black
-//   deck(u, off)     [x, y, z] on the road, u metres along it from the arch and off metres to the side
-//   fence            the two wire meshes. They are see-through: change renderOrder if other see-through things clash
-//   posts            [x, z] of every fence post
 export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind = { value: 0 } }) {
   const tube = arch && curve(arch),
     dress = tube && dressing(tube, gy),
@@ -292,8 +288,8 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
   add(steelPosts(posts, view));
   add(pipes(posts, view, land));
   const wire = wireMaterial(),
-    dim = wireMaterial(true),
-    fence = lines.map((l) => add(fabric(l, wire), 1));
+    dim = wireMaterial(true);
+  for (const l of lines) add(fabric(l, wire), 1);
   for (const l of lines) add(wireShade(l, dim, land, tube), -0.4);
   const [straw, weeds] = caught(lines, land, wind);
   add(straw);
@@ -311,7 +307,6 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
             bays.get(k).add(p);
           }
   return {
-    land,
     stand: dress ? dress.stand : gy,
     covers: dress ? dress.covers : () => false,
     ground: dress?.ground,
@@ -334,9 +329,6 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
       const [a, b] = tube.to(x, z);
       return abs(b) > tube.half || abs(a) > tube.long + 3 ? 1 : min(1, 0.7 + 1.0 * (open(tube, a) + open(tube, -a)));
     },
-    deck: way.at,
-    fence,
-    posts: posts.map((p) => [p.x, p.z]),
   };
 }
 
@@ -385,7 +377,7 @@ function dressing(o, gy) {
             l = hypot(dx, 2 * e, dz);
           return [dx / l, (2 * e) / l, dz / l];
         },
-        // each metre of the lidar grid becomes 6 by 6 squares, so its edges still meet the ground around it
+        // each meter of the lidar grid becomes 6 by 6 squares, so its edges still meet the ground around it
         n = 6,
         far = ceil(o.long + 6);
       for (let i = floor(o.x) - far; i <= o.x + far; i++)
