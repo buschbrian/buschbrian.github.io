@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
 import { SUN, rock } from "./land.js";
-import { bunch, juniper, limb, pine as ponderosa, plantMaterial, shrub, twigSheet } from "./plants.js";
+import { bunch, cone, juniper, limb, log, pine as ponderosa, plantMaterial, shrub, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
 const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -94,6 +94,8 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
       rabbit: grown((l, i) => shrub("rabbit", l, i), [2, 1, 1]),
       grass: grown(bunch, [3, 3, 1]),
       limb: [[limb(1), limb(2)]],
+      log: [[log(1), log(2), log(3)]],
+      cone: [[cone(1), cone(2)]],
       rock: [
         [rock(1), rock(2)],
         [rock(3, 1), rock(4, 1)],
@@ -180,30 +182,35 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
           { cx: 0, cz: 0, size: 72, n: 1024 },
         ].map((o) => ({ ...o, a: new Float32Array(o.n * o.n).fill(1), tex: { value: null } })),
         spot = { value: new THREE.Vector3() };
+      const litter = { map: { value: null }, much: { value: 0 } };
       const wide = { value: 0 }; // 0 up close, 1 when the patch is far away and has to melt into the map
       const mt = new THREE.MeshLambertMaterial({ map, transparent: true, color: new THREE.Color(1.0, 0.96, 0.92) });
       mt.onBeforeCompile = (o) => {
         o.uniforms.soil = soil;
         o.uniforms.feet = feet;
         o.uniforms.wide = wide;
+        o.uniforms.litter = litter.map;
+        o.uniforms.much = litter.much;
         o.uniforms.shadeA = shade[0].tex;
         o.uniforms.shadeB = shade[1].tex;
         o.uniforms.spot = spot;
         o.vertexShader =
           "varying vec3 vW;\n" + o.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position;");
         o.fragmentShader =
-          "uniform float wide;uniform sampler2D shadeA,shadeB;uniform vec3 spot;" +
+          "uniform float wide,much;uniform sampler2D shadeA,shadeB,litter;uniform vec3 spot;" +
           GROUND +
           o.fragmentShader
             .replace(
               "#include <color_fragment>",
-              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec3 s1=texture2D(soil,gp/1.9).rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
+              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
+                s.size.toFixed(1) +
+                "+.5).r*.9+(.3+.62*smoothstep(.38,.64,gn(gp*.45+7.)*.65+gn(gp*1.9)*.35))*(1.-smoothstep(16.,48.,length(gp-spot.xy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.052)*(.65+.7*big),lt*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.23,.13)*(.1+1.25*t1.a),lt*.8*smoothstep(.05,.45,t1.a));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
                 s.size.toFixed(1) +
                 "+.5).r,sb=texture2D(shadeB,q).r;diffuseColor.rgb*=mix(vec3(1.),mix(vec3(.62,.60,.66),vec3(1.),min(sa,1.))*mix(1.,mix(.5,1.,sb),smoothstep(0.,.06,min(e.x,e.y))),1.-smoothstep(0.,.6,wide));}",
             )
             .replace(
               "#include <normal_fragment_maps>",
-              "#include <normal_fragment_maps>\n{vec2 sl=(s1.rg*2.-1.)*1.05*w1;vec2 q2=(s2.rg*2.-1.)*.7;sl+=vec2(q2.x*.8-q2.y*.6,q2.x*.6+q2.y*.8);vec3 gx=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),gz=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);normal=normalize(normal-sl.x*gx-sl.y*gz);}",
+              "#include <normal_fragment_maps>\n{vec2 sl=(s1.rg*2.-1.)*.62*w1;vec2 q2=(s2.rg*2.-1.)*.42;sl+=vec2(q2.x*.8-q2.y*.6,q2.x*.6+q2.y*.8);vec3 gx=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),gz=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);normal=normalize(normal-sl.x*gx-sl.y*gz);}",
             );
       };
       const land = new THREE.Mesh(g, mt);
@@ -326,6 +333,22 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
         });
         dim(shade[0], x, z, pine ? r * 0.75 : r * 0.95, d < 24 ? 0.3 : 0.42, d < 24 ? 0 : h * (pine ? 1.2 : 1.1));
       }
+      // needle litter lies under and around each ponderosa
+      {
+        const o = { cx: 0, cz: 0, size: s.size, n: 1024, a: new Float32Array(1024 * 1024).fill(1) };
+        if (pine) for (const q of [...near, ...mid, ...far]) dim(o, q.x, q.z, 0.38 * q.sy, 0.9);
+        const t = new THREE.DataTexture(
+          Uint8Array.from(o.a, (v) => (1 - v) * 255),
+          o.n,
+          o.n,
+          THREE.RedFormat,
+        );
+        t.minFilter = t.magFilter = THREE.LinearFilter;
+        t.unpackAlignment = 1;
+        t.needsUpdate = true;
+        litter.map.value = t;
+        litter.much.value = pine ? 1 : 0;
+      }
       inst(shapes[kind][0], skin[kind], near, true, [x0, z0], 6);
       inst(shapes[kind][1], skin[kind + "Out"], mid, false, [x0, z0], 8);
       inst(shapes[kind][2], skin[kind + "Out"], far, false, [x0, z0], 12);
@@ -364,8 +387,9 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
             pt = gnoise(x * 0.16, z * 0.16) * 0.55 + gnoise(x * 0.55 + 9, z * 0.55) * 0.3 + gnoise(x * 1.9 + 3, z * 1.9) * 0.25,
             v = rnd(i, j, 4),
             r = 6.28 * rnd(i, j, 5);
-          if (h < 0.02 + 0.62 * sm(0.42, 0.78, pt)) {
-            const big = 0.42 + 0.85 * v * v + 0.3 * sm(0.5, 0.85, pt);
+          if (h < 0.003 + 0.6 * sm(0.55, 0.69, pt)) {
+            // thick in the middle of a patch, open ground between
+            const big = 0.46 + 0.8 * v * v + 0.5 * sm(0.55, 0.75, pt);
             gr.push({
               d,
               x,
@@ -375,8 +399,8 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
               sy: f * big * (0.65 + 0.5 * rnd(i, j, 6)),
               c: tone(x, z)
                 .clone()
-                .lerp(new THREE.Color(1, 1, 1), 0.78)
-                .multiplyScalar((0.86 + 0.34 * rnd(i, j, 8)) * dry),
+                .lerp(new THREE.Color(1.1, 1.08, 0.94), 0.82)
+                .multiplyScalar((0.9 + 0.36 * rnd(i, j, 8)) * dry),
             });
           } else if (h > 0.9895 && d > (sunny(x, z) ? 5.2 : 1.1)) {
             const k = gnoise(x * 0.11 + 40, z * 0.11) > (pine ? 0.62 : 0.52) ? "rabbit" : "sage";
@@ -395,7 +419,7 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
                 .lerp(new THREE.Color("#b5a796"), 0.6)
                 .multiplyScalar(0.95 + 0.6 * rnd(i, j, 8)),
             });
-          } else if (h > 0.9642 && d > 1.4 && d < 18)
+          } else if (h > (pine ? 0.958 : 0.9642) && d > 1.4 && d < 18)
             wood.push({ d, x, z, r, s: 0.5 + 1.3 * v * v, dip: 0.01, c: tint(i * 3 + j, 3) });
         }
       const wideSage = [],
@@ -408,7 +432,7 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
         if (off(x, z) < 17) continue;
         if (i < 2600 && gnoise(x * 0.06, z * 0.06) > 0.4)
           wideSage.push({ x, z, r: a * 9, s: 0.9 + 1.2 * rnd(i, 3, 51), c: tint(i, 5) });
-        else if (gnoise(x * 0.09 + 20, z * 0.09) > 0.42 && d < 100)
+        else if (gnoise(x * 0.09 + 20, z * 0.09) > 0.54 && d < 100)
           wideGrass.push({
             x,
             z,
@@ -417,6 +441,40 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
             sy: 0.6 + 0.5 * rnd(i, 4, 51),
             c: tint(i, 6, 0.8, 0.3),
           });
+      }
+      // fallen logs and dry cones, on the plateau only
+      const logs = [],
+        cones = [];
+      if (pine) {
+        // three placed where the camera can see them, the rest by chance: along the walk, to the lit side, length
+        const put = (a, b, w, i) =>
+          logs.push({
+            x: x0 + hx * a - hz * b * lit,
+            z: z0 + hz * a + hx * b * lit,
+            r: Math.atan2(-hz, hx) + 1.4 * (rnd(i, 5, 61) - 0.5),
+            s: w,
+            sy: 0.8 + 0.35 * w,
+            dip: 0.035,
+            c: tint(i, 8, 0.9, 0.2),
+          });
+        put(6, -2.2, 2.2, 1);
+        put(0.6, -4.2, 2.6, 2);
+        put(4.4, -6.2, 3, 3);
+        for (let i = 0; logs.length < 14 && i < 200; i++) {
+          const a = -5 + 15 * rnd(i, 1, 61),
+            b = -lit * (2.5 + 11 * rnd(i, 3, 61)),
+            x = x0 + hx * a - hz * b,
+            z = z0 + hz * a + hx * b;
+          if (off(x, z) < 1.5 || logs.some((q) => hypot(q.x - x, q.z - z) < 2.5)) continue;
+          const w = 1.5 + 1.8 * rnd(i, 4, 61);
+          logs.push({ x, z, r: 6.28 * rnd(i, 5, 61), s: w, sy: 0.8 + 0.35 * w, dip: 0.035, c: tint(i, 8, 0.9, 0.2) });
+        }
+        for (let i = 0; i < 420; i++) {
+          const x = mx + 24 * (rnd(i, 1, 63) - 0.5),
+            z = mz + 24 * (rnd(i, 2, 63) - 0.5);
+          if (off(x, z) < 0.3 || gnoise(x * 0.45 + 7, z * 0.45) < 0.52) continue;
+          cones.push({ x, z, r: 6.28 * rnd(i, 3, 63), s: 0.55 + 0.35 * rnd(i, 4, 63), c: tint(i, 9, 0.6, 0.45) });
+        }
       }
       const split = (l, d) => [l.filter((q) => q.d < d), l.filter((q) => q.d >= d)],
         mid0 = [mx, mz],
@@ -448,6 +506,9 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
         4,
       );
       inst(shapes.limb[0], skin.shrub, wood, true, mid0, 1);
+      inst(shapes.log[0], skin.rock, logs, true, mid0, 1);
+      inst(shapes.cone[0], skin.rock, cones, false, mid0, 4);
+      for (const q of logs) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.3);
       for (const q of gr) dim(shade[1], q.x, q.z, 0.17 * q.s, 0.32);
       for (const q of wood) dim(shade[1], q.x, q.z, 0.3 * q.s, 0.25);
       for (const o of shade) {

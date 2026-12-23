@@ -250,7 +250,8 @@ export function juniper(level = 0, seed = 1) {
   clumps.forEach((c, i) => {
     const open = exp(-k0 * shut[i]),
       warm = B() * 0.06,
-      k = mix(0.3, 1.18, open) * mix(0.86, 1.1, c.p.y) * (0.9 + 0.2 * R()),
+      // mid and far trees cast no shade on themselves, so they are toned down to match the near ones
+      k = mix(0.3, 1.18, open) * mix(0.86, 1.1, c.p.y) * (0.9 + 0.2 * R()) * [1, 0.87, 0.83][level],
       tint = [k * (1 + warm), k, k * (1 - warm)];
     const hang = (tile, L, m) => {
       for (let j = 0; j < m; j++) {
@@ -360,7 +361,7 @@ export function pine(level = 0, seed = 1) {
   clumps.forEach((c, i) => {
     const open = exp(-k0 * shut[i]),
       warm = B() * 0.05,
-      k = mix(0.42, 1.42, open) * (0.88 + 0.24 * R()),
+      k = mix(0.42, 1.42, open) * (0.88 + 0.24 * R()) * [1, 0.88, 0.83][level],
       tint = [k * (1 + warm), k, k * (1 - warm)],
       light = c.o.clone().multiplyScalar(0.7).addScaledVector(up, 0.75).addScaledVector(c.d, 0.4).normalize();
     const hang = (tile, L, m, loose) => {
@@ -373,7 +374,7 @@ export function pine(level = 0, seed = 1) {
     if (level === 0) {
       hang(SHEET.pine, 0.037, 4, 0.8);
       hang(SHEET.pineMass, 0.05, 1, 0.8);
-    } else hang(SHEET.pineMass, level === 1 ? 0.074 : 0.12, level === 1 ? 3 : 2, 0.8);
+    } else hang(SHEET.pineMass, level === 1 ? 0.094 : 0.14, 2, 0.8);
   });
   return done();
 }
@@ -383,23 +384,23 @@ const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 export function shrub(kind, level = 0, seed = 1) {
   const { R, B, dir, card, tube, bend, done } = sprout(seed + 80),
     sage = kind === "sage",
-    n = (sage ? [64, 17, 5] : [30, 9, 4])[level],
+    n = (sage ? [64, 17, 5] : [46, 14, 5])[level],
     clumps = [];
   for (let i = 0; i < n; i++) {
-    const z = sage ? 0.08 + 0.92 * ((i + R()) / n) : 0.45 + 0.55 * ((i + R()) / n),
+    const z = 0.08 + 0.92 * ((i + R()) / n),
       a = i * 2.39996 + 0.5 * B(),
       w = sqrt(max(0, 1 - z * z)),
       d = new V3(cos(a) * w, z, sin(a) * w),
       lump = 1 + 0.2 * sin(a * 3 + seed) + 0.12 * B();
     clumps.push({
       d,
-      p: sage ? new V3(d.x * 0.25 * lump, 0.05 + z * 0.24 * lump, d.z * 0.25 * lump) : new V3(d.x * 0.05, 0, d.z * 0.05),
+      p: new V3(d.x * 0.25 * lump, 0.05 + z * 0.24 * lump, d.z * 0.25 * lump),
     });
   }
   if (level < 2)
     for (let i = 0; i < (level ? 4 : 9); i++) {
       const c = clumps[floor(R() * n)],
-        e = sage ? c.p : c.d.clone().multiplyScalar(0.25);
+        e = c.p;
       tube(
         bend(new V3(0.03 * B(), -0.02, 0.03 * B()), e, dir().multiplyScalar(0.05), 3),
         [0.011, 0.008, 0.005, 0.002],
@@ -409,17 +410,13 @@ export function shrub(kind, level = 0, seed = 1) {
     }
   const shut = sky(clumps, 0.1);
   clumps.forEach((c, i) => {
-    const open = sage ? exp(-0.09 * shut[i] * (64 / n)) : 1,
-      k = mix(0.42, 1.12, open) * (0.86 + 0.28 * R()),
-      g = c.d
-        .clone()
-        .addScaledVector(up, sage ? 0.7 : 0.25)
-        .addScaledVector(dir(), 0.3)
-        .normalize(),
-      L = (sage ? [0.2, 0.3, 0.42] : [0.5, 0.54, 0.6])[level] * (0.85 + 0.3 * R());
+    const open = exp(-(sage ? 0.09 : 0.04) * shut[i] * (64 / n)),
+      k = mix(sage ? 0.42 : 0.62, 1.12, open) * (0.86 + 0.28 * R()),
+      g = c.d.clone().addScaledVector(up, 0.7).addScaledVector(dir(), 0.3).normalize(),
+      L = (sage ? [0.2, 0.3, 0.42] : [0.28, 0.4, 0.56])[level] * (0.85 + 0.3 * R());
     card(
       sage ? (level ? SHEET.sageMass : SHEET.sage) : SHEET.rabbit,
-      sage ? c.p.clone().addScaledVector(g, -L * 0.4) : c.p,
+      c.p.clone().addScaledVector(g, -L * 0.4),
       g,
       L,
       c.d.clone().addScaledVector(up, 0.35).normalize(),
@@ -548,6 +545,38 @@ export function limb(seed = 1) {
     const p = line[2 + i],
       e = p.clone().add(new V3(0.18 + 0.12 * R(), 0.03 + 0.14 * R(), (i % 2 ? 1 : -1) * (0.08 + 0.16 * R())));
     tube(bend(p, e, dir().multiplyScalar(0.05), 4), [0.011, 0.009, 0.006, 0.004, 0.001], 4, c);
+  }
+  return done();
+}
+
+// a dry ponderosa cone, in metres, lying on its side
+export function cone(seed = 1) {
+  const { R, tube, done } = sprout(seed + 200),
+    c = lin("#65513f"),
+    at = Array.from({ length: 8 }, (_, i) => new V3(-0.05 + i * 0.0145, 0.028, 0.004 * R()));
+  tube(at, [0.008, 0.03, 0.022, 0.036, 0.024, 0.029, 0.014, 0.003], 7, (t) =>
+    c.map((v) => v * (0.7 + 0.8 * ((t * 7) % 2 < 1 ? 1 : 0.4))),
+  );
+  return done();
+}
+
+// a fallen, bleached log about 1 m long, broken at both ends, with the stubs of its branches
+export function log(seed = 1) {
+  const { R, B, dir, tube, bend, done } = sprout(seed + 240),
+    tone = (t) => lin("#b4aa9c").map((v) => v * (0.8 + 0.25 * sin(t * 23 + seed))),
+    line = bend(new V3(-0.5, 0.045, 0), new V3(0.5, 0.04, 0.05 * B()), new V3(0, 0.012 * B(), 0.07 * B()), 9),
+    rad = line.map((_, i) => (0.062 - 0.0028 * i) * (0.9 + 0.2 * R()));
+  tube(
+    [line[0].clone().add(new V3(-0.03, 0.02, 0.01)), ...line, line[9].clone().add(new V3(0.05, 0.012, -0.008))],
+    [0.004, ...rad, 0.004],
+    9,
+    tone,
+  );
+  for (let i = 0; i < 5; i++) {
+    const p = line[1 + i + floor(R() * 3)],
+      out = new V3(0.5 * B() + 0.3, 0.3 + R(), B()).normalize(),
+      e = p.clone().addScaledVector(out, 0.08 + 0.1 * R());
+    tube(bend(p, e, dir().multiplyScalar(0.025), 3), [0.018, 0.012, 0.009, 0.004], 5, tone);
   }
   return done();
 }
