@@ -16,7 +16,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 - **The end of the storm.** The radar data stops at 1:56 p.m. and the time bar runs to 2:19, so the cloud holds still for the last 23 minutes.
 - **Truck depth.** The trucks look shallower in the video than the model's 1.0 m at 12:35. The scene keeps the model's depth.
 - **Radar cannot see the lowest rain.** The Cedar City beam passes about 4 km above sea level here. The rain under the cloud, the cloud base and the small billows are drawn in.
-- **Data in Cloudflare R2.** The site is over the 1 GB that GitHub states for Pages, so the page loads its 61 MB from the public bucket that Grosvenor Arch and The Subway use. The source data and model results are in a private bucket.
+- **Data in Cloudflare R2.** The site is over the 1 GB that GitHub states for Pages, so the page loads its 66 MB from the public bucket that Grosvenor Arch and The Subway use. The source data and model results are in a private bucket.
 - **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Its plants were copied from the mule deer scene, most recently on December 23, and changed for this light and place, so they are separate files.
 
 ## What the run gives
@@ -50,6 +50,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 - **Fresh copy on Windows.** The tracked files alone, in a new folder with a space in its name, pulled all 1.4 GB and built the page data again. All 37 files matched their checksums.
 - **Fresh copy on Linux (WSL).** With Python 3.13, 36 of the 37 files matched. The other file is a PNG that Linux compressed differently; its pixels are identical. The working files were copied over for this test, so `bucket.py pull` from the private bucket has not run on Linux.
 - **The flood.** The drainage model and both 1 m models ran again and gave the same numbers as the published run.
-- **The page.** All three views opened from the public bucket at 320, 768, 1024 and 1440 pixels, with no console errors. The keyboard works the controls. If a view fails to load, the page says so and it can be selected again.
-- **Speed.** The first trailhead view ran at about 17 frames a second on a laptop's built-in Intel graphics, at reduced resolution. No phone or Mac was tested.
+- **The first version of the page.** All three views opened from the public bucket at 320, 768, 1024 and 1440 pixels, with no console errors. The keyboard works the controls. If a view fails to load, the page says so and it can be selected again.
+- **Speed of the first version.** The first trailhead view ran at about 17 frames a second on a laptop's built-in Intel graphics, at reduced resolution.
+- **Speed after the changes.** On a MacBook Pro with an M6 chip at 1440 by 900, every view ran at 55 to 60 frames a second. The time to draw one frame, first version against new version, was 19.8 and 20.3 ms at the trailhead, 21.2 and 20.0 ms in the canyon and 8.6 and 9.7 ms for the storm. The new version was not tested on Intel graphics or on a real phone.
 - **Not rerun.** `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `wide_fetch.py`, `storm_fetch.py`, `camfit_search.py` and `camfit_second.py`. Their results are in storage.
