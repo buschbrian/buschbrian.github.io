@@ -114,7 +114,7 @@ export function drawTwigs() {
         w = norm(go(d, side, mix(2.6, 0.18, t * t) * (0.7 + 0.6 * R()))),
         l = len * (0.62 + 0.42 * R()),
         old = R() < 0.05,
-        c = old ? hex(0xa07c46) : blend(hex(0x465228), hex(0x7f8a48), cl(0.25 + 0.5 * t + 0.5 * B()));
+        c = old ? hex(0xa07c46) : blend(hex(0x44502f), hex(0x78834b), cl(0.25 + 0.5 * t + 0.5 * B()));
       for (let k = 0; k < 3; k++) {
         const v = veer(w, 0.13),
           m = go(o, v, l * 0.55),
