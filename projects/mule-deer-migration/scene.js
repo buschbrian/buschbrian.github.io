@@ -1011,7 +1011,7 @@ export async function start(say = () => {}, show = () => {}) {
     const dt = Math.min(0.1, (ms - last) / 1000);
     if (document.visibilityState === "visible" && ms - last < 400) load_ += (ms - last - load_) * 0.05;
     last = ms;
-    if (++wait > 90) {
+    if (!frozen && ++wait > 90) {
       wait = 0;
       const r = load_ > 23.5 && res > 0.65 ? res - 0.12 : load_ < 18 && res < 1 ? res + 0.06 : res;
       if (r !== res) {
@@ -1078,10 +1078,10 @@ export async function start(say = () => {}, show = () => {}) {
       day: (d) => {
         D_ = d;
       },
-      freeze: () => {
+      freeze: (ratio = 1) => {
         frozen = true;
         res = 1;
-        R.setPixelRatio(1);
+        R.setPixelRatio(ratio);
         size();
       },
       step: advance,
