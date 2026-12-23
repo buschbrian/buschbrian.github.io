@@ -1,5 +1,7 @@
 # The Grand Wash flood, December 23, 2026
 
+The [Grand Wash review and prompts](grand-wash-review.md) cover the next solver tests, weather checks and visual comparisons.
+
 This note records the decisions and checks behind [the 3D scene](/projects/grand-wash-flood/). To work on it, start with `projects/grand-wash-flood/pipeline/README.md`.
 
 ## Decisions
