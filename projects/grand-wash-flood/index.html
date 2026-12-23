@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="On June 23, 2022, a thunderstorm over Capitol Reef sent a flash flood down Grand Wash. This 3D scene rebuilds the storm, the trailhead and the canyon from satellite, radar, lidar and a flood model.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>The Grand Wash flood in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/grand-wash-flood/">
+  <meta property="og:title" content="The Grand Wash flood in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="On June 23, 2022, a thunderstorm over Capitol Reef sent a flash flood down Grand Wash. This 3D scene rebuilds the storm, the trailhead and the canyon from satellite, radar, lidar and a flood model.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/grand-wash-flood-card.jpg">
+  <meta property="og:image:alt" content="Muddy floodwater runs past three white trucks on a canyon road in a 3D scene. Cars sit on dry ground above it and a waterfall comes off the cliff behind.">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/grand-wash-flood/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/grand-wash-flood/flood.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/grand-wash-flood-card-480.webp 480w, /assets/images/r/grand-wash-flood-card-960.webp 960w, /assets/images/r/grand-wash-flood-card-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/grand-wash-flood-card.jpg" alt="Muddy floodwater runs past three white trucks on a canyon road in a 3D scene. Cars sit on dry ground above it and a waterfall comes off the cliff behind." width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>The Grand Wash flood</h1>
+    <p>On June 23, 2022, a thunderstorm over Capitol Reef National Park sent a flash flood down Grand Wash, past the cars at the trailhead. This scene rebuilds that afternoon from weather satellite and radar records, lidar and a flood model. See the storm from the air, look down on the trailhead, or stand in the canyon as the water arrives.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+    </div>
+    <p class="hint">The scene opens with about 24 MB. The storm adds 22 MB and the trailhead 15 MB when you select them. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="flood" hidden>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="pin" aria-hidden="true" hidden>Grand Wash</div>
+  <div id="top" class="hud">
+    <div>
+      <a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a>
+      <p id="clock"></p>
+      <p id="sub"></p>
+    </div>
+    <div id="side">
+      <div id="nav" role="group" aria-label="View">
+        <button type="button" data-v="storm" aria-pressed="false">The storm</button>
+        <button type="button" data-v="lot" aria-pressed="false">The trailhead</button>
+        <button type="button" data-v="wash" aria-pressed="true">In the wash</button>
+      </div>
+      <p id="noteLot" class="aside" hidden>The ground is lidar and the water is a flood model. The cars are placed by eye from hikers' videos, and they stay put here.</p>
+      <div id="note" class="aside" hidden>
+        <p>Cloud tops are from satellite. Radar can't see below 13,000 feet here, so the rain under the cloud is drawn in, like the small billows. The orange line is the land that drains into Grand Wash.</p>
+        <div id="key" hidden><i></i><span>light</span><span>radar echo</span><span>heavy</span></div>
+      </div>
+    </div>
+  </div>
+  <p id="loading" role="status" hidden></p>
+  <div id="bar" class="hud">
+    <div id="spots" role="group" aria-label="Viewpoint" hidden>
+      <button type="button" data-s="lot" aria-pressed="true">From the trail</button>
+      <button type="button" data-s="trucks" aria-pressed="false">By the trucks</button>
+      <button type="button" data-s="fall" aria-pressed="false">At the waterfall</button>
+    </div>
+    <button type="button" id="xray" aria-pressed="false" hidden>Radar inside</button>
+    <div id="row">
+      <button type="button" id="play">Play</button>
+      <input id="s" type="range" min="715" max="859" step="0.1" value="715" aria-label="Time of day">
+      <details id="about">
+        <summary>About this scene</summary>
+        <div>
+          <ul>
+            <li>The flood is a scenario, not a measurement. The model uses half the rain that radar estimated, because that keeps the parking area dry and floods the road and the highway, as hikers' videos and reports describe. Slightly more rain would fit about as well.</li>
+            <li>The videos have no clock times, so the scene can't be matched to an exact minute.</li>
+            <li>Cloud tops come from a weather satellite, the rain and hail aloft from the Cedar City radar, and the lightning from the satellite's lightning mapper.</li>
+            <li>The shape of the canyon and the places of the larger plants come from USGS lidar. Rock color comes from photos of these walls and others nearby.</li>
+            <li>Stones, boulders, plant shapes, ripples, spray, driftwood and the finest ledges are drawn in.</li>
+            <li>The National Park Service reported that one vehicle washed down the wash. Here the vehicles all stay where they are.</li>
+          </ul>
+          <p class="credit">Satellite: NOAA GOES-17. Radar: NOAA NEXRAD and MRMS. Elevation, lidar and aerial photos: USGS. Canyon photos: Nikater, public domain. Trailhead rock photos <a href="https://commons.wikimedia.org/wiki/File:Capitol_Reef_National_Park_UT_20220405_202059080.jpg">1</a>, <a href="https://commons.wikimedia.org/wiki/File:Cassady_Arch_Trail_Capitol_Reef_National_Park_UT_20220405_203302350.jpg">2</a>, <a href="https://commons.wikimedia.org/wiki/File:Cassady_Arch_Trail_Capitol_Reef_National_Park_UT_20220405_223139966.jpg">3</a> and <a href="https://commons.wikimedia.org/wiki/File:Cassady_Arch_Trail_Capitol_Reef_National_Park_UT_20220405_202158461.jpg">4</a>: bobistraveling, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, adapted. Road and trail lines: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Close-up rock textures: Poly Haven.</p>
+        </div>
+      </details>
+    </div>
+  </div>
+</div>
+<script type="module" src="/projects/grand-wash-flood/main.js"></script>
+</body>
+</html>

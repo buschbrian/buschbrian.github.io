@@ -1,0 +1,191 @@
+{
+ "version": "v1",
+ "web": {
+  "data/billow.bin": [
+   746496,
+   "04405cbc4c0889fec3882d7ebc2a7229b0e90bf7959fa9436b08297f24789f8f"
+  ],
+  "data/depth_NP01.bin": [
+   1881600,
+   "6dd58ff84de99fa76883bedffe3bf9abf9f8604b779c45504eb11bfbdfc1a545"
+  ],
+  "data/depth_NP11.bin": [
+   1968960,
+   "951015d4e563cdfb9d0e5f5669b2ac9018211539c4a7b15c91d50dc889d346e3"
+  ],
+  "data/far_ao.bin": [
+   589600,
+   "2768317e5c740006b97e185f9a6b747e3a53ecc4296e813216cfed671ddeb30e"
+  ],
+  "data/far_z.bin": [
+   2358400,
+   "f2e474c87f1150531da3119300950ab68ca3a52cf48238a6b1ac07ef279e8942"
+  ],
+  "data/flow.bin": [
+   157728,
+   "eaa51697c6225f1ef60ca3b34075f8432720a309e997f7fa0b8e87cff0e7c95b"
+  ],
+  "data/level.bin": [
+   2878536,
+   "4689c3887e99148aa50b70a9e9a0798943200c7624aed028f9e19ddea4eea5a9"
+  ],
+  "data/lot_mesh.bin.gz": [
+   10009654,
+   "717504846b6b5e85d039afc843d4877f3515fd9c45bf3ecda30bd8397234ddb6"
+  ],
+  "data/lot_plan.png": [
+   75520,
+   "240cc8905207f147e5de1993245bd8eb83bf81e006bdfa9a5aca8283e982d95e"
+  ],
+  "data/lot_walls.webp": [
+   708956,
+   "f1f039a6dfcc5195326b0ac5183b9a8a5e3b0f278b2761f0ac80f695240bd4db"
+  ],
+  "data/lot_water.bin.gz": [
+   1470078,
+   "78841125c7a504aacfe500fbd0ceb72c8755b94c816fdc4b13993ad600a44494"
+  ],
+  "data/lot_z.bin.gz": [
+   521784,
+   "7650b4e2ce51efb23034f5ac41ad813030b1c9b48a0c7ad724ca9ce7523a7ec1"
+  ],
+  "data/lotfar.webp": [
+   973036,
+   "e9f1dea62c7fdcee4530d5371da95e03872ca62f7fced651c69357c9abd03d51"
+  ],
+  "data/lotfar_ao.bin": [
+   194850,
+   "f14f2492a84e3e203a9fb48885ec4033c7fb979f36b38b66a12ed67e90eb262f"
+  ],
+  "data/lotfar_z.bin": [
+   779400,
+   "6a1005934ff4b19befca4551d134cbae03278eec0b4a5bac81a3f1c6dddd9e2c"
+  ],
+  "data/meta.json": [
+   1142519,
+   "3514edff011048a93c3725aefca64bef541f4da0764d28ba7a79aa640d85f9a8"
+  ],
+  "data/naip.jpg": [
+   1683523,
+   "5f0cbc7467cfde48cd420193a1da175454fe9671dc7d8e4d33b432cdc5ea8ea6"
+  ],
+  "data/near_ao.bin": [
+   505461,
+   "1510123f9138234a091554340f86f3371e1154d18f68af63788b352544e1b834"
+  ],
+  "data/near_z.bin": [
+   1010922,
+   "1a5e5486cae7e0511f0200f882d8e3744285b61a03c173a3f84e22d3d1cb7511"
+  ],
+  "data/photo_NP01.webp": [
+   349568,
+   "a78007f718d65946c5a318871ce9c6df0b5acecda6326c6ccb61558cdb3d1d14"
+  ],
+  "data/photo_NP11.webp": [
+   422110,
+   "7194b7946a903191c8e4fa9af1c915910141a25f231a0cede59d38dda5e16f97"
+  ],
+  "data/photos.json": [
+   363,
+   "920da08ea9e5c4c51830a730b078544fbc5fc7dcd833bb590fb38ba3c67290af"
+  ],
+  "data/storm.bin.gz": [
+   16224644,
+   "fb7148cc9ff8a94955885db9c5ea6cc3dbb79528edf9f0f3ae86b068107e85a3"
+  ],
+  "data/storm.json": [
+   39134,
+   "b8138c150bc2327f9131d22df113494dec53c58a0906febe5b6ffddbc95ce8b9"
+  ],
+  "data/wall_north.webp": [
+   122322,
+   "04e2f4d6994222f28f13c24f5a7cecde2ac1b370db5b2ae3d186b7bd99a65489"
+  ],
+  "data/wall_south.webp": [
+   65408,
+   "c76f87f5466c7de11cb9ef1b0360c60ed7897c5d7a66df36883ad46c0eb55203"
+  ],
+  "data/wide.webp": [
+   3451560,
+   "25e1403ca95acfdbb4db4dcf6a2021f1cdc8f8ce789b4c7c3ac671862d352b74"
+  ],
+  "data/wide_n.webp": [
+   812520,
+   "c2bf1b828bf66eaee8a5478c75a1c2d6a256e84f21bb4d2d026274fddc1bf3a3"
+  ],
+  "data/wide_z.bin": [
+   980000,
+   "d251ebc8f7a60649d180b32b8b7095e0e8bf4dc5a3e2eba7fd958f4b9ae769c8"
+  ],
+  "tex/gravelly_sand_diff.jpg": [
+   1062525,
+   "bc1624594ce807f04eaa023f6f9df93ffefd20904570cd46ca302b954ef80eec"
+  ],
+  "tex/gravelly_sand_nor_gl.jpg": [
+   1387739,
+   "7ccb08525d46520a6d00262f4f73483b3569cc6cbc2908da069f033290d1c2f8"
+  ],
+  "tex/rock_face_03_diff.jpg": [
+   927082,
+   "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d"
+  ],
+  "tex/rock_face_03_nor_gl.jpg": [
+   1146788,
+   "c6423169583f31715cf0636954bad524e806848a5f2861fcea6794275f726ff0"
+  ],
+  "tex/rocky_trail_diff.jpg": [
+   1076180,
+   "7f20d83cd4a67f9c38abf72f39f5a3749a962e90bdc156998be027b1227a5bd6"
+  ],
+  "tex/rocky_trail_nor_gl.jpg": [
+   1398291,
+   "087b8912c8cf40a528965c4282a5b3e4be011da5790273ffcdb5bd2697bde7dd"
+  ],
+  "tex/worn_rock_natural_01_diff.jpg": [
+   854615,
+   "ef6c74732c61974c5df7f0f7185e7d6a97308198bf10aec7a0e95e953a617d9e"
+  ],
+  "tex/worn_rock_natural_01_nor_gl.jpg": [
+   910654,
+   "77a5d3f833aa9613581a5c6ef11422923c04b529f893a16d25704529be7386dc"
+  ]
+ },
+ "work": {
+  "source-lidar-1": [
+   131135225,
+   "23a8d52eb576e535e09277ba8c1b5400bd054053170bcc4b6628c7dffad63fda"
+  ],
+  "source-lidar-2": [
+   127257903,
+   "84d78415ad654d9c1500e4bfa6dba83260f32ad8fc29f1a75a562e0b03088890"
+  ],
+  "source-radar-1": [
+   181481982,
+   "82a2d4f10c83a65c4917c5afef46d945dfa003b0afb424f0cdc52943bc0b67c2"
+  ],
+  "source-radar-2": [
+   198909406,
+   "d19c4f7b31a87204773bb5425326d7ec6a6c8032300d6b203e95e77f3e0c170c"
+  ],
+  "source-rain": [
+   93533738,
+   "b960a70ff5ea326bc1c4c72d7da159c91898739af8672ef50b3f998515bfa675"
+  ],
+  "source-other": [
+   90707355,
+   "64b2958f401343bedafae8bdd3cb2daac85d6c088d4ec697da0949b86ae60f70"
+  ],
+  "work-ground": [
+   218221593,
+   "41b625b12281b39bedc003c0b7eae9340de45c309d640f869c2b88a67aab7b2a"
+  ],
+  "work-storm": [
+   14541183,
+   "a1394d3c0c3669b8d56b3ab01dc803848885728b95f30547bb0f8f49f4e8e2bc"
+  ],
+  "work-model": [
+   238058460,
+   "eacbc7165ec0c1b5461f0af0fe738bfbf34fd675868436948b68640c47c266e2"
+  ]
+ }
+}

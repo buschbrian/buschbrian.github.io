@@ -1,0 +1,96 @@
+# Work on the Grand Wash flood scene
+
+The page's code is in `projects/grand-wash-flood/`. The data is too large for Git, so it lives in Cloudflare R2:
+
+| What | Where | Size | Sign-in |
+|---|---|---|---|
+| Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v1/`, public | 61 MB | No |
+| Source data and model results (`source/`, `work/`) | `grand-wash-flood-work`, private | 1.3 GB | `npx wrangler login` |
+
+`manifest.json` lists every file with its size and checksum, and `bucket.py` moves the files.
+
+## Set up a computer
+
+You need Git, [uv](https://docs.astral.sh/uv/) and Node.js, and about 4 GB of free space. Run these from the repository root:
+
+```sh
+cd projects/grand-wash-flood/pipeline
+uv venv --python 3.13 ../local/venv
+uv pip install --python ../local/venv -r requirements.txt
+npx wrangler login
+uv run --no-project --python ../local/venv python bucket.py pull
+```
+
+To change only the page's look, skip the login and run `bucket.py pull web`. That step needs Python but none of the packages.
+
+Run every script here the same way, from `pipeline/`, with `uv run --no-project --python ../local/venv python` in front of its name.
+
+Everything lands in `projects/grand-wash-flood/local/`, which Git ignores. Set `GRAND_WASH` to use another folder for the scripts. The page can only read `local/`.
+
+## See a change
+
+Run `python3 -m http.server 8000` from the repository root and open one of these. The bucket accepts ports 8000 and 8765 only.
+
+- `http://localhost:8000/projects/grand-wash-flood/` uses the published data.
+- `http://localhost:8000/projects/grand-wash-flood/?local` uses `local/web/`.
+
+These work in the address, joined with `&`:
+
+| Part | Effect |
+|---|---|
+| `view=storm`, `view=lot` or `view=wash` | Opens that view at once |
+| `spot=trucks` or `spot=fall` | Picks the viewpoint at the trailhead |
+| `t=755` | Sets the time, in minutes after midnight (755 is 12:35 p.m.) |
+| `shot` | Hides the controls and holds full resolution, for still images |
+
+## Where to change things
+
+| To change | Edit | Then run |
+|---|---|---|
+| Clouds, rain shafts, radar colors | `storm.js` | Nothing |
+| Cloud shape, how radar and satellite are combined | `pack_storm.py` | `pack_storm.py` |
+| Trailhead look, waterfall, viewpoints | `trailhead.js`, `cars.js` | Nothing |
+| Canyon look, water, light, time bar | `scene.js` | Nothing |
+| Plants | `plants.js`, `twigs.js` | Nothing |
+| Rain amount, soaking in, roughness | The arguments of `flood_basin.py` | The flood steps below |
+
+## Run the flood again
+
+The current run is `a50`: rain times 0.5, 3 mm an hour soaking in, roughness 0.035. This makes a run called `a60` with 8 threads:
+
+```sh
+uv run --no-project --python ../local/venv python flood_basin.py 0.6 a60 8 0.001 3 0.035
+uv run --no-project --python ../local/venv python score.py a60
+uv run --no-project --python ../local/venv python flood_local.py lot a60 8
+uv run --no-project --python ../local/venv python flood_local.py wash a60 8
+uv run --no-project --python ../local/venv python pack_canyon_water.py a60
+uv run --no-project --python ../local/venv python pack_trailhead_water.py a60
+```
+
+`flood_basin.py` covers the whole drainage in 6 m cells and feeds the two 1 m models in `flood_local.py`. `score.py` prints when water reaches each place, to hold against the clues in `docs/grand-wash-flood-2026-12-23.md`. On a 20-thread laptop using 10 threads, the three models took 7, 6 and 3 minutes.
+
+Add `smooth` to the end of the `flood_basin.py` line to damp the sloshing in steep channels. It changes the flood a lot, so do not mix the two kinds of run. The build notes say why the scene does not use it.
+
+## Build the page data from the start
+
+Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two water steps must follow it.
+
+1. `pack_canyon_photos.py ../local/source/photos/Capitol_Reef_NP11_1280.jpg`
+2. `pack_canyon.py`
+3. `pack_canyon_water.py a50`
+4. `pack_trailhead_walls.py`, `pack_trailhead.py` and `pack_trailhead_heights.py`
+5. `pack_trailhead_water.py a50`
+6. `pack_storm.py`
+
+The files in `work/` come from these, which need the internet: `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `osm_lines.py`, `wide_fetch.py`, `storm_fetch.py` and `radar3d.py`. `camfit_search.py` and `camfit_second.py` found where the two canyon photos were taken. `find_camera.py` and `find_trucks.py` did the same for the trailhead video and the parked trucks.
+
+No script downloads the lidar tiles, the radar volumes, the hourly rain or most of the 2-minute rain. They are in `source/`. The distant canyon ground in `work/far/` came from an earlier version of the scene and has no script here.
+
+## Publish new data
+
+```sh
+uv run --no-project --python ../local/venv python bucket.py push-web v2
+uv run --no-project --python ../local/venv python bucket.py push-work work-model
+```
+
+The first uploads `local/web/` as a new version and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`.
