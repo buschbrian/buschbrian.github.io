@@ -136,34 +136,40 @@ export function drawTwigs() {
         R(),
       );
   });
+  // the mass tiles are read small, so they keep clear gaps between clusters that survive the smaller copies
   tile(SHEET.juniperMass, () => {
-    for (let i = 0; i < 64; i++) {
-      const u = sqrt(R()),
-        a = (R() - 0.5) * 2.6;
-      sprigs(
-        [0.5 + sin(a) * 0.27 * u, 0.1 + 0.5 * u * cos(a), 0.12 * B()],
-        norm([sin(a), cos(a) + 0.25, 0.8 * B()]),
-        0.17 + 0.07 * R(),
-        2.3,
-        1,
-        R(),
-      );
+    for (let i = 0; i < 96; i++) {
+      const u = sqrt((i + 0.6) / 96),
+        a = i * 2.39996 + 0.5 * B(),
+        p = [0.5 + sin(a) * 0.34 * u * (0.85 + 0.3 * R()), 0.45 + cos(a) * 0.33 * u * (0.85 + 0.3 * R()), 0.12 * B()],
+        out = norm([p[0] - 0.5 + 0.1 * B(), p[1] - 0.3, 0.3 * B()]),
+        tone = R();
+      if (i % 4 === 0) strand([0.5, 0.06, 0], p, 2.4, 1.2, hex(0x6d5a48));
+      for (let s = 0; s < 3; s++) sprigs(go(p, out, -0.045), veer(out, 0.7), 0.075 + 0.04 * R(), 2.8, 2, cl(tone + 0.3 * B()));
     }
   });
   tile(SHEET.pine, () => brush([0.5, 0.3, 0], [0, 1, 0], 0.5, 330, 1.35, 0.27));
   tile(SHEET.pineMass, () => {
-    const tufts = Array.from({ length: 15 }, (_, i) => {
-      const a = (R() - 0.5) * 2.5,
-        u = i ? 0.25 + 0.75 * sqrt(R()) : 1;
-      return [
-        [0.5 + sin(a) * 0.32 * u, 0.12 + cos(a) * 0.6 * u, 0.2 * B()],
-        norm([sin(a) * 0.9, cos(a) * 0.7 + 0.45, 0.6 * B()]),
-      ];
-    });
-    for (const [p, d] of tufts) {
-      strand([0.5, 0.01, 0], [mix(0.5, p[0], 0.5), p[1] * 0.42, p[2] * 0.5], 3, 2, hex(0x7d6650));
-      strand([mix(0.5, p[0], 0.5), p[1] * 0.42, p[2] * 0.5], p, 2, 1.5, hex(0x8f7758));
-      brush(p, d, 0.2, 100, 1.05, 0.06);
+    // round bursts of long needles on thin twigs, with sky between them
+    for (const [x, y] of [
+      [0.52, 0.77],
+      [0.22, 0.56],
+      [0.79, 0.53],
+      [0.48, 0.39],
+      [0.3, 0.2],
+    ]) {
+      const p = [x + 0.025 * B(), y + 0.025 * B(), 0.2 * B()],
+        r = 0.21 * (0.85 + 0.3 * R()),
+        elbow = [mix(0.5, p[0], 0.45), p[1] * 0.5, p[2] * 0.5];
+      strand([0.5, 0.01, 0], elbow, 3.2, 2.4, hex(0x7d6650));
+      strand(elbow, p, 2.4, 2, hex(0x8f7758));
+      for (let i = 0; i < 105; i++) {
+        const a = R() * 2 * PI,
+          w = norm([cos(a), sin(a) + 0.15, 0.7 * B()]),
+          o = go(p, w, 0.012),
+          c = R() < 0.05 ? hex(0xa07c46) : blend(hex(0x545a34), hex(0x8b8c54), R());
+        strand(o, go(p, w, r * (0.45 + 0.65 * R())), 2.6, 0.9, shade(c, 0.75), blend(c, hex(0xb4ad68), 0.3));
+      }
     }
   });
   const sprig = (p, d, len, size, stalk) => {
@@ -210,22 +216,24 @@ export function drawTwigs() {
     }
   });
   tile(SHEET.rabbit, () => {
-    for (let i = 0; i < 74; i++) {
-      let p = [0.5 + 0.08 * B(), 0.01, 0.1 * B()],
-        d = norm([(R() - 0.5) * 1.25, 1, 0.6 * B()]);
-      const l = 0.62 + 0.25 * R(),
-        c = blend(hex(0x7b7d58), hex(0x9c9870), R());
-      for (let k = 0; k < 10; k++) {
-        const e = go(p, d, l / 10);
-        strand(p, e, 1.5 - k * 0.05, 1.45 - k * 0.05, shade(c, 0.6 + 0.045 * k));
-        if (k > 2 && R() < 0.6) strand(e, go(e, norm([d[0] + B(), 0.7, B()]), 0.05), 1, 0.7, shade(c, 1.05));
-        p = e;
-        d = veer(d, 0.08, 0.02);
+    // fine pale stems that end on a rounded top, under dull yellow seed heads
+    for (let i = 0; i < 170; i++) {
+      const a = (R() - 0.5) * 2.9,
+        u = 0.55 + 0.45 * sqrt(R()),
+        end = [0.5 + sin(a) * 0.43 * u, 0.06 + (0.3 + cos(a) * 0.54) * u, 0.25 * B()],
+        mid = [mix(0.5, end[0], 0.45), end[1] * 0.56, end[2] * 0.5],
+        c = blend(hex(0x9aa386), hex(0xc6c9ad), R());
+      strand([0.5 + 0.05 * B(), 0.01, 0.1 * B()], mid, 1.4, 1.2, shade(c, 0.62));
+      strand(mid, end, 1.2, 0.9, shade(c, 0.82), c);
+      for (let k = 0; k < 5; k++) {
+        const o = go(mid, norm([end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]]), R() * 0.2);
+        strand(o, go(o, norm([B() + (o[0] - 0.5), 0.8, B()]), 0.05), 1.1, 0.8, shade(c, 0.9 + 0.2 * R()));
       }
-      for (let k = 0; k < 8; k++) {
-        const t = go(p, norm([B(), 0.5 + 0.4 * B(), B()]), 0.035 * R());
-        strand(t, go(t, [0, 1, 0], 0.01), 1.4, 1.1, shade(blend(hex(0x8f8058), hex(0xb3a274), R()), 0.85 + 0.25 * R()));
-      }
+      if (end[1] > 0.42 && R() < 0.9)
+        for (let k = 0; k < 6; k++) {
+          const t = [end[0] + 0.026 * B(), end[1] + 0.018 * B(), end[2] + 0.02 * B()];
+          strand(t, go(t, [0, 1, 0], 0.009), 3, 2.2, shade(blend(hex(0xa6965c), hex(0xc9b877), R()), 0.9 + 0.2 * R()));
+        }
     }
   });
   tile(SHEET.grass, () => {
@@ -272,7 +280,9 @@ export function drawTwigs() {
           lid = (i) => max(0, top[i] - z),
           fx = gx - floor(gx),
           fy = gy - floor(gy),
-          f = 1 - 0.6 * ss(2, 60, mix(mix(lid(i0), lid(i0 + 1), fx), mix(lid(i0 + m), lid(i0 + m + 1), fx), fy));
+          // the mass tiles have less overlap to shade them, so they are toned to match the sprays up close
+          dull = n === SHEET.juniperMass ? 0.85 : n === SHEET.pineMass ? 0.68 : 1,
+          f = dull * (1 - 0.6 * ss(2, 60, mix(mix(lid(i0), lid(i0 + 1), fx), mix(lid(i0 + m), lid(i0 + m + 1), fx), fy)));
         for (let c = 0; c < 3; c++) {
           rgb[3 * k + c] *= f;
           mean[c] += rgb[3 * k + c] * alpha[k];
@@ -437,8 +447,22 @@ export function drawDirt(n = 1024) {
       const q = y * n + x,
         dx = H[y * n + ((x + 1) & w)] - H[y * n + ((x - 1) & w)],
         dy = H[((y + 1) & w) * n + x] - H[((y - 1) & w) * n + x];
-      D.set([cl(0.5 + dx * 0.13) * 255, cl(0.5 + dy * 0.13) * 255, cl(T[q] * 0.5) * 255, 255], 4 * q);
+      D.set([cl(0.5 + dx * 0.13) * 255, cl(0.5 + dy * 0.13) * 255, cl(T[q] * 0.5) * 255, 0], 4 * q);
     }
+  // pine needles in pairs, each with its own shade, for the ground under the ponderosas
+  for (let i = 0; i < 2600; i++) {
+    const cx = rnd(i, 1, 43) * n,
+      cy = rnd(i, 2, 43) * n,
+      a = rnd(i, 3, 43) * 6.283,
+      l = 44 + 48 * rnd(i, 4, 43),
+      k = 110 + 145 * rnd(i, 5, 43);
+    for (const fork of [-0.09, 0.09])
+      for (let s = 0; s < l; s++) {
+        const q = ((floor(cy + sin(a + fork) * s) + n) & w) * n + ((floor(cx + cos(a + fork) * s) + n) & w);
+        for (const e of [q, q - (q % n) + (((q % n) + 1) & w), q - (q % n) + (((q % n) + 2) & w), (q + n) % (n * n)])
+          D[4 * e + 3] = k;
+      }
+  }
   return D;
 }
 

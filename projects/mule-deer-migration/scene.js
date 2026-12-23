@@ -413,7 +413,18 @@ export async function start(say = () => {}, show = () => {}) {
   }
   const HERO = CL.route,
     hq = routes[HERO],
-    near = await closeUp({ data: CL, url, load, at, route: hq, surf, fence: S.fence, haze: HAZE, parts: await parts }),
+    near = await closeUp({
+      renderer: R,
+      data: CL,
+      url,
+      load,
+      at,
+      route: hq,
+      surf,
+      fence: S.fence,
+      haze: HAZE,
+      parts: await parts,
+    }),
     DAY = (t) => t - SEG[0][1];
 
   // place names
