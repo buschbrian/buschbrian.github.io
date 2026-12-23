@@ -118,12 +118,12 @@ function side(clip, t) {
     });
   return {
     // each end of the trunk is highest over the middle of its own legs' steps, so the chest rises as the hips sink
-    y: w ? -0.016 + 0.003 * c2(-0.05) : br * 0.5,
-    pitch: w ? 1.1 * rad * c2(-0.05) : clip === 2 ? -1.5 * rad : 0,
+    y: w ? -0.016 + 0.003 * c2(-0.05) - (halt ? 0.012 : 0) : br * 0.5,
+    pitch: w ? 1.1 * rad * c2(-0.05) - (halt ? 3 * rad : 0) : clip === 2 ? -3 * rad : 0,
     hip: w ? 1.4 * rad * c2(-0.07) : 0,
     // the weight moves over the standing leg, first at the hips and then at the chest
-    swayHip: w ? 0.011 * c1(-0.3) : 0,
-    swayChest: w ? 0.01 * c1(-0.52) : 0,
+    swayHip: w ? 0.016 * c1(-0.3) : 0,
+    swayChest: w ? 0.013 * c1(-0.52) : 0,
     // the hips swing with the hind legs, the chest against them
     yawHip: w ? 3.4 * rad * c1(0.02) : 0,
     yawChest: w ? -2.3 * rad * c1(0.24) : 0,
@@ -134,8 +134,8 @@ function side(clip, t) {
       ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
       : clip === 1
         ? [0, 0, 0].map((a, i) => a + 1.2 * sin(2 * PI * t + i))
-        : [-46, -33, -20].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
-    head: gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(6 * PI * t),
+        : [-52, -40, -27].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
+    head: gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 66 + 4 * sin(6 * PI * t),
     ear: gait ? 5 * c2(0.4) : 0,
     // the tail hangs from the hips and follows them late, its tip later still
     tail: w ? 3 * c2(-0.17) : 0,
@@ -366,50 +366,86 @@ export function herdRig(n) {
   return { map, data, width: W, hooves, pose };
 }
 
-// What a deer pays attention to at one moment of its own clock. seen is the turn toward the camera, graze and still
-// run from 0 to 1. Built from the clock alone, so each frame of the film can be drawn again.
+// What a deer pays attention to at one moment of its own clock. seen is the turn toward the camera. graze (head down),
+// still and eat (chewing, head up or down) run from 0 to 1. Built from the clock alone, so each frame of the film can be drawn again.
 const chance = (i, j) => {
     const v = sin(i * 127.1 + j * 311.7) * 43758.5453;
     return v - Math.floor(v);
   },
-  pulse = (t, a, b, soft) => ss(a, a + soft, t) * (1 - ss(b - soft * 1.4, b, t));
-export function mind(clock, who, seen, graze = 0, still = 0) {
+  pulse = (t, a, b, soft) => ss(a, a + soft, t) * (1 - ss(b - soft * 1.4, b, t)),
+  // a slow walk between chance values from -1 to 1: it holds each one, then takes `soft` seconds to reach the next
+  roam = (t, who, key, span, soft) => {
+    const u = t / span + chance(who, key),
+      n = Math.floor(u);
+    return mix(chance(n, who * 17 + key), chance(n + 1, who * 17 + key), ss(1 - soft / span, 1, u - n)) * 2 - 1;
+  };
+// how far a grazing deer has its head up, from 0 to 1: a few seconds now and then, at its own times
+export function lookUp(clock, who) {
+  const span = 13 + 4 * chance(who, 5),
+    u = clock / span + chance(who, 6),
+    from = 4 + 4 * chance(who, Math.floor(u) + 200);
+  return pulse((u % 1) * span, from, from + 5, 1.6);
+}
+export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
   // one glance in each stretch of nine to twelve seconds
   const span = 9.5 + 2.2 * chance(who, 1),
     u = clock / span + chance(who, 2) * 0.6 + (who ? 0 : 0.28),
     n = Math.floor(u),
     t = (u - n) * span,
-    from = 1.5 + 3.5 * chance(who, n + 10),
-    until = from + 2.4 + 1.3 * chance(who, n + 40),
-    quick = 0.5 + 0.3 * chance(who, n + 60), // no two turns take the same time
+    from = 1.5 + 3 * chance(who, n + 10),
+    until = from + 3 + 1.3 * chance(who, n + 40),
+    quick = 0.75 + 0.5 * chance(who, n + 60), // no two turns take the same time
     turned = (late) => pulse(t - late, from, until, quick) * (1 - graze) * (Math.abs(seen) < 2.3 ? 1 : 0),
     glance = turned(0),
-    neck = turned(0.2),
-    alert = Math.max(glance, still),
+    neck = turned(0.25),
+    // a deer that has stopped looks up, eases, and looks up again
+    alert = Math.max(glance, still * (who ? 0.5 + 0.5 * roam(clock, who, 7, 5.3 + who * 0.6, 1.1) : 0.8 + 0.2 * roam(clock, who, 7, 5.3, 1.1))),
     ears = [0, 1].map((e) => {
-      const v = clock / 3.1 + e * 0.47 + who * 0.31,
+      const every = 2.9 + 0.5 * chance(who, e + 80),
+        v = clock / every + e * 0.47 + who * 0.31,
         m = Math.floor(v),
-        w = (v - m) * 3.1,
+        w = (v - m) * every,
         // an ear swings back to listen, and now and then flicks at a fly
-        back = chance(m, e * 7 + who) > 0.45 ? pulse(w, 0.4, 2.3, 0.3) * (0.5 + 0.5 * chance(m, e + 90)) : 0,
-        flick = chance(m, e * 5 + who + 50) > 0.6 ? pulse(w, 2.4, 2.72, 0.09) * 0.8 : 0;
+        back = chance(m, e * 7 + who) > 0.45 ? pulse(w, 0.3, 2.2, 0.45) * (0.5 + 0.5 * chance(m, e + 90)) : 0,
+        flick = chance(m, e * 5 + who + 50) > 0.6 ? pulse(w, 2.3, 2.62, 0.09) * 0.8 : 0;
       return back * (1 - 0.8 * alert) + flick - 0.28 * alert;
     }),
-    beat = clock / 4.3 + who * 0.37,
-    wag = chance(Math.floor(beat), who + 70) > 0.5 ? pulse((beat % 1) * 4.3, 0.5, 1.7, 0.2) * sin(clock * 15) : 0;
+    // two or three flicks of the tail, the tip a moment behind the root
+    every = 4.1 + 1.9 * chance(who, 71),
+    flick = (late) => {
+      const v = (clock - late) / every + who * 0.37,
+        m = Math.floor(v);
+      return chance(m, who + 70) > 0.5 ? pulse((v - m) * every, 0.5, 1.8, 0.35) * sin((clock - late) * (13 + 3 * chance(who, m + 72))) : 0;
+    },
+    tail = (late) => 0.36 * flick(late) + 0.05 * sin((clock - late) * 2.1 + who);
   const drift = (late) => (0.09 * sin((clock - late) * 0.61 + who * 2) + 0.05 * sin((clock - late) * 1.37 + who)) * (1 - graze * 0.7),
     way = cl(seen, -1.3, 1.3);
+  // Chewing: bouts with a pause between them, the jaw opening to one side and closing to the other. Grazing, she tugs at
+  // a tuft in the pause; standing, only some of the bouts are chewed.
+  const bout = 5.6 + 1.6 * chance(who, 30),
+    c = clock / bout + chance(who, 31),
+    cn = Math.floor(c),
+    ct = (c - cn) * bout,
+    rest = 1.3 + 0.9 * chance(cn, who + 32),
+    munch = pulse(ct, rest, bout, 0.3) * Math.max(eat, chance(cn, who + 33) > 0.45 ? 0.8 * still : 0),
+    jaw = clock * 2 * PI * (1.45 + 0.2 * chance(who, 34)),
+    tug = pulse(ct, 0.05, rest, 0.3) * graze;
   return {
     clock,
-    idle: REST * still,
+    idle: who ? 0 : REST * still,
     look: [
-      way * glance + (1 - glance) * drift(0),
+      way * glance + (1 - glance) * drift(0) + graze * 0.16 * roam(clock, who, 35, bout, 1.6),
       // the head dips as it swings round, then comes up to look
-      (0.1 * alert - 0.3 * neck * (1 - neck) * Math.abs(way)) * (1 - graze),
-      way * neck + (1 - neck) * drift(0.25),
+      (0.1 * alert - 0.3 * neck * (1 - neck) * Math.abs(way)) * (1 - graze) + tug * 0.05 * (1 - cos(clock * 8.5)) + graze * 0.03 * (1 + roam(clock, who, 36, bout * 0.7, 1.2)),
+      way * neck + (1 - neck) * drift(0.25) + graze * 0.16 * roam(clock - 0.2, who, 35, bout, 1.6),
     ],
     ears,
-    tail: 0.42 * wag + 0.05 * sin(clock * 2.1 + who),
-    breath: sin(clock * 1.9 + who),
+    tail: tail(0),
+    tip: 1.5 * tail(0.08),
+    chew: 0.085 * munch * (0.5 - 0.5 * cos(jaw)) + 0.05 * tug * (0.5 - 0.5 * cos(clock * 8.5)),
+    grind: 0.05 * munch * sin(jaw + 0.6),
+    // a standing deer rests on one side, then the other
+    shift: 0.013 * still * roam(clock, who, 37, 5.5 + 2.5 * chance(who, 38), 1.7),
+    breath: sin(clock * (1.75 + 0.3 * chance(who, 39)) + who),
   };
 }

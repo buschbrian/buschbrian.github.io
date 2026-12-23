@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { B, LEGS } from "../projects/mule-deer-migration/body.js";
-import { STRIDE, herdRig, mind } from "../projects/mule-deer-migration/gait.js";
+import { HALT, STRIDE, herdRig, lookUp, mind } from "../projects/mule-deer-migration/gait.js";
 
 const STEPS = 200;
 
@@ -84,4 +84,135 @@ test("No joint of the leg jumps during the walk", () => {
       const jerk = Math.abs(turns[i][j] - 2 * turns[i - 1][j] + turns[i - 2][j]);
       assert.ok(jerk < 6, `a joint jerks by ${jerk.toFixed(1)} degrees at ${(i / 120).toFixed(2)} of a stride`);
     });
+});
+
+// where a point of the resting deer goes with one bone, and the turn of that bone seen from the side
+const spot = (rig, bone, x, y, z = 0) => [0, 4, 8].map((r) => rig.data.slice(B[bone] * 12 + r, B[bone] * 12 + r + 4).reduce((a, v, i) => a + v * [x, y, z, 1][i], 0));
+const turn = (rig, bone) => (Math.atan2(rig.data[B[bone] * 12 + 4], rig.data[B[bone] * 12]) * 180) / Math.PI;
+const stride = (read, n = 120) => {
+  const rig = herdRig(1);
+  return Array.from({ length: n }, (_, i) => (rig.pose(0, { phase: i / n, a: 0 }), read(rig)));
+};
+const at = (list, best) => list.indexOf(best(...list)) / list.length;
+
+test("The loin joins the ribs to the hips through the whole walk", () => {
+  const gaps = stride((rig) => [
+    Math.hypot(...spot(rig, "loin", 0.04, 0.8).map((v, i) => v - spot(rig, "chest", 0.04, 0.8)[i])),
+    Math.hypot(...spot(rig, "loin", -0.13, 0.8).map((v, i) => v - spot(rig, "pelvis", -0.13, 0.8)[i])),
+  ]).flat();
+  assert.ok(Math.max(...gaps) < 0.012, `a joint of the back opens ${(Math.max(...gaps) * 100).toFixed(1)} cm`);
+});
+
+test("The body leans over the legs that carry it", () => {
+  const hips = stride((rig) => spot(rig, "pelvis", -0.3, 0.8)[2]),
+    chest = stride((rig) => spot(rig, "chest", 0.2, 0.8)[2]);
+  // the left hind leg stands from 0 to 0.64 of the stride and the left foreleg from 0.22 to 0.86
+  const hip = at(hips, Math.max),
+    front = at(chest, Math.max);
+  assert.ok(hip > 0.12 && hip < 0.52, `the hips lean left at ${hip.toFixed(2)}`);
+  assert.ok(front > 0.38 && front < 0.7, `the chest leans left at ${front.toFixed(2)}`);
+});
+
+test("A foreleg stays straight and gives at the fetlock under weight, then folds at the knee", () => {
+  const knee = stride((rig) => turn(rig, "FL3") - turn(rig, "FL2")),
+    fetlock = stride((rig) => turn(rig, "FL4") - turn(rig, "FL3")),
+    down = (list) => list.filter((_, i) => (i / 120 + 0.78) % 1 > 0.05 && (i / 120 + 0.78) % 1 < 0.5);
+  assert.ok(Math.max(...knee) < 6, `the knee bends back ${Math.max(...knee).toFixed(1)} degrees`);
+  assert.ok(Math.min(...down(knee)) > -10, "the knee stays straight under the body");
+  assert.ok(Math.min(...knee) < -55, "the knee folds as the leg swings");
+  assert.ok(Math.max(...down(fetlock)) > 5, "the fetlock gives under the weight");
+});
+
+// each deer in turn: it walks for five seconds and stops, or grazes and looks up
+const life = (who, grazing, each) => {
+  const rig = herdRig(1);
+  let phase = 0.3;
+  for (let i = 0; i < 40 * 60; i++) {
+    const clock = i / 60,
+      u = Math.min(1, Math.max(0, (clock - 5) / 1.2)),
+      still = u * u * (3 - 2 * u);
+    if (grazing) {
+      const up = lookUp(clock, who);
+      each(rig, clock, rig.pose(0, { phase: HALT, a: 3, b: 0, mix: up, ...mind(clock, who, 1, 1 - up, 0, 1) }));
+    } else {
+      const m = mind(clock, who, 1, 0, still);
+      phase = (phase + (1.085 * (1 - still) + m.idle) / 60) % 1;
+      each(rig, clock, rig.pose(0, { phase, a: 0, b: 1, mix: still, ...m }));
+    }
+  }
+};
+
+test("Nothing jumps as a deer walks, stops, stands, grazes and looks up", () => {
+  const parts = { head: [0.7, 1.05, 60], jaw: [0.77, 0.98, 60], chest: [0.2, 0.9, 12], loin: [-0.04, 0.9, 12], pelvis: [-0.35, 0.85, 12], tail2: [-0.55, 0.65, 90] };
+  for (let who = 0; who < 4; who++)
+    for (const grazing of [false, true]) {
+      const last = {};
+      life(who, grazing, (rig, clock) => {
+        for (const [bone, [x, y, most]] of Object.entries(parts)) {
+          const p = spot(rig, bone, x, y),
+            [q, v] = last[bone] || [],
+            w = q && p.map((e, i) => (e - q[i]) * 60);
+          if (v) {
+            const pull = Math.hypot(...w.map((e, i) => (e - v[i]) * 60));
+            assert.ok(pull < most, `deer ${who} jerks its ${bone} at ${clock.toFixed(2)} s: ${pull.toFixed(0)} m/s2`);
+          }
+          last[bone] = [p, w];
+        }
+      });
+    }
+});
+
+test("A standing deer shifts its weight and keeps its hooves where they are", () => {
+  for (let who = 0; who < 4; who++) {
+    let first = null,
+      slide = 0;
+    const lean = [];
+    life(who, false, (rig, clock) => {
+      if (clock < 8) return;
+      first ??= rig.hooves[0].map((p) => [...p]);
+      rig.hooves[0].forEach((p, i) => (slide = Math.max(slide, Math.hypot(p[0] - first[i][0], p[1] - first[i][1], p[2] - first[i][2]))));
+      lean.push(spot(rig, "pelvis", -0.3, 0.8)[2]);
+    });
+    assert.ok(slide < 0.004, `deer ${who} drags a hoof ${(slide * 100).toFixed(1)} cm`);
+    assert.ok(Math.max(...lean) - Math.min(...lean) > 0.008, `deer ${who} never shifts its weight`);
+  }
+});
+
+test("A grazing deer chews with pauses and keeps its nose off the ground", () => {
+  for (let who = 0; who < 4; who++) {
+    let nose = 9,
+      open = 0,
+      shut = 0,
+      quiet = 0;
+    life(who, true, (rig) => {
+      nose = Math.min(nose, spot(rig, "jaw", 0.775, 0.967)[1], spot(rig, "head", 0.8, 0.99)[1]);
+      const gape = turn(rig, "head") - turn(rig, "jaw");
+      gape > 1 ? (open++, (shut = 0)) : (quiet = Math.max(quiet, ++shut));
+    });
+    assert.ok(nose > 0.15, `deer ${who} puts its nose ${nose.toFixed(2)} m from the ground`);
+    assert.ok(open > 400, `deer ${who} chews`);
+    assert.ok(quiet > 45, `deer ${who} never pauses`);
+  }
+});
+
+test("No two deer move in step", () => {
+  const track = (who, key) => Array.from({ length: 600 }, (_, i) => key(mind(i / 5, who, 1, 0, 1)));
+  for (const [name, key] of [
+    ["lean", (m) => m.shift],
+    ["ears", (m) => m.ears[0]],
+    ["tail", (m) => m.tail],
+    ["look", (m) => m.look[0]],
+  ]) {
+    const all = [0, 1, 2, 3].map((who) => {
+      const list = track(who, key),
+        mean = list.reduce((a, v) => a + v, 0) / list.length,
+        size = Math.hypot(...list.map((v) => v - mean));
+      return list.map((v) => (v - mean) / size);
+    });
+    for (let a = 0; a < 4; a++)
+      for (let b = 0; b < a; b++) {
+        const same = all[a].reduce((sum, v, i) => sum + v * all[b][i], 0);
+        assert.ok(same < 0.5, `deer ${a} and ${b} share their ${name}: ${same.toFixed(2)}`);
+      }
+  }
 });
