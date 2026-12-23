@@ -840,6 +840,7 @@ function wireMaterial(shadow) {
     ? new THREE.MeshBasicMaterial({ color: "#0d0b14", transparent: true, depthWrite: false })
     : new THREE.MeshLambertMaterial({ color: "#8f9292", transparent: true, depthWrite: false, side: THREE.DoubleSide });
   if (shadow) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  m.forceSinglePass = true; // one flat sheet has no far side to draw first
   const gaps = [3, 3.5, 4, 4.5, 5, 5.5, 6, 7, 8.5].map((v) => v * 0.0254),
     at = [0];
   gaps.forEach((g) => at.push(at[at.length - 1] + g));
