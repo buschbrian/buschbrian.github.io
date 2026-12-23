@@ -192,6 +192,9 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   #define RIDE(X,S,O) ((texture2D(X,oa/(S)+ja+O)*wa+texture2D(X,ob/(S)+jb+O)*wb)*2.-1.)
   vec4 big=RIDE(smT,vec2(11.,7.7),0.),mid=RIDE(smT,vec2(4.7,3.4),.3),line=RIDE(smT,vec2(31.,4.6),.13),fine=RIDE(wT,vec2(2.3,1.3),.7),held=texture2D(smT,(q-vec2(time*.5+.25*sin(time*.8+q.y*.6),0.))/vec2(7.9,12.)+.61)*2.-1.,small=RIDE(smT,vec2(1.9,1.5),.45);
   vec4 lace=RIDE(wT,vec2(3.7,1.15),.21);
+  // within a few steps: hand-sized ripples, and the bubbles and holes in the foam. They ride the current too, but are laid out on the ground
+  // itself, because the distances along the stream are stretched where it bends or narrows
+  float near=smoothstep(18.,3.,z);vec2 go=f*V+c2*w.Vc;oa=p-go*(a-.5)*T;ob=p-go*(b-.5)*T;vec4 web=RIDE(wT,1.1,.37)*even,rip=RIDE(wT,1.7,.83)*even;
   // brown water folds into the river's own along a ragged line
   w.mud=smoothstep(-1.5,2.5,w.mud+(mid.b*.7+big.b*1.1)*even*min(browning(p),40.));
   float close=smoothstep(34.,7.,z),F=abs(vK.z);
@@ -199,20 +202,20 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   float slick=0.,rim=0.;vec2 heave=vec2(0.);{vec2 c=(q-vec2(time*V*.0+time*2.2,0.))/vec2(7.3,5.7),i=floor(c);c-=i;float n=wh(dot(i,vec2(1.,57.))),life=fract(time/6.+n*9.),r=mix(.07,.38,sqrt(life));vec2 e=c-.5-.16*(vec2(wh(n*7.1),wh(n*3.7))-.5);float l=length(e)+.05*big.b+.02*mid.b,on=step(.38,n)*sin(3.14159*life)*smoothstep(.5,1.1,d)*smoothstep(.8,2.,A);slick=on*smoothstep(r,r*.72,l);rim=on*exp(-pow((l-r)/.03,2.));heave=normalize(e+1e-4)*(-.16*slick*l/r-.20*rim);}
   float tip=smoothstep(11.,1.,w.back)*step(0.,w.back),lip=exp(-max(w.back,0.)/1.5)*step(0.,w.back),drop=vK.w,shoal=1.-smoothstep(.30,.95,d),busy=smoothstep(.2,3.2,A)*(.50+.65*smoothstep(.55,1.1,F))*(1.-.75*slick),riffle=smoothstep(.55,1.,F)*shoal*smoothstep(.03,.15,d);
   vec2 g=vM.yz*1.1+heave*.8+((big.rg*.22+mid.rg*.25+small.rg*.34*close)*even+held.rg*.09)*(busy+.16)+held.rg*vec2(.22,.10)*riffle+fine.rg*even*(.05+.10*busy+.12*(riffle+vK.x+vK.y*.5)+.30*tip)*close;
-  vec2 wg=f*g.x+c2*g.y;vec3 n=normalize(vec3(-wg.x,1.,wg.y));
+  vec2 wg=f*g.x+c2*g.y+rip.rg*near*(.05+.17*busy);vec3 n=normalize(vec3(-wg.x,1.,wg.y));
   // light: the open sky above, less of it between high walls, and red light off the walls
   skyline(p);float open=0.;for(int i=0;i<8;i++)open+=1.-hz[i]*hz[i];open=clamp(open*.125,.05,1.);
   float key=max(dot(n,normalize(vec3(f.x*.55,.80,-f.y*.55))),0.),lit=clamp(.16+1.02*key*key*key+vM.x*.30,0.,1.25);
   vec3 light=skyC*(open*mix(.42,1.18,lit)+(1.-open)*vec3(.20,.125,.095)*mix(.7,1.2,lit)),sun=sunC*max(dot(n,sunD),0.)*smoothstep(-.03,.05,sunD.y-skyl(vec2(sunD.x,-sunD.z)+1e-4));light+=sun*1.2;
   // thick coral mud, darker in long streaks and in the troughs. The river's own water is thinner, darker and greener
-  float tone=.56+.20*line.b*even+.07*big.b+.10*mid.b*busy+.06*fine.b*close+vM.x*.55;
+  float tone=.56+.20*line.b*even+.07*big.b+.10*mid.b*busy+.06*fine.b*close+.13*rip.b*near*(.3+busy)+vM.x*.55;
   vec3 mud=mix(${rgb(MUD.deep)},${rgb(MUD.coral)},smoothstep(-.12,.95,tone))*vec3(1.06,.98,.92);mud=mix(mud,${rgb(MUD.coral)}*.86,.35*slick);
   vec3 own=mix(vec3(.105,.092,.058),vec3(.21,.17,.105),smoothstep(-.1,1.,tone));mud=mix(own,mud,w.mud);
   vec3 c=mud*light;
   // foam: on breaking crests, along the walls and shallows, in long lines down the current, over drops, and thick at the tip of the flood
   float net=.5+(mid.b*.30+small.b*.26+line.b*.16+lace.a*.10)*even,lines=smoothstep(.35,1.,line.a*even)*smoothstep(-.4,.5,mid.b+big.b)*smoothstep(.7,2.4,A),shore=exp(-pow((d-.10)/.09,2.))*smoothstep(.2,1.4,A);
   float amount=clamp(vK.x*.62*smoothstep(-.02,.20,vM.x+.08)+lines*.62+vK.y*(.40+.25*held.b)+shore*.5+rim*.22+riffle*.46*smoothstep(-.2,.8,held.b)+tip*(.62+.25*big.b)+lip*.6+drop*(.72+.35*line.b),0.,1.)*mix(.35,1.,w.mud);
-  float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));float bub=mix(.76,.70,tip)+mix(.24,.42,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);
+  float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));foam*=mix(1.,smoothstep(-.35,.55,web.a+foam*1.3-.55),.85*near);float bub=mix(.76,.70,tip)+mix(.24,.42,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);bub*=1.+near*(.16*web.b+.10*web.a);
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*(.7-.5*tip))*vec3(1.08,.93,.88)*bub*light*1.06,foam*mix(.82,.94,tip));
   // the sky lies on the water in soft patches, never as hard glints: rough water blurs what it mirrors
   float nv=max(dot(n,v),.02),fr=(.03+.30*pow(1.-nv,3.2))*(1.-foam*.75);vec3 r=reflect(-v,normalize(mix(n,vec3(0.,1.,0.),.40)));r.y=max(r.y,.02+.15*r.y*r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.20+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
