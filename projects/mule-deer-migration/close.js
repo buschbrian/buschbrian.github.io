@@ -1,7 +1,8 @@
 // Life size: one deer on real ground, in metres. Colour and tree positions come from aerial imagery, heights from the
 // national elevation model. Grass, sage and stones are drawn in; they were not surveyed.
 import * as THREE from "three";
-import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE, HALT } from "./deer.js";
+import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
+import { HALT, STRIDE, herdRig, mind } from "./gait.js";
 import { SUN, rock } from "./land.js";
 import {
   bunch,
@@ -88,7 +89,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.014;
   S.add(sun, sun.target);
-  const rig = motion(),
+  const rig = herdRig(1 + MATES.length),
     { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
     fur = furMesh(hair, rig),
@@ -97,12 +98,12 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   MATES.forEach((q, i) => body.geometry.attributes.tint.setXYZ(i + 1, q.light, q.warm, 0));
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   dep.onBeforeCompile = (s) => {
-    s.uniforms.rig = { value: rig };
+    s.uniforms.rig = { value: rig.map };
     s.vertexShader =
       SKIN +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "vec4 rm;float rz;rigAt(rm,rz);vec3 transformed=vec3(rm.x*position.x-rm.y*position.y+rm.z,rm.y*position.x+rm.x*position.y+rm.w,position.z+rz);",
+        "vec4 r0,r1,r2;rigAt(r0,r1,r2);vec3 transformed=vec3(dot(r0,vec4(position,1.)),dot(r1,vec4(position,1.)),dot(r2,vec4(position,1.)));",
       );
   };
   body.customDepthMaterial = dep;
@@ -662,23 +663,18 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       if (walking) ph = (ph + dt * mix(1.02 / cos(p) / STRIDE, 0.15, still)) % 1;
       M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, yaw, p, "YZX")), Z.set(1, 1, 1));
       body.setMatrixAt(0, M);
-      body.geometry.attributes.anim.setXYZW(0, ph, 0, 1, still);
       fur.matrix.copy(M);
       // the others follow from how far the tracked deer has come, so every frame of the walk can be drawn again
       const others = s.company(t, still);
       others.forEach((o, i) => {
         M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E.set(0, o.yaw, o.pitch, "YZX")), Z.set(o.k, o.k, o.k));
         body.setMatrixAt(i + 1, M);
-        body.geometry.attributes.anim.setXYZW(i + 1, ...o.anim);
         herd.furs[i].matrix.copy(M);
         mates.value[i].set(o.x, o.z, herd.on ? o.k : 0);
       });
       herd.at = others;
       body.count = herd.on ? 1 + others.length : 1;
-      body.instanceMatrix.needsUpdate = body.geometry.attributes.anim.needsUpdate = true;
-      rig.hooves[floor(ph * 48) % 48].forEach(([a, b, c], i) =>
-        feet.value[i].set(x + cos(yaw) * a + sin(yaw) * c, b, z - sin(yaw) * a + cos(yaw) * c),
-      );
+      body.instanceMatrix.needsUpdate = true;
       feet.value[4].set(x, 0, z);
       sun.target.position.set(x, y * k, z);
       sun.position.copy(sun.target.position).addScaledVector(SUN, 75);
@@ -686,20 +682,39 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       cam.position.set((eye.x - s.x) * 1000, eye.y * 1000 - oy, (eye.z - s.z) * 1000);
       P.set((look.x - s.x) * 1000, look.y * 1000 - oy, (look.z - s.z) * 1000);
       const d = cam.position.distanceTo(P);
+      [{ x, y, z, yaw, pitch: p, k: 1, anim: [ph, 0, 1, still], bend: cl(sin(a - yaw), -0.4, 0.4) }, ...others].forEach((o, i) => {
+        const c = cos(o.yaw),
+          e = sin(o.yaw),
+          dx = cam.position.x - o.x,
+          dz = cam.position.z - o.z,
+          // where the camera is, as a turn of the head
+          seen = Math.atan2(-(e * dx + c * dz), c * dx - e * dz),
+          [phase, clip, next, share] = o.anim;
+        rig.pose(i, {
+          phase,
+          a: clip,
+          b: next,
+          mix: share,
+          bend: o.bend || 0,
+          ...mind(wind.value, i, seen, clip === 3 ? 1 - share : 0, i ? 0 : still),
+          ground: (lx, lz) => (s.gy(o.x + o.k * (c * lx + e * lz), o.z + o.k * (c * lz - e * lx)) - o.y) / o.k - lx * sin(o.pitch),
+        });
+      });
+      rig.hooves[0].forEach(([lx, h, lz], i) => feet.value[i].set(x + cos(yaw) * lx + sin(yaw) * lz, h, z - sin(yaw) * lx + cos(yaw) * lz));
       cam.near = max(0.25, d * 0.02);
       cam.far = max(9000, d * 4);
       fur.visible = d < 60;
       sun.shadow.intensity = 1 - sm(90, 320, d);
       if (fur.visible) {
         const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
-        fur.pose(ph, 0, 1, still, 1 / (view * d), view);
+        fur.pose(0, 1 / (view * d), view);
       }
       herd.furs.forEach((o, i) => {
         const q = others[i],
           far = cam.position.distanceTo(P.set(q.x, q.y * k, q.z)),
           view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
         o.visible = herd.on && fur.visible;
-        if (o.visible) o.pose(...q.anim, q.k / (view * far), view, HAIRS, q.k);
+        if (o.visible) o.pose(i + 1, q.k / (view * far), view, HAIRS, q.k);
       });
       s.wide.value = sm(1700, 8500, d);
       for (const part of s.grp.children) part.visible = part === s.land || d < 2600;

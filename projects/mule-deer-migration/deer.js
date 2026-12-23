@@ -1,196 +1,15 @@
-// A mule deer, built in code after a photo of a doe: skeleton, walk, coat and fur. body.js makes the body and the hairs.
+// A mule deer, built in code after a photo of a doe: coat and fur. body.js makes the body and the hairs, gait.js moves them.
 // Metres; x forward, y up, z to the side; hooves at y = 0. Proportions measured from a side-on photograph.
 import * as THREE from "three";
-import { B, BONES, EYE, J, LEGS, V, cl, make, mix, ss } from "./body.js";
+import { BONES, EYE, J, V, cl, make, mix, ss } from "./body.js";
 export { BONES, J, V };
-const { sin, cos, sqrt, hypot, atan2, PI, exp, floor } = Math;
+const { sqrt, floor } = Math;
 
-// ---- motion: a four-beat walk, standing, and browsing, baked to a texture of bone matrices
-export const FR = 48,
-  STRIDE = 0.94,
-  HALT = 8 / 48; // a point in the walk with every hoof near the ground, where a deer can stop and start
-const DUTY = 0.64,
-  rot = ([x, y], a) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)],
-  sub = (a, b) => [a[0] - b[0], a[1] - b[1]],
-  plus = (a, b) => [a[0] + b[0], a[1] + b[1]],
-  ang = (a, b) => atan2(b[1] - a[1], b[0] - a[0]),
-  rad = PI / 180;
-const keys = (k, t) => {
-  t = ((t % 1) + 1) % 1;
-  let o = 0,
-    wt = 0;
-  for (let q = -3; q <= 3; q++) {
-    const w = exp((-q * q) / 4),
-      u = (((t + q * 0.014) % 1) + 1) % 1;
-    let i = 0;
-    while (i < k.length - 1 && k[i + 1][0] <= u) i++;
-    const [a, va] = k[i],
-      [b, vb] = k[i + 1] || [1 + k[0][0], k[0][1]];
-    o += w * mix(va, vb, ss(0, 1, (u - a) / (b - a)));
-    wt += w;
-  }
-  return o / wt;
-};
-const D0 = DUTY,
-  sw = (s) => D0 + s * (1 - D0);
-const HOOF = {
-  F: [
-    [0, 4],
-    [0.05, 0],
-    [D0 * 0.78, 0],
-    [D0, -42],
-    [sw(0.35), -82],
-    [sw(0.85), 6],
-  ],
-  H: [
-    [0, 3],
-    [0.05, 0],
-    [D0 * 0.74, 0],
-    [D0, -46],
-    [sw(0.35), -70],
-    [sw(0.85), 5],
-  ],
-};
-const CAN = {
-  F: [
-    [0, 17],
-    [D0 * 0.5, 0],
-    [D0 * 0.85, -17],
-    [D0, -34],
-    [sw(0.36), -84],
-    [sw(0.72), -14],
-    [sw(0.93), 18],
-  ],
-  H: [
-    [0, 14],
-    [D0 * 0.5, -4],
-    [D0 * 0.85, -22],
-    [D0, -40],
-    [sw(0.34), -62],
-    [sw(0.75), -4],
-    [sw(0.94), 15],
-  ],
-};
-function pose(clip, t) {
-  // clip 3 grazes on halted walking legs: body and legs held at HALT, neck and head as in browse
-  const M = [],
-    halt = clip === 3,
-    w = clip === 0 || halt,
-    gait = clip === 0,
-    u = halt ? HALT : t,
-    c2 = (o) => cos(4 * PI * (u + o)),
-    c1 = (o) => cos(2 * PI * (u + o));
-  if (halt) clip = 2;
-  const T = (rest, now, a, z = 0) => ({ rest, now, a, z }),
-    ap = (m, p) => plus(rot(sub(p, m.rest), m.a), m.now);
-  const br = sin(2 * PI * t) * 0.0025,
-    pc = w ? 1.1 * rad * c2(0.08) : clip === 2 ? -1.5 * rad : 0,
-    body = T([0, 0.75], [0, 0.75 + (w ? -0.016 + 0.009 * c2(0.05) : br * 0.5)], pc, w ? 0.008 * c1(0.1) : 0);
-  M[B.chest] = body;
-  M[B.pelvis] = T([-0.1, 0.8], ap(body, [-0.1, 0.8]), pc + (w ? 1.2 * rad * c2(0.3) : 0), body.z);
-  const nk = gait
-      ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
-      : clip === 1
-        ? [0, 0, 0].map((a, i) => a + 1.2 * sin(2 * PI * t + i))
-        : [-46, -33, -20].map((a, i) => a + 2.4 * sin(2 * PI * t * 2 + i)),
-    hdA = gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(2 * PI * t * 3);
-  let par = body,
-    a = pc;
-  ["neck1", "neck2", "neck3"].forEach((n, i) => {
-    a += nk[i] * rad;
-    par = M[B[n]] = T(J[n], ap(par, J[n]), a, body.z);
-  });
-  const hd = (M[B.head] = T(J.head, ap(par, J.head), a + hdA * rad, body.z));
-  const flick = (o) => {
-    const u = (((t + o) % 1) + 1) % 1;
-    return u < 0.12 ? sin((u / 0.12) * PI) : 0;
-  };
-  M[B.earL] = T(J.ear, ap(hd, J.ear), hd.a + 0.05 + (gait ? 5 * c2(0.4) : 24 * flick(0.2)) * rad, body.z);
-  M[B.earR] = T(J.ear, ap(hd, J.ear), hd.a - 0.06 + (gait ? 5 * c2(0.46) : 24 * flick(0.63)) * rad, body.z);
-  const pv = M[B.pelvis];
-  M[B.tail] = T(J.tail, ap(pv, J.tail), pv.a + (w ? 4 * c2(0.2) : 9 * flick(0.4)) * rad, body.z + (w ? 0.006 * c1(0.3) : 0));
-  LEGS.forEach(([n], i) => {
-    const fr = n[0] === "F",
-      R = fr ? J.F : J.H,
-      up = fr ? body : pv,
-      off = { HL: 0, FL: 0.22, HR: 0.5, FR: 0.72 }[n],
-      ph = (((u - off) % 1) + 1) % 1,
-      A = (STRIDE * DUTY) / 2;
-    let toe = [...R[4]],
-      hoof = 0,
-      can = 0,
-      dx = 0;
-    if (w) {
-      if (ph < DUTY) dx = A * (1 - (2 * ph) / DUTY);
-      else {
-        const s = (ph - DUTY) / (1 - DUTY);
-        dx = -A + 2 * A * mix(s, ss(0, 1, s), 0.75);
-        toe[1] = (fr ? 0.105 : 0.085) * Math.pow(sin(PI * Math.pow(s, 0.85)), 1.25);
-      }
-      toe[0] += dx + (fr ? -0.01 : 0.015);
-      hoof = keys(fr ? HOOF.F : HOOF.H, ph) * rad;
-      can = keys(fr ? CAN.F : CAN.H, ph) * rad;
-    } else {
-      const st = { FL: 0.035, FR: -0.05, HL: -0.05, HR: 0.045 }[n];
-      toe[0] += st;
-      can = st * (fr ? 0.9 : 1.3);
-    }
-    const fet = plus(toe, rot(sub(R[3], R[4]), hoof)),
-      top = plus(ap(up, R[0]), [fr ? dx * 0.32 : dx * 0.07, 0]),
-      l1 = hypot(...sub(R[1], R[0])),
-      l2 = hypot(...sub(R[2], R[1]));
-    let kn = plus(fet, rot(sub(R[2], R[3]), can));
-    let v = sub(kn, top),
-      d = hypot(...v);
-    const mx = (l1 + l2) * 0.9985;
-    if (d > mx) {
-      kn = plus(top, [(v[0] * mx) / d, (v[1] * mx) / d]);
-      d = mx;
-    }
-    const q = Math.acos(cl((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)),
-      th = ang(top, kn) + (fr ? -q : q),
-      mid = plus(top, [l1 * cos(th), l1 * sin(th)]);
-    const b = B[n + "1"],
-      ft = plus(kn, rot(sub(R[3], R[2]), ang(kn, fet) - ang(R[2], R[3])));
-    M[b] = T(R[0], top, th - ang(R[0], R[1]), body.z);
-    M[b + 1] = T(R[1], mid, ang(mid, kn) - ang(R[1], R[2]), body.z * 0.6);
-    M[b + 2] = T(R[2], kn, ang(kn, fet) - ang(R[2], R[3]), body.z * 0.2);
-    M[b + 3] = T(R[3], ft, hoof, 0);
-  });
-  return M;
-}
-export function motion() {
-  const W = BONES.length * 2,
-    D = new Float32Array(W * FR * 4 * 4);
-  for (let c = 0; c < 4; c++)
-    for (let f = 0; f < FR; f++)
-      pose(c, f / FR).forEach((m, b) => {
-        const C_ = cos(m.a),
-          S_ = sin(m.a),
-          o = ((c * FR + f) * W + b * 2) * 4;
-        D.set([C_, S_, m.now[0] - C_ * m.rest[0] + S_ * m.rest[1], m.now[1] - S_ * m.rest[0] - C_ * m.rest[1], m.z, 0, 0, 0], o);
-      });
-  const t = new THREE.DataTexture(D, W, FR * 4, THREE.RGBAFormat, THREE.FloatType);
-  t.needsUpdate = true;
-  // where each hoof is through the walk, for its shade on the ground
-  t.hooves = Array.from({ length: FR }, (_, f) => {
-    const m = pose(0, f / FR);
-    return LEGS.map(([n, s]) => {
-      const q = m[B[n + "4"]],
-        r = n[0] === "F" ? J.F[4] : J.H[4],
-        v = plus(rot(sub(r, q.rest), q.a), q.now);
-      return [v[0], v[1], s * 0.077];
-    });
-  });
-  return t;
-}
-
-// ---- shading. Instances carry anim = (phase, clip A, clip B, blend) and tint = (light, warmth, unused)
+// ---- shading. Each instance reads its own row of the rig, and carries tint = (light, warmth, unused)
 export const SKIN =
-  "attribute float fur,kind;attribute vec4 bi,bw,anim;attribute vec3 tint;uniform sampler2D rig;\n" +
-  "void bone(float row,int b,float w,inout vec4 m,inout float z){ivec2 t=ivec2(b*2,int(row));m+=texelFetch(rig,t,0)*w;z+=texelFetch(rig,t+ivec2(1,0),0).x*w;}\n" +
-  "void clipAt(float c,float ph,float w,inout vec4 m,inout float z){float f=fract(ph)*48.,a=floor(f),k=f-a;\nfor(int i=0;i<4;i++){float q=bw[i]*w;if(q<.004)continue;int b=int(bi[i]+.5);bone(c*48.+a,b,q*(1.-k),m,z);bone(c*48.+mod(a+1.,48.),b,q*k,m,z);}\n}\n" +
-  "void rigAt(out vec4 m,out float z){m=vec4(0.);z=0.;clipAt(anim.y,anim.x,1.-anim.w,m,z);if(anim.w>.004)clipAt(anim.z,anim.x,anim.w,m,z);}\n";
+  "attribute float fur,kind;attribute vec4 bi,bw;attribute vec3 tint;uniform sampler2D rig;\n" +
+  "void rigAt(out vec4 a,out vec4 b,out vec4 c){a=b=c=vec4(0.);for(int i=0;i<4;i++){float q=bw[i];if(q<.004)continue;ivec2 t=ivec2(int(bi[i]+.5)*3,gl_InstanceID);a+=texelFetch(rig,t,0)*q;b+=texelFetch(rig,t+ivec2(1,0),0)*q;c+=texelFetch(rig,t+ivec2(2,0),0)*q;}}\n" +
+  "vec3 rigTurn(vec4 a,vec4 b,vec4 c,vec3 v){return vec3(dot(a.xyz,v),dot(b.xyz,v),dot(c.xyz,v));}\n";
 // Hair and coat come from one photograph of a doe: a repeating patch of hair, and its whole side in the model's own coordinates.
 const HAIR =
   "uniform sampler2D hairM,coatM;varying vec3 vH;float st1(vec2 p,vec2 f,float k){return texture2D(hairM,vec2(dot(p,f)*k*.17,dot(p,vec2(-f.y,f.x))*k)).r;}float strand(vec3 p,vec3 n,float k){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;float l=1.-smoothstep(.46,.60,p.y),nk=smoothstep(.26,.40,p.x)*smoothstep(.70,.80,p.y),hd=smoothstep(.56,.62,p.x)*smoothstep(.93,.98,p.y);\nfloat s=mix(st1(p.xy,vec2(-.86,-.51),k),st1(p.xy,vec2(-.12,-.99),k),l);if(nk>.0)s=mix(s,st1(p.xy,vec2(-.62,-.78),k),nk);if(hd>.0)s=mix(s,st1(p.xy,vec2(-.90,.43),k),hd);\nreturn s*w.z+st1(p.xz,vec2(1.,0.),k)*w.y+st1(p.zy,vec2(0.,1.),k)*w.x;}float hr(vec3 p,vec3 n,float k){vec3 w=pow(abs(n),vec3(3.));w/=w.x+w.y+w.z;float l=(1.-smoothstep(.44,.58,p.y)),h=smoothstep(.30,.42,p.x)*smoothstep(.70,.80,p.y)*(1.-smoothstep(.55,.62,p.x));p*=k;" +
@@ -202,7 +21,7 @@ const FACE =
 export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
   const u = {
-    rig: { value: rig },
+    rig: { value: rig.map },
     hairM: { value: tex.hair },
     coatM: { value: tex.coat },
     rimC: { value: new THREE.Color(rim) },
@@ -217,12 +36,11 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
       s.vertexShader
         .replace(
           "#include <beginnormal_vertex>",
-          "vec4 rm;float rz;rigAt(rm,rz);vec2 cs=rm.xy/max(length(rm.xy),1e-4);vec3 objectNormal=vec3(cs.x*normal.x-cs.y*normal.y,cs.y*normal.x+cs.x*normal.y,normal.z);\n",
+          "vec4 r0,r1,r2;rigAt(r0,r1,r2);vec3 objectNormal=normalize(rigTurn(r0,r1,r2,normal));\n",
         )
         .replace(
           "#include <begin_vertex>",
-          "vec3 q0=position;" +
-            "vec3 transformed=vec3(rm.x*q0.x-rm.y*q0.y+rm.z,rm.y*q0.x+rm.x*q0.y+rm.w,q0.z+rz);{vec3 f=mix(vec3(-.86,-.50,0.),vec3(-.12,-1.,0.),(1.-smoothstep(.46,.60,position.y)));f=mix(f,vec3(-.62,-.78,0.),smoothstep(.26,.40,position.x)*smoothstep(.70,.80,position.y));f=mix(f,vec3(-.95,.45,0.),smoothstep(.56,.62,position.x)*smoothstep(.93,.98,position.y));f-=normal*dot(f,normal);if(kind>1.5)f=vec3(0.,0.,sign(position.z));vH=mat3(modelViewMatrix)*mat3(instanceMatrix)*vec3(rm.x*f.x-rm.y*f.y,rm.y*f.x+rm.x*f.y,f.z);}vR=position;vN0=normal;vT=tint;vF=fur;vK=kind;vA=ao;\n",
+          "vec3 transformed=vec3(dot(r0,vec4(position,1.)),dot(r1,vec4(position,1.)),dot(r2,vec4(position,1.)));{vec3 f=mix(vec3(-.86,-.50,0.),vec3(-.12,-1.,0.),(1.-smoothstep(.46,.60,position.y)));f=mix(f,vec3(-.62,-.78,0.),smoothstep(.26,.40,position.x)*smoothstep(.70,.80,position.y));f=mix(f,vec3(-.95,.45,0.),smoothstep(.56,.62,position.x)*smoothstep(.93,.98,position.y));f-=normal*dot(f,normal);if(kind>1.5)f=vec3(0.,0.,sign(position.z));vH=mat3(modelViewMatrix)*mat3(instanceMatrix)*rigTurn(r0,r1,r2,f);}vR=position;vN0=normal;vT=tint;vF=fur;vK=kind;vA=ao;\n",
         );
     s.fragmentShader =
       "varying vec3 vR,vT,vN0;varying float vF,vK,vA;uniform vec3 rimC;uniform float rimK;\n" +
@@ -311,8 +129,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
 
   const nb = BONES.length,
     U = {
-      pal: { value: Array.from({ length: nb }, () => new THREE.Vector4()) },
-      pz: { value: new Float32Array(nb) },
+      pal: { value: new Float32Array(nb * 12) },
       wide: { value: 1 },
       px: { value: 1 / 900 },
       calm: { value: 1 },
@@ -324,7 +141,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
     uniforms: Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), U),
     vertexShader: `
       attribute vec3 hr, ht, hn; attribute vec4 hc, hb, hw; attribute vec2 hs;
-      uniform vec4 pal[${nb}]; uniform float pz[${nb}]; uniform float wide, px, calm;
+      uniform vec4 pal[${nb * 3}]; uniform float wide, px, calm;
       varying vec3 vCol, vSun;
       struct Hemi { vec3 direction, skyColor, groundColor; };
       struct Sun { vec3 direction, color; };
@@ -341,17 +158,18 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
       #include <fog_pars_vertex>
       #include <clipping_planes_pars_vertex>
       void main() {
-        vec4 rm = vec4(0.); float rz = 0.;
-        for (int i = 0; i < 4; i++) { int b = int(hb[i] + .5); rm += pal[b] * hw[i]; rz += pz[b] * hw[i]; }
-        vec2 cs = rm.xy / max(length(rm.xy), 1e-4);
+        vec4 r0 = vec4(0.), r1 = r0, r2 = r0;
+        for (int i = 0; i < 4; i++) { int b = int(hb[i] + .5) * 3; r0 += pal[b] * hw[i]; r1 += pal[b + 1] * hw[i]; r2 += pal[b + 2] * hw[i]; }
+        #define TURN(v) vec3(dot(r0.xyz, v), dot(r1.xyz, v), dot(r2.xyz, v))
+        #define MOVE(v) vec4(dot(r0, vec4(v, 1.)), dot(r1, vec4(v, 1.)), dot(r2, vec4(v, 1.)), 1.)
         mat3 mv = mat3(modelViewMatrix);
-        vec3 N = normalize(mv * vec3(cs.x * hn.x - cs.y * hn.y, cs.y * hn.x + cs.x * hn.y, hn.z));
+        vec3 N = normalize(mv * TURN(hn));
         float s = position.y, bow = hs.y * .16;
         vec3 p = hr + ht * s + hn * (bow * s * (1. - s)), t = ht + hn * (bow * (1. - 2. * s));
-        vec4 at = vec4(rm.x * p.x - rm.y * p.y + rm.z, rm.y * p.x + rm.x * p.y + rm.w, p.z + rz, 1.);
+        vec4 at = MOVE(p);
         vec4 mvPosition = modelViewMatrix * at;
-        vec3 V = normalize(-mvPosition.xyz), T = normalize(mv * vec3(cs.x * t.x - cs.y * t.y, cs.y * t.x + cs.x * t.y, t.z));
-        if (dot(N, normalize(-(modelViewMatrix * vec4(rm.x * hr.x - rm.y * hr.y + rm.z, rm.y * hr.x + rm.x * hr.y + rm.w, hr.z + rz, 1.)).xyz)) < -.35) { gl_Position = vec4(2., 2., 2., 1.); return; } // hidden behind the body
+        vec3 V = normalize(-mvPosition.xyz), T = normalize(mv * TURN(t));
+        if (dot(N, normalize(-(modelViewMatrix * MOVE(hr)).xyz)) < -.35) { gl_Position = vec4(2., 2., 2., 1.); return; } // hidden behind the body
         vec3 side = normalize(cross(T, V) + 1e-5);
         float w = max(hs.x * wide, -mvPosition.z * px * .85) * (s < .5 ? 1. : 1. - 1.1 * (s - .5));
         mvPosition.xyz += side * (position.x * w * .5);
@@ -408,23 +226,10 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
   m.frustumCulled = false;
   m.receiveShadow = true;
   m.renderOrder = -1; // before the skin, which then only fills the gaps
-  const src = rig.image.data,
-    W = rig.image.width * 4;
-  // pose the hair like the skin: phase, clip a, clip b and their mix. pixels is how tall one metre is on screen,
-  // view is the width of one pixel at one metre. most caps the share of hairs, and scale is the size of the deer
-  m.pose = (ph, a, b, w, pixels = 900, view = 1 / 900, most = 1, scale = 1) => {
-    const f = (((ph % 1) + 1) % 1) * FR,
-      i = floor(f) % FR,
-      k = f - floor(f),
-      j = (i + 1) % FR;
-    for (let q = 0; q < nb; q++) {
-      const v = [0, 0, 0, 0, 0].map((_, e) => {
-        const get = (c) => mix(src[(c * FR + i) * W + q * 8 + e], src[(c * FR + j) * W + q * 8 + e], k);
-        return mix(get(a), get(b), w);
-      });
-      U.pal.value[q].set(v[0], v[1], v[2], v[3]);
-      U.pz.value[q] = v[4];
-    }
+  // read the pose of one deer from the rig. pixels is how tall one metre is on screen, view is the width of one pixel
+  // at one metre. most caps the share of hairs, and scale is the size of the deer
+  m.pose = (row, pixels = 900, view = 1 / 900, most = 1, scale = 1) => {
+    U.pal.value.set(rig.data.subarray(row * rig.width * 4, (row + 1) * rig.width * 4));
     // far away, fewer and wider hairs cover the same skin
     const part = Math.min(cl(pixels / 620, 0.12, 1), most);
     g.instanceCount = floor(count * part);
@@ -443,7 +248,6 @@ export async function coatTextures(load, hair, coat) {
 }
 export function herdMesh(geo, mat, n) {
   const g = geo.clone();
-  g.setAttribute("anim", new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4));
   g.setAttribute("tint", new THREE.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3));
   const m = new THREE.InstancedMesh(g, mat, n);
   m.frustumCulled = false;
