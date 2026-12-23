@@ -6,7 +6,7 @@ This note covers the 1 m flood model behind the trail view: what it can and cann
 
 - **The storm is still run `a50`.** Radar rain times 0.5 is a scenario that fits the clues, not a calibration. If the rain was different, every number below moves with it.
 - **No one measured this flood.** No gauge recorded Grand Wash, and none near the mouth of the wash recorded the Fremont River that day.
-- **The Fremont's own storm flow is unknown.** The model gives it a steady 1.2 cubic meters a second, the reading that day at [USGS 09330000](https://waterdata.usgs.gov/monitoring-location/09330000/), far upstream near Bicknell. Creeks join below that gauge and farms take water out. In the long-term June record the river is lower downstream at 09330230 near Caineville (median 30 cubic feet a second on June 23, 1968 to 2011) than at Bicknell (55, 1977 to 2026), so nothing was added. If the river was also in flood, the highway had more water than this shows.
+- **The Fremont's own storm flow is unknown.** The model gives it a steady 1.2 cubic meters a second, about the daily mean that day (43.4 cubic feet a second) at [USGS 09330000](https://waterdata.usgs.gov/monitoring-location/09330000/), far upstream near Bicknell. Creeks join below that gauge and farms take water out. In the long-term June record the river is lower downstream at 09330230 near Caineville (median 30 cubic feet a second on June 23, 1968 to 2011) than at Bicknell (55, 1977 to 2026), so nothing was added. If the river was also in flood, the highway had more water than this shows.
 - **The river's bed is the 2020 water surface.** Lidar does not see under water, so the model's river sits on top of the river that was there, a few tenths of a meter too high.
 - **The ground does not move.** The model has no mud, driftwood or erosion. The debris that closed the road is not in it.
 - **Speeds are the weakest output.** The solver leaves out part of the physics of fast water, and it caps the flow at 1.2 times the wave speed.
@@ -80,10 +80,21 @@ With the boxes blocked, 85 percent of their opening is closed. That share is a g
 | The sheriff was told at 12:18 p.m. of flooding "that could potentially cause trouble on SR24" (The Byway) | Water is on the road by the upper trailhead at 12:06. Highway 24 is dry at 12:18 | Fits, because the call does not say the highway was under water yet |
 | State Route 24 on a list of closures in a story from 12:51 p.m., updated 2:11 ([KJZZ](https://kjzz.com/news/local/capitol-reef-national-park-issues-flash-flood-warning)) | At 12:51 the road has about 0.2 m on it over the culverts, and about 30 m of it is under more than 0.1 m. By 2:11 none is | Fits. The list may be from the update |
 | The flood "happened late in the morning" ([Salt Lake Tribune](https://www.sltrib.com/news/environment/2022/07/02/flash-floods-are-desert/)) | First water at the trailhead at 12:06 | Does not agree, with the model or with the 12:18 call |
-| "a depth of seven feet", 2.1 m (Tribune) | 2.9 m at the upper end of the Narrows and 3.9 m in the deepest pool. The highway has at most 0.7 m, with the boxes clean or blocked | Possible in the Narrows. The Tribune does not say where, so it cannot be tested |
-| Another flood, about 230 ft across and 12 ft deep where the canyon opens (70 by 3.7 m, [NPS log](https://npshistory.com/morningreport/incidents/care.htm)) | 35 to 47 m across and 1.5 to 1.8 m deep in the last 160 m above the road | A different and larger flood. It shows only that the place can carry more |
+| "a depth of seven feet", 2.1 m (Tribune) | 2.9 m at the upper end of the Narrows, and 3.9 m in the deepest pool near the trail, just above them. The highway has at most 0.73 m, with the boxes clean or blocked | Possible in the Narrows. The Tribune does not say where, so it cannot be tested |
+| The flood of July 10, 1998: about 12 ft deep and 230 ft wide (3.7 by 70 m) where the canyon opens near Highway 24, with 3 ft over the road from overflowing culverts ([NPS log](https://npshistory.com/morningreport/incidents/care.htm)) | About 30 to 45 m across and 1.4 to 1.7 m deep, from 160 to 60 m above the road, at each place's peak | A different and larger flood. It shows only that the place can carry more |
 
 No source found says what happened to cars or people at the lower parking area. The build notes give 12:30 p.m. for the highway being impassable. This pass found the wording but no source for that minute.
+
+## Where the numbers come from
+
+| Numbers | Source |
+|---|---|
+| Places, Highway 24, culvert cases | `trail_facts.json`, packed by `pack_trail_facts.py` from `nest_trail_a50.npz` and `nest_trail_a50clog.npz` |
+| Water account and the four cuts | `nest_trail_a50.npz` and `books_a50.npz` |
+| Width and depth above the road, deepest pool | Peak depths in `nest_trail_a50.npz` |
+| Truck and parking depths | `nest_lot_a50.npz` (published) and `nest_lot_a50trail.npz` (corrected) |
+| Made-up cases | The printout of `flood_test.py` |
+| Whole drainage | `flood_basin.py` runs `a50` and `a50avg` |
 
 ## A fault in the published 1 m runs, now corrected
 
@@ -94,7 +105,9 @@ The first version of `flood_local.py` put the main inflow 12 m from the edge of 
 | `nest_lot_a50`, main inflow at the trailhead | 280,000 | 175,000 | 37% |
 | `nest_wash_a50`, the canyon view | 296,000 | 220,000 | 26% |
 
-The trailhead and canyon views published in v2 therefore show water that is too shallow for run `a50`. Their water now comes from the whole-trail run, through `flood_from_trail.py`. `flood_local.py` now closes the edge beside each inlet and stops if more than 2 percent is lost there, but that version has not been run from start to end. Four cuts 8 to 53 m below the main inlet carry 99.8 to 100.0 percent of what is fed there. The rain, soaking in, roughness and truck places are the same as before.
+The trailhead and canyon views published in `v2` therefore show water that is too shallow for run `a50`. On the page in this version their water comes from the whole-trail run, through `flood_from_trail.py`, and the corrected files replace the old ones. The public data stays `v2` until `v3` is uploaded. Four cuts 10 to 55 m below the main inlet carry 99.8 to 100.0 percent of what is fed there. The rain, soaking in, roughness and truck places are the same as before.
+
+`flood_local.py` now closes the edge beside each inlet and stops if more than 2 percent is lost there. Its trailhead model was then run once on `a50`: none of the 302,257 m³ fed in was lost beside the inlet, the three trucks were within 0.02 m of the corrected values below at those four times, and at most 39 percent of the lot's outline was wet, at 1:08. The canyon model has not been run since the change.
 
 | Depth at | Run | 12:30 | 12:35 | 12:45 | 1:06 |
 |---|---|---|---|---|---|
@@ -105,16 +118,16 @@ The trailhead and canyon views published in v2 therefore show water that is too 
 | Truck 3 (40.2, 154) | Published v2 | 0.73 | 0.97 | 1.01 | 1.30 |
 | | Corrected | 0.84 | 1.14 | 1.17 | 1.53 |
 
-Depths are in meters, places in the trailhead scene's own frame.
+Depths are in meters from the model's 1 m cells, places in the trailhead scene's own frame. The page draws them from a packed copy that differs by up to 0.04 m at these times.
 
-In the upper parking area the published run stayed dry in the middle, with up to 11 percent of the outline wet, near the road entrance. In the corrected run a thin sheet crosses it. More than a tenth of the outline is wet from 12:47 to 1:16, and at most 39 percent, at 1:08, with a median depth of 0.10 m where it is wet. Between the parked cars it is up to 0.14 m deep. At 12:35 the middle is dry.
+In the upper parking area the published run stayed dry in the middle, with up to 11 percent of the lot's outline (from `pack_trailhead.py`) wet, near the road entrance. In the corrected run a thin sheet crosses it. More than a tenth of the outline is under over 5 cm from 12:47 to 1:16, and at most 39 percent, at 1:08, with a median depth of 0.10 m where it is wet and about two thirds of that under 0.15 m. In the packed copy the page draws, the most is 32 percent. Between the parked cars it is up to 0.14 m deep. At 12:35 the middle is dry.
 
 What this does to the fit with the videos and reports:
 
 - **Truck depth fits worse.** The trucks already looked shallower in the video than the 1.0 m of the published run. The corrected run has 1.2 m at 12:35.
 - **The parking area fits, with a limit.** The videos show it dry while the trucks stand in water. The corrected run does that until about 12:47, but not at the peak. The videos have no clock time, so nobody can say whether they show a time before or after the peak.
 - **The checks at the highway do not change.** They use the 6 m model, which did not have this fault.
-- **Less rain might now fit better.** The rain factor of 0.5 was chosen partly from the published trailhead runs. It has not been tuned again here.
+- **Less rain might now fit better.** The rain factor of 0.5 was chosen partly from the published trailhead runs, which had lost water. A lower factor may fit the trucks and the parking area better. It was not run.
 
 ## The solver test
 
@@ -180,9 +193,10 @@ flood_zone.py
 flood_basin.py 0.5 a50chk 6 0.001 3 0.035 books   # then rename books_a50chk.npz to books_a50.npz
 flood_trail.py a50 6
 flood_trail.py a50 6 culvert=0.15 out=a50clog
+flood_from_trail.py a50                            # then pack the other two views, as pipeline/README.md says
 pack_trail_water.py a50
 pack_trail_facts.py a50 a50clog
-flood_from_trail.py a50                            # then pack the other two views, as pipeline/README.md says
+pack_trail_stream.py                               # last
 ```
 
 On the MacBook Pro, busy with other work, `flood_basin.py` took about 4 minutes and `flood_trail.py` about 10, both on 6 threads. `avg`, `cfl` and `limit` after `flood_basin.py` change one setting at a time.

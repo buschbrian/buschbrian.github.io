@@ -3,8 +3,8 @@
 # flood_local.py site basin_tag threads [roughness] [leaky]
 # Writes work/nest_{site}_{basin_tag}full.npz. The first version let water run out over the edge of the map beside its inlet, 37 percent of the
 # main inflow at the trailhead and 26 percent in the canyon. "leaky" runs that version again and writes nest_{site}_{basin_tag}.npz, as
-# published in v2. NOT YET RUN from start to end: the edge near an inlet is now closed, neighboring flows are not averaged (see flood_test.py), and the run stops if
-# more than 2 percent of the water is lost there.
+# published in v2. Only 'lot' has been run since the change. The edge near an inlet is now closed, neighboring flows are not
+# averaged (see flood_test.py), and the run stops if more than 2 percent of the water is lost there.
 from paths import W
 import numpy as np, sys, time
 from numba import set_num_threads
