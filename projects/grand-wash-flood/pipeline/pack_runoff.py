@@ -213,6 +213,31 @@ def follow(p, area, top_at, cell):
     return rows
 
 
+def one_fall(r):
+    """One unbroken arc from the lip to the foot, just fast enough to clear every ledge. For the side fall, which has the speed to do it."""
+    c = r[:, 3:6]
+    ds, dz = np.hypot(*np.diff(c[:, :2], axis=0).T), -np.diff(c[:, 2])
+    steep = np.where(dz > 0.9 * ds)[0]
+    a, b = steep[0], steep[-1] + 1
+    way = (c[b, :2] - c[a, :2]) / np.hypot(*(c[b, :2] - c[a, :2]))
+    d, down = (c[a : b + 1, :2] - c[a, :2]) @ way, np.maximum(c[a, 2] - c[a : b + 1, 2], 0)
+    v0 = r[a, 10] * 0.6
+    t = (np.sqrt(v0**2 + 2 * G * down) - v0) / G
+    vx = (d[1:] / t[1:]).max()
+    mid = c[a : b + 1] + np.column_stack([np.outer(vx * t - d, way), 0 * t])
+    for e in (0, 6):  # both edges keep level with the middle
+        r[a : b + 1, e : e + 3] = mid + np.linspace(r[a, e : e + 3] - c[a], r[b, e : e + 3] - c[b], len(t))
+    r[a : b + 1, 3:6] = mid
+    late = r[a, 9] + t[-1] - r[b, 9]
+    r[a : b + 1, 9] = r[a, 9] + t
+    r[b + 1 :, 9] += late
+    r[a + 1 : b + 1, 10] = np.hypot(vx, v0 + G * t[1:])
+    r[a + 1 : b, 11] = 0
+    r[a : b + 1, 13] = 0
+    r[b, 11], r[b, 13] = 1, down[-1]
+    return r
+
+
 def inflow(z, cell, x0, y1, f, s, fx0, fy1):
     """The area of each cell, plus what drains in from beyond the grid on the wide, coarse heights."""
     to = route(f)
@@ -242,10 +267,12 @@ def pack(name, z, cell, x0, y1, area_in, stop, top_at, extra=()):
         (np.stack([x0 + (k % nx + 0.5) * cell, y1 - (k // nx + 0.5) * cell], 1), np.minimum(area[k], most))
         for k, most in found
     ]
-    for p, big in [*todo, *extra]:
+    for i, (p, big) in enumerate([*todo, *extra]):
         r = np.array(follow(p, big, top, cell))
         if len(r) < 6:
             continue
+        if i >= len(todo):
+            r = one_fall(r)
         drop = 0.0
         run = r[0, 5]
         for a in r:

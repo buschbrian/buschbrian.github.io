@@ -1,5 +1,5 @@
 // Bear Canyon pouring off the cliff at the trailhead. The amount of water is the flood model's. The lip, the wall and the
-// ledge about 12 m down are the lidar surface: the water is pushed clear of the real rock everywhere. The lobes, the surges,
+// ledge about 12 m down are the lidar surface: the water is pushed clear of the real rock everywhere. The ropes, the surges,
 // how the water breaks on the ledge, the spray, the wet rock and the stream above the lip are drawn in.
 import * as THREE from "three";
 import { rnd } from "./twigs.js";
@@ -95,7 +95,8 @@ const rgb = (c, k = 1) => "vec3(" + c.map((v) => (v * k).toFixed(3)).join() + ")
 const common = (NOISE) =>
   NOISE +
   `uniform float time,much,fogD;uniform vec3 skyC,sunC,fogC;
-    const vec3 DARK=${rgb(MUD.deep, 0.72)},MID=${rgb(MUD.coral, 0.74)},PALE=${rgb(MUD.froth)},BLACK=vec3(.030,.013,.010);
+    const vec2 TAIL=vec2(-.91,-.41); // the way the pool drains
+    const vec3 DARK=${rgb(MUD.deep, 0.72)},MID=${rgb(MUD.coral, 0.74)},PALE=${rgb(MUD.froth)},SHADE=vec3(.115,.046,.030),BODY=vec3(.455,.205,.135),CREST=vec3(.80,.465,.335),BLACK=vec3(.030,.013,.010);
     vec2 g2(vec2 p){float a=gh(p)*6.2831853;return vec2(cos(a),sin(a));}
     // smooth noise and its slope
     vec3 nd(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.),ga=g2(i),gb=g2(i+vec2(1,0)),gc=g2(i+vec2(0,1)),gd=g2(i+vec2(1,1));float a=dot(ga,f),b=dot(gb,f-vec2(1,0)),c=dot(gc,f-vec2(0,1)),d=dot(gd,f-vec2(1,1)),k=a-b-c+d;return vec3(a+u.x*(b-a)+u.y*(c-a)+u.x*u.y*k,ga+u.x*(gb-ga)+u.y*(gc-ga)+u.x*u.y*(ga-gb-gc+gd)+du*(u.yx*k+vec2(b,c)-a));}
@@ -107,11 +108,12 @@ const common = (NOISE) =>
     vec3 haze(vec3 c,vec3 p){float q=fogD*length(cameraPosition-p);return mix(c,fogC,1.-exp(-q*q));}
     vec3 light(float up){return skyC*mix(.42,1.06,up)+sunC*.5*up;}
 `;
-// a clump of water that tears into drops
+// a clump of water that tears into drops. vk.y: 0 a clump, .5 blown drops in a thin haze, 1 mist
 const TORN =
   `varying vec2 u;varying vec4 vk;varying vec3 vP;void main(){float d=length(u);if(d>1.)discard;vec2 s=vec2(vk.w*61.,vk.w*37.);float n=gn(u*2.1+s),f=gn(u*vec2(5.2,3.6)+s*1.7),up=clamp(.52+(n-gn(u*2.1+s+vec2(0.,.55)))*1.1+u.y*.16,0.,1.);
-        float body=1.-d*d+(n-.5)*.9,drops=smoothstep(.50,.72,f+.25*n-.08)*smoothstep(1.,.55,d),o=mix(smoothstep(.30,.85,body+(f-.5)*.7),drops,smoothstep(.25,.95,vk.x));o=mix(o*.92,smoothstep(1.,.0,d+(n-.5)*.7),vk.y);
-        vec3 c=mix(mix(DARK,MID,.55+.45*n),PALE,smoothstep(.35,1.,up*.75+f*.15+vk.x*.12)*.62)*light(up);c=mix(c,mix(MID,PALE,.45)*light(.7),vk.y);gl_FragColor=vec4(haze(c,vP),o*vk.z);` +
+        float body=1.-d*d+(n-.5)*.9,drops=smoothstep(.50,.72,f+.25*n-.08)*smoothstep(1.,.55,d),o=mix(smoothstep(.30,.85,body+(f-.5)*.7),drops,smoothstep(.25,.95,vk.x)),mist=smoothstep(1.,.0,d+(n-.5)*.8);mist*=mist*.6+.4;
+        float grain=smoothstep(.60,.80,gn(u*vec2(9.,6.5)+s*2.3)*.7+gn(u*vec2(19.,13.)+s)*.3)*smoothstep(1.,.25,d);o=vk.y<.25?o*.92:vk.y<.75?mist*.30+grain*.85:mist;
+        vec3 c=mix(mix(BODY*.62,BODY,.3+.7*n),CREST,smoothstep(.35,1.,up*.70+f*.15+vk.x*.38)*.72)*light(up);c=mix(c,mix(BODY,CREST,.42+.3*n)*light(.72),step(.25,vk.y));gl_FragColor=vec4(haze(c,vP),o*vk.z);` +
   END;
 export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
   const rock = readRock(S, hAt),
@@ -131,16 +133,17 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
     vec4 rock(float a,float z){return texture2D(rockT,vec2((a*2.+20.5)/41.,(z*2.-95.5)/53.));}
     vec3 place(float a,float d,float z){vec2 p=vec2(${O})+vec2(${ALONG})*a+vec2(${OUT})*d;return vec3(p.x,z,-p.y);}
     float surge(float b,float a){return gn(vec2(b*.62,3.7))*.55+gn(vec2(b*1.9,a*.5+9.))*.45-.5;}
+    float lz(float a){return LEDGE+3.4*nd(vec2(a*.62,2.3)).x+1.1*nd(vec2(a*2.1,7.)).x;}
     // where water that left the lip at a0, at time b, is t seconds later. l is 0 for water close to the rock, 1 for water thrown farthest.
     // Gives a, d, z and the speed down; broke is how hard it hit the ledge, after the seconds since
     vec4 path(float a0,float mid,float l,float t,float b,out float broke,out float after){
-      float sq=sqrt(much),g=9.81,su=surge(b,a0),v=(.30+2.0*l)*(.30+.72*sq)*(1.+1.1*su),z0=rock(a0,72.).g+(.10+.55*sq)*max(0.,1.-pow(abs(a0-mid)/3.4,2.)),tl=sqrt(2.*max(z0-LEDGE,.1)/g),d=-.8+v*min(t,tl)+.5*min(t,.5);
+      float sq=sqrt(much),g=9.81,su=surge(b,a0),v=(.30+2.0*l)*(.30+.72*sq)*(1.+1.1*su),z0=rock(a0,72.).g+(.10+.55*sq)*max(0.,1.-pow(abs(a0-mid)/3.4,2.)),tl=sqrt(2.*max(z0-lz(a0),.1)/g),d=-.8+v*min(t,tl)+.5*min(t,.5);
       float z=z0-.5*g*min(t,tl)*min(t,tl),a=a0+(a0-mid)*.10*min(t,tl),w=g*t;after=max(t-tl,0.);
-      broke=(1.-smoothstep(-.3,1.3,d-.2-rock(a0,LEDGE).r))*step(tl,t);float hit=1.-smoothstep(-.3,1.3,(-.55+v*tl)-.2-rock(a0,LEDGE).r);
-      if(after>0.){float vz=g*tl*mix(1.,.13,hit);z=LEDGE-vz*after-.5*g*after*after;d=max(d,mix(d,rock(a0,LEDGE).r+.1,smoothstep(0.,.18,after)))+(v*mix(1.,.45,hit)+hit*(.25+2.1*l)*sq*(1.+1.2*su))*after;a+=(a0-mid)*(.10+.42*hit)*after+hit*(nd(vec2(a0*.8,b*.9)).x*1.5)*after;w=vz+g*after;}
+      broke=(1.-smoothstep(-.3,1.3,d-.2-rock(a0,lz(a0)).r))*step(tl,t);float hit=1.-smoothstep(-.3,1.3,(-.55+v*tl)-.2-rock(a0,lz(a0)).r);
+      if(after>0.){float vz=g*tl*mix(1.,.13,hit);z=lz(a0)-vz*after-.5*g*after*after;d=max(d,mix(d,rock(a0,lz(a0)).r+.1,smoothstep(0.,.18,after)))+(v*mix(1.,.45,hit)+hit*(.25+2.1*l)*sq*(1.+1.2*su))*after;a+=(a0-mid)*(.10+.42*hit)*after+hit*(nd(vec2(a0*.8,b*.9)).x*1.5)*after;w=vz+g*after;}
       float r=rock(a,z).r+.10+.35*l*sq,k=.35;d=max(d,r)+.25*k*pow(max(k-abs(d-r),0.)/k,2.);return vec4(a,d,z,w);}
     // seconds from the lip to the stream
-    float last(float a0,float mid,float l){float sq=sqrt(much),g=9.81,v=(.30+2.0*l)*(.30+.72*sq),tl=sqrt(2.*(rock(a0,72.).g+.4-LEDGE)/g),hit=1.-smoothstep(-.3,1.3,(-.55+v*tl)-.2-rock(a0,LEDGE).r),vz=g*tl*mix(1.,.13,hit);return tl+(sqrt(vz*vz+2.*g*(LEDGE-FOOT+.5))-vz)/g;}
+    float last(float a0,float mid,float l){float sq=sqrt(much),g=9.81,v=(.30+2.0*l)*(.30+.72*sq),tl=sqrt(2.*(rock(a0,72.).g+.4-lz(a0))/g),hit=1.-smoothstep(-.3,1.3,(-.55+v*tl)-.2-rock(a0,lz(a0)).r),vz=g*tl*mix(1.,.13,hit);return tl+(sqrt(vz*vz+2.*g*(lz(a0)-FOOT+.5))-vz)/g;}
 `
     .replaceAll("LEDGE", f2(LEDGE))
     .replaceAll("FOOT", f2(FOOT));
@@ -161,7 +164,7 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
         float n=gn(vec2(a*1.1,z*.35))*.55+gn(vec2(a*3.3+5.,z*.5+9.))*.30+gn(vec2(a*7.,z*2.3))*.15,drip=gn(vec2(a*2.1+3.,z*.09));
         float half_=(.9+2.0*sq)*(1.+.7*down)+.7*sq*smoothstep(60.5,59.,z),m=1.-smoothstep(-1.2,2.4,abs(a-.1-.4*down)-half_+(n-.5)*4.-drip*1.4*down);
         float side=smoothstep(.35,.8,much);m=max(m,side*(1.-smoothstep(-.4,1.,abs(a+6.4)-.7-.7*down+(n-.5)*2.)));
-        float foot=1.-smoothstep(4.,9.,length(vec2(a*.8,d-6.4))+(n-.5)*4.);m=max(m,foot*sq*mix(.45,1.,smoothstep(.9,.6,vN.y)));m*=smoothstep(.004,.05,much)*smoothstep(-4.5,-1.,d+(n-.5)*2.);
+        float foot=1.-smoothstep(3.,6.6,length(vec2(a*.8,d-5.6))+(n-.5)*3.);m=max(m,foot*sq*mix(.45,1.,smoothstep(.9,.6,vN.y)));m*=smoothstep(.004,.05,much)*smoothstep(-4.5,-1.,d+(n-.5)*2.);
         if(m<.01)discard;gl_FragColor=vec4(haze(BLACK,vP),m*mix(.38,.80,smoothstep(.35,.85,m+(n-.5)*.6)*smoothstep(.85,.6,vN.y)));` +
           END,
         {
@@ -220,7 +223,8 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
       2.5,
     );
   }
-  // the fall: three skins of water, close to the rock, in the middle and thrown clear
+  // the fall: three skins of water, close to the rock, in the middle and thrown clear. Everything in it is set at the lip and
+  // carried down by the falling water, so what starts as a short swell is drawn out into a long rope
   {
     const q = [],
       I = [],
@@ -242,22 +246,40 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
     g.setAttribute("q", new THREE.Float32BufferAttribute(q, 3));
     g.setAttribute("position", g.attributes.q);
     g.setIndex(I);
+    const ROPES = `
+    // ropes about 1.4 m, .55 m and .2 m wide: height, slope along the cliff, slope upward. l sets each skin's own pattern
+    float sway(float a,float b,float t){return nd(vec2(a*.42+3.,b*.9)).x*min(t,2.2)*.75;}
+    vec3 rope(float a,float b,float v,float fx,float fb){vec3 n=lobe(vec2(a*fx,b*fb));return n*vec3(1.,fx,fb/v);}
+`;
     add(
       g,
       water(
         COMMON +
           PATH +
-          `attribute vec3 q;varying vec4 vq;varying vec3 vf,vP;void main(){float sq=sqrt(much),mid=.25,wide=.35+3.1*min(sq,1.1),a0=mid+q.x*wide*mix(1.,.9,q.z),t=q.y*last(a0,mid,q.z),b=time-t,broke,after;vec4 p=path(a0,mid,q.z,t,b,broke,after);float v=max(length(vec2(p.w,1.6)),1.6);
-        float thin=1.-smoothstep(.04,.55,much),h=lobes(a0*1.15+q.z*31.,b,v,mix(2.3,1.1,thin)).x*.62+lobes(a0*1.15+q.z*31.,b,v,mix(1.,.5,thin)).x*.30;float out_=(h-.30)*(1.-.7*thin)*(.5+1.9*q.z)*smoothstep(0.,.5,t)*(.35+.65*sq);
-        vP=place(p.x+(h-.4)*.5*q.x*smoothstep(0.,.6,t),p.y+out_,p.z+out_*.25);vq=vec4(q.x,t,q.z,b);vf=vec3(a0*1.15+q.z*31.,v,after);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+          ROPES +
+          `attribute vec3 q;varying vec4 vq;varying vec4 vf;varying vec3 vP;void main(){float sq=sqrt(much),mid=.25,wide=(1.15+2.3*min(sq,1.1))*smoothstep(0.,.03,much),a0=mid+q.x*wide*mix(1.,.9,q.z),t=q.y*last(a0,mid,q.z),b=time-t,broke,after;vec4 p=path(a0,mid,q.z,t,b,broke,after);float v=max(length(vec2(p.w,1.6)),1.6),thin=1.-smoothstep(.04,.45,much);
+        float a=a0*1.1+q.z*31.,s=a+sway(a,b,t),h=rope(s,b,v,.72,.95).x*.45+rope(s+5.,b,v,1.7,2.1).x*.2+lobes(s,b,v,1.6).x*.3,free=smoothstep(.15,.9,t),out_=(h-.35)*free*(1.-.6*thin)*(.3+1.7*q.z)*(.35+.65*sq);
+        vP=place(p.x+sway(a,b,t)*.35*free,p.y+out_,p.z);vq=vec4(q.x,t,q.z,b);vf=vec4(a,v,after,1.6/v);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
         COMMON +
-          `varying vec4 vq;varying vec3 vf,vP;void main(){float a=vf.x,v=vf.y,af=vf.z,t=vq.y,b=vq.w,l=vq.z,sq=min(sqrt(much),1.05),fw=length(fwidth(vP));
-        float thin=1.-smoothstep(.04,.55,much);vec3 h=(lobes(a,b,v,mix(2.3,1.1,thin))*.62+lobes(a,b,v,mix(1.,.5,thin))*.30)*(1.-.5*thin);h.x+=.2*thin;h+=lobes(a+7.,b,v,.42)*.15*(1.-smoothstep(.06,.22,fw));
-        // it thins as it falls and after the ledge hangs in ropes
-        float rope=nd(vec2(a*.95,b*.8+l*9.)).x+.5*nd(vec2(a*2.3+4.,b*1.6)).x,low=smoothstep(0.,1.1,af),e=1.-abs(vq.x);
-        float cover=mix(1.25,.62,l)-.14*t-low*mix(.26,.14,l)+rope*mix(.55,1.8,low)+(sq-1.)*.45+.12*thin;cover+=.35*exp(-af*7.)*step(.0001,af);
-        float fine=nd(vec2(a*3.4,b*2.6)).x+.6*nd(vec2(a*8.1+3.,b*4.7)).x*(1.-smoothstep(.05,.16,fw));h.x+=fine*max(mix(.13,.42,low),.5*thin);float al=smoothstep(.0,mix(.45,.8,l),cover-.58+(h.x-.38)*1.35-(1.-smoothstep(0.,.55,e))*.85);al*=smoothstep(0.,.03,e)*smoothstep(.0,.12,t+.03)*smoothstep(.004,.07,much);if(al<.01)discard;
-        float up=clamp(.60-h.z*.40-h.y*.08-fine*.22*low,0.,1.),deep=smoothstep(.0,.34,h.x),burst=exp(-af*1.6)*step(.0001,af);vec3 c=mix(DARK,MID,mix(.35,1.,deep));c=mix(c,PALE,smoothstep(.35,1.05,h.x*.55+up*.5+.06*t+.22*burst)*.75);c*=light(up)*mix(.78,1.,l)*mix(.85,1.04,smoothstep(0.,.5,t));gl_FragColor=vec4(haze(c,vP),al*mix(1.,.93,l));` +
+          ROPES +
+          `varying vec4 vq;varying vec4 vf;varying vec3 vP;void main(){float a=vf.x,v=vf.y,af=vf.z,t=vq.y,b=vq.w,l=vq.z,sq=min(sqrt(much),1.05),fw=length(fwidth(vP)),thin=1.-smoothstep(.04,.45,much),free=smoothstep(.12,.75,t),hit=step(.0001,af),burst=exp(-af*4.)*smoothstep(0.,.10,af),low=smoothstep(.0,.8,af);
+        float s=a+sway(a,b,t),fine_=1.-smoothstep(.07,.26,fw),tiny_=1.-smoothstep(.03,.11,fw);
+        vec3 A=rope(s,b,v,.72,.95),B=rope(s+5.,b,v,1.7,2.1),D=rope(s+9.,b,v,4.3,4.4),E=rope(s+2.,b,v,9.5,8.),G=lobes(s,b,v,1.5)*free,h=A*.34+B*.24+G*.26+D*.12*fine_*free+E*.07*tiny_*free;h.x+=.42*(.26*(1.-free)+.12*(1.-fine_*free)+.07*(1.-tiny_*free));
+        // swells leave the lip in pulses, with a sharp front below and a torn tail above
+        float pulse=nd(vec2(a*.55+l*7.,b*1.35)).x+.5*nd(vec2(a*1.3+4.,b*2.9)).x;
+        // how much water there is: whole at the lip, torn into curtains as it falls, ropes with rock between them below the ledge
+        float e=1.-abs(vq.x),cover=mix(1.28,.94,l)-.11*t*(.5+.9*l)-low*mix(.24,.10,l)*(1.-thin)+pulse*mix(.40,.75,low)+(sq-1.)*.35+1.1*smoothstep(.40,.0,t)*(1.-thin*.55)+.40*burst;
+        // little water runs in separate strands that hold their place
+        float strand=nd(vec2(a*1.55+1.7,time*.05+t*.10)).x+.35*nd(vec2(a*3.7,time*.11)).x;cover+=thin*(strand*4.8-.72-.20*l+.9*burst*strand);
+        float al=smoothstep(.0,mix(.26,.34,l),cover-.52+(h.x-.42)*mix(1.15,1.9,free)-(1.-smoothstep(0.,.55,e))*(.70+.35*free));al*=smoothstep(0.,.06,e)*smoothstep(.004,.05,much);if(al<.01)discard;
+        // light comes from the open sky to the left and above; the gaps between ropes are deep and dark
+        float across=h.y*.34*mix(.35,1.,free),lift=-h.z*1.1,up=clamp(.40+across*.55+lift*.5+pulse*.16,0.,1.),deep=smoothstep(.06,.46,h.x),crest=smoothstep(.50,1.0,h.x*.62+up*.50+.16*pulse);
+        vec3 c=mix(SHADE,BODY,deep*mix(.55,1.,l)*mix(.72,1.,up));c=mix(c,CREST,crest*mix(.35,.9,l));float thick=smoothstep(.55,1.05,A.x+.35*pulse)*free;c=mix(c,CREST,thick*.38*l*smoothstep(.15,.6,h.x));c=mix(c,CREST*.92,clamp(burst*(.55+.6*h.x)+low*.10,0.,.8)*mix(.4,1.,l));c*=light(up)*mix(.62,1.06,l);
+        // the sheet over the lip is whole and glossy: brown glass with the sky lying in it where it bends
+        float glass=smoothstep(.55,.12,t);vec3 sheet=mix(SHADE*1.9,BODY*.86,smoothstep(.15,.8,h.x))*light(.55+.4*vf.w);float bend_=exp(-pow((t-.20-.05*pulse)/.10,2.))+.55*exp(-pow((t-.04)/.05,2.));sheet+=skyC*vec3(.40,.27,.215)*bend_*(.40+.6*smoothstep(.15,.85,A.x*.6+B.x*.4));c=mix(c,sheet,glass);
+        // wet glints on the ropes
+        c+=skyC*vec3(.30,.26,.24)*smoothstep(.75,1.15,D.x*.5+B.x*.45+across*.5)*l*free*fine_;
+        gl_FragColor=vec4(haze(c,vP),al*mix(.98,.94,l*free));` +
           END,
         { side: THREE.DoubleSide },
       ),
@@ -286,17 +308,19 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
       water(
         COMMON +
           LEVEL +
-          `varying vec3 vP;varying vec4 vh;varying vec2 vr;void main(){float r=position.z,R=r*(4.+5.5*min(sqrt(much),1.05));vec2 o=vec2(cos(position.x),sin(position.x)),c=vec2(${O})+vec2(${OUT})*7.1+vec2(${ALONG})*.5,p=c+(vec2(${ALONG})*o.x*1.15+vec2(${OUT})*o.y)*R;float b=time-R/3.2;vec3 h=lobe(p*.62-vec2(0.,b*1.3))*.7+lobe(p*1.4+vec2(b*1.9,0.))*.3;float s=(1.-r)*(1.-r)*min(sqrt(much),1.05);vr=vec2(r,max(flow(p).x-ground(p),0.));vh=vec4(h,b);vP=vec3(p.x,flow(p).x+.04+h.x*1.15*s+.10*s,-p.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
+          `varying vec3 vP;varying vec4 vh;varying vec2 vr;void main(){float r=position.z,sq=min(sqrt(much),1.05),R=r*(3.6+3.6*sq);vec2 o=vec2(cos(position.x),sin(position.x)),c=vec2(${O})+vec2(${OUT})*6.7+vec2(${ALONG})*.3,p=c+(vec2(${ALONG})*o.x*1.15+vec2(${OUT})*o.y)*R;p+=TAIL*r*r*max(dot(o,vec2(-.974,.218))*.5+.5,0.)*(2.+9.*sq);float b=time-r*3.2;vec3 h=lobe(p*.62-TAIL*b*1.3)*.7+lobe(p*1.4-TAIL*b*2.3)*.3;float s=(1.-r)*(1.-r)*sq;vr=vec2(r,max(flow(p).x-ground(p),0.));vh=vec4(h,b);vP=vec3(p.x,flow(p).x+.04+h.x*1.15*s+.10*s,-p.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
         COMMON +
-          `varying vec3 vP;varying vec4 vh;varying vec2 vr;void main(){vec2 p=vec2(vP.x,-vP.z);vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float up=clamp(abs(n.y)*.95-.12,0.,1.);vec3 h=lobe(p*1.7+vec2(0.,-vh.w*2.1))*.55+lobe(p*3.7+vec2(vh.w*2.7,0.))*.45;float f=smoothstep(.25,.75,h.x*.6+vh.x*.45+.35*(1.-vr.x)-.1);vec3 c=mix(DARK*1.6,MID,smoothstep(.05,.45,h.x*.5+vh.x*.5));c=mix(c,PALE,f*.75)*light(up);
-        float al=smoothstep(1.,.35,vr.x+(h.x-.4)*.45)*smoothstep(.0,.12,vr.y)*smoothstep(.01,.12,much);gl_FragColor=vec4(haze(c,vP),al*.95);` +
+          `varying vec3 vP;varying vec4 vh;varying vec2 vr;void main(){vec2 p=vec2(vP.x,-vP.z);vec3 n=normalize(cross(dFdx(vP),dFdy(vP)));float up=clamp(abs(n.y)*.95-.12,0.,1.);vec3 h=lobe(p*1.7-TAIL*vh.w*2.1)*.55+lobe(p*3.7-TAIL*vh.w*3.1)*.45;
+        // boiling where it lands, then foam drawn out in lines downstream
+        vec2 q=vec2(dot(p,TAIL),dot(p,vec2(-TAIL.y,TAIL.x)));float line=nd(vec2(q.x*.45-vh.w*1.2,q.y*2.3)).x+.5*nd(vec2(q.x*1.1-vh.w*2.4,q.y*5.1)).x,far_=smoothstep(.25,.8,vr.x),f=smoothstep(.25,.75,mix(h.x*.6+vh.x*.45,.46+line*.9,far_)+.38*(1.-vr.x)-.14);vec3 c=mix(mix(SHADE*1.8,DARK*1.6,far_),MID,smoothstep(.05,.45,h.x*.5+vh.x*.5));c=mix(c,CREST,f*.72)*light(up);
+        float al=smoothstep(1.,.30,vr.x+(h.x-.4)*.35-line*.22)*smoothstep(.0,.10,vr.y)*smoothstep(.01,.12,much);gl_FragColor=vec4(haze(c,vP),al*mix(.95,.55+.4*f,far_));` +
           END,
         { side: THREE.DoubleSide },
       ),
       2.6,
     );
   }
-  // torn water: clumps that ride the fall, bursts off the ledge, splashes at the foot, and a little brown spray
+  // torn water: threads and drops that ride the fall, blown spray along its edges, bursts off the ledge, splashes at the foot, and brown mist that drifts downstream
   {
     const n = 1500,
       g = new THREE.InstancedBufferGeometry(),
@@ -315,12 +339,13 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
       water(
         COMMON +
           PATH +
-          `attribute vec4 k,m;varying vec2 u;varying vec4 vk;varying vec3 vP;void main(){float sq=min(sqrt(much),1.05),kind=k.w,g=9.81,al=1.,sz=.2,torn=.5,soft=0.,tone=m.w,after,broke;vec3 vel=vec3(0.,-1.,0.);float mid=.25,wide=.6+2.8*sq;
-        if(kind<.55){float T=2.7,x=time/T+k.x,c=floor(x),l=.25+.95*gh(vec2(k.y*91.,c)),e0=gh(vec2(k.z*77.,c+3.))*2.-1.,a0=mid+sign(e0)*pow(abs(e0),.55)*wide*1.05;T=last(a0,mid,l);x=time/T+k.x;float t=fract(x)*T,b=time-t;vec4 p=path(a0,mid,l,t,b,broke,after);float j=(m.x-.5)*t*.55,o=.25+m.y*(.5+.35*t)*sq;vP=place(p.x+j+(m.z-.5)*after*1.2,p.y+o,p.z+m.z*.3);vel=vec3(0.,-p.w,0.);sz=mix(.22,.80,m.z*m.z)*(.6+.4*t);torn=clamp(-.15+.30*t+.45*m.x,0.,1.);al=smoothstep(.2,.7,t)*mix(.35,.75,smoothstep(0.,.5,after))*smoothstep(-.25,.25,nd(vec2(a0*.9,b*1.3)).x+(k.x-.35)*.3);}
-        else if(kind<.76){float T=1.9,x=time/T+k.x,c=floor(x),t=fract(x)*T,b=time-t,a0=.25+(gh(vec2(k.y*77.,c))*2.-1.)*wide*1.05,su=surge(b-1.5,a0)+.5;vec3 v=vec3((m.x-.5)*4.6+(a0-.25)*.5,(1.0+3.6*m.y)*(.45+sq*.6),(.4+5.0*m.z*m.z)*su*1.5);float z=LEDGE+.2+v.z*t-.5*g*t*t,a=a0+v.x*t;vP=place(a,max(rock(a0,LEDGE).r+.25+v.y*t,rock(a,z).r+.3),z);vel=vec3(v.x,v.z-g*t,0.);sz=mix(.20,.85,k.z*k.z)*(.8+.6*t);torn=clamp(.25+.45*t,0.,1.);al=smoothstep(0.,.1,t)*smoothstep(.25,.55,su)*smoothstep(.05,.35,much);}
-        else if(kind<.95){float vz=(1.4+5.2*m.z*m.z)*(.4+.65*sq),T=2.*vz/g,x=time/T+k.x,c=floor(x),t=fract(x)*T,a=.6+(gh(vec2(k.y*77.,c))*2.-1.)*(.8+3.2*sq),d=6.9+(gh(vec2(k.z*51.,c))*2.-1.)*1.7*sq;vec2 v=vec2((m.x-.5)*4.5,(m.y-.25)*3.6)*sq;vP=place(a+v.x*t,d+v.y*t,FOOT+.1+vz*t-.5*g*t*t);vel=vec3(v.x,vz-g*t,0.);sz=mix(.18,.75,k.z*k.z)*(.7+.9*t);torn=clamp(.3+.6*t,0.,1.);al=smoothstep(0.,.08,t)*smoothstep(T,T*.75,t)*smoothstep(.02,.2,much);}
-        else{float T=2.2+2.*m.x,x=time/T+k.x,t=fract(x),low=step(.45,m.y);vP=low>.5?place((k.y-.5)*9.+.6,6.2+k.z*4.+t*2.,FOOT+.5+t*(1.5+3.*m.z)):place((k.y-.5)*6.+.3,4.+k.z*1.5+t*2.2,LEDGE+.4+t*1.6-t*t*4.);vel=vec3(0.);sz=(1.1+2.4*t)*(.7+.6*m.z);soft=1.;al=smoothstep(0.,.25,t)*(1.-t)*sq*.34;}
-        vec4 e=viewMatrix*vec4(vP,1.);vec3 w=(viewMatrix*vec4(vel.x*${ALONG[0]},vel.y,-vel.x*${ALONG[1]},0.)).xyz;float sp=length(w.xy);vec2 y=sp>.01?-w.xy/sp:vec2(0.,1.);if(soft>.5||y.y<.0&&sp<2.)y=vec2(0.,1.);vec2 z=vec2(y.y,-y.x),c=position.xy*sz;c.y*=1.+min(sp,14.)*.075*(1.-soft);e.xy+=z*c.x+y*c.y;u=position.xy;vk=vec4(torn,soft,al,tone);gl_Position=projectionMatrix*e;if(al<.01||kind<.95&&k.x*.5+m.w*.5>.18+much*1.1)gl_Position=vec4(2.);}`
+          `attribute vec4 k,m;varying vec2 u;varying vec4 vk;varying vec3 vP;void main(){float sq=min(sqrt(much),1.05),kind=k.w,g=9.81,al=1.,sz=.2,torn=.5,soft=0.,slim=1.,tone=m.w,after,broke;vec3 vel=vec3(0.,-1.,0.);float mid=.25,wide=.9+2.45*sq;
+        if(kind<.30){float T=2.7,x=time/T+k.x,c=floor(x),l=.25+.95*gh(vec2(k.y*91.,c)),e0=gh(vec2(k.z*77.,c+3.))*2.-1.,a0=mid+sign(e0)*pow(abs(e0),.55)*wide*1.05;T=last(a0,mid,l);x=time/T+k.x;float t=fract(x)*T,b=time-t;vec4 p=path(a0,mid,l,t,b,broke,after);float j=(m.x-.5)*t*.55,o=.25+m.y*(.5+.35*t)*sq;vP=place(p.x+j+(m.z-.5)*after*1.2,p.y+o,p.z+m.z*.3);vel=vec3(0.,-p.w*1.9,0.);slim=.42;sz=mix(.18,.55,m.z*m.z)*(.6+.4*t);torn=clamp(.25+.30*t+.45*m.x,0.,1.);al=smoothstep(.25,.8,t)*mix(.45,.8,smoothstep(0.,.5,after))*smoothstep(-.25,.25,nd(vec2(a0*.9,b*1.3)).x+(k.x-.35)*.3);}
+        else if(kind<.44){float T=1.6+1.2*m.x,x=time/T+k.x,c=floor(x),t=fract(x)*T,e0=gh(vec2(k.z*77.,c+3.)),sd=k.y>.42?-1.:1.,z0=mix(70.5,FOOT+3.,pow(e0,.8)),a=mid+sd*(wide*(.78+.34*smoothstep(72.,56.,z0))-.3-log(max(1.-m.y,.03))*.75*smoothstep(72.,62.,z0)),z=z0-2.2*t-1.6*t*t;a+=sd*t*(.3+.9*m.z)-t*.35;vP=place(a,rock(a,max(z,FOOT)).r+.5+1.5*k.y*sq+t*.6,z);vel=vec3(-.4+sd*.5,-3.2-3.*t,0.);sz=(.45+1.1*m.z*m.z)*(.6+.6*t);soft=.5;al=sin(3.14159*t/T)*sq*.62*step(FOOT,z)*smoothstep(-.12,.22,nd(vec2(z0*.35+sd*9.,(time-t)*.7)).x);}
+        else if(kind<.72){float T=1.9,x=time/T+k.x,c=floor(x),t=fract(x)*T,b=time-t,a0=.25+(gh(vec2(k.y*77.,c))*2.-1.)*wide*1.05,su=surge(b-1.5,a0)+.5;vec3 v=vec3((m.x-.5)*4.6+(a0-.25)*.5,(1.0+3.6*m.y)*(.45+sq*.6),(.4+5.0*m.z*m.z)*su*1.5);float z=LEDGE+.2+v.z*t-.5*g*t*t,a=a0+v.x*t;vP=place(a,max(rock(a0,LEDGE).r+.25+v.y*t,rock(a,z).r+.3),z);vel=vec3(v.x,(v.z-g*t)*1.4,0.);float fog_=step(.45,m.x);slim=mix(.55,1.,fog_);soft=.5*fog_;sz=mix(mix(.16,.55,k.z*k.z),.5+1.*k.z,fog_)*(.8+.6*t);torn=clamp(.45+.45*t,0.,1.);al=smoothstep(0.,.1,t)*smoothstep(.25,.55,su)*smoothstep(.05,.35,much)*mix(1.,.75*smoothstep(1.7,.5,t),fog_);}
+        else if(kind<.90){float vz=(1.4+5.2*m.z*m.z)*(.4+.65*sq),T=2.*vz/g,x=time/T+k.x,c=floor(x),t=fract(x)*T,a=.6+(gh(vec2(k.y*77.,c))*2.-1.)*(.8+3.2*sq),d=6.9+(gh(vec2(k.z*51.,c))*2.-1.)*1.7*sq;vec2 v=vec2((m.x-.5)*4.5,(m.y-.25)*3.6)*sq;vP=place(a+v.x*t,d+v.y*t,FOOT+.1+vz*t-.5*g*t*t);vel=vec3(v.x,(vz-g*t)*1.5,0.);slim=.6;soft=.5*step(.55,m.x);sz=mix(.18,.65,k.z*k.z)*(.7+.9*t)*(1.+soft);torn=clamp(.4+.6*t,0.,1.);al=smoothstep(0.,.08,t)*smoothstep(T,T*.75,t)*smoothstep(.02,.2,much);}
+        else{float T=3.5+3.*m.x,x=time/T+k.x,t=fract(x);vec2 q=vec2(${O})+vec2(${OUT})*(5.8+2.6*k.z)+vec2(${ALONG})*((k.y-.5)*8.+.3)+TAIL*(t*t*4.+t*7.)*(.5+m.y);vP=vec3(q.x,FOOT+.5+(1.-exp(-t*3.))*(1.+4.2*m.z)*sq,-q.y);vel=vec3(0.);sz=(1.0+3.0*t)*(.7+.6*m.z);soft=1.;al=smoothstep(0.,.15,t)*(1.-t)*(1.-t)*smoothstep(.05,.7,much)*.42;}
+        vec4 e=viewMatrix*vec4(vP,1.);vec3 w=(viewMatrix*vec4(vel.x*${ALONG[0]},vel.y,-vel.x*${ALONG[1]},0.)).xyz;float sp=length(w.xy);vec2 y=sp>.01?-w.xy/sp:vec2(0.,1.);if(soft>.5||y.y<.0&&sp<2.)y=vec2(0.,1.);vec2 z=vec2(y.y,-y.x),c=position.xy*sz*vec2(slim,1.);c.y*=1.+min(sp,26.)*.085*(1.-soft);e.xy+=z*c.x+y*c.y;u=position.xy;vk=vec4(torn,soft,al,tone);gl_Position=projectionMatrix*e;if(al<.01||kind<.90&&k.x*.5+m.w*.5>.18+much*1.1)gl_Position=vec4(2.);}`
             .replaceAll("LEDGE", f2(LEDGE))
             .replaceAll("FOOT", f2(FOOT)),
         COMMON +
@@ -328,7 +353,8 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
       ),
       3.5,
     );
-  }  const runoff = await makeRunoff({ S, U, NOISE, file: "lot_runoff.json.gz", rain });
+  }
+  const runoff = await makeRunoff({ S, U, NOISE, file: "lot_runoff.json.gz", rain });
   return runoff;
 }
 // Storm water off the slickrock: lines traced down the terrain by pipeline/pack_runoff.py. One mesh of ribbons, one of splashes
@@ -367,8 +393,11 @@ export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
   for (const [n, path] of J.paths.entries()) {
     const line = { area: path.area, fall: path.fall, points: [] };
     let air = 0,
-      since = 99,
       gone = 0;
+    // how hard it has just hit, rising a little before the ground so nothing jumps there
+    const burst = new Float32Array(path.n);
+    for (let k = 1; k < path.n; k++) burst[k] = C[13][r + k] ? 1 : burst[k - 1] * Math.exp((C[9][r + k - 1] - C[9][r + k]) * 0.06);
+    for (let k = path.n - 2; k >= 0; k--) burst[k] = max(burst[k], burst[k + 1] * 0.45);
     for (let k = 0; k < path.n; k++, r++) {
       const at = (c, i) => J.low[i] + C[3 * c + i][r] * J.unit,
         t = C[9][r] / 50,
@@ -378,8 +407,7 @@ export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
         fell = C[13][r] / 100,
         wide = hypot(at(2, 0) - at(0, 0), at(2, 1) - at(0, 1)),
         dt = k ? t - C[9][r - 1] / 50 : 0;
-      air = on ? max(0, air - dt * 1.5) : air + dt;
-      since = fell ? 0 : since + dt;
+      air = on ? max(0, air - dt * 0.8) : min(1.3, air + dt);
       gone += dt * v;
       if (fell) hits.push([at(1, 0), at(1, 2), -at(1, 1), wide * 0.24, fell, area]);
       line.points.push([at(1, 0), at(1, 1), at(1, 2), wide * 0.5, on]);
@@ -393,7 +421,7 @@ export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
       ]) {
         P.push(at(c, 0) + way[0] * bump, at(c, 2), -at(c, 1) - way[1] * bump);
         Q.push(e * wide * 0.5, t, v, on);
-        A.push(area, air, since, n + 0.5 + end * 0.49);
+        A.push(area, air, burst[k], n + 0.5 + end * 0.49);
         if (c < 2 && k < path.n - 1) {
           const o = 3 * r + c;
           I.push(o, o + 3, o + 1, o + 1, o + 3, o + 4);
@@ -415,16 +443,16 @@ export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
       // drawn a little toward the camera, so bumps finer than the line do not cut it
       `attribute vec4 q,r;varying vec4 vq,vr;varying vec3 vP;varying float half_;void main(){vq=q;vr=r;vP=position;half_=min(.7*pow(r.x/1000.,.36),4.5);vec3 v=cameraPosition-position;float d=length(v);gl_Position=projectionMatrix*viewMatrix*vec4(position+v/d*min(.30+d*.0012,d*.2),1.);}`,
       COMMON +
-        `varying vec4 vq,vr;varying vec3 vP;varying float half_;void main(){float id=floor(vr.w),end=(vr.w-id-.5)/.49,f=share(vr.x),v=max(vq.z,.8),b=time-vq.y,a=vq.x+id*13.7,on=smoothstep(.3,.7,vq.w),fw=length(fwidth(vP)),burst=exp(-vr.z*3.);if(f<.004)discard;
+        `varying vec4 vq,vr;varying vec3 vP;varying float half_;void main(){float id=floor(vr.w),end=(vr.w-id-.5)/.49,f=share(vr.x),v=max(vq.z,.8),b=time-vq.y,a=vq.x+id*13.7,on=smoothstep(.3,.7,vq.w),fw=length(fwidth(vP)),burst=vr.z;if(f<.004)discard;
       float w=(half_*.52+fw*.9)*pow(min(f,1.2),.3),big=clamp(half_*.8,.32,1.7),air=smoothstep(0.,1.1,vr.y),near_=1.-smoothstep(.05,.22,fw),flat_=1.-smoothstep(1.8,3.8,vq.z);
       // long threads that follow the fall, and lumps that show once the water has left the rock
       vec3 t1=nd(vec2(a*3.4/max(big,.7),b*.95)),t2=nd(vec2(a*7.1+4.,b*2.4))*near_,t3=nd(vec2(a*1.1,b*3.1+id));vec3 lump=lobes(a,b,v,big)*air;
-      float fine=t1.x*1.1+t2.x*.8,h=.42+fine*mix(.75,.4,flat_)+t3.x*.28+(lump.x-.35)*.55*air,wander=nd(vec2(id*3.1,b*.7+vq.y*.5)).x*half_*.22*air,e=abs(vq.x-wander)/max(w*(1.+.5*air+.35*burst),.05);
+      float fine=t1.x*1.1+t2.x*.8,h=.42+fine*mix(.75,.4,flat_)+t3.x*.28+(lump.x-.35)*.55*air,wander=nd(vec2(id*3.1,b*.7+vq.y*.5)).x*half_*.22*air,e=abs(vq.x-wander)/max(w*(1.+.45*air+.12*burst),.05);
       // on rock it is a thin sheet with ripples, in the air it breaks into threads and clumps
       float body=1.-smoothstep(.35,1.15,e+(h-.42)*-.8),al=body*smoothstep(.0,.62,.78*pow(min(f,1.),.3)+(h-.42)*mix(.9,1.5,air)-.26*air*(1.-min(half_*.3,.8))+.06+.30*flat_+.25*burst)*mix(.94,.84,on*(1.-min(half_*.4,1.)));al*=smoothstep(.0,.06,f)*clamp(end,0.,1.);
-      float up=clamp(.66+t3.x*.35-t1.y*.05-lump.z*big*.13,0.,1.);vec3 c=mix(DARK*1.5,MID,smoothstep(.05,.42,h));c=mix(c,PALE,smoothstep(.40,1.0,h*.6+up*.35+.16*air+.15*burst)*.85)*light(up);
+      float up=clamp(.66+t3.x*.35-t1.y*.05-lump.z*big*.13,0.,1.);vec3 c=mix(SHADE*1.7,BODY*1.12,smoothstep(.05,.50,h));c=mix(c,CREST,smoothstep(.45,1.05,h*.6+up*.35+.12*air+.15*burst)*.62)*light(up);
       // little water is clear: black rock shows through it and only its threads catch the sky. Much water, or water on soil, is mud
-      float mud=max(smoothstep(1500.,7000.,vr.x*min(f,1.)),flat_),shine=smoothstep(.12,1.15,h+.35*t3.x+.2*burst+.12*air),glint=smoothstep(.62,.95,h+t2.x*.5);c=mix(mix(MID*.5*skyC,skyC*vec3(.70,.63,.59),shine)+skyC*.30*glint,c,.12+.88*mud);al*=mix(.30+.55*shine,1.,mud);
+      float mud=max(max(smoothstep(1500.,7000.,vr.x*min(f,1.)),smoothstep(8000.,11500.,vr.x)*.75),flat_),shine=smoothstep(.12,1.15,h+.35*t3.x+.2*burst+.12*air),glint=smoothstep(.62,.95,h+t2.x*.5);c=mix(mix(MID*.5*skyC,skyC*vec3(.70,.63,.59),shine)+skyC*.30*glint,c,.12+.88*mud);al*=mix(.30+.55*shine,1.,mud);
       float wet=(1.-smoothstep(half_*.30,half_*1.0,abs(vq.x)+(nd(vec2(vP.x+vP.z,vP.y*.35)*1.3).x)*half_*.8))*mix(.45,.78,vq.w)*smoothstep(3.2,5.2,vq.z)*smoothstep(0.,.05,f)*clamp(end,0.,1.);
       float a_=al+wet*(1.-al);gl_FragColor=vec4(haze(mix(BLACK,c,al/max(a_,.001)),vP),a_);\n#include <colorspace_fragment>\ngl_FragColor.rgb*=a_;}`,
       {
