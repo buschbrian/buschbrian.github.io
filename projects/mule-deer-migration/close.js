@@ -1,7 +1,7 @@
 // Life size: one deer on real ground, in metres. Colour and tree positions come from aerial imagery, heights from the
 // national elevation model. Grass, sage and stones are drawn in; they were not surveyed.
 import * as THREE from "three";
-import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
+import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE, HALT } from "./deer.js";
 import { SUN, rock } from "./land.js";
 import {
   bunch,
@@ -17,7 +17,7 @@ import {
   twigSheet,
 } from "./plants.js";
 import { rnd } from "./twigs.js";
-const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
+const { abs, sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   sm = (a, b, v) => {
     const t = cl((v - a) / (b - a));
@@ -25,6 +25,15 @@ const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   };
 const mix = (a, b, t) => a + (b - a) * t,
   V3 = THREE.Vector3;
+
+// the three other deer are drawn in: size, start in metres ahead of the tracked deer, metres off its route on the far
+// side from the camera, pace, point in the walk, coat light and warmth
+const MATES = [
+  { k: 1, a: 3.8, b: 2.8, pace: 1, at: HALT, light: 0.96, warm: 0.2, graze: true },
+  { k: 0.96, a: -2.5, b: 2.7, pace: 0.985, at: 0.37, light: 1.07, warm: 0.6 },
+  { k: 0.72, a: -0.9, b: 1.6, pace: 1.01, at: 0.71, light: 1.02, warm: 0.45 },
+];
+const HAIRS = 0.08; // the most of the hairs each of them draws
 
 // workers make the deer and the twig sheet while the map downloads
 export async function growParts(load, url) {
@@ -81,9 +90,11 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   S.add(sun, sun.target);
   const rig = motion(),
     { tx, shape, hair, sheet } = parts,
-    body = herdMesh(shape, deerMaterial(rig, tx), 1),
-    fur = furMesh(hair, rig);
-  fur.matrixAutoUpdate = false;
+    body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
+    fur = furMesh(hair, rig),
+    herd = { on: true, furs: MATES.map(() => furMesh(hair, rig, fur)), at: [] };
+  for (const o of [fur, ...herd.furs]) o.matrixAutoUpdate = false;
+  MATES.forEach((q, i) => body.geometry.attributes.tint.setXYZ(i + 1, q.light, q.warm, 0));
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
   dep.onBeforeCompile = (s) => {
     s.uniforms.rig = { value: rig };
@@ -96,7 +107,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   };
   body.customDepthMaterial = dep;
   body.castShadow = body.receiveShadow = true;
-  G.add(body, fur);
+  G.add(body, fur, ...herd.furs);
   const wind = { value: 0 },
     grown = (make, levels) => levels.map((n, l) => Array.from({ length: n }, (_, i) => make(l, i + 1))),
     shapes = {
@@ -126,7 +137,9 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     pics = portraits(renderer, shapes.pine[0].slice(0, 2), sheet, { bark: 2, half: 0.3, slim: 0.85 }),
     show = { value: 0 },
     soil = { value: sheet.dirt },
-    feet = { value: Array.from({ length: 5 }, () => new V3(0, 9, 0)) };
+    feet = { value: Array.from({ length: 5 }, () => new V3(0, 9, 0)) },
+    // x, z and size of each of the other deer, for the shade under it
+    mates = { value: MATES.map(() => new V3()) };
   const M = new THREE.Matrix4(),
     Q = new THREE.Quaternion(),
     E = new THREE.Euler(),
@@ -203,6 +216,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       mt.onBeforeCompile = (o) => {
         o.uniforms.soil = soil;
         o.uniforms.feet = feet;
+        o.uniforms.mates = mates;
         o.uniforms.wide = wide;
         o.uniforms.litter = litter.map;
         o.uniforms.much = litter.much;
@@ -217,7 +231,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           o.fragmentShader
             .replace(
               "#include <color_fragment>",
-              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
+              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.30*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.20);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.36*mates[i].z*exp(-dot(dm,dm)/(.2*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
                 s.size.toFixed(1) +
                 "+.5).r*.9+(.3+.62*smoothstep(.38,.64,gn(gp*.45+7.)*.65+gn(gp*1.9)*.35))*(1.-smoothstep(16.,48.,length(gp-spot.xy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.16,.08,.052)*(.65+.7*big),lt*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.44,.23,.13)*(.1+1.25*t1.a),lt*.8*smoothstep(.05,.45,t1.a));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
                 s.size.toFixed(1) +
@@ -495,6 +509,29 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           cones.push({ x, z, r: 6.28 * rnd(i, 3, 63), s: 0.55 + 0.35 * rnd(i, 4, 63), c: tint(i, 9, 0.6, 0.45) });
         }
       }
+      // what the other deer must walk round: each a line on the ground with a width
+      const disc = (q, r) => [q.x, q.z, q.x, q.z, r],
+        stick = (q, half, r) => {
+          const ux = cos(q.r) * half * q.s,
+            uz = -sin(q.r) * half * q.s;
+          return [q.x - ux, q.z - uz, q.x + ux, q.z + uz, r * q.s];
+        },
+        log = (q) => stick(q, 0.54, 0.1),
+        branch = (q) => stick(q, 0.5, 0.15),
+        solid = [
+          ...near.map((q) => disc(q, (pine ? 0.25 : 0.5) * q.s)),
+          ...[...bush.sage, ...bush.rabbit].map((q) => disc(q, 0.42 * q.s)),
+          ...rk.filter((q) => q.s > 0.35).map((q) => disc(q, 0.5 * q.s)),
+          ...logs.map(log),
+          ...wood.map(branch),
+        ];
+      const company = companions({ loc, t0: s.t, gy, lit, behind: s.name === "highway", solid, grass: gr });
+      // logs and branches lie where they fall, but not across a path one of the deer has to take
+      for (const [list, line] of [
+        [logs, log],
+        [wood, branch],
+      ])
+        for (let i = list.length - 1; i >= 0; i--) if (company.meets(line(list[i]))) list.splice(i, 1);
       const split = (l, d) => [l.filter((q) => q.d < d), l.filter((q) => q.d >= d)],
         mid0 = [mx, mz],
         [g0, g1] = split(gr, 2.7);
@@ -554,6 +591,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         );
       return {
         ...s,
+        company,
         plain,
         cards,
         litter,
@@ -599,7 +637,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     stops,
     scene: S,
     cam,
-    lens: { body, fur },
+    lens: { body, fur, herd },
     // place everything for this frame; eye and look are km in the wide map's axes with heights scaled by ys
     frame(i, t, dt, eye, look, ys, walking, vh = 900, pr = 1, still = 0) {
       const s = stops[i];
@@ -625,8 +663,19 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       M.compose(P.set(x, y, z), Q.setFromEuler(E.set(0, yaw, p, "YZX")), Z.set(1, 1, 1));
       body.setMatrixAt(0, M);
       body.geometry.attributes.anim.setXYZW(0, ph, 0, 1, still);
-      body.instanceMatrix.needsUpdate = body.geometry.attributes.anim.needsUpdate = true;
       fur.matrix.copy(M);
+      // the others follow from how far the tracked deer has come, so every frame of the walk can be drawn again
+      const others = s.company(t, still);
+      others.forEach((o, i) => {
+        M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E.set(0, o.yaw, o.pitch, "YZX")), Z.set(o.k, o.k, o.k));
+        body.setMatrixAt(i + 1, M);
+        body.geometry.attributes.anim.setXYZW(i + 1, ...o.anim);
+        herd.furs[i].matrix.copy(M);
+        mates.value[i].set(o.x, o.z, herd.on ? o.k : 0);
+      });
+      herd.at = others;
+      body.count = herd.on ? 1 + others.length : 1;
+      body.instanceMatrix.needsUpdate = body.geometry.attributes.anim.needsUpdate = true;
       rig.hooves[floor(ph * 48) % 48].forEach(([a, b, c], i) =>
         feet.value[i].set(x + cos(yaw) * a + sin(yaw) * c, b, z - sin(yaw) * a + cos(yaw) * c),
       );
@@ -645,6 +694,13 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
         fur.pose(ph, 0, 1, still, 1 / (view * d), view);
       }
+      herd.furs.forEach((o, i) => {
+        const q = others[i],
+          far = cam.position.distanceTo(P.set(q.x, q.y * k, q.z)),
+          view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
+        o.visible = herd.on && fur.visible;
+        if (o.visible) o.pose(...q.anim, q.k / (view * far), view, HAIRS, q.k);
+      });
       s.wide.value = sm(1700, 8500, d);
       for (const part of s.grp.children) part.visible = part === s.land || d < 2600;
       if (s.cards) {
@@ -669,6 +725,207 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     stats: () => stops.map((s) => [s.name, s.near, s.far, s.grass, s.shrubs]),
   };
 }
+// Where the other deer are once the tracked one has walked from t0 to t. Each keeps to a lane beside the route that
+// bends round shrubs, logs, trees and the other deer
+function companions({ loc, t0, gy, lit, behind, solid, grass }) {
+  const step = 0.25,
+    BACK = 10,
+    N = 160;
+  // the route by metres from t0: times[n] and line[n] are n steps of 0.25 m, less BACK
+  const line = [],
+    times = [];
+  for (const dir of [-1, 1]) {
+    let t = t0,
+      [x, z] = loc(t),
+      gone = 0,
+      next = dir < 0 ? step : 0;
+    const end = dir < 0 ? BACK : (N - 1) * step - BACK;
+    for (let n = 0; next <= end && n < 40000; n++) {
+      const [ax, az] = loc(t + 1e-6 * dir),
+        dt = (0.05 * 1e-6) / max(hypot(ax - x, az - z), 1e-7),
+        [bx, bz] = loc(t + dt * dir),
+        d = hypot(bx - x, bz - z);
+      while (next <= gone + d && next <= end) {
+        const f = d ? (next - gone) / d : 0;
+        line[dir < 0 ? "unshift" : "push"]([mix(x, bx, f), mix(z, bz, f)]);
+        times[dir < 0 ? "unshift" : "push"](t + dt * dir * f);
+        next += step;
+      }
+      t += dt * dir;
+      gone += d;
+      [x, z] = [bx, bz];
+    }
+  }
+  const last = line.length - 1,
+    between = (list, u) => {
+      const v = cl((u + BACK) / step, 0, last - 0.001),
+        i = floor(v);
+      return mix(list[i], list[i + 1], v - i);
+    },
+    metres = (t) => {
+      let lo = 0,
+        hi = last;
+      while (hi - lo > 1) {
+        const m = (lo + hi) >> 1;
+        times[m] < t ? (lo = m) : (hi = m);
+      }
+      return max(0, (lo + cl((t - times[lo]) / (times[hi] - times[lo] || 1))) * step - BACK);
+    },
+    xs = line.map((p) => p[0]),
+    zs = line.map((p) => p[1]),
+    // the route with its small kinks smoothed away
+    mean = (list, u) => [-1.2, -0.6, 0, 0.6, 1.2].reduce((a, e) => a + between(list, u + e), 0) / 5,
+    place = (u, b) => {
+      const hx = mean(xs, u + 0.8) - mean(xs, u - 0.8),
+        hz = mean(zs, u + 0.8) - mean(zs, u - 0.8),
+        h = hypot(hx, hz) || 1;
+      return [mean(xs, u) + (lit * b * hz) / h, mean(zs, u) - (lit * b * hx) / h];
+    };
+  // nose to tail of a deer of size k at u along the route, b off it
+  const body = (u, b, k) => [-0.55, -0.1, 0.4, 0.9].map((e) => place(u + e * k, b));
+  const [cx, cz] = loc(t0),
+    close = solid.filter((o) => hypot((o[0] + o[2]) / 2 - cx, (o[1] + o[3]) / 2 - cz) < 30);
+  // how far a point is inside a line on the ground with a width
+  const deep = (x, z, [ax, az, bx, bz, r]) => {
+    const ux = bx - ax,
+      uz = bz - az,
+      f = cl(((x - ax) * ux + (z - az) * uz) / (ux * ux + uz * uz + 1e-9));
+    return r - hypot(x - ax - ux * f, z - az - uz * f);
+  };
+  // how far into something solid a deer of size k is
+  const inside = (pts, k) => {
+    let sum = 0;
+    for (const [x, z] of pts) for (const o of close) sum += max(0, deep(x, z, o) + 0.2 * k);
+    return sum;
+  };
+  const done = [];
+  const crowd = (pts, d, k) => {
+    let sum = 0;
+    for (const o of done) {
+      const u = o.u(d);
+      for (const [ax, az] of body(u, o.b(u), o.k))
+        for (const [x, z] of pts) sum += max(0, 0.24 * (k + o.k) + 0.15 - hypot(x - ax, z - az));
+    }
+    return sum;
+  };
+  // off the route far enough to stay clear of the tracked deer and, seen from the camera, behind it
+  const short = (b, ahead) => max(0, max(1.2, behind ? 0.4 - 1.1 * ahead : 0.55 * ahead) - b);
+
+  for (const m of MATES) {
+    let from = m.a,
+      lane = m.b;
+    if (m.graze) {
+      // a clear place to stand with a tuft of grass under the nose
+      let best = 1e9;
+      for (const q of grass) {
+        let u = 0,
+          near_ = 1e9;
+        for (let v = 2; v < 9; v += step) {
+          const e = hypot(mean(xs, v) - q.x, mean(zs, v) - q.z);
+          if (e < near_) [near_, u] = [e, v];
+        }
+        const a = u - 0.9 * m.k;
+        if (a < 2.8 || a > 5 || near_ < 2 || near_ > 4.6) continue;
+        const [px, pz] = place(u, near_);
+        if (hypot(px - q.x, pz - q.z) > 0.2) continue;
+        const cost = 100 * inside(body(a, near_, m.k), m.k) + 20 * short(near_, a) + abs(a - m.a) + abs(near_ - m.b) - q.sy;
+        if (cost < best) [best, from, lane] = [cost, a, near_];
+      }
+    }
+    // the grazer waits until the tracked deer has passed, lifting its head as it comes
+    const go = m.graze ? from + 0.6 : 0,
+      ramp = 1.2,
+      walked = (d) => (d < go ? 0 : d < go + ramp ? (m.pace * (d - go) ** 2) / (2 * ramp) : m.pace * (d - go - ramp / 2)),
+      u = (d) => from + (m.graze ? walked(d) : m.pace * d),
+      when = (v) => {
+        let lo = 0,
+          hi = 30;
+        for (let i = 0; i < 20; i++) u((lo + hi) / 2) < v ? (lo = (lo + hi) / 2) : (hi = (lo + hi) / 2);
+        return lo;
+      };
+    // the cheapest lane, found one step at a time
+    const W = 56,
+      wide = (j) => 1 + 0.1 * j,
+      first = floor((from + BACK) / step),
+      cost = [],
+      back = [];
+    for (let n = first; n <= last; n++) {
+      const v = n * step - BACK,
+        d = when(v),
+        row = [],
+        prev = [];
+      for (let j = 0; j < W; j++) {
+        const b = wide(j),
+          pts = body(v, b, m.k);
+        let c = 0,
+          p = j;
+        if (n > first) {
+          c = 1e18;
+          for (const e of [0, -1, 1]) {
+            const h = j + e;
+            if (h >= 0 && h < W && cost[h] + 0.3 * abs(e) < c) [c, p] = [cost[h] + 0.3 * abs(e), h];
+          }
+        } else if (m.graze && abs(b - lane) > 0.06) c = 1e9;
+        row[j] = c + 60 * (inside(pts, m.k) + crowd(pts, d, m.k)) + 40 * short(b, v - d) + 0.15 * (b - m.b) ** 2;
+        prev[j] = p;
+      }
+      cost.splice(0, W, ...row);
+      back.push(prev);
+    }
+    const lanes = [];
+    let j = cost.indexOf(min(...cost));
+    for (let n = back.length - 1; n >= 0; n--) {
+      lanes[n] = wide(j);
+      j = back[n][j];
+    }
+    const b = (v) => {
+        const f = cl((v + BACK) / step - first, 0, lanes.length - 1.001),
+          i = floor(f);
+        return mix(lanes[i], lanes[i + 1], f - i);
+      },
+      // metres actually walked along the lane, slope and all, so the feet do not slide
+      path = [],
+      len = [0];
+    for (let n = 0; n <= last; n++) {
+      const [x, z] = place(n * step - BACK, b(n * step - BACK));
+      path.push([x, z, gy(x, z)]);
+      if (n) len.push(len[n - 1] + hypot(x - path[n - 1][0], z - path[n - 1][1], path[n][2] - path[n - 1][2]));
+    }
+    done.push({ ...m, from, go, u, b, len });
+  }
+
+  const where = (t, still) => {
+    const d = metres(t);
+    return done.map((m) => {
+      const v = m.u(d),
+        [x, z] = place(v, m.b(v)),
+        [ax, az] = place(v + 0.4, m.b(v + 0.4)),
+        [bx, bz] = place(v - 0.4, m.b(v - 0.4)),
+        yaw = Math.atan2(bz - az, ax - bx),
+        r = 0.42 * m.k,
+        pitch = Math.atan2(gy(x + cos(yaw) * r, z - sin(yaw) * r) - gy(x - cos(yaw) * r, z + sin(yaw) * r), 2 * r),
+        stride = STRIDE * m.k;
+      let phase = m.at + (between(m.len, v) - between(m.len, m.from)) / stride,
+        anim = [phase, 0, 1, still];
+      if (m.graze && d < m.go) {
+        // head down, nibbling, then lifting: the legs are the walk's own at HALT, so nothing moves when it sets off
+        const lift = sm(m.go - 1.8, m.go - 0.5, d);
+        anim = [HALT + min(0, d - (m.go - 1.8)) * 0.12, 3, 0, lift];
+      }
+      anim[0] = ((anim[0] % 1) + 1) % 1;
+      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim, d, b: m.b(v), u: v };
+    });
+  };
+  // does any deer walk into this line on the ground
+  where.meets = (o) => {
+    for (const m of done)
+      for (let d = 0; d < 17; d += 0.2)
+        for (const [x, z] of body(m.u(d), m.b(m.u(d)), m.k)) if (deep(x, z, o) > -0.12 * m.k) return true;
+    return false;
+  };
+  return where;
+}
+
 const gnoise = (x, z) => {
   const i = floor(x),
     j = floor(z),
@@ -683,7 +940,7 @@ const gnoise = (x, z) => {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 };
 const GROUND =
-  "varying vec3 vW;uniform sampler2D soil;uniform vec3 feet[5];float gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}\n";
+  "varying vec3 vW;uniform sampler2D soil;uniform vec3 feet[5],mates[3];float gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}\n";
 
 // US 89 with its deer fence: the road line is UDOT's, the set-back of the fence is a guess
 function road(grp, line, gy) {
