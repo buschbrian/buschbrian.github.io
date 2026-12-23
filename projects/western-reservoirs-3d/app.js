@@ -71,7 +71,7 @@ function write() {
   } else if (name === "regions") {
     if (!told) {
       get("name").textContent = "Where the water is";
-      get("text").textContent = "Each tank holds the water of every reservoir in one river region, still at the same scale.";
+      get("text").textContent = "Each tank holds the water of one river region, still at the same scale.";
     }
     rows([...west.regions].sort((a, b) => b.cap - a.cap).map(g => [g.short.replace("Columbia and ", ""), percent(g.series[k], g.cap), `of ${(g.cap / 1e6).toFixed(1)} million acre-feet`]));
   } else {
