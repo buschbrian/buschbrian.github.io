@@ -72,8 +72,9 @@ function unpack(bytes, cols, rows) {
 
 export async function loadData(progress) {
   const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"], ["events.json", "json"], ["volcanoes.json", "json"], ["places.json", "json"], ["places.bin", "arrayBuffer"]];
+  if (region.solid) files.push(["solid.json", "json"], ["solid.bin", "arrayBuffer"], ["gaps.bin", "arrayBuffer"]);
   let done = 0;
-  const [meta, qb, sb, tb, pb, layers, products, cards, places, nb] = await Promise.all(files.map(async ([url, type]) => {
+  const [meta, qb, sb, tb, pb, layers, products, cards, places, nb, box, cells, gaps] = await Promise.all(files.map(async ([url, type]) => {
     const value = await get(url, type);
     progress(++done / (files.length + 1));
     return value;
@@ -120,6 +121,16 @@ export async function loadData(progress) {
       top: new Int16Array(pb, offset, cells), bottom: new Int16Array(pb, offset + 2 * cells, cells),
       cover: new Uint8Array(pb, offset + 4 * cells, cells), sure: new Uint8Array(pb, offset + 5 * cells, cells)
     };
+  }
+
+  // A slab that turns past vertical, as a box of cells: distance to its top and to its outside in quarters of
+  // a kilometer, the way from top to bottom, and whether it is modeled. See prepare_solid.py.
+  if (region.solid) {
+    const size = box.cols * box.rows * box.deep, [top, body, part, sure] = [0, 1, 2, 3].map(k => new Uint8Array(cells, k * size, size));
+    data.solid = { ...box, top, body, part, sure };
+    const km = new Uint16Array(gaps, 0, n), side = new Uint8Array(gaps, 2 * n, n);
+    // The straight distance to the top of the slab, and where from it: 0 above, 1 inside, 2 past an edge, 3 beneath.
+    data.gap = i => ({ km: km[i] / 10, side: side[i] });
   }
 
   // Land and seafloor height in km.

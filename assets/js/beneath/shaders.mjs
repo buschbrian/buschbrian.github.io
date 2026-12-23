@@ -185,6 +185,32 @@ void main() {
   color = mix(color, vec3(0.80, 0.80, 0.74), smoothstep(0.90, 0.97, vT) * 0.55);
   gl_FragColor = vec4(color, uLand);` + finish + `}`;
 
+// What the cut face shows of a plate at one point: how far inside it is, the way from top to bottom, the
+// distance to the top in pixels, and whether the plate is modeled there. Most plates are a layer with a top
+// and a bottom depth for each place. A slab that turns past vertical is a box of cells instead.
+const layerPlate = `
+uniform highp sampler2DArray uPlateMap; // one layer for each plate
+uniform vec2 uPlateSize;
+void slice(int k, vec2 m, float d, float px, out float inside, out float t, out float edge, out float known) {
+  vec4 p = texture(uPlateMap, vec3((vec2(m.x, 1.0 - m.y) * (uPlateSize - 1.0) + 0.5) / uPlateSize, float(k)));
+  inside = smoothstep(-px, px, d - p.x) * smoothstep(-px, px, p.y - d) * smoothstep(0.42, 0.58, p.z);
+  t = clamp((d - p.x) / max(p.y - p.x, 1.0), 0.0, 1.0);
+  edge = abs(d - p.x) / px;
+  known = p.w;
+}`;
+const solidPlate = `
+uniform highp sampler3D uSolid;
+uniform vec3 uSolidSize;
+uniform float uSolidStep;
+void slice(int k, vec2 m, float d, float px, out float inside, out float t, out float edge, out float known) {
+  vec4 p = texture(uSolid, (vec3(vec2(m.x, 1.0 - m.y) * (uSolidSize.xy - 1.0), d / uSolidStep) + 0.5) / uSolidSize);
+  vec2 away = (p.xy * 255.0 - 128.0) / 4.0; // km below the top and km inside
+  inside = smoothstep(-px, px, away.y);
+  t = p.z;
+  edge = abs(away.x) / max(fwidth(away.x), px * 0.3);
+  known = p.w;
+}`;
+
 // The cut face and the far walls of the block. The face reads the plate textures at each pixel,
 // so the plates are filled in correctly for any cut direction.
 export const faceVertex = `
@@ -198,9 +224,8 @@ void main() {
   vWorld = vec3(xz.x, mix(-FLOOR * uScale, top, position.y), xz.y);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
-export const faceFragment = count => `
-uniform highp sampler2DArray uPlateMap; // one layer for each plate
-uniform vec2 uPlateSize;
+export const faceFragment = (count, solid) => `
+${solid ? solidPlate : layerPlate}
 uniform vec3 uPlateColor[${count}];
 uniform float uSide, uFill, uPlates, uWater;
 varying vec3 vWorld;
@@ -208,16 +233,14 @@ varying float vRun;
 
 vec4 plate(int k, float d, float px) {
   vec3 tint = uPlateColor[k];
-  vec2 m = mapUv(vWorld.xz);
-  vec4 p = texture(uPlateMap, vec3((vec2(m.x, 1.0 - m.y) * (uPlateSize - 1.0) + 0.5) / uPlateSize, float(k)));
-  float inside = smoothstep(-px, px, d - p.x) * smoothstep(-px, px, p.y - d) * smoothstep(0.42, 0.58, p.z);
-  float t = clamp((d - p.x) / max(p.y - p.x, 1.0), 0.0, 1.0);
+  float inside, t, edge, known;
+  slice(k, mapUv(vWorld.xz), d, px, inside, t, edge, known);
   vec3 color = mix(tint * 0.95, tint * 0.22, sqrt(t));
-  float rim = 1.0 - smoothstep(1.0, 2.4, abs(d - p.x) / px);
+  float rim = 1.0 - smoothstep(1.0, 2.4, edge);
   color = mix(color, tint * 1.5 + 0.25, rim);
   // Slab2 stops at the trench. Past it the plate is hatched, because that part is a sketch.
   float hatch = smoothstep(0.35, 0.65, abs(fract((vRun + vWorld.y) / 26.0) - 0.5) * 2.0);
-  float sketch = 1.0 - smoothstep(0.35, 0.65, p.w);
+  float sketch = 1.0 - smoothstep(0.35, 0.65, known);
   float alpha = mix(0.94, 0.20 + 0.30 * hatch, sketch);
   return vec4(color, inside * max(alpha, rim * 0.9));
 }
@@ -261,6 +284,20 @@ void main() {
   vCover = aCover;
   vSure = aSure;
   vNormal = vec3(aSlope.x * uScale, 1.0, aSlope.y * uScale);
+  gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+}`;
+// The same for a slab that comes as a solid. Its points can lie anywhere, also below each other.
+export const solidVertex = `
+attribute vec3 aNormal;
+attribute float aDepth, aSure;
+varying vec3 vWorld, vNormal;
+varying float vDepth, vCover, vSure;
+void main() {
+  vWorld = vec3(position.x, warpY(elevation(position.xz), aDepth), position.z);
+  vDepth = aDepth;
+  vCover = 1.0;
+  vSure = aSure;
+  vNormal = vec3(aNormal.x * uScale, aNormal.y, aNormal.z * uScale);
   gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
 }`;
 export const plateFragment = `

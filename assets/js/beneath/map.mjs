@@ -410,6 +410,12 @@ const people = v => {
 };
 // How far above or below the nearest modeled plate top an earthquake began, straight up or down.
 function plateNote(i) {
+  if (data.gap) {
+    const { km, side } = data.gap(i), { name } = region.plates[0], far = both(Math.round(km / 5) * 5);
+    if (km > 200) return "";
+    if (side === 2) return "It began about " + far + " from the nearest part of the " + name + " in Slab2.";
+    return "It began " + (km < 7.5 ? "close to" : "about " + far + (side ? " from" : " above")) + " the top of the " + name + " in Slab2" + (km < 7.5 || !side ? "." : side === 1 ? ", inside it." : ", beneath it.");
+  }
   const tops = data.tops(data.lon[i], data.lat[i]);
   if (!tops.length) return "";
   const [top, { name }] = tops.reduce((a, b) => Math.abs(b[0] - data.depth[i]) < Math.abs(a[0] - data.depth[i]) ? b : a), gap = Math.round((data.depth[i] - top) / 5) * 5;
