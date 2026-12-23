@@ -126,17 +126,18 @@ const TREES = [
     for (const v of list) forms[v.f] ??= grow(kinds[v.f], level);
     scatter(S, height, size, forms, mat, list, cast);
   },
-  skins = (sheet, wind, leaves) => {
-    const a = plantMaterial(sheet, { bark: 1, sway: 0.02, wind }),
-      b = plantMaterial(sheet, { near: "1.2, 2.4", sway: 0.1, wind }),
-      c = plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.4, wind });
+  skins = (sheet, wind, leaves, more = {}) => {
+    const a = plantMaterial(sheet, { bark: 1, sway: 0.02, wind, ...more }),
+      b = plantMaterial(sheet, { near: "1.2, 2.4", sway: 0.1, wind, ...more }),
+      c = plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.4, wind, ...more });
     leaves.push(a, b, c);
     return [a, b, c];
   };
 
 // the trailhead. eyes are the viewpoints, reach how near a place looks from the closest of them. Gives back the shade that
 // belongs on the ground under each plant: x, y, radius, depth
-export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, reach, hAt, hFar, slope }) {
+// flood is for plantMaterial, so that plants in the water lean with it
+export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, reach, hAt, hFar, slope, flood = null }) {
   const [rx0, rx1, ry0, ry1] = box,
     gx = rx1 - rx0,
     gy = ry1 - ry0,
@@ -153,7 +154,7 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
     upAt = (x, y) => (x < rx0 ? 8 : at(x, y, 1) / 32),
     worn = (x, y) => (x < rx0 ? 0 : max(at(x, y, 0), at(x, y, 2)) / 255),
     height = (x, y) => (x < rx0 + 3 ? hFar(x, y) : hAt(x, y)),
-    [bark, leaf, blade] = skins(sheet, wind, leaves),
+    [bark, leaf, blade] = skins(sheet, wind, leaves, { flood }),
     trees = [[], [], []],
     low = [[], [], []],
     grass = [[], []],
@@ -223,6 +224,7 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
         list.map((v) => ({ ...v, z: -v.y })),
         (x, z) => height(x, -z),
         { value: 1 },
+        { flood, wind },
       );
     o.receiveShadow = false;
     o.renderOrder = 1;
@@ -233,8 +235,8 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
 
 // inside the wash. eye is where the photo was taken, floorAt the lowest line of the wash near x, highest the peak of the flood.
 // The loose grass keeps out of the flood's path, because grass here does not bend with the water
-export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt, highest }) {
-  const [bark, leaf, blade] = skins(sheet, wind, leaves),
+export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt, highest, flood = null }) {
+  const [bark, leaf, blade] = skins(sheet, wind, leaves, { flood }),
     upAt = (x, y) => hN(x, y) - floorAt(x)[2],
     trees = [[], [], []],
     low = [[], [], []],
@@ -260,4 +262,134 @@ export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floo
     stand(S, hN, 26 * (1 + l), l, leaf, SHRUBS, low[l], l < 2);
   }
   for (const l of [0, 1]) scatter(S, hN, 26, [bunch(l, 1), bunch(l, 2)], blade, grass[l], false);
+}
+
+// the whole trail. Every plant has a picture, drawn from far off, in pieces of ground 128 m wide. The nearest ones are drawn as plants, and the
+// set of those changes as the camera moves. land is from trail-land.js. flood is for plantMaterial, so plants in the water lean with it
+export function plantTrail({ S, R, T, land, sheet, leaves, wind, flood, outside }) {
+  const WITHIN = 24,
+    skin = skins(sheet, wind, leaves, { flood, within: WITHIN }),
+    kinds = [...TREES, ...SHRUBS],
+    size = 128,
+    chunks = new Map(),
+    put = (v, tree) => {
+      // dimmer where the walls hide the sky
+      const s = land.skyAt(v.x, v.y);
+      v.c.multiplyScalar(0.42 + 0.95 * s ** 0.8);
+      // June growth is dull and dusty
+      v.c.r *= 1.2;
+      v.c.b *= 1.14;
+      v.k = tree ? v.f : TREES.length + v.f;
+      v.h0 = T.hAt(v.x, v.y);
+      const i = floor((v.x - T.X0) / size),
+        j = floor((T.Y1 - v.y) / size),
+        c = chunks.get(j * 64 + i) || chunks.set(j * 64 + i, { x: T.X0 + (i + 0.5) * size, y: T.Y1 - (j + 0.5) * size, tree: [], low: [], tiles: new Set() }).get(j * 64 + i);
+      (tree ? c.tree : c.low).push(v);
+      c.tiles.add(T.slot[floor((T.Y1 - v.y) / T.T) * T.NX + floor((v.x - T.X0) / T.T)]);
+    },
+    way = (x, y) => T.line.near(x, y).off;
+  land.plants.forEach(([x, y, h], i) => {
+    if (outside(x, y) < 1) return;
+    const up = land.upAt(x, y);
+    // the flood keeps the bed of the wash clear, and people keep the trail clear
+    if (up < 0.35 || (up < 0.8 && rnd(i, 1, 91) < 0.6)) return;
+    const off = way(x, y);
+    if (off < 1.6 || (h < 0.75 && off > 75) || (h < 1.1 && off > 170)) return;
+    if (h > 1.8) put(plant(i, x, y, min(h, 5.6), pickTree(i, x, y, up), 1), 1);
+    else put(plant(i, x, y, h, pickShrub(i, x, y, up)), 0);
+  });
+  // growth too low for the lidar to tell from the ground, mostly bunch grass, is placed by chance near the trail
+  const L = T.J.line;
+  for (let k = 0; k < 34000; k++) {
+    const q = L[floor(rnd(k, 1, 93) * L.length)],
+      r = 3 + 42 * rnd(k, 2, 93) ** 1.3,
+      a = 6.2832 * rnd(k, 3, 93),
+      x = q[0] + cos(a) * r,
+      y = q[1] + sin(a) * r;
+    if (outside(x, y) < 1) continue;
+    const up = land.upAt(x, y);
+    if (up < 0.5 || up > 12 || T.slopeAt(x, y) > 0.62 || rnd(k, 4, 93) > sm(0.4, 0.62, hills(x * 0.11, y * 0.11)) * sm(0.4, 1.4, up)) continue;
+    const f = rnd(k, 5, 93) < 0.72 ? GRASS : pickShrub(k, x, y, up);
+    put(plant(k, x, y, f === GRASS ? 0.3 + 0.4 * rnd(k, 6, 93) : 0.25 + 0.45 * rnd(k, 6, 93) ** 2, f), 0);
+  }
+  const height = (x, z) => T.hAt(x, -z),
+    show = { value: 1 },
+    looks = [
+      [TREES, 1, 256, "tree"],
+      [SHRUBS, 0, 160, "low"],
+    ].map(([kinds, bark, px, name]) => {
+      const forms = kinds.map((k) => grow(k, 0));
+      return { name, skin: null, pics: portraits(R, forms, sheet, { bark, half: 1.02 * max(...forms.map((f) => extent(f).half)), size: px }) };
+    });
+  for (const c of chunks.values()) {
+    c.all = [...c.tree, ...c.low];
+    c.meshes = [];
+    for (const l of looks) {
+      const list = c[l.name];
+      if (!list.length) continue;
+      const o = portraitMesh(l.pics, list.map((v) => ({ ...v, z: -v.y })), height, show, { flood, wind, beyond: WITHIN, skin: l.skin });
+      l.skin = o.material;
+      o.renderOrder = 1;
+      o.computeBoundingSphere();
+      o.boundingSphere.radius += 6;
+      o.frustumCulled = true;
+      S.add(o);
+      c.meshes.push(o);
+    }
+  }
+  // room for the near ones, by kind and by how finely they are drawn
+  const near = [0, 1].map((level) =>
+    kinds.map((k, i) => {
+      const o = new THREE.InstancedMesh(grow(k, level), i < TREES.length ? skin[0] : i === kinds.length - 1 ? skin[2] : skin[1], level ? 90 : 16);
+      o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(o.count * 3), 3);
+      o.room = o.count;
+      o.count = 0;
+      o.frustumCulled = false;
+      S.add(o);
+      return o;
+    }),
+  );
+  let lx = 1e9,
+    ly = 0,
+    lz = 0;
+  return {
+    count: [...chunks.values()].reduce((n, c) => n + c.all.length, 0),
+    // seen: which ground tiles show. high: the camera is off the trail, so all do
+    step(cam, seen) {
+      const x = cam.position.x,
+        y = -cam.position.z,
+        z = cam.position.y;
+      for (const c of chunks.values()) {
+        const d = hypot(max(0, Math.abs(c.x - x) - size / 2), max(0, Math.abs(c.y - y) - size / 2));
+        c.d = d;
+        let on = d < 60;
+        if (!on && d < 1500) for (const t of c.tiles) if (seen(t)) { on = true; break; }
+        for (const o of c.meshes) o.visible = on;
+      }
+      if (hypot(x - lx, y - ly, z - lz) < 0.7) return;
+      lx = x;
+      ly = y;
+      lz = z;
+      for (const l of near) for (const o of l) o.count = 0;
+      for (const c of chunks.values()) {
+        if (c.d > WITHIN + 2) continue;
+        for (const v of c.all) {
+          const d = hypot(v.x - x, v.y - y, v.h0 - z);
+          if (d > WITHIN + 1.5) continue;
+          let o = near[d < 9 ? 0 : 1][v.k];
+          if (o.count >= o.room) o = near[1][v.k];
+          if (o.count >= o.room) continue;
+          o.setMatrixAt(o.count, M.compose(V.set(v.x, v.h0 - v.dip, -v.y), qt.setFromAxisAngle(up_, v.r), Z.set(v.s, v.sy, v.s)));
+          o.setColorAt(o.count, v.c);
+          o.count++;
+        }
+      }
+      for (const l of near)
+        for (const o of l)
+          if (o.count) {
+            o.instanceMatrix.needsUpdate = true;
+            o.instanceColor.needsUpdate = true;
+          }
+    },
+  };
 }

@@ -9,6 +9,8 @@ import { rnd } from "./twigs.js";
 import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "./slope.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
+import { makeTrail } from "./trail.js";
+import { clockText } from "./trail-map.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeRunoff } from "./waterfall.js";
 import { makeWeather } from "./weather.js";
@@ -597,7 +599,23 @@ const wide_ = (x, y) => {
   }),
   highest = (x, y) =>
     top_[cl(floor((W.y1 - y) / W.s), 0, W.ny - 1) * W.nx + cl(floor((x - W.x0) / W.s), 0, W.nx - 1)];
-plantWash({ S, points: meta.plants, sheet, leaves, wind, eye: eye0, hN, slope, floorAt, highest });
+plantWash({
+  S,
+  points: meta.plants,
+  sheet,
+  leaves,
+  wind,
+  eye: eye0,
+  hN,
+  slope,
+  floorAt,
+  highest,
+  // the current runs down the slope of the water
+  flood: {
+    GLSL: LEVEL + "vec4 trWater(vec2 p){vec2 g=vec2(level(p-vec2(9.,0.))-level(p+vec2(9.,0.)),level(p-vec2(0.,9.))-level(p+vec2(0.,9.)));return vec4(level(p),g*2.6/max(length(g),.02),0.);}\n",
+    uniforms: { lvA: U.A, lvB: U.B, lvK: U.mixT },
+  },
+});
 // how fast the canyon water runs, by Manning's formula from the model's own depth, surface slope and roughness (0.035)
 const pace_ = (d, drop) => min(6, (d ** 0.667 * Math.sqrt(cl(drop / 20, 0.002, 0.035))) / 0.035);
 const water = (() => {
@@ -691,9 +709,12 @@ const rainAt = (m) => {
 };
 const soakAt = soakFrom(rainAt);
 const dry = (m) => {
-  for (let k = 0; k < 90; k++) if (rainAt(m - k) > 1) return "Rain here stopped " + k + " minutes ago";
-  return "No rain here yet";
+  for (let k = 0; k < 90; k++) if (rainAt(m - k) > 1) return "Radar estimate: little or no rain here for " + k + " minutes";
+  return "Radar estimate: no rain here yet";
 };
+// the rain record stops at 1:58 p.m. and the storm's last scan is 1:56. Neither says that the rain stopped
+const RAIN_END = meta.rain[meta.rain.length - 1][0],
+  LAST_SCAN = RAIN_END - 2;
 let now = +(Q.get("t") || 715),
   playing = false;
 const strikes = sky_.flashes.filter((f) => hypot(f[1], f[2]) < 12);
@@ -759,7 +780,9 @@ let mode = "wash",
   storm = null,
   asked = null,
   lot = null,
-  askedLot = null;
+  askedLot = null,
+  trail = null,
+  askedTrail = null;
 const spots = $("spots"),
   noteLot = $("noteLot");
 spots.querySelectorAll("button").forEach(
@@ -781,15 +804,16 @@ xb.onclick = () => {
 };
 async function show(v) {
   wanted = v;
-  const missing = (v === "storm" && !storm) || (v === "lot" && !lot);
+  const missing = (v === "storm" && !storm) || (v === "lot" && !lot) || (v === "trail" && !trail);
   $("loading").hidden = !missing;
-  if (missing) $("loading").textContent = v === "storm" ? "Loading the storm" : "Loading the trailhead";
+  if (missing) $("loading").textContent = { storm: "Loading the storm", lot: "Loading the trailhead", trail: "Loading the trail" }[v];
   try {
     await load_(v);
   } catch (err) {
     console.error(err);
     if (v === "storm") asked = null;
-    else askedLot = null;
+    else if (v === "lot") askedLot = null;
+    else askedTrail = null;
     if (wanted === v) $("loading").textContent = "This view did not load. Select it again to retry.";
     return;
   }
@@ -798,6 +822,8 @@ async function show(v) {
   mode = v;
   ctl.enabled = v === "wash";
   if (lot) lot.ctl.enabled = v === "lot";
+  if (trail) trail.ctl.enabled = v === "trail";
+  $("sub").dataset.view = v;
   spots.hidden = noteLot.hidden = v !== "lot";
   mark();
   shadeAt = -99;
@@ -819,23 +845,16 @@ async function load_(v) {
       if (Q.has("flash")) storm.still(now);
     }
   }
+  const shared = { R, Q, U, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN, leaves, setTime, getTime: () => now };
+  if (v === "trail" && !trail) {
+    askedTrail ??= makeTrail(shared);
+    trail = await askedTrail;
+    trail.size(innerWidth, innerHeight);
+    trail.walk.open(Q);
+    dbg.trail = trail;
+  }
   if (v === "lot" && !lot) {
-    askedLot ??= makeTrailhead({
-      R,
-      Q,
-      U,
-      STACK,
-      ROCK,
-      ROCKS,
-      NOISE,
-      DIRT_T,
-      sheet,
-      weather,
-      meta,
-      wind,
-      AN,
-      leaves,
-    });
+    askedLot ??= makeTrailhead(shared);
     lot = await askedLot;
     lot.size(innerWidth, innerHeight);
     if (Q.has("spot")) lot.see(Q.get("spot"));
@@ -846,8 +865,8 @@ const atTrucks = () => {
   const [x, y] = lot.trucks[1],
     f = max(0, lot.depth(x, y)) * 3.281;
   return f < 0.3
-    ? "The road is dry"
-    : "Water at the parked trucks: about " +
+    ? "In the model, the road is dry"
+    : "Modeled water at the parked trucks: about " +
         (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
         " deep";
 };
@@ -913,12 +932,11 @@ function setTime(m) {
   waterMat.uniforms.fogD.value = S.fog.density;
   shed.set(m);
   lift();
-  const h = floor(m / 60);
-  const clock = ((h + 11) % 12) + 1 + ":" + String(floor(m % 60)).padStart(2, "0") + (h < 12 ? " a.m." : " p.m.");
+  const clock = clockText(m);
   $("clock").textContent = clock;
   $("s").setAttribute("aria-valuetext", clock);
   if (storm) storm.set(m);
-  lot?.set(m, {
+  const light = {
     direct,
     hemi: calmHemi,
     hemiC: hemi.color,
@@ -927,23 +945,36 @@ function setTime(m) {
     fogC: S.fog.color,
     fogD: S.fog.density,
     from: air.from,
-  });
-  const mm = rainAt(m);
+  };
+  lot?.set(m, light);
+  trail?.set(m, light);
+  const mm = rainAt(m),
+    ended = m > RAIN_END,
+    gone = " Rain estimate not available after " + clockText(RAIN_END) + " The last storm scan was at " + clockText(LAST_SCAN);
   $("sub").textContent =
     mode === "storm"
-      ? "June 23, 2022, over Capitol Reef. Looking " + storm.facing()
+      ? "June 23, 2022, over Capitol Reef. Looking " + storm.facing() + (m > LAST_SCAN ? ". Held at the last storm scan, " + clockText(LAST_SCAN) : "")
       : mode === "lot"
-        ? "Grand Wash trailhead. " + atTrucks()
-        : "Grand Wash, Capitol Reef. " +
-          (mm > 2
-            ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour"
-            : mm > 0.2
-              ? "Light rain here"
-              : dry(m));
+        ? "Grand Wash trailhead. " + atTrucks() + (ended ? "." + gone : "")
+        : mode === "trail"
+          ? ""
+          : "Grand Wash, Capitol Reef. " +
+            (ended
+              ? gone.trim() + " The modeled water goes on."
+              : mm > 2
+                ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour (radar estimate)"
+                : mm > 0.2
+                  ? "Light rain here (radar estimate)"
+                  : dry(m));
+  $("norain").hidden = !(ended && mode === "trail");
   $("s").value = m;
 }
-$("s").oninput = (e) => setTime(+e.target.value);
+$("s").oninput = (e) => {
+  trail?.walk.stopFollow();
+  setTime(+e.target.value);
+};
 $("play").onclick = (e) => {
+  trail?.walk.stopFollow();
   playing = !playing;
   e.target.textContent = playing ? "Pause" : "Play";
 };
@@ -953,6 +984,7 @@ const size = () => {
   cam.updateProjectionMatrix();
   storm?.size(innerWidth, innerHeight, R.getPixelRatio());
   lot?.size(innerWidth, innerHeight);
+  trail?.size(innerWidth, innerHeight);
 };
 addEventListener("resize", size);
 size();
@@ -966,7 +998,9 @@ R.setAnimationLoop((t) => {
   U.time.value += d;
   wind.value += d;
   if (mode === "wash") water.step(d);
-  if (playing) setTime(now + d * 1.5 > 859 ? 715 : now + d * 1.5);
+  // minutes of the afternoon each second. On the trail it runs slower, so the water can be seen to rise where you stand
+  const rate = mode === "trail" ? 0.5 : 1.5;
+  if (playing && !(mode === "trail" && trail.walk.following())) setTime(now + d * rate > 859 ? 715 : now + d * rate);
   if (mode === "storm") {
     storm.flash(now, t / 1000);
     storm.render(d, Q.has("shot"));
@@ -977,6 +1011,10 @@ R.setAnimationLoop((t) => {
     lightning(t / 1000, d);
     lot.hemi.intensity = lot.sky * (1 + bolt * 0.5);
     lot.draw(d);
+  } else if (mode === "trail") {
+    lightning(t / 1000, d);
+    trail.hemi.intensity = trail.sky * (1 + bolt * 0.5);
+    trail.draw(d);
   } else {
     lightning(t / 1000, d);
     ctl.update();
@@ -1014,4 +1052,4 @@ const dbg = (window.dbg = {
   frames: 0,
   gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
 });
-if (["storm", "lot"].includes(Q.get("view"))) show(Q.get("view"));
+if (["storm", "lot", "trail"].includes(Q.get("view"))) show(Q.get("view"));

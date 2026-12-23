@@ -4,6 +4,21 @@ The [Grand Wash review and prompts](grand-wash-review.md) cover the next solver 
 
 This note records the decisions and checks behind [the 3D scene](/projects/grand-wash-flood/). To work on it, start with `projects/grand-wash-flood/pipeline/README.md`.
 
+## Update, December 23, 2026: the whole trail and corrected water
+
+Later the same day the scene gained a view of the whole trail, with its own 1 m model. [The trail flood note](grand-wash-trail-flood.md) has the details. It also found that the 1 m runs behind the trailhead and canyon views had let about a quarter to a third of their water out at the edge of the map, so the water in those views was replaced. The rain factor of 0.5 is unchanged. The text below is left as it was written. These statements in it are replaced:
+
+| Below | Now |
+|---|---|
+| "Half the radar rain": the parking area stays dry | It is mostly dry at 12:35. In the model a thin sheet crosses part of it from about 12:47 to 1:16, over at most 39 percent of the lot, at 1:08 |
+| "Half the radar rain": at 0.65 up to 0.07 m reaches the parking area | That comparison used runs that lost water. It has not been run again, and a factor lower than 0.5 may now fit better |
+| "Truck depth": 1.0 m at 12:35 | 1.2 m, which fits the video less well |
+| "What the run gives": water arrives at the highway about 12:16 | That is the 6 m model. In the trail's 1 m model the main rise passes the last cut above the highway about 12:34, and water is on the highway from 12:38 |
+| "What the run gives": the trucks, 0.8 m at 12:30, 1.05 m at 12:45, 1.35 m at 1:07 | 0.9 m, 1.2 m and 1.6 m |
+| "What the run gives": the parking area is dry | See the first row |
+
+The rain factor was chosen partly from the trailhead runs that lost water. No run with a lower factor has been made since. The public data is still `v2`, without these changes, until `v3` is uploaded.
+
 ## Decisions
 
 - **Half the radar rain.** The flood uses run `a50`: radar rain times 0.5, 3 mm an hour soaking in, roughness 0.035. Hikers' videos show the parking area dry while trucks on the road below stand in water and a waterfall comes off the cliff. The highway was reported impassable by 12:30 p.m. At 0.75 the parking area flooded, so that run was dropped. At 0.65 up to 0.07 m reaches the parking area, so the videos do not rule it out. The run is a scenario that fits the clues, not a calibration.

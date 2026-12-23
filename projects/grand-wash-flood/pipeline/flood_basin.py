@@ -1,12 +1,15 @@
 # Rain-on-ground flood model of the whole Grand Wash basin, 6 m cells.
 # flood_basin.py scale tag threads ia_m loss_mm_h roughness [smooth]
 # "smooth" damps the sloshing in steep one-cell channels, but it also slows and lowers the flood. The scene does not use it.
+# For tests, any of these can follow: avg=0.2 cfl=0.5 limit=1.2 sets one difference between the two kinds of run on its own,
+# and books keeps the water account: work/books_{tag}.npz has rain, water soaked in, stored and out, and the flow summed over
+# time through the sections and through the edges of the reaches in work/trail_zone.npz.
 # Slots narrower than a cell are kept open by cutting the drainage path down through them.
 # Local inertial form of the shallow water equations (Bates and others, 2010; de Almeida, 2012).
 from paths import W
 import numpy as np, sys, time
 from numba import njit, set_num_threads
-from swe import step
+from swe import core, spans
 from scipy.ndimage import map_coordinates, binary_dilation
 from pyproj import Transformer
 
@@ -17,6 +20,11 @@ IA = float(sys.argv[4])
 FR = float(sys.argv[5])
 RN = float(sys.argv[6])
 SHARP = "smooth" not in sys.argv[7:]
+own = dict(a.split("=") for a in sys.argv[7:] if "=" in a)
+AVG = float(own.get("avg", 0.0 if SHARP else 0.2))
+CFL = float(own.get("cfl", 0.6 if SHARP else 0.5))
+LIM = float(own.get("limit", 1.5 if SHARP else 1.2))
+BOOKS = "books" in sys.argv[7:]
 D = np.load(W + "work/dem2.npz")
 z2 = D["z"]
 x0, y1 = float(D["x0"]), float(D["y1"])
@@ -184,15 +192,32 @@ np.savez(
     dx=dx,
     z=z[cr],
 )
+sp = spans(np.ones_like(mask))
+lost = np.zeros(len(sp))
+soaked = 0.0
+if BOOKS:
+    lab = np.load(W + "work/trail_zone.npz")["lab6"].astype(int)
+    lab[drain] = -2
+    fx = np.argwhere(mask[:, :-1] & mask[:, 1:] & (lab[:, :-1] != lab[:, 1:]))
+    fy = np.argwhere(mask[:-1] & mask[1:] & (lab[:-1] != lab[1:]))
+    ax, ay = tuple(fx.T), tuple(fy.T)
+    sx, sy, ssec = np.zeros(len(fx)), np.zeros(len(fy)), np.zeros(5)
+    BK = []
+    print("reach edges", len(fx), len(fy), "zone cells", int((lab >= 0).sum()))
 while T < end:
     kn = int(((t0 + T / 60) - (9 * 60)) // 2)
     if kn != k:
         k = kn
         rain = rainfield(min(k, len(cube) - 1))
-    dt = min((0.6 if SHARP else 0.5) * dx / np.sqrt(9.81 * max(hm, 0.05)), 1.0)
+    dt = min(CFL * dx / np.sqrt(9.81 * max(hm, 0.05)), 1.0)
     ox[:] = qx
     oy[:] = qy
-    hm = step(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, RN, IA, FR, SHARP)
+    hm = core(z, h, qx, qy, ox, oy, mask, rain, ki, kk, cum, dt, dx, RN, IA, FR, AVG, LIM, sp, lost)
+    if BOOKS:
+        soaked += lost.sum()
+        sx += qx[ax] * (dt * dx)
+        sy += qy[ay] * (dt * dx)
+        ssec += np.array(flows()) * dt
     if T >= nexth or True:
         o = h[drain].sum() * dx * dx
         h[drain] = 0
@@ -216,6 +241,9 @@ while T < end:
         SQ.append((T, *flows()))
         hmax = np.maximum(hmax, h)
         tarr[np.isnan(tarr) & (h > 0.3)] = T
+        if BOOKS:
+            sto = np.bincount(lab.ravel() + 2, h.ravel(), 130) * dx * dx
+            BK.append((T, float(cum[mask].sum(dtype="f8")) * dx * dx, soaked * dx * dx, vout, sto, sx.copy(), sy.copy(), ssec.copy()))
     if T >= nextf:
         nextf += 30
         fr.append(h[cr].astype("f2"))
@@ -240,6 +268,27 @@ np.savez_compressed(
     tarr=tarr,
     t0=t0,
 )
+if BOOKS:
+    np.savez_compressed(
+        W + "work/books_%s.npz" % tag,
+        **{k: np.array([b[i] for b in BK]) for i, k in enumerate(("T", "rain", "lost", "out", "stored", "sx", "sy", "secs"))},
+        fx=fx,
+        fy=fy,
+        lab6=lab,
+        x0=x0,
+        y1=y1,
+        dx=dx,
+        t0=t0,
+        avg=AVG,
+        cfl=CFL,
+        limit=LIM,
+        scale=scale,
+        ia=IA,
+        loss=FR,
+        rough=RN,
+    )
+    b = BK[-1]
+    print("books m3: rain %.0f = soaked in %.0f + out %.0f + stored %.0f, residual %.0f" % (b[1], b[2], b[3], H[-1, 3], b[1] - b[2] - b[3] - H[-1, 3]))
 Qm = np.diff(H[:, 2]) / np.diff(H[:, 0])
 clock = lambda s: "%02d:%02d" % divmod(int(t0 + s / 60), 60)
 print("rain m3", (cum[mask].sum() * dx * dx), "out", vout, "left", H[-1, 3])
