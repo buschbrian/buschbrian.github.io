@@ -80,7 +80,7 @@ export function buildStory(data) {
     },
     {
       key: "gizo", title: "Solomon Islands, 1 April 2007", select: gizo, more: ["shaking", "fault"], rupture: true, span: "2007",
-      text: "This earthquake, of magnitude " + mag[gizo].toFixed(1) + ", is the largest here. It broke the shallow edge of the plate. In the USGS model the fault slipped as much as " + tall(data.fault(gizo).slip) + " over about a minute and a half, and shaking on land reached " + level(gizo) + ". A tsunami followed, and it is not on this map.",
+      text: "This earthquake, of magnitude " + mag[gizo].toFixed(1) + ", is the largest here. In the USGS model the fault slipped as much as " + tall(data.fault(gizo).slip) + " in about a minute and a half. Shaking on land reached " + level(gizo) + ". The tsunami that followed is not on this map.",
       shot: "close", lift: 0, layers: { plates: false, volcanoes: false }
     },
     {
