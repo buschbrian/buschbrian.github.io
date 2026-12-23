@@ -63,6 +63,8 @@
 .canyon.shot #view:focus-visible { outline: none; }
 
 @media (max-height: 760px) { #strip { height: 72px; } .canyon #panel { max-height: calc(100vh - 308px); } }
+/* Where the panel has more below, its lower edge fades. */
+@media (max-height: 860px), (max-width: 720px) { .canyon #panel { padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } }
 @media (max-width: 1320px) { #ticks li:nth-child(2) { transform: translateX(-100%); } }
 @media (max-width: 900px) {
   .canyon #top .scene-note { display: none; }
@@ -78,7 +80,7 @@
   .canyon #top > div:first-child { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
   .canyon #nav { max-width: none; }
   .canyon #nav button { padding: 6px 7px; font-size: 11.5px; letter-spacing: 0; }
-  .canyon #panel { top: 62px; right: var(--gap); width: auto; max-height: 25vh; padding: 9px 12px; }
+  .canyon #panel { top: 62px; right: var(--gap); width: auto; max-height: 25vh; padding: 9px 12px 26px; }
   #place-name { font-size: 20px; display: inline; }
   #place-near { display: inline; margin: 0 0 0 6px; }
   #facts { margin-top: 6px; gap: 2px 12px; font-size: 12.5px; }

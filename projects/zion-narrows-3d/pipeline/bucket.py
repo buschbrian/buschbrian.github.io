@@ -1,7 +1,7 @@
 """Move the scene's data between this computer and the site's public Cloudflare R2 bucket.
 
 python bucket.py pull       get the files in manifest.json from the public address, with no sign-in
-python bucket.py push v2    upload ../local/web as a new version. Needs Node, and "npx wrangler@4 login" first
+python bucket.py push v1    upload ../local/web. Use the next number each time. Needs Node, and "npx wrangler@4 login" first
 """
 import hashlib
 import json

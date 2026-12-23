@@ -33,9 +33,9 @@ Run the steps in this order. `build.sh` does steps 5 to 13.
 4. `rock_points.py`: which points are rock and which are leaves, and which way the rock faces.
 5. `water.py`: where the water is, its level and how fast it falls.
 6. `fill.py`, then `water.py` again: points for the feet of tight walls and the river bed below them.
-7. `surface.py`: a closed surface through the rock points, in 32 pieces.
+7. `surface.py`: a closed surface through the rock points, in 32 pieces that overlap by 45 m. It takes about 7 minutes on five cores.
 8. `walls.py`: find places where the surface closed a gap that a laser pulse went through. Then run `surface.py` again. `ONLY=3,7` limits it to those pieces.
-9. `weld.py`: join the pieces.
+9. `weld.py`: join the pieces, and close any gap that is left between them.
 10. `mesh.py`, once for each piece: simplify the surface at three levels.
 11. `light.py`: open sky and bounced sunlight at each point of the surface.
 12. `pack.py` and `along.py`: the rock, the river and the water for the page.
@@ -47,7 +47,7 @@ Run the steps in this order. `build.sh` does steps 5 to 13.
 
 - `python bucket.py pull` gets the published files on another computer, with no sign-in.
 - `python bucket.py list` writes `manifest.json` from `../local/web/`.
-- `python bucket.py push v2` uploads `../local/web/` as a new version, then updates `data.js` and `manifest.json`. Commit both.
+- `python bucket.py push v1` uploads `../local/web/`, then updates `data.js` and `manifest.json`. Commit both. After the first time, use the next number, because browsers keep each version for a year.
 
 On a local server, add `?local` to the page's address to use `../local/web/`. The bucket accepts requests from the site and from local ports 8000 and 8765.
 

@@ -1,10 +1,10 @@
 """A closed surface through the rock points (screened Poisson), so that overhangs stay overhangs.
-The block is split into rectangles with about the same number of points. Each one is solved with a margin on its own core, then cut to its rectangle."""
+The block is split into rectangles with about the same number of points. Each one is solved on its own core with a margin wide enough that neighbors fill the same gap in the scan the same way, then cut to its rectangle."""
 import numpy as np, sys, time, math, os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from multiprocessing import get_context
 N=os.path.join(os.environ["NARROWS_WORK"],"")
-M=14.; LAP=4.; CELL=.42; BOX=(-55.,101.5,1655.,3055.)   # the lidar tiles begin at y = 100
+M=45.; LAP=4.; CELL=.42; BOX=(-55.,101.5,1655.,3055.)   # the lidar tiles begin at y = 100
 def load(extra=("fill","fill2")):
     from common import dem1,rivdist,Raster; from scipy.ndimage import maximum_filter
     A=np.load(N+"work/rock_near.npz"); B=np.load(N+"work/rock_far.npz"); k=[A["l"]>.5,B["l"]>.5]; p=A["p"]

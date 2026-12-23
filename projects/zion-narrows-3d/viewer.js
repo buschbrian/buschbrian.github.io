@@ -45,7 +45,7 @@ export async function start(onBytes) {
   }
   const strip = makeStrip($("strip"), river);
   $("ticks").innerHTML = river.places.map((p) => `<li style="left: ${(p.k / river.last * 100).toFixed(2)}%">${p.name}</li>`).join("");
-  function setTime(m, fromSlider) { minutes = clamp(m, FIRST, LAST); if (!fromSlider) $("hour").value = round(minutes); relight(); }
+  function setTime(m, fromSlider) { minutes = clamp(m, FIRST, LAST); if (!fromSlider) $("hour").value = round(minutes); relight(); facts = 1; soon(); }
   function setDay(d) {
     day = d;
     $("day-word").textContent = $("day-out").textContent = dayName(day);
@@ -131,20 +131,37 @@ export async function start(onBytes) {
     if (world.stones?.lay(camera.position.x, camera.position.z, k)) world.shadeStale = true;
     strip.mark(k, minutes);
     $("place").value = round(k);
+    soon();
   }
 
   // ---- moving between views ----
   const middle = new THREE.Vector3(860, 210, -1560);
+  // The part of the window that the panels leave free: left, top, right, bottom.
+  const room = () => {
+    const w = canvas.clientWidth, h = canvas.clientHeight, p = $("panel").getBoundingClientRect(), d = $("dock").getBoundingClientRect();
+    return shot || root.classList.contains("bare") || !d.height ? [0, 0, w, h] : w > 720 ? [p.right, 66, w, d.top] : [0, p.top + h * 0.25, w, d.top];
+  };
+  // Stand back far enough that the whole walk fits in that part, with space for the names, and find how far to move the picture.
   function aboveView() {
-    const wide = clamp(1.5 / camera.aspect, 1, 2.1), a = 197 * RAD, d = 3350 * wide;
-    return { position: new THREE.Vector3(middle.x + sin(a) * d * 0.86, middle.y + d * 0.52, middle.z - cos(a) * d * 0.86), target: middle.clone(), fov: 38 };
+    const a = 197 * RAD, w = canvas.clientWidth, h = canvas.clientHeight, [l, t, right, b] = room(), c = new THREE.PerspectiveCamera(38, w / h, 10, 1e5), p = new THREE.Vector3(), names = min(170, w * 0.3);
+    let d = 3000, shift;
+    for (let i = 0; i < 8; i++) {
+      c.position.set(middle.x + sin(a) * d * 0.86, middle.y + d * 0.52, middle.z - cos(a) * d * 0.86);
+      c.lookAt(middle);
+      c.updateMatrixWorld();
+      const box = new THREE.Box2();
+      for (let at = river.places[0].k; at <= river.last; at += 30) { p.set(along(river.x, at), along(river.level, at), along(river.z, at)).project(c); box.expandByPoint(new THREE.Vector2((p.x + 1) / 2 * w, (1 - p.y) / 2 * h)); }
+      shift = [(box.min.x + box.max.x + names) / 2 - (l + right) / 2, (box.min.y + box.max.y) / 2 - (t + b) / 2];
+      d = clamp(d * max((box.max.x - box.min.x + names) / (right - l - 30), (box.max.y - box.min.y) / (b - t - 60)), 2300, 6200);
+    }
+    return { position: c.position.clone(), target: middle.clone(), fov: 38, shift };
   }
   function lens(f, near) { camera.fov = f; camera.near = near; camera.updateProjectionMatrix(); }
   function frame() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (shot || root.classList.contains("bare")) camera.clearViewOffset();
-    else if (w > 900) camera.setViewOffset(w, h, mode === "above" ? -120 : 0, mode === "above" ? h * 0.12 : h * 0.045, w, h);
-    else camera.setViewOffset(w, h, 0, h * 0.10, w, h);
+    else if (mode === "above") camera.setViewOffset(w, h, ...aboveView().shift, w, h);
+    else camera.setViewOffset(w, h, 0, h * (w > 900 ? 0.045 : 0.10), w, h);
   }
   function setNav(target) {
     nav?.dispose();
@@ -208,7 +225,7 @@ export async function start(onBytes) {
         world.shadeStale = true;
         setNav();
         arrive();
-        tell(`In the river, mile ${river.mile(k).toFixed(1)}.`);
+        tell(`In the river, mile ${max(0, river.mile(k)).toFixed(1)}.`);
       } else {
         setMode("above");
         frame();
@@ -299,7 +316,7 @@ export async function start(onBytes) {
     $("open").textContent = `${max(1, round(open * 100))}%`;
     const s = strip.spells(k), all = s.reduce((t, [a, b]) => t + b - a, 0);
     $("sunlit").textContent = !s.length ? "None" : s.length > 2 || all < 10 ? `${all} min` : s.map(([a, b]) => `${clock(a)} to ${clock(b)}`.replace(/ ([ap]\.m\.) to (.*) \1/, " to $2 $1")).join(", ");
-    $("place").setAttribute("aria-valuetext", `Mile ${mi.toFixed(1)}`);
+    $("place").setAttribute("aria-valuetext", `Mile ${max(0, mi).toFixed(1)}`);
     $("place-out").textContent = `Mile ${max(0, mi).toFixed(1)}`;
     drawSlice(wide);
   }
@@ -331,12 +348,15 @@ export async function start(onBytes) {
   $("labels").append(you);
   const v3 = new THREE.Vector3();
   function layLabels() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, show = mode === "above" && !flight;
-    for (const { b, k: at } of [...labels, { b: you, k }]) {
+    const w = canvas.clientWidth, h = canvas.clientHeight, show = mode === "above" && !flight, taken = show ? [$("panel"), $("dock"), $("top")].map((e) => e.getBoundingClientRect()) : [];
+    for (const { b, k: at } of [{ b: you, k }, ...labels]) {
       v3.set(along(river.x, at), along(river.level, at) + 2, along(river.z, at)).project(camera);
-      const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h, off = !show || v3.z > 1 || x < 0 || x > w - 40 || y < 60 || y > h - 60;
-      b.hidden = off || (b !== you && abs(at - k) < 40);
-      if (!b.hidden) b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
+      const x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h, box = { left: x - 8, right: x + 22 + b.textContent.length * 7.6, top: y - 9, bottom: y + 9 };
+      // A name that would lie under a panel or on another name is left out.
+      b.hidden = !show || v3.z > 1 || x < 0 || x > w - 40 || y > h || (b !== you && abs(at - k) < 40) || taken.some((o) => o.width !== 0 && box.left < o.right && box.right > o.left && box.top < o.bottom && box.bottom > o.top);
+      if (b.hidden) continue;
+      taken.push(box);
+      b.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
     }
     line.visible = mode === "above" && !shot;
   }
@@ -361,6 +381,9 @@ export async function start(onBytes) {
     u.search = `?place=${round(k)}&time=${round(minutes)}&day=${day}${mode === "above" ? "&view=above" : ""}${ask.has("local") ? "&local" : ""}`;
     history.replaceState(null, "", u);
   }
+  // While a visitor walks or the day plays, the address follows about once a second.
+  let later = null;
+  function soon() { later ??= setTimeout(() => { later = null; if (!flight && !jump.running) share(); }, 900); }
 
   // ---- controls ----
   $("hour").addEventListener("input", () => { stopDay(); setTime(Number($("hour").value), true); });
@@ -475,7 +498,7 @@ export async function start(onBytes) {
     if (nav) { nav.update(); if (nav.busy) wake(2); }
     sweep(dt);
     if (fading) { const f = fading; f.t += dt / f.s; world.finish.uFade.value = f.from + (f.to - f.from) * clamp(f.t); wake(3); if (f.t >= 1) { fading = null; f.done(); } }
-    if (facts && now - said > (auto || held.size ? 700 : 120) && !flight) { facts = 0; said = now; describe(); }
+    if (facts && now - said > (auto || held.size ? 700 : playing ? 250 : 120) && !flight) { facts = 0; said = now; describe(); }
     // The river moves, so the view from the river is always drawn, unless the visitor asked for less motion.
     const live = mode === "river" && !still() && !world.onlyDots;
     if (!live && dirty <= 0 && !flight) { drawn = false; return; }

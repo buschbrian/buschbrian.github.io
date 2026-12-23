@@ -1,4 +1,4 @@
-"""Bring the edges of neighboring pieces together, and drop loose bits that float in the air.
+"""Bring the edges of neighboring pieces together, close the gaps that are left, and drop loose bits that float in the air.
 Each piece was solved on its own, so it can miss the next piece by a few centimeters, or by more where there were few points. In a band 8 m wide one eases into the other."""
 from common import *
 import sys, open3d as o3d
@@ -28,6 +28,25 @@ def run(i):
     for q in range(3): np.minimum.at(a[:,q],c,v[:,q]); np.maximum.at(z[:,q],c,v[:,q])
     edge=np.zeros(K,bool); edge[c[e]]=True; size=(z-a).max(1); band=np.zeros(K,bool); band[c[inside>=LAP]]=True; drop=(size<FLOAT)&(~edge|~band)|(size<1.5); f=t[~drop[c[t[:,0]]]]; u,m=np.unique(f,return_inverse=True)
     np.savez(N+f"work/weld{i}.npz",v=v[u],t=m.reshape(-1,3).astype("i4"),box=b); return i,stats,"loose bits",int(drop.sum()),"faces dropped",len(t)-len(f)
+GAP=.05; SPAN=26.
+def rim(t,n):
+    """Edges that belong to one triangle only, in that triangle's direction."""
+    e=np.concatenate([t[:,[0,1]],t[:,[1,2]],t[:,[2,0]]]).astype("i8"); k=e.min(1)*n+e.max(1); _,at,c=np.unique(k,return_index=True,return_counts=True); return e[at[c==1]]
+def sew(i):
+    """Where two pieces still disagree there is a hole with the sky behind it. A strip from each open edge to the nearest point of the next piece closes it."""
+    s=np.load(N+f"work/weld{i}.npz"); v,t,b=s["v"],s["t"],s["box"]; S=o3d.t.geometry.RaycastingScene(nthreads=2)
+    for j in range(32):
+        q=box(j)
+        if j==i or (q[:2]>b[2:]+1).any() or (q[2:]<b[:2]-1).any(): continue
+        z=np.load(N+f"work/weld{j}.npz"); S.add_triangles(o3d.core.Tensor(z["v"]),o3d.core.Tensor(z["t"].astype("u4")))
+    e=rim(t,len(v)); w=v[:,:2]; inner=(w[:,0]>X0+6)&(w[:,0]<X1-6)&(w[:,1]>Y0+6)&(w[:,1]<Y1-20); e=e[inner[e].all(1)]
+    u,m=np.unique(e,return_inverse=True); m=m.reshape(-1,2); p=S.compute_closest_points(o3d.core.Tensor(v[u].astype("f4")),nthreads=2)["points"].numpy(); d=np.linalg.norm(p-v[u],axis=1)
+    k=(d[m].max(1)>GAP)&(d[m].max(1)<SPAN); e,m=e[k],m[k]; q,m=np.unique(m,return_inverse=True); m=m.reshape(-1,2)+len(v)
+    f=np.concatenate([np.stack([e[:,1],e[:,0],m[:,0]],1),np.stack([e[:,1],m[:,0],m[:,1]],1)]).astype("i4")
+    np.savez(N+f"work/sewn{i}.npz",v=np.concatenate([v,p[q].astype(v.dtype)]),t=np.concatenate([t,f]),box=b); return i,"open edges",int(k.size),"closed",len(e),"too far",int((d>=SPAN).sum())
 if __name__=="__main__":
+    import os
     with get_context("spawn").Pool(4,maxtasksperchild=4) as q:
         for r in q.imap_unordered(run,range(32)): say(*r)
+        for r in q.imap_unordered(sew,range(32)): say(*r)
+    for i in range(32): os.replace(N+f"work/sewn{i}.npz",N+f"work/weld{i}.npz")

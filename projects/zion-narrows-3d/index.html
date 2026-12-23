@@ -79,7 +79,7 @@
         <li>The sun is placed for the date and time. Its light bounces from wall to wall, worked out from the canyon’s shape. Trees do not count in the sun times.</li>
         <li>Lidar does not see the river bed here. The depth, the waves and the loose stones are drawn. The river is faster where the survey shows it falling more steeply.</li>
         <li>The layers, stains and cracks on the walls are drawn from general knowledge of the rock, so do not look for a real crack here.</li>
-        <li>Turn on the lidar points to see the measurements. Each dot is one laser return.</li>
+        <li>Turn on the lidar points to see the measurements. Each dot is one laser return, and the page holds about 6.5 million of them.</li>
         <li>The map for Day 14 uses the 108.8 million returns in a block of 1 by 1.9 miles.</li>
         <li>The scene shows the canyon’s shape. It does not show water level, flash flood danger or closures. Check with the park before a trip.</li>
       </ul>
@@ -91,9 +91,9 @@
     <canvas id="strip" aria-hidden="true"></canvas>
     <ol id="ticks" aria-hidden="true"></ol>
     <div id="sliders">
-      <div><label for="place">Place</label><input id="place" type="range" min="0" max="2394" step="1" value="1262"><output id="place-out" for="place"></output></div>
-      <div><label for="hour">Time</label><input id="hour" type="range" min="330" max="1290" step="1" value="975"><output id="time-word" for="hour"></output></div>
-      <div><label for="day">Date</label><input id="day" type="range" min="1" max="365" step="1" value="127"><output id="day-out" for="day"></output></div>
+      <div><label for="place">Place</label><input id="place" type="range" min="0" max="2394" step="1" value="1262"><output id="place-out" for="place" aria-live="off"></output></div>
+      <div><label for="hour">Time</label><input id="hour" type="range" min="330" max="1290" step="1" value="975"><output id="time-word" for="hour" aria-live="off"></output></div>
+      <div><label for="day">Date</label><input id="day" type="range" min="1" max="365" step="1" value="127"><output id="day-out" for="day" aria-live="off"></output></div>
     </div>
   </section>
   <div id="caption" role="status"></div>

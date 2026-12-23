@@ -6,6 +6,7 @@ This note records the decisions and checks behind [the Narrows scene](/projects/
 
 - **The rock is a surface through the lidar points.** The usual elevation grid holds one height for each square, so it cannot hold an overhang, and the Narrows is made of overhangs. A closed surface through the points keeps them.
 - **Tight walls get a second look.** Only a few laser pulses reach the foot of the walls, and the first sort left many of those points out. The first surface then closed the slot into tunnels. Two later steps fix that. One adds the sparse points on the walls and at the water. The other uses the pulses themselves: each return came down a clear line from the aircraft, so no rock may stand in that line. Where the surface crossed one, the walls are joined from the foot to the next points above.
+- **The surface is solved in 32 pieces that overlap by 45 m.** With a margin of 14 m, neighbors filled the same gap in the lidar in different ways, and one wall had a tall hole in it. The wider margin fixed that. A last step closes any edge that still does not meet its neighbor.
 - **The sun is real, and the bounced light is worked out in advance.** Direct sun comes from shadow maps for the date and time. Most of the canyon is lit by sun that has come off another wall, so that light is traced for 184 places of the sun and stored on the surface as 15 patterns.
 - **What is measured and what is drawn stay apart.** The shape, the plants' places, the river's level and the sun are measured or computed. The beds and cracks in the rock, the leaves, the river bed, the waves and the loose stones are drawn. The page says so.
 - **One chart holds the whole walk.** It shows where and when the sun reaches the water on the chosen date, and it is also the control for place and time.
@@ -16,6 +17,8 @@ This note records the decisions and checks behind [the Narrows scene](/projects/
 ## Limits
 
 - **The feet of the walls are partly filled in.** Under leaning walls, few or no pulses reached the bottom. The script joins the wall straight from the water to the next points above. The scene's sentence about what is measured covers the shape in general, not each of these places.
+- **Some high walls are smoother than the rock.** A few places high on the walls were hidden from the aircraft. The surface runs straight across them.
+- **Small spikes at the water line.** In a few places, such as near `?place=1700`, a thin sliver of rock stands at the foot of a wall. Two changes to the step that lowers the river bed made them smaller and fewer. A third made them taller and was not kept.
 - **The view past Orderville Canyon is a guess near the water.** Only a few pulses got down in the first 30 m past the end of the walk, so the two walls there were read from cross-sections by eye. The walk stops before it.
 - **The miles are the ones in the note.** They follow the park's distances between the named places, so a mile on the page is not always 1,609 m along the drawn river.
 - **A black picture, once.** The canvas went black one time at 320 pixels during testing. The exposure step now ignores values that are not numbers. The cause was not found, and it has not come back.
@@ -28,7 +31,8 @@ This note records the decisions and checks behind [the Narrows scene](/projects/
 | River level | Falls all the way down |
 | Miles at the four named places | The same as in the note |
 | Sun height at noon on June 21 and December 21 | Within 0.05 degrees of the almanac |
-| Open edges in the rock away from the joins between parts | 296 of 255,198 edge points |
+| Open edges in the rock away from the joins between parts | 125 of 255,077 edge points |
+| Edges more than 0.3 m from the next part, before and after the joins were fixed | 968 of 158,291 points, then none of 159,852 |
 | Time for one picture, Apple M6, 1440 by 900 | About 20 ms. The scene lowers its resolution when a computer is slower |
 | Widths checked | 320, 390, 768, 1024 and 1440 pixels |
 | A part that does not load | Asked for again every 4 seconds. If the first files fail, the page says so and offers another try |
@@ -37,6 +41,6 @@ This note records the decisions and checks behind [the Narrows scene](/projects/
 
 ## Rebuild
 
-The steps and the sources are in [the pipeline's README](../projects/zion-narrows-3d/pipeline/README.md). Then `python bucket.py push v2` uploads the large files as a new version.
+The steps and the sources are in [the pipeline's README](../projects/zion-narrows-3d/pipeline/README.md). Then `python bucket.py push v1`, or the next number, uploads the large files as a new version.
 
 The card image is a screenshot of the scene at `?place=1262&time=975&shot`. The address option `?shot` hides the controls.

@@ -137,12 +137,12 @@ export async function makeLeaves(world) {
   const rnd = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let i = 0; i < n; i++) {
     const x = (tr[4 * i] - 1024) / 16, z = -(tr[4 * i + 1] - 1024) / 16, y = tr[4 * i + 2] / 32, h = tr[4 * i + 3] / 32, k = river.nearest(x, z).k, lean = new THREE.Vector3((rnd() - 0.5) * 0.3, 1, (rnd() - 0.5) * 0.3).normalize(), foot = new THREE.Vector3(x, y - 0.3, z), w = 0.05 + h * 0.013;
-    M.compose(foot, q.setFromUnitVectors(up, lean), new THREE.Vector3(w, h * 0.72, w));
+    M.compose(foot, q.setFromUnitVectors(up, lean), new THREE.Vector3(w, h * 0.58, w));
     at[c] = k;
     wood.setMatrixAt(c++, M);
     for (let j = 0; j < 3; j++) {
       const t = 0.28 + 0.14 * j, a = rnd() * 6.28, dir = new THREE.Vector3(cos(a) * 0.75, 1, sin(a) * 0.75).normalize();
-      M.compose(foot.clone().addScaledVector(lean, h * 0.72 * t), q.setFromUnitVectors(up, dir), new THREE.Vector3(w * 0.42, h * 0.40, w * 0.42));
+      M.compose(foot.clone().addScaledVector(lean, h * 0.58 * t), q.setFromUnitVectors(up, dir), new THREE.Vector3(w * 0.42, h * 0.30, w * 0.42));
       at[c] = k;
       wood.setMatrixAt(c++, M);
     }
