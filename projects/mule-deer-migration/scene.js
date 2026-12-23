@@ -514,7 +514,7 @@ export async function start(say = () => {}, show = () => {}) {
     ],
   };
   SAY.more = Array(2).fill(
-    "A simple model of these trips picks three places to study for more crossings. Mile 54 comes first, unless deer already use the bridge there.",
+    "A simple model of these trips picks three places to study for more crossings. Mile 54 comes first, unless deer already use its bridge as well as the one at mile 37.",
   );
   const sq = {
     i: 0,

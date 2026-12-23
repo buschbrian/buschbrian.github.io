@@ -41,6 +41,8 @@ test("The note gives the same results as the model", () => {
   assert.ok(note.includes("Ten tracked deer crossed near it"));
   assert.ok(note.includes(`only ${model.deer} collared deer`));
   assert.equal(Object.keys(model.open).length, 7);
+  assert.ok(Math.min(...Object.values(model.open).map(mile => Math.abs(mile - first.mile))) > 5);
+  assert.ok(model.if_bridge_used.every(mile => Math.abs(mile - first.mile) > 0.5));
 });
 
 test("The record gives the same results as the model", () => {
