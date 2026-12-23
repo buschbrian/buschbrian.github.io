@@ -3,7 +3,19 @@
 import * as THREE from "three";
 import { motion, deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN, STRIDE } from "./deer.js";
 import { SUN, rock } from "./land.js";
-import { bunch, cone, juniper, limb, log, pine as ponderosa, plantMaterial, shrub, twigSheet } from "./plants.js";
+import {
+  bunch,
+  cone,
+  juniper,
+  limb,
+  log,
+  pine as ponderosa,
+  plantMaterial,
+  portraitMesh,
+  portraits,
+  shrub,
+  twigSheet,
+} from "./plants.js";
 import { rnd } from "./twigs.js";
 const { sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -24,7 +36,7 @@ export async function growParts(load, url) {
   return { sheet, ...made };
 }
 
-export async function closeUp({ data, url, load, at, route, surf, fence, haze, parts }) {
+export async function closeUp({ renderer, data, url, load, at, route, surf, fence, haze, parts }) {
   const S = new THREE.Scene(),
     cam = new THREE.PerspectiveCamera(38, 1, 0.3, 9000),
     G = new THREE.Group();
@@ -110,6 +122,9 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
       grass: plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.45, wind }),
       rock: plantMaterial(sheet, { bark: 3 }),
     },
+    // from the ground, distant pines are pictures of the near ones. From the air they are the simple trees
+    pics = portraits(renderer, shapes.pine[0].slice(0, 2), sheet, { bark: 2, half: 0.3, slim: 0.85 }),
+    show = { value: 0 },
     soil = { value: sheet.dirt },
     feet = { value: Array.from({ length: 5 }, () => new V3(0, 9, 0)) };
   const M = new THREE.Matrix4(),
@@ -350,8 +365,12 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
         litter.much.value = pine ? 1 : 0;
       }
       inst(shapes[kind][0], skin[kind], near, true, [x0, z0], 6);
+      const first = grp.children.length;
       inst(shapes[kind][1], skin[kind + "Out"], mid, false, [x0, z0], 8);
       inst(shapes[kind][2], skin[kind + "Out"], far, false, [x0, z0], 12);
+      const plain = pine ? grp.children.slice(first) : [],
+        cards = pine ? portraitMesh(pics, [...mid, ...far], gy, show) : null;
+      if (cards) grp.add(cards);
 
       // ground cover beside the track
       const [xa, za] = loc(s.t + 1e-4),
@@ -535,6 +554,9 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
         );
       return {
         ...s,
+        plain,
+        cards,
+        litter,
         land,
         wide,
         mt,
@@ -625,6 +647,12 @@ export async function closeUp({ data, url, load, at, route, surf, fence, haze, p
       }
       s.wide.value = sm(1700, 8500, d);
       for (const part of s.grp.children) part.visible = part === s.land || d < 2600;
+      if (s.cards) {
+        show.value = 1 - sm(12, 40, cam.position.y / k - y);
+        s.litter.much.value = mix(0.3, 1, show.value); // from high up it would ring every tree
+        s.cards.visible = show.value > 0;
+        for (const part of s.plain) part.visible &&= show.value < 1;
+      }
       S.fog.density = 0.00028 * (1 - sm(500, 2600, d));
       {
         const q = sm(1200, 9000, d);

@@ -582,13 +582,13 @@ export function log(seed = 1) {
 }
 
 // ---- shading. near = distances over which a plant shrinks away from the camera, sway = how far its top moves
-export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { value: 0 } } = {}) {
+export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { value: 0 }, bake = "" } = {}) {
   const m = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
     map: sheet.map,
     alphaTest: CUT,
-    alphaToCoverage: true,
+    alphaToCoverage: !bake,
   });
   m.onBeforeCompile = (s) => {
     s.uniforms.turn = { value: sheet.turn };
@@ -645,17 +645,154 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           }
           vec3 nonPerturbedNormal = normal;`,
         )
-        .replace(
-          "#include <lights_lambert_pars_fragment>",
-          `#include <lights_lambert_pars_fragment>
+        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT);
+    // a picture of the plant keeps its plain color or its surface direction, not its light
+    if (bake)
+      s.fragmentShader = s.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        bake === "color" ? "gl_FragColor = vec4(sqrt(diffuseColor.rgb), 1.);" : "gl_FragColor = vec4(normal * .5 + .5, leafy);",
+      );
+  };
+  m.customProgramCacheKey = () => ["plant", bark, near, sway, bake].join();
+  return m;
+}
+const LEAFLIGHT = `#include <lights_lambert_pars_fragment>
           void leafLight(const in IncidentLight l, const in vec3 p, const in vec3 n, const in vec3 v, const in vec3 cn, const in LambertMaterial m, inout ReflectedLight r) {
             float nl = dot(n, l.direction), front = saturate(mix(nl, (nl + .22) / 1.22, leafy)), through = leafy * (.20 * saturate(-nl) + .75 * pow(saturate(dot(v, -l.direction)), 4.));
             r.directDiffuse += l.color * BRDF_Lambert(m.diffuseColor) * front + l.color * BRDF_Lambert(m.diffuseColor * vec3(1.2, 1.12, .6)) * through;
           }
           #undef RE_Direct
-          #define RE_Direct leafLight`,
-        );
+          #define RE_Direct leafLight`;
+
+// ---- pictures of whole trees for the distance. Needles thinner than a pixel become soft edges in a picture, where the
+// twig sheet would turn them into solid leaves. Each tree is drawn four times too large from eight sides, then reduced.
+const SIDES = 8,
+  WIDE = 512,
+  TALL = 1024,
+  FINE = 4;
+// half is how far the tree reaches from its trunk in its own units, slim its width against its height
+export function portraits(renderer, forms, sheet, { bark, half, slim, tall = 20 }) {
+  const rt = (w, h) =>
+      new THREE.WebGLRenderTarget(w, h, {
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+      }),
+    big = rt(WIDE * FINE, TALL * FINE),
+    cam = new THREE.OrthographicCamera(-half * slim * tall, half * slim * tall, 1.11 * tall, -0.01 * tall, 1, 200),
+    scene = new THREE.Scene(),
+    flat = new THREE.Scene(),
+    copy = new THREE.ShaderMaterial({
+      uniforms: { src: { value: big.texture } },
+      vertexShader: "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}",
+      fragmentShader: `uniform sampler2D src;varying vec2 q;void main(){gl_FragColor=textureLod(src,q,${Math.log2(FINE).toFixed(1)});}`,
+      blending: THREE.NoBlending,
+      depthTest: false,
+      depthWrite: false,
+    }),
+    page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copy),
+    clear = renderer.getClearColor(new THREE.Color()),
+    clearA = renderer.getClearAlpha(),
+    auto = renderer.autoClear;
+  page.frustumCulled = false;
+  flat.add(page);
+  renderer.setClearColor(0, 0);
+  const out = ["color", "turn"].map((bake) => {
+    const mat = plantMaterial(sheet, { bark, bake }),
+      sheet_ = rt(WIDE * SIDES, TALL * forms.length);
+    forms.forEach((g, row) => {
+      const tree = new THREE.InstancedMesh(g, mat, 1);
+      tree.setMatrixAt(0, new THREE.Matrix4().makeScale(tall * slim, tall, tall * slim));
+      tree.frustumCulled = false;
+      scene.add(tree);
+      for (let i = 0; i < SIDES; i++) {
+        const a = (i / SIDES) * 2 * PI;
+        cam.position.set(cos(a) * 100, 0, sin(a) * 100);
+        cam.lookAt(0, 0, 0);
+        renderer.autoClear = true;
+        renderer.setRenderTarget(big);
+        renderer.render(scene, cam);
+        renderer.autoClear = !row && !i;
+        sheet_.viewport.set(0, 0, sheet_.width, sheet_.height);
+        if (!row && !i) {
+          renderer.setRenderTarget(sheet_);
+          renderer.clear();
+          renderer.autoClear = false;
+        }
+        sheet_.viewport.set(i * WIDE, row * TALL, WIDE, TALL);
+        renderer.setRenderTarget(sheet_);
+        renderer.render(flat, cam);
+      }
+      scene.remove(tree);
+      tree.dispose();
+    });
+    mat.dispose();
+    sheet_.texture.anisotropy = 4;
+    return sheet_.texture;
+  });
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clear, clearA);
+  renderer.autoClear = auto;
+  big.dispose();
+  copy.dispose();
+  page.geometry.dispose();
+  return { color: out[0], turn: out[1], rows: forms.length, half };
+}
+
+// upright pictures that turn to the camera and show the side it sees. show fades them in
+export function portraitMesh(pics, list, height, show) {
+  const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
+    m = new THREE.MeshLambertMaterial({ alphaToCoverage: true, side: THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show });
+    s.vertexShader =
+      "attribute float row;varying vec2 q0,q1;varying float blend;varying vec3 vS,vF;\n" +
+      s.vertexShader.replace(
+        "#include <project_vertex>",
+        `vec3 ip = instanceMatrix[3].xyz, F = normalize(vec3(cameraPosition.x - ip.x, 0., cameraPosition.z - ip.z)), S = vec3(F.z, 0., -F.x);
+        float wide = length(instanceMatrix[0].xyz), high = length(instanceMatrix[1].xyz),
+          a = (atan(F.z, F.x) + atan(-instanceMatrix[0].z, instanceMatrix[0].x)) / 6.2831853 * ${SIDES}., i = floor(a);
+        blend = smoothstep(.45, .55, a - i);
+        vec2 at = vec2(uv.x, (uv.y + row) / ${pics.rows}.);
+        q0 = vec2((mod(i, ${SIDES}.) + at.x) / ${SIDES}., at.y);
+        q1 = vec2((mod(i + 1., ${SIDES}.) + at.x) / ${SIDES}., at.y);
+        vS = S; vF = F;
+        vec4 mvPosition = modelViewMatrix * vec4(ip + S * (position.x * wide * ${(2 * pics.half).toFixed(3)}) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
+        gl_Position = projectionMatrix * mvPosition;`,
+      );
+    s.fragmentShader =
+      "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend;varying vec3 vS,vF;float leafy=1.;\n" +
+      s.fragmentShader
+        .replace(
+          "#include <map_fragment>",
+          `vec4 px = mix(texture2D(pics, q0), texture2D(pics, q1), blend);
+          if (px.a < .03 || fract(q0.y * float(${pics.rows})) > .97) discard; // the next picture starts above
+          vec3 tone = px.rgb / px.a;
+          diffuseColor.rgb *= tone * tone;
+          float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
+          diffuseColor.a = clamp(px.a * 1.12 + (grain - .5) * .22, 0., 1.) * show;`,
+        )
+        .replace(
+          "#include <normal_fragment_begin>",
+          `vec4 tn = mix(texture2D(turn, q0), texture2D(turn, q1), blend) / px.a;
+          vec3 e = tn.xyz * 2. - 1.;
+          leafy = tn.a;
+          vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x + vec3(0., e.y, 0.) + vF * e.z));
+          vec3 nonPerturbedNormal = normal;`,
+        )
+        .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT);
   };
-  m.customProgramCacheKey = () => ["plant", bark, near, sway].join();
-  return m;
+  m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half;
+  const o = new THREE.InstancedMesh(g, m, list.length),
+    row = new Float32Array(list.length),
+    M = new THREE.Matrix4(),
+    Q = new THREE.Quaternion();
+  list.forEach((v, i) => {
+    o.setMatrixAt(i, M.compose(new V3(v.x, height(v.x, v.z) - v.dip, v.z), Q.setFromAxisAngle(up, v.r), new V3(v.s, v.sy, v.s)));
+    o.setColorAt(i, v.c);
+    row[i] = floor(rnd(i, 5, 77) * pics.rows) % pics.rows;
+  });
+  g.setAttribute("row", new THREE.InstancedBufferAttribute(row, 1));
+  o.frustumCulled = false;
+  return o;
 }
