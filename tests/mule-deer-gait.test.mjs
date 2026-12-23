@@ -236,3 +236,10 @@ test("A walk or a graze drawn from its phase alone closes its loop", () => {
     assert.ok(steps[31] < Math.max(...steps.slice(0, 31)) * 1.01, "the last step is no larger than the others");
   }
 });
+
+test("The hind leg swings through without lifting its stifle up the flank", () => {
+  const hip = stride((rig) => turn(rig, "HL1") - turn(rig, "pelvis")),
+    toe = stride((rig) => rig.hooves[0][2][1]);
+  assert.ok(Math.max(...hip) < 34, `the hip flexes ${Math.max(...hip).toFixed(0)} degrees`);
+  assert.ok(Math.max(...toe) > 0.075, "the hoof clears the ground");
+});
