@@ -33,7 +33,7 @@ if (navToggle && navMenu) {
 const workFilters = document.querySelector(".work-filters");
 if (workFilters) {
   const links = [...workFilters.querySelectorAll("a")];
-  const cards = document.querySelectorAll(".work-card");
+  const cards = document.querySelectorAll(".work-card[data-groups]");
   const showWork = () => {
     const selected = links.find(link => link.hash === location.hash) || links[0];
     for (const link of links) {
@@ -52,6 +52,27 @@ if (workFilters) {
   workFilters.hidden = false;
   showWork();
   window.addEventListener("hashchange", showWork);
+}
+
+// The home page film. The still image stays on phones, with reduced motion and with data saving.
+const loop = document.querySelector("video[data-loop]");
+if (loop && matchMedia("(min-width: 741px) and (prefers-reduced-motion: no-preference)").matches && !navigator.connection?.saveData) {
+  const button = document.querySelector(".home-pause");
+  let paused = false;
+  loop.addEventListener("playing", () => { loop.hidden = button.hidden = false; }, { once: true });
+  button.addEventListener("click", () => {
+    paused = !paused;
+    button.textContent = paused ? "Play film" : "Pause film";
+    if (paused) loop.pause();
+    else loop.play();
+  });
+  window.addEventListener("load", () => {
+    loop.src = loop.dataset.loop;
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) loop.pause();
+      else if (!paused) loop.play().catch(() => {});
+    }).observe(loop.parentElement);
+  });
 }
 
 // Collections. Long archives (details[data-archive-for]) are open in the HTML,

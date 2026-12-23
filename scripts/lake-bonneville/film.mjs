@@ -53,9 +53,20 @@ const scenes = [
     { t: LENGTH, age: -76, yaw: 258, pitch: 19, dist: 0.96, dx: -170, dy: 640 }
   ] }
 ];
+// The home page plays this scene with no words. It runs one second past COVER, and that second dissolves into its start.
+export const COVER = 12;
+const cover = { from: 0, to: COVER + 1, keys: [
+  { t: 0, age: 34000, yaw: 210, pitch: 36, dist: 0.46, dx: 20, dy: -130 },
+  { t: 5, age: 18500 },
+  { t: 6.4, age: 18200, yaw: 190, pitch: 32, dist: 0.41, dx: 20, dy: -130 },
+  { t: 7.2, age: 18199 },
+  { t: 8.4, age: 16000 },
+  { t: 11.4, age: 11600 },
+  { t: COVER + 1, age: 11000, yaw: 211, pitch: 36, dist: 0.46, dx: 20, dy: -130 }
+] };
 const SPILL = [32.4, 40.4], SPILL_OFF = [43, 44.4];                 // the flood runs, and later its route fades
 const PALE = [52.6, 53.4];                                          // from here the sky is behind the words, so they are dark
-for (const s of scenes) s.at = Object.fromEntries(["age", "yaw", "pitch", "dist", "dx", "dy"].map(n => [n, curve(s.keys.filter(k => k[n] !== undefined).map(k => [k.t, n === "dist" ? Math.log(k[n]) : k[n]]))]));
+for (const s of [...scenes, cover]) s.at = Object.fromEntries(["age", "yaw", "pitch", "dist", "dx", "dy"].map(n => [n, curve(s.keys.filter(k => k[n] !== undefined).map(k => [k.t, n === "dist" ? Math.log(k[n]) : k[n]]))]));
 
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const near = (v, step) => whole.format(Math.round(v / step) * step);
@@ -221,15 +232,23 @@ export async function openFilm() {
     if (c.globalAlpha) { c.fillStyle = DARK; c.fillRect(0, 0, W, H); }
     c.globalAlpha = 1;
   }
-  async function save(frame) {
-    draw(frame);
+  function drawCover(frame) {
+    const t = frame / FPS;
+    if (t < 1) paint(cover, t + COVER, 1, -1);
+    paint(cover, t, t < 1 ? ease(t) : 1, -1);
+  }
+  async function save(frame, name = String(frame).padStart(4, "0")) {
+    if (name.startsWith("cover")) drawCover(frame); else draw(frame);
     const blob = await new Promise(done => sheet.toBlob(done, "image/jpeg", 0.95));
-    const reply = await fetch("/frame/" + String(frame).padStart(4, "0"), { method: "POST", body: blob });
+    const reply = await fetch("/frame/" + name, { method: "POST", body: blob });
     if (!reply.ok) throw new Error("Frame " + frame + " was not saved");
   }
   const lead = from => { shown.clear(); for (let k = Math.max(from - FPS / 2, 0); k < from; k++) draw(k); };
   const film = {
     draw, save, lead, captions, done: 0, error: null,
+    async cover(from = 0, to = COVER * FPS / 2) {
+      try { for (let k = from; k < to; k++) { await save(k * 2, "cover-" + String(k).padStart(4, "0")); film.done++; } } catch (e) { film.error = String(e.stack ?? e); }
+    },
     async part(from, to) {
       try { lead(from); for (let k = from; k < to; k++) { await save(k); film.done++; } } catch (e) { film.error = String(e.stack ?? e); }
     }
