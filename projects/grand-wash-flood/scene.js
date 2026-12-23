@@ -8,6 +8,7 @@ import { rnd } from "./twigs.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
+import { makeRunoff } from "./waterfall.js";
 const Q = new URLSearchParams(location.search),
   { min, max, hypot, floor, sin, cos, PI } = Math;
 if (Q.has("shot")) document.body.classList.add("shot");
@@ -1017,6 +1018,15 @@ const atTrucks = () => {
         (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
         " deep";
 };
+const { skyC, sunC, fogC, fogD } = waterMat.uniforms,
+  // storm water off the canyon walls
+  shed = await makeRunoff({
+    S,
+    U: { time: U.time, fall: { value: 0 }, skyC, sunC, fogC, fogD },
+    NOISE,
+    file: "near_runoff.json.gz",
+    rain: meta.rain,
+  });
 function setTime(m) {
   now = m;
   const T = W.times;
@@ -1064,6 +1074,7 @@ function setTime(m) {
   S.fog.color.set(0xb9c6d6).lerp(new THREE.Color(0x78818b), st);
   S.fog.density = lerp(0.00016, 0.0026, st * sm(2, 20, r));
   waterMat.uniforms.fogD.value = S.fog.density;
+  shed.set(m);
   rainM.uniforms.much.value = min(1, rainAt(m) / 22);
   rainM.uniforms.tone.value.set(0xcfd6de);
   lift();
