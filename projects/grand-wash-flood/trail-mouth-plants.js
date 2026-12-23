@@ -164,7 +164,7 @@ export function riverSheet() {
       for (let k = 0; k < 90; k++) {
         const u = 0.2 + (0.82 * k) / 90,
           b = a + (k % 2 ? 1 : -1) * (0.35 + 0.5 * R());
-        x.strokeStyle = hsl(92 + 20 * R(), 18 + 10 * R(), 32 + 20 * R());
+        x.strokeStyle = hsl(68 + 16 * R(), 11 + 9 * R(), 34 + 20 * R());
         x.lineWidth = 2.4;
         const px = 256 + cos(a) * l * u,
           py = sin(a) * l * u,
