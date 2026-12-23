@@ -1,0 +1,16 @@
+/* The Monticello scene uses explorer.css and the deer scene's deer.css. This file adds its chart key and labels. */
+#intro img { object-position: 60% 50%; }
+#m { opacity: .85; }
+#tl { height: 92px; }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 6px; font-size: 12.5px; text-shadow: 0 1px 4px rgba(20, 14, 30, .9); }
+.key span::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; background: var(--c); }
+.near #date, .near #tl, .near #key { opacity: 0; visibility: hidden; }
+#key { transition: opacity .5s; }
+#use, .north #key { display: none; }
+.north #use { display: flex; }
+.lab.high { color: #ffd9a8; font-size: 16px; }
+.lab.low { color: #cfeaf8; }
+@media (max-width: 720px) {
+  #tl { height: 76px; }
+  .key { font-size: 11.5px; }
+}
