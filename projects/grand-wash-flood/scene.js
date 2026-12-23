@@ -9,7 +9,7 @@ import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeWeather } from "./weather.js";
-import { rockScans, rockShader, carve } from "./rock.js";
+import { rockScans, rockShader, carve, SOAK, soakFrom } from "./rock.js";
 const Q = new URLSearchParams(location.search),
   { min, max, hypot, floor, sin, cos, PI } = Math;
 if (Q.has("shot")) document.body.classList.add("shot");
@@ -141,6 +141,7 @@ function skin(kind) {
       pos1: C1.pos,
       ang1: C1.ang,
       uWet: U.wet,
+      soak: SOAK,
       lvA: U.A,
       lvB: U.B,
       lvK: U.mixT,
@@ -160,7 +161,7 @@ function skin(kind) {
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);
       ${kind === "far" ? `if(vW.x>${(N.x0 + 3).toFixed(1)}&&vW.x<${(N.x0 + (N.nx - 1) * N.s - 3).toFixed(1)}&&vW.y>${(N.y0 + 3).toFixed(1)}&&vW.y<${(N.y0 + (N.ny - 1) * N.s - 3).toFixed(1)})discard;` : ""}
       // steep rock, from rock.js
-      float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));${kind === "far" ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
+      float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));${kind === "far" ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist);
       // the wash floor and the slopes of loose stone
       vec2 gp=vW.xy;float big=gn(gp*.13)*.6+gn(gp*.41+4.)*.4;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);
       float stony=smoothstep(.40,.62,big+.12*smoothstep(.2,1.2,vW.z-20.));float g1=lum(t1)/.16,g2=lum(t2)/.20,g3=lum(t3)/.20;
@@ -173,7 +174,7 @@ function skin(kind) {
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
       float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.70,.66,.64),vec3(.80,.77,.76),steep),damp);
-      diffuseColor.rgb=col;
+      diffuseColor.rgb=mix(col,rockSoak(col),steep);
       {vec3 tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nearK=smoothstep(140.,10.,dist);
        vec2 f2=mix(sn.xy*.8,tn.xy*1.1,stony)*(1.-steep)*nearK;bend=rkN*steep*(1.-.5*claim)+vec3(f2,0.);}`,
         )
@@ -181,10 +182,10 @@ function skin(kind) {
           "#include <normal_fragment_maps>",
           "normal=normalize(normal+mat3(viewMatrix)*vec3(bend.x,bend.z,-bend.y));",
         )
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.46,damp)-.2*rkWet*steep;")
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.46,damp);roughnessFactor=mix(roughnessFactor,.40,rkWet*steep);")
         .replace(
           "#include <aomap_fragment>",
-          "{float o=mix(mix(clamp(pow(vAo*1.12,1.15),0.,1.),1.,.30*steep)*mix(1.,rkO,steep),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);}",
+          "{float o=mix(mix(clamp(pow(vAo*1.12,1.15),0.,1.),1.,.30*steep)*mix(1.,rkO,steep),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);reflectedLight.indirectSpecular+=rockSheen(normal,geometryViewDir,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,hemisphereLights[0].skyColor*RECIPROCAL_PI)*steep;}",
         );
   };
   m.customProgramCacheKey = () => "ground" + kind;
@@ -864,6 +865,7 @@ const rainAt = (m) => {
     if (m >= r[i][0] && m < r[i + 1][0]) return lerp(r[i][1], r[i + 1][1], (m - r[i][0]) / 2);
   return 0;
 };
+const soakAt = soakFrom(rainAt);
 const dry = (m) => {
   for (let k = 0; k < 90; k++) if (rainAt(m - k) > 1) return "Rain here stopped " + k + " minutes ago";
   return "No rain here yet";
@@ -1050,6 +1052,7 @@ function setTime(m) {
     glow = cl(air.sky / 0.74, 0.84, 1.16);
   const direct = 3.4 * (1 - sm(0.1, 0.6, st)) * lerp(1, 0.1, cover);
   U.wet.value = w;
+  soakAt(m);
   const d = sunAt(m),
     c = new THREE.Vector3(20, 30, -165);
   sun.target.position.copy(c);
