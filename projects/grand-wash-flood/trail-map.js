@@ -186,8 +186,9 @@ export function makeTrailMap({ T, walk, getTime }) {
       now = getTime(),
       from = (o) => hypot(o.xy[0] - x, o.xy[1] - y),
       q = walk.stops.reduce((a, b) => (from(b) < from(a) ? b : a)),
-      // the list shows the stop you are at, or else the nearest along the way
-      listed = from(q) < 70 ? q : walk.stops.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a)),
+      // the list shows the nearest stop along the trail, and of two as near, the one nearer on the ground
+      along = (o) => Math.abs(o.s - s) + from(o) / 1e3,
+      listed = walk.stops.reduce((a, b) => (along(b) < along(a) ? b : a)),
       miles = (min(s, T.line.length) / 1609).toFixed(1);
     // where you stand: at a stop, on the road, in the parking or at the river, or else along the way
     const stopAt = (id) => walk.stops.find((o) => o.id === id).s,
