@@ -44,7 +44,7 @@ const LANE = 3.7,
   STAY = 0.1524;
 
 // light that reaches the inside of the arch: low sky and sunlit dirt, over pi
-const BOUNCE = "vec3(.36, .305, .26)";
+const BOUNCE = "vec3(.35, .325, .31)";
 const NOISE = `
   float rh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}
@@ -113,6 +113,24 @@ export function crossingGround(shader, arch) {
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(soil_, mat_, bare * .75), matted);
         matted *= mix(.7, .95, bare);
       }
+      // trodden red dirt under the road, carried a few metres out of each mouth
+      float gone = abs(aq.x) - ${num(o.long)}, red_ = mix(.5, 1., smoothstep(0., -3.2, gone)) * (1. - smoothstep(0., 4.5, gone)) * (1. - smoothstep(${num(o.half - 0.9)}, ${num(o.half + 0.7)}, abs(aq.z) + .5 * step(vO.z, 0.)) * step(vO.z, 0.));
+      if (red_ > 0. && (gone > 0. || vO.z > 0.)) {
+        float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        diffuseColor.rgb = mix(diffuseColor.rgb, (lum * .8 + .035) * vec3(1.42, .93, .73) * (.86 + .28 * gn(aq.xz * 1.3)), red_);
+      }
+      if (vO.z > 0.) {
+        // wisps of dry grass
+        float px = max(fwidth(aq.x), fwidth(aq.z));
+        float wisp = 0.;
+        for (int i = 0; i < 4; i++) {
+          vec2 g = aq.xz / .15 + float(i) * 3.7, c = floor(g), l = fract(g) - .5;
+          float h = gh(c + float(i) * 17.), an = 6.2831853 * gh(c + 5.3);
+          l = mat2(cos(an), sin(an), -sin(an), cos(an)) * (l - (h - .5) * .3);
+          wisp = max(wisp, step(.45, h) * (1. - smoothstep(.006, .014 + px / .15, abs(l.y + l.x * l.x * (h - .7) * .7))) * (1. - smoothstep(.3, .42, abs(l.x))));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .4, .26), .6 * wisp * smoothstep(.52, .8, gn(aq.xz * .9 + 3.) * .7 + .3 * gn(aq.xz * 5.)) * (1. - smoothstep(.015, .05, px)));
+      }
     }
     #include <alphamap_fragment>`,
   );
@@ -121,8 +139,8 @@ export function crossingGround(shader, arch) {
     "fragmentShader",
     "aomap_fragment",
     `if (under(aq)) {
-      float day = mouth(aq.x) + mouth(-aq.x), wall = smoothstep(.0, .5, ${num(o.half)} - abs(aq.z));
-      reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * (.55 + 1.5 * min(day, .8)) * mix(.62, 1., wall);
+      float day = mouth(aq.x) + mouth(-aq.x), wall = smoothstep(.0, .5, ${num(o.half)} - abs(aq.z)), out_ = smoothstep(-3., 0., abs(aq.x) - ${num(o.long)});
+      reflectedLight.indirectDiffuse = mix(diffuseColor.rgb * ${BOUNCE} * (.8 + 1.3 * min(day, .8)) * mix(.62, 1., wall), reflectedLight.indirectDiffuse, out_);
     }`,
   );
 }
@@ -1299,7 +1317,7 @@ function barrel(o) {
     }
   const m = patch(
     new THREE.MeshStandardMaterial({
-      color: "#a4aaac",
+      color: "#b3b6b7",
       roughness: 0.5,
       metalness: 0.2,
       side: THREE.DoubleSide,
@@ -1322,8 +1340,8 @@ function barrel(o) {
         // zinc: dull patches, runs down the wall, red dust and rust near the floor
         float dull = rn(vec2(a * 2.3, arc * 1.7)), run = rn(vec2(a * 11., arc * .8)) * .6 + .4 * rn(vec2(a * 37., arc * 1.7)), low = vP.y + (run - .5) * .5;
         diffuseColor.rgb *= (.74 + .22 * dull + .2 * rn(vec2(a, arc) * 31.)) * mix(1., .86 + .14 * wave, bump_);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .2, .135), .62 * smoothstep(.75, .02, low) + .16 * smoothstep(1.9, .4, low));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .1, .055), .75 * smoothstep(.62, .74, rn(vec2(a * 6., arc * 3.) + 9.) * .7 + .3 * run) * smoothstep(1.2, .1, vP.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .2, .135), .6 * smoothstep(.2, .02, vP.y + (run - .5) * .16) + .1 * smoothstep(.9, .1, low));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .1, .055), .6 * smoothstep(.55, .74, rn(vec2(a * 6., arc * 3.) + 9.) * .7 + .3 * run) * smoothstep(.28, .06, vP.y));
         // plates: a lap with a bolt on every corrugation along the barrel, and laps round it every 10 ft
         knob = vec2(0.);
         float bolts = 0., shade_ = 0., seam = 0., stain = 0., pt = fwidth(arc);
@@ -1351,10 +1369,13 @@ function barrel(o) {
         normal = normalize(normal); if (dot(normal, vViewPosition) < 0. && dot(wall, vViewPosition) < 0.) normal = -normal;
         vec3 nonPerturbedNormal = normal;`,
       aomap_fragment: `
-        { float e0 = mouth(a), e1 = mouth(-a), f = dot(normal, axis);
-          float lit = .62 + 2.6 * (e0 * (.3 + 1.7 * max(0., f + .1)) + e1 * (.3 + 1.7 * max(0., .1 - f)));
-          reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(lit, 2.2);
-          reflectedLight.indirectSpecular *= vec3(1., .86, .74) * min(1., .25 + 2. * (e0 + e1)); }`,
+        { float e0 = mouth(a), e1 = mouth(-a), f = dot(normal, axis), low_ = 1. + .7 * smoothstep(1.9, .2, vP.y);
+          float lit = .7 + 2.6 * low_ * (e0 * (.3 + 1.7 * max(0., f + .1)) + e1 * (.3 + 1.7 * max(0., .1 - f)));
+          reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(lit, 3.);
+          // the sky at each end, mirrored in the zinc
+          float along = dot(reflect(-normalize(vViewPosition), normal), axis);
+          reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * min(1., 2. * (e0 + e1)) * .5
+            + vec3(.5, .49, .49) * (.35 + .65 * dull) * (e0 * smoothstep(.1, 1., along) + e1 * smoothstep(.1, 1., -along)); }`,
     },
   );
   const mesh = new THREE.Mesh(
@@ -1504,7 +1525,7 @@ function stones(o) {
       begin_vertex: "#include <begin_vertex>\nvX=0.;\n#ifdef USE_INSTANCING\nvX=instanceMatrix[3].x;\n#endif",
     }, {
       head: "varying float vX;\n" + GLOOM(o),
-      aomap_fragment: "reflectedLight.indirectDiffuse *= min(1.2, .82 + 1.2 * (mouth(vX) + mouth(-vX)));",
+      aomap_fragment: `reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(2., .8 + 1.6 * (mouth(vX) + mouth(-vX)));`,
     }),
     mesh = new THREE.InstancedMesh(rock(9, 1), m, n),
     M = new THREE.Matrix4(),
