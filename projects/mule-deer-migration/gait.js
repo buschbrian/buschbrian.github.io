@@ -131,11 +131,11 @@ function side(clip, t) {
     rollHip: w ? 3.6 * rad * c1(0.16) : 0,
     rollChest: w ? 1.5 * rad * c1(-0.02) : 0,
     neck: gait
-      ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
+      ? [2, 2, 1].map((a, i) => a + (4.3 - i * 0.9) * c2(0.19 + i * 0.025))
       : clip === 1
         ? [0, 0, 0].map((a, i) => a + 1.2 * sin(2 * PI * t + i))
         : [-52, -40, -27].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
-    head: gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 66 + 4 * sin(6 * PI * t),
+    head: gait ? -3 - 5.6 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 66 + 4 * sin(6 * PI * t),
     ear: gait ? 5 * c2(0.4) : 0,
     // the tail hangs from the hips and follows them late, its tip later still
     tail: w ? 3 * c2(-0.17) : 0,
@@ -442,10 +442,10 @@ export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
     ears,
     tail: tail(0),
     tip: 1.5 * tail(0.08),
-    chew: 0.085 * munch * (0.5 - 0.5 * cos(jaw)) + 0.05 * tug * (0.5 - 0.5 * cos(clock * 8.5)),
+    chew: 0.11 * munch * (0.5 - 0.5 * cos(jaw)) + 0.05 * tug * (0.5 - 0.5 * cos(clock * 8.5)),
     grind: 0.05 * munch * sin(jaw + 0.6),
     // a standing deer rests on one side, then the other
-    shift: 0.013 * still * roam(clock, who, 37, 5.5 + 2.5 * chance(who, 38), 1.7),
+    shift: 0.02 * still * roam(clock, who, 37, 5.5 + 2.5 * chance(who, 38), 1.7),
     breath: sin(clock * (1.75 + 0.3 * chance(who, 39)) + who),
   };
 }

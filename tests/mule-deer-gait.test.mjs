@@ -216,3 +216,23 @@ test("No two deer move in step", () => {
       }
   }
 });
+
+test("The head is highest as a forefoot lands and lowest as the body passes over it", () => {
+  const head = stride((rig) => spot(rig, "head", 0.65, 1.1)[1]).slice(0, 60);
+  assert.ok(Math.abs(at(head, Math.max) / 2 - 0.27) < 0.06, `highest at ${(at(head, Math.max) / 2).toFixed(2)}`);
+  assert.ok(Math.abs(at(head, Math.min) / 2 - 0.04) < 0.06, `lowest at ${(at(head, Math.min) / 2).toFixed(2)}`);
+});
+
+test("A walk or a graze drawn from its phase alone closes its loop", () => {
+  const rig = herdRig(33),
+    row = (i) => [...rig.data.slice(i * rig.width * 4, (i + 1) * rig.width * 4)],
+    step = (p, q) => Math.max(...p.map((v, i) => Math.abs(v - q[i])));
+  for (const a of [0, 2]) {
+    for (let i = 0; i < 33; i++) rig.pose(i, { phase: i / 32, a });
+    const rows = Array.from({ length: 33 }, (_, i) => row(i));
+    assert.ok(rows.flat().every(Number.isFinite), "every number is finite");
+    assert.ok(step(rows[0], rows[32]) < 1e-6, "phase 1 is phase 0");
+    const steps = rows.slice(1).map((r, i) => step(r, rows[i]));
+    assert.ok(steps[31] < Math.max(...steps.slice(0, 31)) * 1.01, "the last step is no larger than the others");
+  }
+});
