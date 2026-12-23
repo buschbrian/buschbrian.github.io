@@ -746,7 +746,7 @@ export async function start(say = () => {}, show = () => {}) {
     lg.setDrawRange(0, n);
     lg.attributes.position.needsUpdate = lg.attributes.k.needsUpdate = true;
     LU.c.value.set(f ? "#ffb05c" : "#a6e3a1");
-    LU.px.value = R.getPixelRatio();
+    LU.px.value = (R.getPixelRatio() * innerHeight) / Math.tan((cam.fov * Math.PI) / 360) / 2500; // the light keeps the size of its deer on any screen
     LU.fade.value = view === "deer" ? 1 - sm(0.3, 0.5, sq.c) : shown;
     herd.uni.glow.value.copy(LU.c.value);
     herd.uni.fade.value = LU.fade.value;
