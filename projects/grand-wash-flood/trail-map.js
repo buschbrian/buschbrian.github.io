@@ -5,11 +5,28 @@ export const clockText = (m) => {
   const h = floor(m / 60);
   return ((h + 11) % 12) + 1 + ":" + String(floor(m % 60)).padStart(2, "0") + (h < 12 ? " a.m." : " p.m.");
 };
-// depth rounded the way the trailhead view rounds it
+// depth for the trail and trailhead views: to about 3 inches under a foot, then to half a foot
 export const deep = (m) => {
-  const f = m * 3.281;
-  return f < 1 ? "6 inches" : round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet");
+  const f = m * 3.281,
+    quarter = round(f * 4),
+    half = round(f * 2) / 2;
+  if (f < 0.25) return "under 3 inches";
+  return quarter < 4 ? "about " + quarter * 3 + " inches" : "about " + half + (half === 1 ? " foot" : " feet");
 };
+// meters from a place to a line of points, and whether it is inside a closed one
+const toLine = (x, y, l) =>
+    l.slice(1).reduce((best, [bx, by], i) => {
+      const [ax, ay] = l[i],
+        dx = bx - ax,
+        dy = by - ay,
+        t = max(0, min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return min(best, hypot(x - ax - dx * t, y - ay - dy * t));
+    }, Infinity),
+  inside = (x, y, l) =>
+    l.reduce((odd, [ax, ay], i) => {
+      const [bx, by] = l[(i + 1) % l.length];
+      return ay > y !== by > y && x < ax + ((bx - ax) * (y - ay)) / (by - ay) ? !odd : odd;
+    }, false);
 
 export function makeTrailMap({ T, walk, getTime }) {
   const map = $("map"),
@@ -167,16 +184,29 @@ export function makeTrailMap({ T, walk, getTime }) {
     const [x, y] = walk.here(),
       s = walk.where(),
       now = getTime(),
-      q = walk.stops.reduce((a, b) => (Math.abs(b.s - s) < Math.abs(a.s - s) ? b : a)),
+      from = (o) => hypot(o.xy[0] - x, o.xy[1] - y),
+      q = walk.stops.reduce((a, b) => (from(b) < from(a) ? b : a)),
       miles = (min(s, T.line.length) / 1609).toFixed(1);
-    const name =
-      Math.abs(q.s - s) < 40
-        ? q.name
-        : s > walk.stops[2].s && s < walk.stops[4].s
-          ? "In the Narrows"
-          : s > T.line.length
-            ? "Past the end of the trail"
-            : "In Grand Wash";
+    // where you stand: at a stop, on the road, in the parking or at the river, or else along the way
+    const stopAt = (id) => walk.stops.find((o) => o.id === id).s,
+      name =
+        from(q) < 12
+          ? q.name
+          : toLine(x, y, T.J.road) < 5
+            ? "On Highway 24"
+            : T.J.parking.some((l) => inside(x, y, l))
+              ? "In the lower parking area"
+              : toLine(x, y, T.J.road) < 9
+                ? "Beside Highway 24"
+                : toLine(x, y, T.J.river) < 20
+                  ? "At the Fremont River"
+                  : from(q) < 40
+                    ? q.name
+                    : s > stopAt("enter") && s < stopAt("leave")
+                      ? "In the Narrows"
+                      : s > T.line.length
+                        ? "Past the end of the trail"
+                        : "In Grand Wash";
     const top =
       name +
       ", " +
@@ -188,13 +218,13 @@ export function makeTrailMap({ T, walk, getTime }) {
     const w = T.waterAt(x, y),
       d = w ? w.level - T.hAt(x, y) : 0;
     let text;
-    if (w && d > 0.05) {
+    if (w && d >= 0.012) {
       const v = hypot(w.u, w.v) * 3.281;
       text =
-        "Modeled water here: about " +
+        "Modeled water here: " +
         deep(d) +
         " deep" +
-        (v < 0.75 ? ", barely moving" : ", moving about " + (v < 2 ? round(v * 2) / 2 : round(v)) + " feet a second");
+        (v < 0.75 ? ", barely moving" : ", moving about " + round(v) + (round(v) === 1 ? " foot" : " feet") + " a second");
     } else if (w && walk.ever(x, y) && w.come > now + 0.4) text = "Dry here. In the model, water arrives at " + clockText(w.come);
     else if (walk.ever(x, y)) text = "Dry here now in the model";
     else text = "Dry here. The model puts no water on this spot";

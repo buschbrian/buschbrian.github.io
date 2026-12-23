@@ -105,7 +105,7 @@ The first version of `flood_local.py` put the main inflow 12 m from the edge of 
 | `nest_lot_a50`, main inflow at the trailhead | 280,000 | 175,000 | 37% |
 | `nest_wash_a50`, the canyon view | 296,000 | 220,000 | 26% |
 
-The trailhead and canyon views published in `v2` therefore show water that is too shallow for run `a50`. On the page in this version their water comes from the whole-trail run, through `flood_from_trail.py`, and the corrected files replace the old ones. The public data stays `v2` until `v3` is uploaded. Four cuts 10 to 55 m below the main inlet carry 99.8 to 100.0 percent of what is fed there. The rain, soaking in, roughness and truck places are the same as before.
+The trailhead and canyon views published in `v2` therefore showed water that is too shallow for run `a50`. From `v3` on, their water comes from the whole-trail run, through `flood_from_trail.py`. Four cuts 10 to 55 m below the main inlet carry 99.8 to 100.0 percent of what is fed there. The rain, soaking in, roughness and truck places are the same as before.
 
 `flood_local.py` now closes the edge beside each inlet and stops if more than 2 percent is lost there. Its trailhead model was then run once on `a50`: none of the 302,257 m³ fed in was lost beside the inlet, the three trucks were within 0.02 m of the corrected values below at those four times, and at most 39 percent of the lot's outline was wet, at 1:08. The canyon model has not been run since the change.
 

@@ -1,5 +1,5 @@
 {
- "version": "v2",
+ "version": "v3",
  "web": {
   "data/billow.bin": [
    746496,
@@ -31,11 +31,11 @@
   ],
   "data/flow.bin": [
    157728,
-   "eaa51697c6225f1ef60ca3b34075f8432720a309e997f7fa0b8e87cff0e7c95b"
+   "41f537a6425d5325990f2260af9cd65e2604fb34d73f729fcaf6348c48ad35d9"
   ],
   "data/level.bin": [
    2878536,
-   "4689c3887e99148aa50b70a9e9a0798943200c7624aed028f9e19ddea4eea5a9"
+   "1abac8638a72fea47e0fce45cdc424eb73f297965074b9e0096754b4c6e18587"
   ],
   "data/lot_mesh.bin.gz": [
    10009654,
@@ -46,16 +46,16 @@
    "240cc8905207f147e5de1993245bd8eb83bf81e006bdfa9a5aca8283e982d95e"
   ],
   "data/lot_runoff.json.gz": [
-   90733,
-   "0c1e0bc022e8531c9cdac4ec3e17fa9c0494b9db983788f0cffe93d8586da935"
+   90150,
+   "11790cb9ddca9ecf85daff45823e091f25d966325ac432c74f43358b85c42904"
   ],
   "data/lot_walls.webp": [
    708956,
    "f1f039a6dfcc5195326b0ac5183b9a8a5e3b0f278b2761f0ac80f695240bd4db"
   ],
   "data/lot_water.bin.gz": [
-   1470078,
-   "78841125c7a504aacfe500fbd0ceb72c8755b94c816fdc4b13993ad600a44494"
+   1739107,
+   "685e62d30231dae6f33714cc5bf8eb3ba0b7f6e8d0b03c08584b94bfc3f9c4be"
   ],
   "data/lot_z.bin.gz": [
    521784,
@@ -75,7 +75,7 @@
   ],
   "data/meta.json": [
    1142519,
-   "3514edff011048a93c3725aefca64bef541f4da0764d28ba7a79aa640d85f9a8"
+   "bbc0b15d99a5facbc53684095874472c3bb5df58815d3b549c7704d7eca6e052"
   ],
   "data/naip.jpg": [
    1683523,
@@ -86,8 +86,8 @@
    "1510123f9138234a091554340f86f3371e1154d18f68af63788b352544e1b834"
   ],
   "data/near_runoff.json.gz": [
-   37854,
-   "1242ac5db4e435d3e0e1063fdb1987761e1f035a6bf9bde510a016e0d9a18bd2"
+   36755,
+   "9331244770374715ed8c33759559814e39787595cb8e007aba8b60a111a9994c"
   ],
   "data/near_z.bin": [
    1010922,
@@ -112,6 +112,42 @@
   "data/storm.json": [
    39134,
    "b8138c150bc2327f9131d22df113494dec53c58a0906febe5b6ffddbc95ce8b9"
+  ],
+  "data/trail.json": [
+   96444,
+   "0ca846b79475f7d1d73770a4af34f5487da1e2e696842bdbf08b3824c1174235"
+  ],
+  "data/trail_aerial.webp": [
+   540352,
+   "53140e85f2168c10fb7ae79cb35bd082de2207a1e482bc9bc67269758a1e634d"
+  ],
+  "data/trail_facts.json": [
+   7162,
+   "fe45f02d320ef898ef1a6beba796905b0f319a96f4039cb936c851fe0fef1d55"
+  ],
+  "data/trail_ground.bin.gz": [
+   984966,
+   "2fac7a5abd1cc811c381f97e5aa1e02b0b4a06ff550b201b6d269109ca271130"
+  ],
+  "data/trail_mouth.json": [
+   52152,
+   "5874fca7e83c8570417af7adedfa51180a46bf3e207314b05375da41d3b025c4"
+  ],
+  "data/trail_mouth.webp": [
+   193386,
+   "cef140b87645ce6579b61fd41fc44bbe8f0ff032d18f7af15c887fa7970ab5b8"
+  ],
+  "data/trail_stream.bin.gz": [
+   685281,
+   "f0225d41b4182386da056c6381dbd9a78a8275435ef1af05ef30989157d4adf0"
+  ],
+  "data/trail_water.bin.gz": [
+   5719149,
+   "104d0ebd1a58e41f6bae989b84be17b3800f0243d138c99bd5d2bea9d2b3365e"
+  ],
+  "data/trail_z.bin.gz": [
+   2141230,
+   "972a94f9118035335e5b971c0347fc74e2acee6083cedd752c333785f8769073"
   ],
   "data/wall_north.webp": [
    122322,

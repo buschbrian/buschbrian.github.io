@@ -10,7 +10,7 @@ import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrail } from "./trail.js";
-import { clockText } from "./trail-map.js";
+import { clockText, deep } from "./trail-map.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeRunoff } from "./waterfall.js";
 import { makeWeather } from "./weather.js";
@@ -715,7 +715,7 @@ const dry = (m) => {
 // the rain record stops at 1:58 p.m. and the storm's last scan is 1:56. Neither says that the rain stopped
 const RAIN_END = meta.rain[meta.rain.length - 1][0],
   LAST_SCAN = RAIN_END - 2;
-let now = +(Q.get("t") || 715),
+let now = cl(+Q.get("t") || 715, 715, 859),
   playing = false;
 const strikes = sky_.flashes.filter((f) => hypot(f[1], f[2]) < 12);
 let bolt = 0,
@@ -804,6 +804,10 @@ xb.onclick = () => {
 };
 async function show(v) {
   wanted = v;
+  // a reload opens the view last chosen
+  const url = new URL(location.href);
+  url.searchParams.set("view", v);
+  history.replaceState(null, "", url);
   const missing = (v === "storm" && !storm) || (v === "lot" && !lot) || (v === "trail" && !trail);
   $("loading").hidden = !missing;
   if (missing) $("loading").textContent = { storm: "Loading the storm", lot: "Loading the trailhead", trail: "Loading the trail" }[v];
@@ -863,12 +867,8 @@ async function load_(v) {
 }
 const atTrucks = () => {
   const [x, y] = lot.trucks[1],
-    f = max(0, lot.depth(x, y)) * 3.281;
-  return f < 0.3
-    ? "In the model, the road is dry"
-    : "Modeled water at the parked trucks: about " +
-        (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
-        " deep";
+    d = lot.depth(x, y);
+  return d < 0.012 ? "In the model, the road is dry" : "Modeled water at the parked trucks: " + deep(d) + " deep";
 };
 const { skyC, sunC, fogC, fogD } = waterMat.uniforms,
   // storm water off the canyon walls
@@ -1037,6 +1037,8 @@ function ease(d) {
   }
 }
 document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => show(b.dataset.v)));
+// an opened About panel takes the keys, so the arrows scroll it
+$("about").addEventListener("toggle", (e) => e.target.open && e.target.querySelector("div").focus({ preventScroll: true }));
 const gl = R.getContext(),
   info = gl.getExtension("WEBGL_debug_renderer_info");
 // handles for tests in the browser console

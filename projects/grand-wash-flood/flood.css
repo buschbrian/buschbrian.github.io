@@ -65,6 +65,7 @@
 #trail .how { margin: 0 0 6px; font-size: 12.5px; line-height: 1.35; text-shadow: 0 0 4px #0b0f1c, 0 0 10px #0b0f1c; }
 #trail .acts { display: flex; gap: 6px; margin-top: 6px; }
 #trail .acts > * { pointer-events: auto; }
+#trail > .acts:has(#stop) { max-width: 400px; }
 #stop { flex: 1; min-width: 0; min-height: 40px; }
 #follow { flex: 1; }
 #mapshow { display: none; }
@@ -77,6 +78,7 @@
 @media (max-width: 760px), (max-height: 620px) {
   #trail { margin-bottom: 8px; }
   #trail > :is(#map, .acts) { max-width: 252px; }
+  #trail > .acts:has(#stop) { max-width: 300px; }
   #map, #trail .how { display: none; }
   #trail.mapped #map { display: block; height: 150px; }
   #mapshow { display: block; }
@@ -87,7 +89,7 @@
 @media (max-width: 420px) {
   #walkpad { position: static; flex-direction: row; gap: 6px; margin-top: 6px; }
   #walkpad button { flex: 1; width: auto; min-height: 46px; }
-  #trail > :is(#map, .acts) { max-width: none; }
+  #trail > :is(#map, .acts), #trail > .acts:has(#stop) { max-width: none; }
   #experience:has(#trail:not([hidden])) #clock { font-size: 26px; margin-top: 4px; }
   #experience:has(#trail:not([hidden])) #nav button { padding: 4px 7px; letter-spacing: .02em; }
   #trailtext p { font-size: 12.5px; margin-top: 2px; }
@@ -95,5 +97,10 @@
 @media (max-height: 700px) and (max-width: 760px) {
   #trail.mapped #map { height: 120px; }
   #trail.mapped #walkpad { display: none; }
+}
+#trail .how.touch { display: none; }
+@media (pointer: coarse) {
+  #trail .how { display: none; }
+  #trail .how.touch { display: block; }
 }
 .shot :is(#top, #bar, #shade) { display: none; }
