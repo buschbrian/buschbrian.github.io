@@ -599,7 +599,23 @@ const wide_ = (x, y) => {
   }),
   highest = (x, y) =>
     top_[cl(floor((W.y1 - y) / W.s), 0, W.ny - 1) * W.nx + cl(floor((x - W.x0) / W.s), 0, W.nx - 1)];
-plantWash({ S, points: meta.plants, sheet, leaves, wind, eye: eye0, hN, slope, floorAt, highest });
+plantWash({
+  S,
+  points: meta.plants,
+  sheet,
+  leaves,
+  wind,
+  eye: eye0,
+  hN,
+  slope,
+  floorAt,
+  highest,
+  // the current runs down the slope of the water
+  flood: {
+    GLSL: LEVEL + "vec4 trWater(vec2 p){vec2 g=vec2(level(p-vec2(9.,0.))-level(p+vec2(9.,0.)),level(p-vec2(0.,9.))-level(p+vec2(0.,9.)));return vec4(level(p),g*2.6/max(length(g),.02),0.);}\n",
+    uniforms: { lvA: U.A, lvB: U.B, lvK: U.mixT },
+  },
+});
 // how fast the canyon water runs, by Manning's formula from the model's own depth, surface slope and roughness (0.035)
 const pace_ = (d, drop) => min(6, (d ** 0.667 * Math.sqrt(cl(drop / 20, 0.002, 0.035))) / 0.035);
 const water = (() => {

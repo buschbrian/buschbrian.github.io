@@ -381,6 +381,7 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
       hAt,
       hFar,
       slope,
+      flood: { GLSL: LEVEL + "vec4 trWater(vec2 p){return flow(p);}\n", uniforms: lv },
     });
   S.add(seal());
   function worn(x, y) {
