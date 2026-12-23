@@ -184,8 +184,8 @@ export function juniper(level = 0, seed = 1) {
     [w2, w3] = [r() * 6.28, r() * 6.28],
     // how far the crown reaches at a height, more on one side than the other
     reach = (a, y) =>
-      0.43 *
-      sqrt(max(0.03, 1 - (y > 0.36 ? ((y - 0.36) / 0.62) ** 2 : 0.42 * ((0.36 - y) / 0.36) ** 2))) *
+      0.46 *
+      sqrt(max(0.03, 1 - (y > 0.36 ? ((y - 0.36) / 0.62) ** 2 : 0.2 * ((0.36 - y) / 0.36) ** 2))) *
       (1 + 0.17 * cos(a - lop) + 0.1 * sin(2 * a + w2) + 0.1 * sin(3 * a + w3 + 4 * y)),
     stems = [],
     masses = [],
@@ -207,9 +207,9 @@ export function juniper(level = 0, seed = 1) {
       }),
     });
   }
-  for (let i = 0; i < 19; i++) {
-    const t = (i + 0.5) / 19,
-      y = 0.1 + 0.74 * t + 0.05 * b(),
+  for (let i = 0; i < 22; i++) {
+    const t = (i + 0.5) / 22,
+      y = 0.05 + 0.77 * t ** 1.3 + 0.05 * b(),
       a = i * 2.39996 + 0.9 * b(),
       size = 0.075 + 0.1 * r() ** 1.5,
       far = max(0, reach(a, y) - size * 0.8) * (0.8 + 0.2 * r());
@@ -220,6 +220,7 @@ export function juniper(level = 0, seed = 1) {
   for (const { line } of stems) masses.push({ p: line[8].clone().add(new V3(0, 0.03, 0)), size: 0.085 + 0.03 * r() });
   for (const m of masses) {
     m.warm = b();
+    m.light = b();
     const n = Math.round(1100 * m.size * m.size) + 4;
     for (let i = 0; i < n; i++) {
       const z = 1 - 1.72 * ((i + r()) / n),
@@ -229,7 +230,7 @@ export function juniper(level = 0, seed = 1) {
         ragged = 0.86 + 0.34 * sin(3 * a + m.warm * 9) * sin(4 * z + m.warm * 5),
         p = m.p.clone().add(new V3(d.x, d.y * 1.25, d.z).multiplyScalar(m.size * ragged * (0.5 + 0.62 * r()))),
         long = 0.066 + 0.08 * r() * r(),
-        g = d.clone().multiplyScalar(0.75).add(new V3(p.x * 1.1, 0.95, p.z * 1.1)).addScaledVector(v(), 0.45).normalize();
+        g = d.clone().multiplyScalar(0.75).add(new V3(p.x * 0.8, 1.15, p.z * 0.8)).addScaledVector(v(), 0.5).normalize();
       p.y = max(0.045, p.y);
       // nothing grows in the dark inside a neighbor
       if (masses.some((o) => o !== m && o.p.distanceTo(p) < o.size * 0.62)) continue;
@@ -240,35 +241,59 @@ export function juniper(level = 0, seed = 1) {
   // dead wood: bleached, crooked and forked, it stands out of the crown
   const snags = [];
   for (let i = 0; i < 5; i++) {
-    const a = r() * 6.28,
-      y = 0.28 + 0.6 * r(),
-      l = 0.12 + 0.13 * r(),
-      d = new V3(cos(a), 0.35 + 0.9 * r(), sin(a)).normalize(),
+    const from = stems[i % stems.length].line[4 + floor(4 * r())],
+      a = Math.atan2(from.z, from.x) + 0.9 * b(),
+      d = new V3(cos(a), 0.3 + 0.9 * r(), sin(a)).normalize(),
       grow = (p, d, l, w, deep) => {
         const line = [p];
         for (let j = 0; j < 4; j++) {
-          d = d.clone().addScaledVector(v(), 0.42).normalize();
+          d = d.clone().addScaledVector(v(), 0.34).normalize();
           p = p.clone().addScaledVector(d, l / 4);
           line.push(p);
           if (deep && j) grow(p, d.clone().addScaledVector(v(), 1.1).normalize(), l * (0.35 + 0.3 * r()), w * (0.62 - 0.1 * j), deep - 1);
         }
         snags.push({ line, w, deep });
-      },
-      e = reach(a, y);
-    grow(new V3(cos(a) * e * 0.72, y, sin(a) * e * 0.72), d, l, 0.0062, 2);
+      };
+    grow(from, d, reach(a, from.y) * (0.62 + 0.36 * r()), 0.0064, 2);
   }
 
+  // far trees keep only the wood that shows at their size
   if (level < 2) {
-    for (const { fat, line } of stems)
+    for (const { fat, line } of stems) {
+      const at = level ? [0, 2, 4, 7] : line.map((_, j) => j);
       tube(
-        line,
-        line.map((_, j) => fat * (1 - 0.075 * j - 0.4 * ss(5, 8, j)) + (j ? 0 : 0.014) + (j === 1 ? 0.003 : 0)),
-        level ? 5 : 17,
+        at.map((j) => line[j]),
+        at.map((j) => fat * (1 - 0.075 * j - 0.4 * ss(5, 8, j)) + (j ? 0 : 0.014) + (j === 1 ? 0.003 : 0)),
+        level ? 4 : 17,
         bark,
         22,
         0.17,
       );
-    for (const m of masses) {
+      // strips of bark that have come loose and curl away from the stem
+      for (let i = 0; !level && i < 7; i++) {
+        const j = 1 + floor(4 * R()),
+          along = line[j + 2].clone().sub(line[j]).normalize(),
+          out = dir().cross(along).normalize(),
+          ends = [0.96, 1.1, 1.16, 1.4 + 0.5 * R()];
+        if (R() < 0.6) ends.reverse();
+        tube(
+          ends.map((e, k) => {
+            const at = (k / 3) * 2,
+              n = min(1, floor(at));
+            return line[j + n]
+              .clone()
+              .lerp(line[j + n + 1], at - n)
+              .addScaledVector(out, e * fat * (1 - 0.075 * (j + at)));
+          }),
+          [0.001, 0.0035, 0.003, 0.0008],
+          3,
+          bark,
+          4,
+        );
+      }
+    }
+    masses.forEach((m, i) => {
+      if (level && i % 3) return;
       let from = stems[0].line[3],
         best = 9;
       for (const { line } of stems)
@@ -278,51 +303,49 @@ export function juniper(level = 0, seed = 1) {
           if (e < best) [best, from] = [e, p];
         }
       tube(
-        bend(from, m.p, new V3(0.07 * B(), -0.05 * R(), 0.07 * B()), level ? 3 : 6),
-        (level ? [0.012, 0.009, 0.006, 0.003] : [0.0135, 0.0125, 0.0105, 0.009, 0.007, 0.005, 0.003]).map((w) => w * (0.6 + 3 * m.size)),
-        level ? 3 : 7,
+        bend(from, m.p, new V3(0.07 * B(), -0.05 * R(), 0.07 * B()), level ? 2 : 4),
+        (level ? [0.012, 0.009, 0.003] : [0.0135, 0.012, 0.0095, 0.0065, 0.003]).map((w) => w * (0.6 + 3 * m.size)),
+        level ? 3 : 6,
         bark,
         9,
         level ? 0 : 0.12,
       );
-    }
-    for (const s of snags) if (s.deep || !level) if (!level || s.deep > 1) tube(s.line, [1, 0.85, 0.65, 0.45, 0.12].map((w) => w * s.w), s.deep > 1 ? 5 : 3, pale, 5);
+    });
+    for (const [i, s] of snags.entries()) if (level ? s.deep > 1 : s.deep || i % 2) tube(s.line, [1, 0.85, 0.65, 0.45, 0.12].map((w) => w * s.w), level ? 3 : s.deep > 1 ? 5 : 3, pale, 5);
   }
   // the shaded middle of the crown, dark leaves that keep the sky from showing through
-  for (let i = 0, n = [26, 18, 9][level]; i < n; i++) {
+  for (let i = 0, n = [18, 10, 4][level]; i < n; i++) {
     const y = 0.17 + 0.62 * ((i + 0.5) / n),
       a = i * 2.39996,
       e = reach(a, y) * 0.42 * (y > 0.7 ? 0.5 : 1),
       g = new V3(0.5 * B(), 1, 0.5 * B()).normalize(),
-      L = [0.2, 0.24, 0.34][level],
+      L = [0.24, 0.32, 0.5][level],
       p = new V3(cos(a) * e, y, sin(a) * e);
-    card(SHEET.juniperMass, p.clone().addScaledVector(g, -L * 0.5), g, L, p.clone().setY(0.3).normalize(), [0.2, 0.19, 0.15]);
+    card(SHEET.juniperMass, p.clone().addScaledVector(g, -L * 0.5), g, L, p.clone().setY(0.3).normalize(), [0.36, 0.34, 0.25]);
   }
 
   const shut = sky(tufts, 0.09),
     tree = rnd(seed, 3, 87),
-    every = level === 2 ? 3 : 1;
+    every = [1, 1, 8][level];
   tufts.forEach((t, i) => {
     if (i % every) return;
     const open = exp(-0.05 * shut[i]),
-      warm = 0.05 * t.m.warm + 0.05 * B() + 0.1 * (tree - 0.5),
-      k = mix(0.26, 1.2, open) * mix(0.84, 1.1, t.p.y) * (level ? 0.7 + 0.56 * R() : 0.88 + 0.24 * R()) * (level ? 0.97 : 1),
-      tint = [k * ((level ? 0.84 : 0.96) + warm), k * (level ? 0.96 : 1), k * ((level ? 1.2 : 1.1) - 1.6 * warm)];
+      // the inside of the crown is dark and brown, and each mass has its own tone
+      brown = 0.12 * (1 - open),
+      warm = 0.05 * t.m.warm + 0.05 * B() + 0.08 * (tree - 0.5),
+      k = mix(0.22, 1.22, open) * mix(0.84, 1.1, t.p.y) * (1 + 0.24 * t.m.light) * (level ? 0.72 + 0.5 * R() : 0.8 + 0.4 * R()),
+      tint = [k * (0.88 + warm + brown), k, k * (1.14 - 1.6 * warm - 1.3 * brown)];
     const hang = (tile, L, m, loose) => {
-      const s = new V3().crossVectors(t.g, dir()).normalize();
       for (let j = 0; j < m; j++) {
         const g = t.g.clone().addScaledVector(dir(), loose).normalize(),
-          size = L * (level ? 0.7 + 0.6 * R() : 0.82 + 0.36 * R()),
-          side = s.clone().applyAxisAngle(t.g, ((j + 0.4 * B()) * PI) / m);
-        side.addScaledVector(g, -side.dot(g)).normalize();
-        card(tile, t.p.clone().addScaledVector(g, -size * 0.45).addScaledVector(dir(), L * 0.2), g, size, t.d, tint, 1, side);
+          size = L * (0.7 + 0.6 * R());
+        card(tile, t.p.clone().addScaledVector(g, -size * 0.5).addScaledVector(dir(), L * 0.3), g, size, t.d, tint);
       }
     };
     if (!level) {
-      hang(SHEET.juniper, t.long * 1.05, 5, 0.32);
-      hang(SHEET.juniper, t.long * 0.8, 2, 0.9);
-      hang(SHEET.juniperMass, t.long * 1.1, 1, 0.4);
-    } else hang(SHEET.juniperMass, level === 1 ? 0.15 : 0.24, level === 1 ? 2 : 1, 0.35);
+      hang(SHEET.juniper, t.long * 1.22, 3, 0.55);
+      hang(SHEET.juniperMass, t.long * 1.45, 1, 0.5);
+    } else hang(SHEET.juniperMass, level === 1 ? 0.17 : 0.34, 1, 0.45);
   });
   return done();
 }
@@ -481,7 +504,7 @@ export function shrub(kind, level = 0, seed = 1) {
       continue;
     }
     // sprays along the upper part of the stem and in a loose head at its end
-    const m = sage ? 9 : 5;
+    const m = sage ? 7 : 4;
     for (let k = 0; k < m; k++) {
       const t = k < m * 0.55 ? 1 : mix(leggy, 0.92, r()),
         j = min(3, floor(t * 4)),
@@ -680,10 +703,10 @@ export function log(seed = 1) {
 // x, z and size of up to four deer, in the metres the plants stand in. Grass leans away from them. Size 0 is no deer
 export const HERD = { value: Array.from({ length: 4 }, () => new V3()) };
 const num = (v) => v.toFixed(4),
-  // a gust is a front that crosses the field at about 5 m a second, uneven along its length, with a slower swell behind it
+  // a gust is a front that crosses the field at about 5 m a second, uneven along its length
   GUST = `float along = dot(ip.xz, vec2(.86, .5)), over = dot(ip.xz, vec2(-.5, .86)),
-            gust = smoothstep(.15, .95, .5 + .5 * sin(along * .36 - wind * 1.9 + 1.6 * sin(over * .21 + wind * .13))) * (.6 + .4 * sin(along * .09 - wind * .5 + over * .06)),
-            g = .2 + 1.75 * gust + .16 * sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) + (.08 + .16 * gust) * sin(wind * 5.3 + dot(position, vec3(31., 17., 23.)));`,
+            gust = smoothstep(.15, .95, .5 + .5 * sin(along * .36 - wind * 1.9 + 1.6 * sin(over * .21 + wind * .13))),
+            g = .2 + 1.4 * gust + .16 * sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) + (.08 + .14 * gust) * sin(wind * 5.3 + dot(position, vec3(31., 17., 23.)));`,
   // the nearest deer lays the plant over, away from its body
   LEAN = (stiff) => `{
             vec3 off = mat3(instanceMatrix) * transformed;
@@ -842,7 +865,7 @@ const BARK = `
         if(close>0.)g=mix(.5,.6*bw(p*vec2(13.,.6),13.*n)+.4*bw(p*vec2(27.,1.9)+7.,27.*n),close);
         float lift=edge*(.4+.6*tone);
         rise=(.012*lift+.008*f+.003*g)*min(1.,n/22.)*(1.-.8*smoothstep(.03,.14,w));
-        return mix(vec3(.74,.70,.54),mix(vec3(1.42,1.45,1.40),vec3(1.12,.96,.76),torn),clamp(lift*.55+f*.75-.05,0.,1.))*mix(.5,1.,edge)*(.42+.5*f+.68*g);
+        return mix(vec3(.74,.70,.54),mix(vec3(1.42,1.45,1.40),vec3(1.12,.96,.76),torn),clamp(lift*.55+f*.75-.05,0.,1.))*mix(.4,1.,edge)*(.36+.6*f+.72*g);
       }`;
 // light passes through a leaf to its far side, and a little of it slips through the leaves that shade it
 const LEAFLIGHT = `#include <lights_lambert_pars_fragment>

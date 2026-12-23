@@ -76,10 +76,10 @@ export function drawTwigs() {
     go = (p, d, l) => p.map((v, i) => v + d[i] * l),
     veer = (d, k, lift = 0) => norm([d[0] + k * B(), d[1] + k * B() + lift, d[2] + k * B()]);
   // juniper: an upright cord with short branchlets close round it that curve up along it, all covered in scales
-  const cord = (p, d, len, r, tone, bare = 0) => {
+  const cord = (p, d, len, r, tone, light = 1, bare = 0) => {
     const n = max(3, ceil(len / 0.021)),
-      leaf = blend(hex(0x4d5633), hex(0x7b8557), tone),
-      tip = blend(leaf, hex(0xb3b684), 0.6),
+      leaf = shade(blend(hex(0x4d5633), hex(0x79824f), tone), light),
+      tip = blend(leaf, shade(hex(0xbcb877), light), 0.6),
       twig = (p, d, up_, l, r, deep) => {
         const n = max(2, ceil(l / 0.013));
         for (let i = 0; i < n; i++) {
@@ -134,29 +134,41 @@ export function drawTwigs() {
     q = n * 7919;
     draw();
   };
+  // the two juniper tiles are ragged pieces of crown with no root of their own, so no spray reads as a star
+  const clump = (n, wide, high, len, r, groups) => {
+    const at = Array.from({ length: groups }, (_, i) => {
+      const a = i * 2.39996 + 0.7 * B(),
+        u = sqrt((i + 0.4) / groups) * (0.8 + 0.3 * R());
+      return [0.5 + sin(a) * wide * u, 0.41 + cos(a) * high * u, 0.16 * B(), R(), 0.72 + 0.42 * R()];
+    });
+    for (let i = 0; i < n; i++) {
+      const [x, y, z, tone, light] = at[i % groups],
+        l = len * (0.65 + 0.7 * R()),
+        p = [x + 0.075 * B(), max(0.02, y + 0.08 * B() - 0.5 * l), z + 0.06 * B()];
+      cord(p, norm([(x - 0.5) * 0.7 + 0.55 * B(), 1, 0.5 * B()]), l, r, cl(tone + 0.3 * B()), light, R() < 0.12 ? 0.3 : 0);
+    }
+  };
   tile(SHEET.juniper, () => {
-    for (let i = 0; i < 9; i++) {
-      const x = (i - 4) / 4;
-      cord([0.5 + 0.12 * x, 0.015, 0.07 * B()], norm([0.66 * x + 0.16 * B(), 1, 0.4 * B()]), (0.86 - 0.28 * x * x) * (0.7 + 0.3 * R()), 2.3, R(), 0.03);
+    clump(64, 0.34, 0.33, 0.2, 1.75, 19);
+    // dead grey twigs, and berries that are blue-grey with a waxy bloom
+    for (let i = 0; i < 5; i++) {
+      let p = [0.5 + 0.28 * B(), 0.25 + 0.4 * R(), 0.1 + 0.1 * R()],
+        d = norm([B(), 0.8, 0.4 * B()]);
+      for (let k = 0; k < 7; k++) {
+        const e = go(p, d, 0.024);
+        strand(p, e, 1.5 - 0.12 * k, 1.4 - 0.12 * k, hex(0x9d9585));
+        if (k % 2) strand(e, go(e, veer(d, 1.2), 0.03), 0.9, 0.7, hex(0xa79f8f));
+        p = e;
+        d = veer(d, 0.4);
+      }
     }
-    // the berries are blue-grey with a waxy bloom
     for (let i = 0; i < 16; i++) {
-      const p = [0.5 + 0.22 * B(), 0.4 + 0.24 * B(), 0.05 + 0.12 * R()];
-      strand(p, go(p, [0, 1, 0], 0.002), 3.2, 3, shade(hex(0x7d8590), 0.8 + 0.3 * R()));
+      const p = [0.5 + 0.3 * B(), 0.42 + 0.32 * B(), 0.08 + 0.12 * R()];
+      strand(p, go(p, [0, 1, 0], 0.002), 2.8, 2.6, shade(hex(0x7d8590), 0.8 + 0.3 * R()));
     }
   });
-  // the mass tiles are read small, so they keep clear gaps between clusters that survive the smaller copies
-  tile(SHEET.juniperMass, () => {
-    for (let i = 0; i < 24; i++) {
-      const u = sqrt((i + 0.5) / 24),
-        a = i * 2.39996 + 0.5 * B(),
-        p = [0.5 + sin(a) * 0.33 * u, 0.36 + cos(a) * 0.31 * u, 0.12 * B()],
-        tone = R();
-      strand([mix(0.5, p[0], 0.55), p[1] * 0.5, 0], p, 2.4, 1.4, hex(0x6d5a48));
-      for (let s = 0; s < 6; s++)
-        cord(go(p, [B(), B(), B()], 0.025), norm([(p[0] - 0.5) * 1.2 + 0.4 * B(), 1, 0.4 * B()]), 0.15 + 0.1 * R(), 2.1, cl(tone + 0.3 * B()));
-    }
-  });
+  // the mass tile is read small, so it keeps clear gaps between clusters that survive the smaller copies
+  tile(SHEET.juniperMass, () => clump(120, 0.38, 0.36, 0.13, 1.7, 24));
   tile(SHEET.pine, () => {
     strand([0.5, 0.02, 0], [0.5, 0.5, 0], 3.4, 2.4, hex(0x7d6650), hex(0xa1845c));
     tuft([0.5, 0.52, 0], [0, 1, 0], 0.44, 62, 1.05);
