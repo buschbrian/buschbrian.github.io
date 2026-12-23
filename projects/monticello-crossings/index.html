@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cameras watched two ways under US 191 near Monticello, Utah, for 17 months. This 3D scene puts the weekly mule deer counts on the land and walks through each crossing at life size.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>Under US 191 in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/monticello-crossings/">
+  <meta property="og:title" content="Under US 191 in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Cameras watched two ways under US 191 near Monticello, Utah, for 17 months. This 3D scene puts the weekly mule deer counts on the land and walks through each crossing at life size.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/monticello-crossings.jpg">
+  <meta property="og:image:alt" content="Four mule deer walk out of a steel arch toward the Abajo Mountains in a 3D scene">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/monticello-crossings/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/mule-deer-migration/deer.css">
+  <link rel="stylesheet" href="/projects/monticello-crossings/crossings.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/monticello-crossings-480.webp 480w, /assets/images/r/monticello-crossings-960.webp 960w, /assets/images/r/monticello-crossings-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/monticello-crossings.jpg" alt="Four mule deer walk out of a steel arch toward the Abajo Mountains in a 3D scene" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>Under US 191</h1>
+    <p>South of Monticello, Utah, a mule deer herd has to get past a highway twice a year. Cameras watched two ways under it for 17 months: a steel arch built for deer, and an old culvert. This scene puts those weekly counts on the land, then walks through each one at life size.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/projects/mule-deer-migration/">See the US 89 scene</a>
+    </div>
+    <p class="hint">The scene downloads about 9 MB, or 6 MB on a small screen. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="deer" hidden>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="shade" aria-hidden="true"></div>
+  <div id="top" class="hud">
+    <div>
+      <a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a>
+      <div id="date"><p id="day"></p><p id="n"></p><p id="m"></p></div>
+    </div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" data-v="herd" aria-pressed="false">Two crossings</button>
+      <button type="button" data-v="arch" aria-pressed="false">The arch</button>
+      <button type="button" data-v="culvert" aria-pressed="false">The old culvert</button>
+      <button type="button" data-v="elk" aria-pressed="false">The elk crossing</button>
+      <button type="button" data-v="north" aria-pressed="false">Still open</button>
+    </div>
+  </div>
+  <div id="bar" class="hud">
+    <p id="say" role="status"></p>
+    <div id="row">
+      <button type="button" id="play">Pause</button>
+      <details id="about">
+        <summary>About this scene</summary>
+        <div>
+          <ul>
+            <li>The weekly counts are real. They come from cameras at both crossings, from January 31, 2018, to June and July 2019. A pass is one deer seen once, so the same deer is counted many times.</li>
+            <li>The report prints its totals but shows the weeks only as a chart. I measured the bars, and their sums land within about 1 percent of the printed totals.</li>
+            <li>The small deer and their paths are drawn in. They follow the state's mapped corridor, which comes from 140 collared deer, but they are not tracks of real deer. The counts do not say which way a deer was going, so about half are drawn each way.</li>
+            <li>Blue deer did not go through. The report counts some as turned back and others as walking past.</li>
+            <li>On the wide map, land stands three times as tall as it is. Up close, the land and the animals are life size.</li>
+            <li>The ground and the tall plants near each crossing come from lidar flown in 2018. The grass, shrubs, rocks and walking are drawn in, and oaks are told from junipers only by their color from the air.</li>
+            <li>The arch, the culvert and the elk crossing have their published sizes. The shape of the old culvert, the floor height of the elk crossing and the lengths of the guardrails and wing fence are estimates. A larger arch was built at the same milepost in 2019.</li>
+            <li>The smaller marks along the road are other crossings in the state's list. This count did not cover them. The fence south of mile 66 is faint because it was built in 2019.</li>
+          </ul>
+          <p>The same deer walk in my <a href="/projects/mule-deer-migration/">US 89 scene</a>.</p>
+          <p class="credit">Counts and arch size: Cramer (November 2019), US 191 Monticello Wildlife Mitigation Monitoring, for the Utah Department of Transportation. Corridor, crossings and later sizes: Utah Division of Wildlife Resources and Utah's Watershed Restoration Initiative. Roads and project list: UDOT. Aerial photos: USGS National Map and USDA NAIP. Elevation and lidar: USGS 3DEP.</p>
+        </div>
+      </details>
+    </div>
+    <p id="use" class="key"><span style="--c: #f6d871">Some use</span> <span style="--c: #ff9f28">Medium</span> <span style="--c: #ee5a18">High</span></p>
+    <p id="key" class="key"><span style="--c: #ffb05c">Went through</span> <span style="--c: #79cdf5">Did not</span> <small>Each week: the arch above the line, the old culvert below</small></p>
+    <div id="tl"><canvas aria-hidden="true"></canvas><input id="scrub" type="range" min="0" max="1" step="0.0005" value="0" aria-label="Week of the counts"></div>
+  </div>
+</div>
+<script type="module" src="/projects/monticello-crossings/main.js"></script>
+</body>
+</html>
