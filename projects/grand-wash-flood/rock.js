@@ -135,7 +135,9 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
         `float face=abs(det)/max(length(sx)*length(sy),1e-9),pj=px/clamp(face*1.6,.12,1.);{float k=mix(1.8,1.1,smoothstep(.2,.7,face));dx*=k;dy*=k;}`
       : "float pj=px;"
   }
-  vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,pj),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,pj);float crack=max(j1.x,j2.x);
+  vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,pj),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,pj);${
+    trail ? "{float k=smoothstep(36.,24.,dist);j1.y*=k;j2.y*=k;}" : "" // farther off, the step beside a crack is finer than a pixel too
+  }float crack=max(j1.x,j2.x);
   if(wg>.01){ // Wingate: sheer, smooth and red, with dark varnish and pale mineral streaks
     vec4 a=rkScan(0.,q,dx,dy,w,19.,vec2(1.)),d=vec4(0.);float m=smoothstep(.45,.62,big);if(m>.01)d=rkScan(1.,q,dx,dy,w,15.,vec2(1.,.6));a=mix(a,d,m*.8);vec3 x=rkSweep(p,b,9.,4.,px);
     vec3 r=mix(vec3(.315,.112,.074),vec3(.395,.165,.108),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
