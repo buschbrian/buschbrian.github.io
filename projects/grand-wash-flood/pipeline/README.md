@@ -7,7 +7,7 @@ The page's code is in `projects/grand-wash-flood/`. The data is too large for Gi
 | What | Where | Size | Sign-in |
 |---|---|---|---|
 | Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v2/`, public | 67 MB | No |
-| Source data and model results (`source/`, `work/`) | `grand-wash-flood-work`, private | 1.3 GB | `npx wrangler login` |
+| Source data and model results (`source/`, `work/`) | `grand-wash-flood-work`, private | 2 GB | `npx wrangler login` |
 
 `manifest.json` lists every file with its size and checksum, and `bucket.py` moves the files.
 
@@ -150,7 +150,7 @@ The trail view's ground comes after step 8, before its water above:
 
 1. `pack_trail.py`, which starts a new `trail.json`, so the water steps must follow it
 2. `pack_trail_ground.py aerial`. Without `aerial` it leaves out `trail_aerial.webp`, which the page needs; with it, the photo is downloaded from The National Map
-3. `pack_trail_mouth.py`, for plants and ground at Highway 24. It needs `source/trail/8336.laz`, `mouth_rgb.png` and `mouth_nir.png`, which are described at the top of the script and are not in the private bucket's archives
+3. `pack_trail_mouth.py`, for plants and ground at Highway 24. It needs `source/trail/8336.laz`, `mouth_rgb.png` and `mouth_nir.png`, which are described at the top of the script and go in the `source-trail` archive
 
 Steps 3 and 5 above, with `a50`, make the trailhead and canyon water published in `v2`. For the current water, run the list under "Run the flood again", which ends with the same two scripts on `a50trail`.
 
@@ -166,7 +166,7 @@ No script downloads the lidar tiles, the radar volumes, the hourly rain or most 
 
 ```sh
 uv run --no-project --python ../local/venv python bucket.py push-web v3
-uv run --no-project --python ../local/venv python bucket.py push-work work-model
+uv run --no-project --python ../local/venv python bucket.py push-work work-trail
 ```
 
-The first uploads `local/web/` as a new version (the next one is `v3`) and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`. `work-model` takes every `work/nest_*.npz`, and each whole-trail result (`nest_trail_*.npz`) is about 230 MB, over the 300 MB that `wrangler` takes for one file once zipped with the rest. Before pushing it, give those files their own parts in `PARTS` or leave them out; this has not been done.
+The first uploads `local/web/` as a new version (the next one is `v3`) and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`. `wrangler` takes at most 300 MB for one file, so the two whole-trail results, about 230 MB each, have their own archives: `work-trail` for the clear culverts and `work-trail-clog` for the blocked ones. `work-trail-other` holds the smaller trail files, and `source-trail` the lidar tile and aerial photos for Highway 24. A new run tag needs its own line in `PARTS`.

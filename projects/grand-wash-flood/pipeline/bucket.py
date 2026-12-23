@@ -1,5 +1,5 @@
 # Move the scene's files between this computer and Cloudflare R2. Needs Node, and "npx wrangler login" for the private bucket.
-#   bucket.py pull                 everything in manifest.json: source, model results and page data (about 1.3 GB)
+#   bucket.py pull                 everything in manifest.json: source, model results and page data (about 2 GB)
 #   bucket.py pull web             only the page data, from the public address, with no sign-in
 #   bucket.py push-web v2          upload local/web as a new version and point the page at it
 #   bucket.py push-work work-model zip local/work or part of local/source again and replace it in the private bucket
@@ -20,10 +20,14 @@ PARTS = {
     "source-radar-2": ["source/kicx/*_1[89]*_V06", "source/kicx/*_2*_V06"],
     "source-rain": ["source/mrms/*.gz", "source/qpe1h/*.gz"],
     "source-other": ["source/*.*", "source/photos/*", "source/trail/*.json", "source/trail/full/*"],
+    "source-trail": ["source/trail/*.*"],
     "source-vehicles": ["source/vehicles/*.glb"],
     "work-ground": ["work/dem*.npz", "work/points.npy", "work/basin10.npz", "work/far/*", "work/*.json"],
     "work-storm": ["work/abi_*.npz", "work/radar3d.npz", "work/rain*.npz", "work/lightning.npy"],
-    "work-model": ["work/crop_*.npz", "work/flood_*.npz", "work/nest_*.npz"],
+    "work-model": ["work/crop_a??.npz", "work/flood_a??.npz", "work/nest_lot_a??.npz", "work/nest_wash_a??.npz"],
+    "work-trail": ["work/nest_trail_a50.npz"],
+    "work-trail-clog": ["work/nest_trail_a50clog.npz"],
+    "work-trail-other": ["work/trail_zone.npz", "work/books_a50.npz", "work/river_*.npz", "work/nest_*_a50trail.npz"],
 }
 TYPES = {".json": "application/json", ".webp": "image/webp", ".jpg": "image/jpeg", ".png": "image/png"}
 
