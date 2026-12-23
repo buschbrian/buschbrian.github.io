@@ -54,7 +54,7 @@ function skeleton() {
   add("neck3", flat(J.neck3), flat(J.head), 0.013, 0.01);
   add("head", flat(J.head), [0.79, 1.0, 0], 0.024, 0.009);
   add("tail", flat(J.tail), flat(J.tail2), 0.01, 0.008);
-  add("tail2", flat(J.tail2), [-0.555, 0.65, 0], 0.008, 0.005);
+  add("tail2", flat(J.tail2), [-0.541, 0.65, 0], 0.008, 0.005);
   for (const s of [1, -1]) {
     add(s > 0 ? "bladeL" : "bladeR", [...J.blade, 0.05 * s], [...J.F[0], 0.076 * s], 0.009, 0.013);
     add("pelvis", [-0.34, 0.84, 0], [...J.H[0], 0.07 * s], 0.009, 0.013);

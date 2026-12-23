@@ -7,8 +7,10 @@ const { sqrt, floor } = Math;
 
 // ---- shading. Each instance reads its own row of the rig, and carries tint = (light, warmth, unused)
 export const SKIN =
-  "attribute float fur,kind;attribute vec4 bi,bw;attribute vec3 tint;uniform sampler2D rig;\n" +
-  "void rigAt(out vec4 a,out vec4 b,out vec4 c){a=b=c=vec4(0.);for(int i=0;i<4;i++){float q=bw[i];if(q<=0.)continue;ivec2 t=ivec2(int(bi[i]+.5)*3,gl_InstanceID);a+=texelFetch(rig,t,0)*q;b+=texelFetch(rig,t+ivec2(1,0),0)*q;c+=texelFetch(rig,t+ivec2(2,0),0)*q;}}\n" +
+  "attribute float fur,kind;attribute vec4 bi,bw,mus;attribute vec3 tint;uniform sampler2D rig;\n" +
+  // a working muscle moves the skin over it in the rest pose, before the bones do; mus is the slope of the swelling, and muscle + share
+  `vec4 flexAt(){return texelFetch(rig,ivec2(${BONES.length * 3}+int(mus.w),gl_InstanceID),0)*step(1e-6,fract(mus.w));}vec3 flexed(vec3 n){return normalize(n-(mus.xyz-n*dot(mus.xyz,n))*flexAt().w);}\n` +
+  "void rigAt(out vec4 a,out vec4 b,out vec4 c){a=b=c=vec4(0.);for(int i=0;i<4;i++){float q=bw[i];if(q<=0.)continue;ivec2 t=ivec2(int(bi[i]+.5)*3,gl_InstanceID);a+=texelFetch(rig,t,0)*q;b+=texelFetch(rig,t+ivec2(1,0),0)*q;c+=texelFetch(rig,t+ivec2(2,0),0)*q;}vec4 f=flexAt();vec3 d=(f.xyz+normal*f.w)*fract(mus.w);a.w+=dot(a.xyz,d);b.w+=dot(b.xyz,d);c.w+=dot(c.xyz,d);}\n" +
   "vec3 rigTurn(vec4 a,vec4 b,vec4 c,vec3 v){return vec3(dot(a.xyz,v),dot(b.xyz,v),dot(c.xyz,v));}\n";
 // Hair and coat come from one photograph of a doe: a repeating patch of hair, and its whole side in the model's own coordinates.
 const HAIR =
@@ -47,7 +49,7 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
       s.vertexShader
         .replace(
           "#include <beginnormal_vertex>",
-          "vec4 r0,r1,r2;rigAt(r0,r1,r2);vec3 objectNormal=normalize(rigTurn(r0,r1,r2,normal));\n",
+          "vec4 r0,r1,r2;rigAt(r0,r1,r2);vec3 objectNormal=normalize(rigTurn(r0,r1,r2,flexed(normal)));\n",
         )
         .replace(
           "#include <begin_vertex>",
@@ -118,7 +120,7 @@ export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
 
 // ---- fur: one instance per hair. The hair rides the same bones as the skin.
 // from is another fur mesh: the new one has its own pose but reads the same hair buffers
-export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
+export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) {
   const count = root.length / 3;
   const g = new THREE.InstancedBufferGeometry(),
     add = (n, a, w, norm = false) =>
@@ -136,11 +138,11 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
   add("hs", size, 2);
   add("hb", bi, 4);
   add("hw", bw, 4, true);
+  add("hm", mus, 4);
   g.instanceCount = count;
 
-  const nb = BONES.length,
-    U = {
-      pal: { value: new Float32Array(nb * 12) },
+  const U = {
+      pal: { value: new Float32Array(rig.width * 4) },
       wide: { value: 1 },
       px: { value: 1 / 900 },
       calm: { value: 1 },
@@ -152,8 +154,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
     clipping: true,
     uniforms: Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), U),
     vertexShader: `
-      attribute vec3 hr, ht, hn; attribute vec4 hc, hb, hw; attribute vec2 hs;
-      uniform vec4 pal[${nb * 3}]; uniform float wide, px, calm;
+      attribute vec3 hr, ht, hn; attribute vec4 hc, hb, hw, hm; attribute vec2 hs;
+      uniform vec4 pal[${rig.width}]; uniform float wide, px, calm;
       varying vec3 vCol, vSun;
       struct Hemi { vec3 direction, skyColor, groundColor; };
       struct Sun { vec3 direction, color; };
@@ -172,10 +174,13 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
       void main() {
         vec4 r0 = vec4(0.), r1 = r0, r2 = r0;
         for (int i = 0; i < 4; i++) { int b = int(hb[i] + .5) * 3; r0 += pal[b] * hw[i]; r1 += pal[b + 1] * hw[i]; r2 += pal[b + 2] * hw[i]; }
+        vec4 fx = pal[${BONES.length * 3} + int(hm.w)] * step(1e-6, fract(hm.w));
+        vec3 fd = (fx.xyz + hn * fx.w) * fract(hm.w), fn = hn - (hm.xyz - hn * dot(hm.xyz, hn)) * fx.w;
+        r0.w += dot(r0.xyz, fd); r1.w += dot(r1.xyz, fd); r2.w += dot(r2.xyz, fd);
         #define TURN(v) vec3(dot(r0.xyz, v), dot(r1.xyz, v), dot(r2.xyz, v))
         #define MOVE(v) vec4(dot(r0, vec4(v, 1.)), dot(r1, vec4(v, 1.)), dot(r2, vec4(v, 1.)), 1.)
         mat3 mv = mat3(modelViewMatrix);
-        vec3 N = normalize(mv * TURN(hn));
+        vec3 N = normalize(mv * TURN(fn));
         float s = position.y, bow = hs.y * .16;
         vec3 p = hr + ht * s + hn * (bow * s * (1. - s)), t = ht + hn * (bow * (1. - 2. * s));
         vec4 at = MOVE(p);
