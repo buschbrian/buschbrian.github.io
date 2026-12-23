@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { closeUp, growParts } from "./close.js";
+import { makeHerd, shared } from "./herd.js";
 import { SUN } from "./land.js";
 import { makeSky } from "./sky.js";
 const EX = 3,
@@ -193,13 +194,13 @@ export async function start(say = () => {}, show = () => {}) {
     for (const l of lines) n += l.p.length - 1;
     const A = new Float32Array(n * 3),
       B = new Float32Array(n * 3),
-      D = new Float32Array(n * 3);
+      D = new Float32Array(n * 4);
     let k = 0;
     for (const l of lines)
       for (let i = 0; i < l.p.length - 1; i++, k++) {
         A.set(l.p[i].slice(0, 3), 3 * k);
         B.set(l.p[i + 1].slice(0, 3), 3 * k);
-        D.set([l.t(l.p[i][3]), l.t(l.p[i + 1][3]), l.f ?? 1], 3 * k);
+        D.set([l.t(l.p[i][3]), l.t(l.p[i + 1][3]), l.f ?? 1, l.use?.(l.p[i]) ?? 1], 4 * k);
       }
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute([0, -1, 0, 0, 1, 0, 1, -1, 0, 1, 1, 0], 3));
@@ -210,18 +211,18 @@ export async function start(say = () => {}, show = () => {}) {
       ["b", B],
       ["dt", D],
     ])
-      g.setAttribute(q, new THREE.InstancedBufferAttribute(v, 3));
+      g.setAttribute(q, new THREE.InstancedBufferAttribute(v, v === D ? 4 : 3));
     const m = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
         side: THREE.DoubleSide,
-        uniforms: { fade: FADE, res: RES, now: NOW, fall: FALL, wide: { value: width }, haze: { value: HAZE }, ...uni },
+        uniforms: { fade: FADE, res: RES, now: NOW, fall: FALL, wide: { value: width }, taper: { value: 0 }, haze: { value: HAZE }, ...uni },
         vertexShader:
-          "attribute vec3 a,b,dt;uniform vec2 res;uniform float wide;varying float T,S,F,V;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(a,1.),q=projectionMatrix*modelViewMatrix*vec4(b,1.);if(p.w<.1&&q.w<.1){gl_Position=vec4(2.,2.,2.,1.);return;}if(p.w<.1)p=mix(q,p,(q.w-.1)/(q.w-p.w));if(q.w<.1)q=mix(p,q,(p.w-.1)/(p.w-q.w));vec2 d=(q.xy/q.w-p.xy/p.w)*res;d=length(d)>1e-4?normalize(d):vec2(1.,0.);vec4 c=position.x<.5?p:q;c.xy+=(vec2(-d.y,d.x)*position.y+d*(position.x*2.-1.)*.5)*wide/res*c.w;c.z-=.0006*c.w;gl_Position=c;T=mix(dt.x,dt.y,position.x);S=position.y;F=dt.z;V=c.w;}",
+          "attribute vec3 a,b;attribute vec4 dt;uniform vec2 res;uniform float wide,taper;varying float T,S,F,V,U;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(a,1.),q=projectionMatrix*modelViewMatrix*vec4(b,1.);if(p.w<.1&&q.w<.1){gl_Position=vec4(2.,2.,2.,1.);return;}if(p.w<.1)p=mix(q,p,(q.w-.1)/(q.w-p.w));if(q.w<.1)q=mix(p,q,(p.w-.1)/(p.w-q.w));vec2 d=(q.xy/q.w-p.xy/p.w)*res;d=length(d)>1e-4?normalize(d):vec2(1.,0.);vec4 c=position.x<.5?p:q;c.xy+=(vec2(-d.y,d.x)*position.y+d*(position.x*2.-1.)*mix(.5,.12,taper))*wide*mix(1.,mix(.8,1.35,dt.w)*clamp(42./c.w,.6,1.5),taper)/res*c.w;c.z-=.0006*c.w;gl_Position=c;T=mix(dt.x,dt.y,position.x);S=position.y;F=dt.z;V=c.w;U=dt.w;}",
         fragmentShader:
-          "uniform float now,fall,soft,fade,every;uniform vec3 haze;varying float T,S,F,V;void main(){vec3 c;float o;" +
+          "uniform float now,fall,soft,fade,every;uniform vec3 haze;varying float T,S,F,V,U;void main(){vec3 c;float o;" +
           frag +
           "o*=(1.-smoothstep(.55,1.,abs(S)));c=mix(haze,c,exp(-V*V*.0000176));gl_FragColor=vec4(c,o*fade);\n#include <colorspace_fragment>\n}",
       }),
@@ -243,11 +244,21 @@ export async function start(say = () => {}, show = () => {}) {
   );
   ribbon([{ p: drape(S.state, 0.05), t: (u) => u * 2.2 }], 1.6, "c=vec3(1.);o=fract(T)<.5?.6:0.;");
   const SOFT = { value: 1 };
+  // a walked path stays as a quiet line, brighter where more trips share it; the last few days of each trip shine
+  const use = shared(routes);
   ribbon(
-    routes.map((q) => ({ p: drape(q.p, 0.06), t: (u) => q.a + ((q.b - q.a) * u) / q.n, f: q.f })),
+    routes.map((q) => ({
+      p: drape(q.p, 0.06),
+      t: (u) => q.a + ((q.b - q.a) * u) / q.n,
+      f: q.f,
+      use: ([x, , z]) => use(q.f, x, z),
+    })),
     2.6,
-    "float g=now-T,on=step(.5,1.-abs(F-fall));if(on+every<.01)discard;vec3 k=F>.5?vec3(1.,.36,.06):vec3(.32,.80,.30);float r=step(0.,g);float tr=r*exp(-g/2.2);c=mix(k,vec3(1.,.93,.78),tr*.75);o=(mix(.05,.38,r)+tr*.6)*soft*on;c=mix(c,vec3(1.,.72,.22),every*(1.-tr*on));o=max(o,every*.42);",
-    { soft: SOFT, every: EVERY },
+    "float g=now-T,on=step(.5,1.-abs(F-fall));if(on+every<.01)discard;" +
+      "vec3 k=F>.5?mix(vec3(.40,.105,.035),vec3(.95,.40,.075),U*U):mix(vec3(.075,.22,.10),vec3(.30,.66,.27),U*U);" +
+      "float r=step(0.,g),tr=r*exp(-g/1.6);c=mix(k,F>.5?vec3(1.,.80,.42):vec3(.78,1.,.66),tr*.9);" +
+      "o=(mix(.04,mix(.42,.30,U),r)+tr*.6)*soft*on;c=mix(c,mix(vec3(.62,.24,.07),vec3(1.,.62,.17),U*U),every*(1.-tr*on));o=max(o,every*mix(.40,.26,U));",
+    { soft: SOFT, every: EVERY, taper: { value: 1 } },
   );
 
   // the fence stands up; the unbuilt part is only its outline
@@ -277,10 +288,20 @@ export async function start(say = () => {}, show = () => {}) {
   ribbon([{ p: drape(S.fence, 0.55, 0.1), t: () => 0 }], 4, "c=vec3(.86,.10,.05);o=1.;");
   wall(S.planned, 0.55, "#ffd56b", 0.1);
   ribbon([{ p: drape(S.planned, 0.55, 0.1), t: (u) => u * 0.9 }], 3, "c=vec3(1.,.72,.20);o=fract(T)<.55?1.:0.;");
+  // each open crossing is a small arch over the road
   for (const [x, z] of S.under) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.17, 20, 14), new THREE.MeshBasicMaterial({ color: "#fff7ea" }));
-    m.position.set(x, surf(x, z) + 0.22, z);
-    scene.add(m);
+    const near = S.fence.map((p, i) => [Math.hypot(p[0] - x, p[1] - z), i]).sort((a, b) => a[0] - b[0])[0][1],
+      [a, b] = [S.fence[Math.max(0, near - 2)], S.fence[Math.min(S.fence.length - 1, near + 2)]],
+      turn = -Math.atan2(b[1] - a[1], b[0] - a[0]);
+    for (const [g, color] of [
+      [new THREE.TorusGeometry(0.3, 0.075, 10, 28, Math.PI), "#fff7ea"],
+      [new THREE.CircleGeometry(0.28, 28, 0, Math.PI), "#2a1c26"],
+    ]) {
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+      m.position.set(x, surf(x, z) + 0.06, z);
+      m.rotation.y = turn;
+      scene.add(m);
+    }
   }
 
   // a column for each mile of road, one step taller for every crossing so far
@@ -318,7 +339,7 @@ export async function start(say = () => {}, show = () => {}) {
       return m;
     });
 
-  // from above, every deer is a point of light at its place on the trail
+  // from above, every deer is a small figure at its place on the trail, with a soft light under it
   const N = 160,
     LP = new Float32Array(N * 3),
     LK = new Float32Array(N),
@@ -336,14 +357,17 @@ export async function start(say = () => {}, show = () => {}) {
         blendDst: THREE.OneMinusSrcAlphaFactor,
         uniforms: LU,
         vertexShader:
-          "attribute float k;uniform float px;varying float K;void main(){K=k;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);p.z-=.004*p.w;gl_Position=p;gl_PointSize=px*mix(30.,58.,step(1.5,k))*min(1.,k);}",
+          "attribute float k;uniform float px;varying float K;void main(){K=k;vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec4 v=modelViewMatrix*vec4(position,1.),e=projectionMatrix*vec4(v.xyz*max(.5,1.-.1*pow(length(v.xyz),-.25)),1.);p.z=e.z/e.w*p.w-1e-5*p.w;gl_Position=p;gl_PointSize=px*mix(46.,70.,step(1.5,k))*min(1.,k);}",
         fragmentShader:
-          "uniform vec3 c;uniform float fade;varying float K;void main(){vec2 q=gl_PointCoord*2.-1.;float r=length(q),h=step(1.5,K),core=1.-smoothstep(mix(.17,.10,h),mix(.24,.15,h),r),halo=pow(max(0.,1.-r),2.4)*.75,ring=h*(1.-smoothstep(.02,.045,abs(r-.42)));vec3 o=mix(c,vec3(1.),core*.85)*(core+halo)+vec3(1.,.97,.9)*ring;gl_FragColor=vec4(o,clamp(core+halo*.35+ring,0.,1.))*fade;\n#include <colorspace_fragment>\n}",
+          "uniform vec3 c;uniform float fade;varying float K;void main(){vec2 q=(gl_PointCoord*2.-1.)*vec2(1.,2.4);float r=length(q),h=step(1.5,K),halo=pow(max(0.,1.-r),1.6)*.42,ring=h*(1.-smoothstep(.03,.06,abs(r-.8)));vec3 o=c*halo+vec3(1.,.97,.9)*ring;gl_FragColor=vec4(o,clamp(halo*.9+ring,0.,1.))*fade;\n#include <colorspace_fragment>\n}",
       }),
     );
   lights.frustumCulled = false;
   lights.renderOrder = 6;
   scene.add(lights);
+  const SMALL = 0.062, // about a thousand times life size from the first view
+    herd = makeHerd(N, { sun: SUN, haze: HAZE });
+  let steps = 0;
   const at = (q, t) => {
     const u = clamp((t - q.a) / (q.b - q.a)) * q.n,
       i = Math.min(q.n - 1, u | 0),
@@ -381,11 +405,11 @@ export async function start(say = () => {}, show = () => {}) {
   let ys = 1;
   for (const c of [...scene.children])
     if (
-      (!c.isLight && c.geometry?.type !== "SphereGeometry" && c.geometry?.type !== "CircleGeometry") ||
-      (c.geometry?.type === "SphereGeometry" && c.geometry.parameters.radius < 1)
+      !c.isLight &&
+      !((c.geometry?.type === "SphereGeometry" || c.geometry?.type === "CircleGeometry") && c.geometry.parameters.radius > 1)
     )
       world.add(c);
-  scene.add(world);
+  scene.add(world, herd.mesh);
   // the 2024 map lies on the ground where it belongs, seen from the camera that drew it
   const sheet = new THREE.Mesh(
     new THREE.BufferGeometry(),
@@ -500,7 +524,7 @@ export async function start(say = () => {}, show = () => {}) {
       "Under the corridors are single trips. This scene has 280 of them.",
     ],
     herd: [
-      "Each fall, many of these deer leave the high plateau and walk to the desert along the Arizona line.",
+      "Each fall, many of these deer leave the high plateau and walk to the desert along the Arizona line. More trips share the brighter lines.",
       "In spring, they walk back.",
     ],
     deer: ["", ""],
@@ -651,6 +675,7 @@ export async function start(say = () => {}, show = () => {}) {
       EVERY.value = Math.max(0, EVERY.value - dt / 2.8);
     }
     if (playing) sky.now.value += dt;
+    if (playing) steps += dt * 1.15;
     sky.mesas.value = view === "deer" ? sm(0.6, 1, sq.c) : 0;
     const shown = view === "old" ? sm(0.8, 1, om.u) : 1;
     const [f, t] = when(Math.min(D_, TOT - 0.001));
@@ -690,14 +715,42 @@ export async function start(say = () => {}, show = () => {}) {
     for (const q of L) {
       if (n >= N) break;
       const [x, z] = at(q, t);
-      LP.set([x, surf(x, z) + 0.05, z], 3 * n);
-      LK[n++] = Math.min(1, (t - q.a) * 4, (q.b - t) * 4) * (view === "deer" && q === hq ? 2 : 1);
+      const here = Math.min(1, (t - q.a) * 4, (q.b - t) * 4),
+        y = surf(x, z) + 0.05,
+        // it faces along a day of its route, and grazes where it lingers
+        [xa, za] = at(q, t - 0.5),
+        [xb, zb] = at(q, t + 0.5),
+        way = Math.atan2(zb - za, xb - xa),
+        speed = sm(1, 3, Math.hypot(xb - xa, zb - za) / (Math.min(q.b, t + 0.5) - Math.max(q.a, t - 0.5)));
+      // deer double back often, so a figure turns no faster than an animal would, unless the day jumps
+      if (!(Math.abs(t - q.day) < 0.6)) Object.assign(q, { face: way, gait: speed });
+      else {
+        q.face += clamp(mixA(0, way - q.face, 1 - Math.exp(-5 * dt)), -3.2 * dt, 3.2 * dt);
+        q.gait += (speed - q.gait) * (1 - Math.exp(-4 * dt));
+      }
+      q.day = t;
+      LP.set([x, y, z], 3 * n);
+      LK[n] = here * (view === "deer" && q === hq ? 2 : 1);
+      herd.put(
+        n,
+        x,
+        y * ys,
+        z,
+        here * SMALL * Math.hypot(x - cam.position.x, y * ys - cam.position.y, z - cam.position.z) ** 0.75,
+        q.face,
+        q.a * 7 + steps * (0.95 + 0.1 * Math.sin(q.a * 40)),
+        q.gait,
+      );
+      n++;
     }
     lg.setDrawRange(0, n);
     lg.attributes.position.needsUpdate = lg.attributes.k.needsUpdate = true;
     LU.c.value.set(f ? "#ffb05c" : "#a6e3a1");
     LU.px.value = R.getPixelRatio();
-    LU.fade.value = view === "deer" ? 1 - clamp((sq.c - 0.62) * 5) : shown;
+    LU.fade.value = view === "deer" ? 1 - sm(0.3, 0.5, sq.c) : shown;
+    herd.uni.glow.value.copy(LU.c.value);
+    herd.uni.fade.value = LU.fade.value;
+    herd.show(herd.uni.fade.value > 0.01 ? n : 0);
     for (const b of bars) {
       let c = 0;
       for (const h of b.userData.h) if (f ? h[2] === 1 && h[0] <= t : h[2] === 1 || h[0] <= t) c++;

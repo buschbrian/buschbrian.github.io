@@ -35,3 +35,23 @@ test("The 2024 map lands on the corners of Utah", () => {
     assert.ok(miss < 1, `${miss} pixels`);
   }
 });
+
+test("tracks are brightest where the most trips pass, and never outside 0 to 1", async () => {
+  const text = read("herd.js").match(/export function shared[\s\S]*?\n}\n/)[0].replace("export ", "");
+  const shared = new Function(text + "return shared;")();
+  const line = (f, z) => ({ f, p: [[0, z], [10, z]] });
+  const use = shared([line(1, 0), line(1, 0), line(1, 0), line(1, 6), line(0, 6), line(0, 6)]);
+  assert.equal(use(1, 4.8, 0), 1);
+  assert.equal(use(1, 4.8, 6), 0);
+  assert.ok(use(0, 4.8, 6) > 0.5, "each season is counted by itself");
+  const routes = scene.routes.map((q) => ({ f: q.f, p: Array.from({ length: q.p.length / 2 }, (_, i) => [q.p[2 * i], q.p[2 * i + 1]]) }));
+  const all = shared(routes),
+    seen = routes.flatMap((q) => q.p.map(([x, z]) => all(q.f, x, z)));
+  assert.ok(Math.min(...seen) >= 0 && Math.max(...seen) <= 1);
+  assert.ok(Math.max(...seen) > 0.85);
+});
+
+test("the small deer on the map can use the skinning of the life-size ones", () => {
+  // herd.js swaps this name for a row of its own
+  assert.match(read("deer.js").match(/export const SKIN =[\s\S]*?;\n(?=\/\/|const|export)/)[0], /gl_InstanceID/);
+});
