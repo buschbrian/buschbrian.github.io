@@ -1,0 +1,14 @@
+{
+  "region": [580000, 4222000, 664000, 4296000],
+  "far": [464000, 4110000, 764000, 4410000],
+  "names": [["Moab", -109.5498, 38.5733], ["Arches", -109.5863, 38.7000], ["Canyonlands", -109.8500, 38.3100], ["Castle Valley", -109.4000, 38.6330], ["La Sal Mountains", -109.2300, 38.5000]],
+  "naip": 2024,
+  "surveys": ["UT_WestEast_B22", "UT_FEMA_FS_FlamingGorge_2020_B20", "UT_COUTAML_D24"],
+  "places": [
+    {"id": "colorado", "posted": 726, "point": [631119.8, 4282221.9], "center": [631120, 4282220]},
+    {"id": "deadhorse", "posted": 653, "point": [610804.9, 4261350.2], "center": [610805, 4261310]},
+    {"id": "green", "posted": 581, "point": [597112.2, 4248361.0], "center": [597110, 4248360]},
+    {"id": "parriott", "posted": 595, "point": [639080.0, 4280346.0], "within": 1000, "center": [638956, 4281164]},
+    {"id": "mineral", "posted": 541, "point": [588135.2, 4265477.3], "center": [588135, 4265477]}
+  ]
+}
