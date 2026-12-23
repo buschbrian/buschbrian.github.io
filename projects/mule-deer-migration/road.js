@@ -284,6 +284,8 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
       .setPosition(tube.x, tube.y, tube.z);
     group.add(space);
     space.add(barrel(tube), collars(tube), stones(tube));
+    // drawn first, as it hides the road and the fill from inside
+    for (const o of space.children) o.renderOrder = -1;
   }
   const lines = [-1, 1].map((s) => fenceLine(way, s, setback, tube, dress?.crest, land)),
     posts = lines.flatMap((l) => l.posts);
@@ -1316,10 +1318,8 @@ function barrel(o) {
       }
     }
   const m = patch(
-    new THREE.MeshStandardMaterial({
-      color: "#b3b6b7",
-      roughness: 0.5,
-      metalness: 0.2,
+    new THREE.MeshLambertMaterial({
+      color: "#a9acad",
       side: THREE.DoubleSide,
       alphaToCoverage: true,
     }),
@@ -1371,10 +1371,9 @@ function barrel(o) {
       aomap_fragment: `
         { float e0 = mouth(a), e1 = mouth(-a), f = dot(normal, axis), low_ = 1. + .7 * smoothstep(1.9, .2, vP.y);
           float lit = .7 + 2.6 * low_ * (e0 * (.3 + 1.7 * max(0., f + .1)) + e1 * (.3 + 1.7 * max(0., .1 - f)));
-          reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(lit, 3.);
           // the sky at each end, mirrored in the zinc
           float along = dot(reflect(-normalize(vViewPosition), normal), axis);
-          reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * min(1., 2. * (e0 + e1)) * .5
+          reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(1.12 * lit, 3.)
             + vec3(.5, .49, .49) * (.35 + .65 * dull) * (e0 * smoothstep(.1, 1., along) + e1 * smoothstep(.1, 1., -along)); }`,
     },
   );
