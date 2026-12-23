@@ -33,4 +33,8 @@ test("The record gives the same results as the model", () => {
   for (const { served, best } of [halves, late]) assert.ok(record.includes(`${percent(served)} of the need, and the best possible three serve ${percent(best)}`));
   assert.ok(Object.values(other).every(([mile]) => Math.abs(mile - sites[0].mile) <= 0.5));
   assert.equal(Object.keys(other).length, 10);
+  const [a, b, c] = model.if_bridge_used.map(mile => mile.toFixed(1));
+  assert.ok(record.includes(`the picks become miles ${a}, ${b} and ${c}`), `${a}, ${b}, ${c}`);
+  assert.ok(record.includes(`All ${late.seen_before} deer that crossed in 2020`));
+  assert.equal(late.deer, late.seen_before);
 });
