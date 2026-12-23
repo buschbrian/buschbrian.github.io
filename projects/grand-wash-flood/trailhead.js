@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { shrub, bunch, juniper, plantMaterial, portraits, portraitMesh } from "./plants.js";
 import { rnd } from "./twigs.js";
-import { makeCar } from "./cars.js";
+import { loadVehicles, makeVehicle, footprints, canyonLight } from "./vehicles.js";
 import { DATA as D, buffer, unzip } from "./data.js";
 const { min, max, hypot, floor, sin, cos, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -18,6 +18,7 @@ const { min, max, hypot, floor, sin, cos, PI } = Math,
 export async function makeTrailhead(K) {
   const { R, Q, U: U0, STACK, ROCK, NOISE, stone, sheet, skyM, rainM, rainG, meta, wind, AN } = K,
     G = meta.lot;
+  loadVehicles(); // starts early; the cars wait for it below
   const img = (f) => new THREE.TextureLoader().loadAsync(D + f);
   const [mb, wb, zb, fz, fa, walls, plan, aerial] = await Promise.all([
     unzip("lot_mesh.bin.gz"),
@@ -625,58 +626,41 @@ export async function makeTrailhead(K) {
     );
   }
   // cars: the trucks stood on the road in the wash, the rest up in the lot. The stretch of road is the one with the video's wall and boulder slope behind it (pipeline/find_trucks.py); which cars, and the exact spots, are by eye.
-  const env = (() => {
-    const s = new THREE.Scene();
-    s.add(
-      new THREE.Mesh(
-        new THREE.SphereGeometry(10, 24, 16),
-        new THREE.ShaderMaterial({
-          side: THREE.BackSide,
-          vertexShader:
-            "varying vec3 v;void main(){v=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-          fragmentShader:
-            "varying vec3 v;void main(){vec3 c=mix(vec3(.30,.17,.12),vec3(.36,.19,.13),smoothstep(-.3,.1,v.y));c=mix(c,vec3(.95,.98,1.02),smoothstep(.34,.48,v.y+.06*sin(atan(v.z,v.x)*5.)));gl_FragColor=vec4(c,1.);}",
-        }),
-      ),
-    );
-    const p = new THREE.PMREMGenerator(R),
-      t = p.fromScene(s, 0.02).texture;
-    p.dispose();
-    return t;
-  })();
+  const env = canyonLight(R);
+  await loadVehicles();
   const cars = [];
-  const park = (kind, color, x, y, deg) => {
-    const c = makeCar(kind, color, env),
+  const park = (kind, color, x, y, deg, more) => {
+    const c = makeVehicle(kind, color, env, more),
+      { front, rear, side } = c.userData.stance,
       a = (deg * PI) / 180,
-      f = (dx, dy) => hAt(x + dx, y + dy),
-      l = 1.6,
-      w = 0.8,
       fx = cos(a),
       fy = sin(a),
-      pitch = Math.atan2(f(fx * l, fy * l) - f(-fx * l, -fy * l), 2 * l),
-      roll = Math.atan2(f(-fy * w, fx * w) - f(fy * w, -fx * w), 2 * w),
-      h = (f(fx * l, fy * l) + f(-fx * l, -fy * l)) / 2;
-    c.position.set(x, h - 0.03, -y);
+      f = (l, w) => hAt(x + fx * l - fy * w, y + fy * l + fx * w),
+      // the ground under each tire: front left, front right, back left, back right
+      [fl, fr, bl, br] = [f(front, side), f(front, -side), f(rear, side), f(rear, -side)],
+      rise = (fl + fr - bl - br) / 2 / (front - rear);
+    c.position.set(x, (fl + fr + bl + br) / 4 - (rise * (front + rear)) / 2, -y);
     c.rotation.set(0, a, 0, "YXZ");
-    c.rotateZ(pitch);
-    c.rotateX(-roll);
+    c.rotateZ(Math.atan(rise));
+    c.rotateX(-Math.atan((fl + bl - fr - br) / 4 / side));
     S.add(c);
     cars.push(c);
   };
   const T = G.trucks;
-  park("pickup", "#a8a5a0", T[0][0], T[0][1], T[0][2]);
-  park("pickup", "#aaa7a2", T[1][0], T[1][1], T[1][2]);
+  park("pickup", "#a8a5a0", T[0][0], T[0][1], T[0][2], { covered: true });
+  park("pickup", "#aaa7a2", T[1][0], T[1][1], T[1][2], { covered: true });
   park("suv", "#a6a39e", T[2][0], T[2][1], T[2][2]);
   [
     ["pickup", "#a5a29d", 104, 95.5, 97],
-    ["car", "#8f979d", 108, 94.6, 94],
-    ["suv", "#4f7690", 112.4, 93.8, 96],
-    ["car", "#3a434b", 116, 93.2, 92],
+    ["wagon", "#8f979d", 108, 94.6, 94],
+    ["crossover", "#34546a", 112.4, 93.8, 96],
+    ["hatchback", "#3a434b", 116, 93.2, 92],
     ["suv", "#23282c", 124.5, 97, 118],
     ["van", "#a7a5a1", 98.5, 109.5, -64],
-    ["car", "#6f221b", 103.4, 112, -70],
+    ["hatchback", "#6f221b", 103.4, 112, -70],
     ["pickup", "#a6a39e", 113, 110.6, -84],
   ].forEach((c) => park(...c));
+  S.add(footprints(cars));
   UNDER.value = shadeUnder();
   // the flood
   const WAVE = `uniform float time;vec2 g2(vec2 p){float a=gh(p)*6.2831853;return vec2(cos(a),sin(a));}float pn(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(dot(g2(i),f),dot(g2(i+vec2(1,0)),f-vec2(1,0)),u.x),mix(dot(g2(i+vec2(0,1)),f-vec2(0,1)),dot(g2(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y);}
