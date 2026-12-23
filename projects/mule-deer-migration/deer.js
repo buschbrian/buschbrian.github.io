@@ -255,6 +255,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
   });
   mat.side = THREE.DoubleSide;
   mat.alphaToCoverage = true;
+  // the share a hair covers must not make the canvas itself see-through
+  Object.assign(mat, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false;
   m.receiveShadow = true;
