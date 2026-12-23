@@ -9,6 +9,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 - **The solver changes the answer.** The 6 m model can run with or without smoothing of the flow between cells. Without it, water sloshes in the steepest one-cell channels, so the 1 m models take in its flow averaged over 10 minutes. With it, the same rain gives about half the peak at the highway (47 cubic meters a second, not 90), and the flow there passes 15 at 1:00 p.m., not 12:33. The scene uses the run without smoothing, because smoothing chokes the passages that are one cell wide on the 6 m grid. Its earlier flood at the highway is also closer to the report of 12:30. This is the weakest part of the flood and the first thing to improve. Add `smooth` to `flood_basin.py` to compare.
 - **The video camera.** Angles in one video's frames put it beside the Cassidy Arch trail, near 480656 to 480692 E, 4235060 to 4235115 N (EPSG:26912), 400 to 500 m from the parking area. The first trailhead view starts there.
 - **The trucks.** From that spot, only one stretch of road has a sheer wall 33 m behind it and 8 to 11 m up. It is near 481035 E, 4235156 N. The kinds of vehicle and their exact places are by eye.
+- **The vehicles.** They are open models of made-up makes, scaled to the length of a usual vehicle of each kind. Paint colors, mud, rain and the covers on the two pickup beds in the water are drawn in. The author pages on Sketchfab state the licenses; the files came from public GitHub projects that share them, because Sketchfab asks for a sign-in to download.
 - **Videos are reference only.** No footage or frame is in the scene, the repository or the storage. The two main ones are [the trailhead](https://www.youtube.com/watch?v=vegPOVoeij8) and [inside the wash](https://www.youtube.com/watch?v=AvQbhAm3W44). Neither has a clock time.
 - **Radar cannot see the lowest rain.** The Cedar City beam passes about 4 km above sea level here. The rain under the cloud, the cloud base and the small billows are drawn in.
 - **Data in Cloudflare R2.** The site is over the 1 GB that GitHub states for Pages, so the page loads its 61 MB from the public bucket that Grosvenor Arch and The Subway use. The source data and model results are in a private bucket.
@@ -35,6 +36,9 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 | Trailhead rock photos | Four by bobistraveling on Wikimedia Commons, CC BY 2.0, cropped, evened out in light, recolored and tiled. Linked on the page |
 | Road and trail lines | OpenStreetMap contributors, ODbL |
 | Close-up rock textures | Poly Haven, CC0 |
+| Pickup, SUV, wagon and hatchback | [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280, CC BY 4.0. Rescaled, simplified and repainted |
+| Small SUV | [MMC Generic Small SUV Car](https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a) by MMC Works, CC BY 4.0. Interior and hidden parts removed, repainted |
+| Van | [Shvan '92 - Low poly model](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f) by Daniel Zhabotinsky, CC BY 4.0. Badges, plates and interior removed, repainted |
 
 ## Results of the checks
 
