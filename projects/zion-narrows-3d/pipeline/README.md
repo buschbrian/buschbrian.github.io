@@ -1,6 +1,6 @@
 # How the Narrows scene is built
 
-These scripts turn the USGS lidar into the page's files. The small ones are in `../data/`. The large ones, 86 MB, are in the site's Cloudflare R2 bucket, and Git ignores the local copies in `../local/web/`. They need about 12 GB of disk space in a work folder outside the repository, and about 16 GB of memory.
+These scripts turn the USGS lidar into the page's files. The small ones are in `../data/`. The large ones, 87 MB, are in the site's Cloudflare R2 bucket, and Git ignores the local copies in `../local/web/`. They need about 12 GB of disk space in a work folder outside the repository, and about 16 GB of memory.
 
 ## Set up
 
@@ -25,7 +25,7 @@ The rock and stone textures are from Poly Haven (CC0): `python textures.py ../da
 
 ## Build
 
-Run the steps in this order. `build.sh` does steps 5 to 13.
+Run the steps in this order. `build.sh` does steps 5 to 14.
 
 1. `read_points.py`, once for each tile: crop the points to the block.
 2. `river.py`: the river's line, from the elevation model.
@@ -37,9 +37,10 @@ Run the steps in this order. `build.sh` does steps 5 to 13.
 8. `walls.py`: find places where the surface closed a gap that a laser pulse went through. Then run `surface.py` again. `ONLY=3,7` limits it to those pieces.
 9. `weld.py`: join the pieces, and close any gap that is left between them.
 10. `mesh.py`, once for each piece: simplify the surface at three levels.
-11. `light.py`: open sky and bounced sunlight at each point of the surface.
-12. `pack.py` and `along.py`: the rock, the river and the water for the page.
-13. `photo.py`, `leaves.py`, `far.py` and `points.py`: the photograph, the plants, the land around the block and the lidar view. `points.py` uses the plants that `leaves.py` finds.
+11. `patch.py`: close the openings in high walls that a visitor could see through. It stands on the walking line that `along.py` found in an earlier build, or on the river's center line the first time.
+12. `light.py`: open sky and bounced sunlight at each point of the surface.
+13. `pack.py` and `along.py`: the rock, the river and the water for the page.
+14. `photo.py`, `leaves.py`, `far.py` and `points.py`: the photograph, the plants, the land around the block and the lidar view. `points.py` uses the plants that `leaves.py` finds.
 
 `thin.py` finds lumps that a first surface wraps around stray points in trees. Run it after a first `surface.py`, and then run `surface.py` again.
 

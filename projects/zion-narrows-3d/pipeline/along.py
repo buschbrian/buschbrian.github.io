@@ -59,4 +59,4 @@ open(WEB+"water.bin.gz","wb").write(gzip.compress(b,9,mtime=0))
 json.dump(dict(n=n,last=LAST,step=2,hor=len(st),off=len(off),water=dict(v=len(x),t=len(q)),places=[dict(name=nm,k=k,mi=mi) for (nm,_,_,mi),k in zip(pl,ks)]),open(WEB+"river.json","w"),separators=(",",":")); say("water",len(x),len(q),[os.path.getsize(WEB+f)//1000 for f in("river.bin.gz","water.bin.gz")],"kB")
 if __name__=="__main__" and os.environ.get("CHECK"):
     bad=np.flatnonzero(wid<4.5); say("narrow stations",bad.tolist()[:80],wid[bad].round(1).tolist()[:80],"way",way[bad].round(1).tolist()[:40]); say("dark stations",(st[skyshare<.02]).tolist()[:80])
-    np.savez(N+"work/ground.npz",g8=g8,way=way,wid=wid)
+np.savez(N+"work/ground.npz",g8=g8,way=way,wid=wid)      # for patch.py

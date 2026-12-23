@@ -64,6 +64,7 @@
 
 @media (max-height: 760px) { #strip { height: 72px; } .canyon #panel { max-height: calc(100vh - 308px); } }
 /* Where the panel has more below, its lower edge fades. */
+.canyon #panel:has(details[open]) { padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); }
 @media (max-height: 860px), (max-width: 720px) { .canyon #panel { padding-bottom: 26px; mask-image: linear-gradient(#000 calc(100% - 26px), transparent); } }
 @media (max-width: 1320px) { #ticks li:nth-child(2) { transform: translateX(-100%); } }
 @media (max-width: 900px) {

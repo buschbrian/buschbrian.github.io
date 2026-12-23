@@ -118,6 +118,10 @@ void main() {
   outc += (uSkyCol * open * smoothstep(-.1, .8, R.y) * 1.8 + uSunCol * glow) * shine * (.035 + .55 * edge);
   outc += uSunCol * sun * shine * pow(max(0., dot(R, uSun)), 24.) * .25;
   outColor = vec4(haze(outc, dist), 1.);
+  #ifndef FLAT
+  // The back of the surface shows only through an opening the lidar left in a wall. It is drawn as rock in deep shade.
+  if (!gl_FrontFacing) outColor.rgb = c * (uSkyCol * .10 + uSunCol * .042);
+  #endif
   #ifdef SWEEP
   outColor.rgb += vec3(1., .55, .22) * exp(-sweepD * sweepD * .6) * .6;
   #endif
