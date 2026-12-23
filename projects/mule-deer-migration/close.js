@@ -19,6 +19,7 @@ import {
   seal,
   shrub,
   twigSheet,
+  HERD,
 } from "./plants.js";
 import { crossingGround, highway } from "./road.js";
 import { rnd } from "./twigs.js";
@@ -748,6 +749,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         body.setMatrixAt(i + 1, M);
         herd.furs[i].matrix.copy(M);
         mates.value[i].set(o.x, o.z, herd.on ? o.k : 0);
+        HERD.value[i + 1].set(o.x, o.z, herd.on ? o.k : 0);
       });
       // less sky reaches a deer under the road
       [{ x, z }, ...others].forEach((o, i) => {
@@ -760,6 +762,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       body.count = herd.on ? 1 + others.length : 1;
       body.instanceMatrix.needsUpdate = true;
       feet.value[4].set(x, 0, z);
+      HERD.value[0].set(x, z, 1);
       const oy = s.e0 * k;
       cam.position.set((eye.x - s.x) * 1000, eye.y * 1000 - oy, (eye.z - s.z) * 1000);
       P.set((look.x - s.x) * 1000, look.y * 1000 - oy, (look.z - s.z) * 1000);
