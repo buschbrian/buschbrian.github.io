@@ -170,6 +170,38 @@ export async function loadTrail() {
       come = g(3);
     return { level: g(0) - 3 * cl((come - now) / 1.5), u: g(1), v: g(2), come };
   };
+  // the highest water at a place in the saved moments: its level, depth in meters, and the minute it comes. null where water never comes
+  let tops = null;
+  const peakAt = (x, y) => {
+    const s = tileAt(x, y, wslot);
+    if (s < 0) return null;
+    if (!tops) {
+      tops = { v: new Float32Array(wn * n2), f: new Uint8Array(wn * n2) };
+      for (let t = 0; t < wn; t++)
+        for (let k = 0; k < n2; k++) {
+          let v = -1e9;
+          for (let f = 0; f < F; f++) {
+            const l = lev[(t * F + f) * n2 + k];
+            if (l > v) {
+              v = l;
+              tops.f[t * n2 + k] = f;
+            }
+          }
+          tops.v[t * n2 + k] = v / 100;
+        }
+    }
+    const u = ((x - X0) % T) / 2,
+      v = ((Y1 - y) % T) / 2,
+      i = u | 0,
+      j = v | 0,
+      a = u - i,
+      b = v - j,
+      k = s * n2 + j * N + i,
+      near = s * n2 + min(N - 1, Math.round(v)) * N + min(N - 1, Math.round(u));
+    if (arr[near] > 6000) return null;
+    const level = (tops.v[k] * (1 - a) + tops.v[k + 1] * a) * (1 - b) + (tops.v[k + N] * (1 - a) + tops.v[k + N + 1] * a) * b;
+    return { level, depth: max(0, level - hAt(x, y)), time: W.times[tops.f[near]] };
+  };
   const levelAt = (x, y) => waterAt(x, y)?.level ?? -99,
     depthAt = (x, y) => max(0, levelAt(x, y) - hAt(x, y));
   // the trail as a line, by distance walked
@@ -216,5 +248,5 @@ float trGround(vec2 p){vec2 f;float s=trSlot(p,f).r-1.;if(s<-.5)return -99.;retu
 vec4 trWater(vec2 p){vec2 f;float s=trSlot(p,f).g-1.;if(s<-.5)return vec4(-99.,0.,0.,9999.);vec2 u=(vec2(mod(s,${wcols}.),floor(s/${wcols}.))*${N}.+.5+f*${N - 1}.)/vec2(${wcols * N}.,${wrows * N}.);vec4 w=mix(texture2D(trA,u),texture2D(trB,u),trK);w.x-=3.*clamp((w.w-trM)/1.5,0.,1.);return w;}
 `;
   set(715);
-  return { J, X0, Y1, NX, NY, T, G, Z, slot, wslot, wide, wideAt, hAt, slopeAt, waterAt, levelAt, depthAt, line, set, U, GLSL };
+  return { J, X0, Y1, NX, NY, T, G, Z, slot, wslot, wide, wideAt, hAt, slopeAt, waterAt, levelAt, depthAt, peakAt, line, set, U, GLSL };
 }
