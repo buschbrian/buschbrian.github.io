@@ -55,6 +55,7 @@
 .lab.big { font-size: 15px; }
 .lab.road { color: #ffd9cf; }
 .lab.gap { color: #ffe39a; }
+.lab.more { color: #a9f3f0; font-size: 16px; }
 
 @media (max-width: 760px) {
   #intro img { object-position: 60% 20%; }
