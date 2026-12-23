@@ -349,9 +349,10 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
     levels.forEach((L, k) => g.add(landMesh(L, k, q)));
     g.add(waterMesh(levels, q));
     near.scale.setScalar(0.001);
-    near.add(building.model);
-    building.model.position.copy(q.foot);
-    building.model.rotation.y = th;
+    const model = building.model.clone(); // its own copy, because the site on screen may use the same building
+    near.add(model);
+    model.position.copy(q.foot);
+    model.rotation.y = th;
     const walls = terrace(q);
     if (walls) {
       near.add(walls);
@@ -362,11 +363,11 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
     g.add(near);
     const e = (HALF * q.levels[3].cell) / 1000 - 0.7;
     q.group = g;
-    q.building = building;
+    q.building = { ...building, model };
     q.near = near;
     q.hole = new THREE.Vector4(q.x - e, -q.y - e, q.x + e, -q.y + e);
     q.dispose = () => {
-      near.remove(building.model);
+      near.remove(model);
       if (walls) {
         near.remove(walls);
         walls.children.forEach((o) => o.geometry.dispose());

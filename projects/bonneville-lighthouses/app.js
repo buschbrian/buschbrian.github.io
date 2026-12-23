@@ -31,6 +31,7 @@ const fail = (m) => {
   const e = $("#err");
   e.hidden = !m;
   e.textContent = m;
+  e.style.top = $("header").getBoundingClientRect().bottom + 10 + "px";
 };
 
 // ---- data ----
@@ -414,6 +415,7 @@ function solid(g) {
 }
 
 // ---- the twelve lights ----
+const foot = (m) => Math.round(m * 3.28084) + " ft";
 const feet = (m) => {
   const f = m * 3.28084;
   return (f < 200 ? Math.round(f) : Math.round(f / 10) * 10).toLocaleString("en-US") + " ft";
@@ -683,7 +685,7 @@ function setTime(t) {
   const B = ramp(a, PAPER_LOW);
   paper.a.value.copy(ramp(a, PAPER));
   paper.b.value.copy(B);
-  table.userData.shade = 0.05 + 0.27 * sstep(a, 2, 16);
+  table.userData.shade = 0.32 * sstep(a, 0, 16);
   const dark = a < (real > 0.5 ? 3.5 : -1.5),
     R = document.documentElement.style;
   R.setProperty("--ink", dark ? "#f1ede2" : "#2b303a");
@@ -762,7 +764,7 @@ const mid = new V3(-2, 0, -38),
   subHome = $("#sub").textContent;
 const cap = (s) =>
   s
-    ? `${s.q.name}: ${s.after ? "after " + s.after : "a brick ward house"}. ${feet(s.t.tall)} tall, its light ${feet(s.high)} above the lake and seen ${s.miles} miles.`
+    ? `${s.q.name}: ${s.after ? "after " + s.after : "a brick ward house"}. ${foot(s.t.tall)} tall, its light ${feet(s.high)} above the lake and seen ${s.miles} miles.`
     : subHome;
 function show(s) {
   at = s;
@@ -793,7 +795,10 @@ async function settle(s) {
   } catch (e) {
     if (n !== want) return;
     loading = fly = null;
-    if (at === s) show(here && here.near.visible ? here.site : null);
+    if (at === s) {
+      show(here && here.near.visible ? here.site : null);
+      if (calm) place(at ? siteView(at) : homeView());
+    }
     aim = here?.site ?? null;
     pick = true;
     fail("The lighthouse at " + s.q.name + " did not load. Choose it again to retry.");
@@ -846,10 +851,11 @@ function siteView(s, kind = "all") {
     return { t: new V3(s.x, up(pad + lamp), s.z), d: (0.007 + tall * 0.00016) * Math.sqrt(k), az: Math.PI - q, pol: 86 * rad };
   }
   if (kind === "door") {
-    // a person's view from in front of the entrance, looking up, on whichever side no bank stands in the way
-    const d = long / 2 + Math.max(18, tall * 1.02) * Math.sqrt(k),
+    // a person's view from in front of the entrance, looking up, far enough back to see the top, on whichever side no bank stands in the way
+    const r = Math.sqrt(k),
+      d = Math.max(long / 2 + 18 * r, tall * 1.4 * r - s.t.mid),
       side = Math.sin(h - f * rad) > 0 ? 1 : -1,
-      t = new V3(lerp(c.x, s.x, 0.7), up(pad + tall * 0.44), lerp(c.z, s.z, 0.7)),
+      t = new V3(lerp(c.x, s.x, 0.7), up(pad + tall * 0.48), lerp(c.z, s.z, 0.7)),
       land = (x, z) => (here?.site === s ? here.lake + here.ground((x - here.x) * 1000, (z + here.y) * 1000) : pad);
     let e,
       least = Infinity;
@@ -968,6 +974,7 @@ document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => at && he
 let aim = null,
   pick = true,
   closing = false,
+  named = null,
   was = 0;
 const tip = { x: innerWidth / 2, y: innerHeight / 2 };
 const nearest = () => {
@@ -1042,10 +1049,28 @@ function glide(d) {
   cam.position.copy(ctl.target).addScaledVector(eye(v), d);
   cam.lookAt(ctl.target);
 }
-gl.domElement.addEventListener("wheel", (e) => Object.assign(tip, { x: e.clientX, y: e.clientY }), {
-  capture: true,
-  passive: true,
-});
+gl.domElement.addEventListener(
+  "wheel",
+  (e) => {
+    if (named && Math.hypot(e.clientX - named.x, e.clientY - named.y) > 6) named = null;
+    if (!named) return Object.assign(tip, { x: e.clientX, y: e.clientY });
+    cam.updateMatrixWorld();
+    pv.set(named.s.x, up(named.s.lamp) * U.uVE.value, named.s.z).project(cam);
+    Object.assign(tip, { x: ((pv.x + 1) / 2) * innerWidth, y: ((1 - pv.y) / 2) * innerHeight });
+  },
+  { capture: true, passive: true },
+);
+for (const s of sites)
+  s.el.addEventListener(
+    "wheel",
+    (e) => {
+      // zooming over a name goes to its light, and keeps going there after the name is gone, until the pointer moves
+      e.preventDefault();
+      if (!at) named = { s, x: e.clientX, y: e.clientY };
+      gl.domElement.dispatchEvent(new WheelEvent("wheel", e));
+    },
+    { passive: false },
+  );
 gl.domElement.addEventListener(
   "touchmove",
   ({ touches: [a, b] }) => b && Object.assign(tip, { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }),
@@ -1185,8 +1210,8 @@ function labels() {
           )
           .find(
             ([a, b]) =>
-              a > 4 &&
-              a + w < innerWidth - 4 &&
+              a > 2 &&
+              a + w < innerWidth - 2 &&
               b > 4 &&
               b + h < floor - 4 &&
               !boxes.some((q) => a < q[2] && a + w > q[0] && b < q[3] && b + h > q[1]) &&
@@ -1237,12 +1262,14 @@ function tick(now) {
   const real = (now - t0) / 1000,
     dt = Math.min(0.05, real);
   t0 = now;
+  let held = false; // over the new place, waiting for its ground
   if (play) setTime(hour + dt * (Math.asin(sun.y) < 0.25 && Math.asin(sun.y) > -0.3 ? 0.35 : 0.9));
   if (fly) {
     const k = Math.min(1, fly.k + Math.min(real, 0.1) / fly.secs),
       e = k * k * (3 - 2 * k),
       d = fly.dist(e);
-    if (!(at && here?.site !== at && d < 26 && d < fly.dist(fly.k ** 2 * (3 - 2 * fly.k)))) {
+    held = at && here?.site !== at && d < 26 && d < fly.dist(fly.k ** 2 * (3 - 2 * fly.k));
+    if (!held) {
       fly.k = k;
       const p = fly.pan(e);
       place({
@@ -1263,7 +1290,7 @@ function tick(now) {
   let d = cam.position.distanceTo(ctl.target);
   glide(d);
   look(d);
-  if (next && (!here || !fly || fly.k > 0.4) && !(at && !fly && here?.site === at)) swap();
+  if (next && (!here || !fly || fly.k > 0.4 || held) && !(at && !fly && here?.site === at)) swap();
   if (at && !fly && here?.site === at && !loading && d > 170) show(null); // zoomed out by hand
   // keep the eye at least a person's height above the ground
   if (here && U.uReal.value > 0.9) {
