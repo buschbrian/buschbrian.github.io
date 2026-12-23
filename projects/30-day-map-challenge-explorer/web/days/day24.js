@@ -7,7 +7,7 @@
 export default async function build(ctx) {
   const { THREE, makeWorld, viewOf, look, surf, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const meta = await json(XB + 'assets/explore/day24-net.json');
-  const buf = await (await fetch(XB + 'assets/explore/day24-net.bin')).arrayBuffer();
+  const buf = await ctx.buffer('assets/explore/day24-net.bin');
   const XY = new Float32Array(buf, 0, meta.vertices * 2);
   const PT = new Int32Array(buf, meta.vertices * 8, meta.parts * 3);
   const rows = meta.rows, NF = rows.length, NP = meta.parts;
