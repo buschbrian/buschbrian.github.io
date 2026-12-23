@@ -15,12 +15,13 @@ export const MUD = {
 };
 const rgb = (c) => "vec3(" + c.map((v) => v.toFixed(3)).join() + ")";
 
-// one repeating picture of rough water: slope across, slope along, height, and a net of foam whose values are spread
-// evenly, so a threshold of 0.8 always covers a fifth of the water
-let tile = null;
-export function roughWater(aniso) {
-  if (tile) return tile;
-  const n = 512,
+// repeating pictures of water: slope across, slope along, height, and foam whose values are spread evenly, so a threshold
+// of 0.8 always covers a fifth of the water. The rough one has creases, ripples and a net of foam. The smooth one has only
+// rounded swellings, and its foam gathers in lines.
+const tiles = {};
+export function roughWater(aniso, smooth = false) {
+  if (tiles[smooth]) return tiles[smooth];
+  const n = smooth ? 256 : 512,
     N = n * n,
     h = new Float32Array(N),
     net = new Float32Array(N),
@@ -80,6 +81,11 @@ export function roughWater(aniso) {
         y = j / n,
         u = x + 0.05 * w1(x, y),
         v = y + 0.05 * w2(x, y);
+      if (smooth) {
+        h[k] = 0.6 * a4(u, v) + 0.42 * a8(u, v) + 0.16 * b16(u, v);
+        net[k] = -abs(a4(v, u) + 0.35 * b8(v, u)) + 0.07 * a32(u, v);
+        continue;
+      }
       // rounded swellings that meet in creases, as in fast muddy water, with finer ripples over them
       h[k] =
         0.5 * a4(u, v) +
@@ -132,7 +138,7 @@ export function roughWater(aniso) {
   t.generateMipmaps = true;
   t.anisotropy = min(4, aniso);
   t.needsUpdate = true;
-  return (tile = t);
+  return (tiles[smooth] = t);
 }
 
 // two distances for each spot, along the current and across it, so waves and streaks follow every bend. They are the
@@ -294,7 +300,7 @@ float waves(vec2 q,float d,float V,out float brk){float A=abs(V),F=A/sqrt(9.81*m
   // trains of standing waves: crests hold their place while the water runs through, and peak in rows of points. Their
   // length is the one that keeps still against this current
   for(int i=0;i<3;i++){float L=Ls[i],m=log(max(L0,.3)/L)/.52,k=exp(-m*m)*smoothstep(-.18,.42,lowN(vec2(q.x/(19.*L)-time*.0011,q.y/(8.*L))+float(i)*.31)),bent=n1+n2*.6,a=.55+.45*cos(q.y*3.9/L+bent*2.+L),c=cos(6.2831853*q.x/L+bent*3.4+.35*sin(time*.9+q.y*.4+L)),top=.5+.5*a*c;
-    h+=2.*min(.40*d,.062*L)*smoothstep(.55,1.0,F)*k*(top*top-.25-.125*a*a);brk=max(brk,smoothstep(.62,.93,top)*smoothstep(.72,1.05,F)*k);}
+    h+=2.*rise*min(.40*d,.062*L)*smoothstep(.55,1.0,F)*k*(top*top-.25-.125*a*a);brk=max(brk,smoothstep(.62,.93,top)*smoothstep(.72,1.05,F)*k);}
   // surges: low steps of water that run down the wash faster than the current
   float r=(q.x-time*4.4)/41.+n2*.35+n1*.2,i=floor(r),f=r-i,on=wh(i)*smoothstep(.6,.95,F);h+=.24*on*((f<.955?pow(f/.955,3.):1.-smoothstep(.955,1.,f))-.2612)*min(1.,d);brk=max(brk,on*smoothstep(.93,.965,f)*(1.-smoothstep(.985,1.,f))*.9);
   // swells that ride along
@@ -316,7 +322,7 @@ void main(){vec2 p=vec2(position.x,-position.z);float L=lev(p),d=L-bedz(p);vec4 
   vP=vec3(position.x,y,position.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`;
 
 const SURFACE_F = `
-uniform sampler2D hz0,hz1,wake;uniform vec4 hzB;uniform float fogD,foamy,tele,pool;uniform vec3 sunD,sunC,skyC,fogC,rockC;
+uniform sampler2D hz0,hz1,wake,smT;uniform vec4 hzB;uniform float fogD,foamy,tele,pool;uniform vec3 sunD,sunC,skyC,fogC,rockC;
 varying vec3 vP;varying vec4 vS,vM,vK;
 float skyl(vec2 p,vec2 r){vec2 u=vec2((p.x-hzB.x)/hzB.z,(hzB.y-p.y)/hzB.w);vec4 a=texture2D(hz0,u),b=texture2D(hz1,u);float h[8]=float[8](a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w);float k=mod(atan(r.y,r.x)*1.2732395+8.,8.);int i=min(int(k),7);return mix(h[i],h[(i+1)&7],k-float(i));}
 void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normalize(vS.zw);float V=vM.w,A=abs(V);
@@ -329,8 +335,14 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   vec3 v=cameraPosition-vP;float dist=length(v);v/=dist;float z=dist/tele;
   // two copies of the pattern ride the current by turns; each starts again somewhere else while it is faded out
   float T=2.3,ph=time/T+vK.w,a=fract(ph),b=fract(ph+.5),wa=1.-abs(2.*a-1.),wb=1.-wa,even=1./sqrt(wa*wa+wb*wb);vec2 oa=q-vec2(V*(a-.5)*T,0.),ob=q-vec2(V*(b-.5)*T,0.),ja=fract(floor(ph)*vec2(.618,.414)),jb=fract(floor(ph+.5)*vec2(.732,.236)+.5);
-  #define RIDE(S,O) ((texture2D(wT,oa/(S)+ja+O)*wa+texture2D(wT,ob/(S)+jb+O)*wb)*2.-1.)
+  #define RIDE_(X,S,O) ((texture2D(X,oa/(S)+ja+O)*wa+texture2D(X,ob/(S)+jb+O)*wb)*2.-1.)
+  #define RIDE(S,O) RIDE_(wT,S,O)
+  #ifdef CANYON
+  // seen from just above the water, so the shape comes from rounded swellings. The fine pattern only breaks up the foam
+  vec4 big=RIDE_(smT,vec2(11.,7.7),0.),mid=RIDE_(smT,vec2(4.7,3.4),.3),line=RIDE_(smT,vec2(31.,5.3),.13),held=texture2D(smT,(q-vec2(time*.5+.25*sin(time*.8+q.y*.6),0.))/vec2(7.9,12.)+.61)*2.-1.,tiny=RIDE(vec2(2.3,1.3),.7);
+  #else
   vec4 big=RIDE(vec2(7.3,5.1),0.),mid=RIDE(vec2(2.9,1.9),.3),line=RIDE(vec2(29.,2.8),.13),held=texture2D(wT,(q-vec2(time*.5+.25*sin(time*.8+q.y*.6),0.))/vec2(6.3,11.)+.61)*2.-1.,tiny=z<45.?RIDE(vec2(.83,.61),.7)*smoothstep(45.,12.,z):vec4(0.);
+  #endif
   // boils: slick domes that well up, spread and drift off
   float slick=0.,rim=0.;vec2 heave=vec2(0.);{vec2 c=(q-vec2(time*2.6,0.))/vec2(8.3,6.7),i=floor(c);c-=i;float n=wh(dot(i,vec2(1.,57.))),life=fract(time/7.+n*9.),r=mix(.07,.36,sqrt(life));vec2 e=c-.5-.16*(vec2(wh(n*7.1),wh(n*3.7))-.5);float l=length(e)+.05*big.b+.02*mid.b,on=step(.42,n)*sin(3.14159*life)*smoothstep(.45,.9,d)*smoothstep(.8,2.,A);slick=on*smoothstep(r,r*.72,l);rim=on*exp(-pow((l-r)/.028,2.));heave=normalize(e+1e-4)*(-.16*slick*l/r-.20*rim);}
   float wk=texture2D(wake,WK(p)).r*smoothstep(.8,2.4,A)*smoothstep(.05,.3,d);vec2 pt=vec2(0.);
@@ -338,10 +350,35 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   pt=parted(p);
   #endif
   float busy=smoothstep(.25,3.4,A)*(.55+.6*smoothstep(.6,1.1,abs(vK.z)))*(1.-.75*slick)*rough,riffle=smoothstep(.65,1.05,abs(vK.z))*(1.-smoothstep(.35,.95,d))*smoothstep(.04,.18,d);
-  vec2 g=vM.yz+heave+((big.rg*.17+mid.rg*.24+tiny.rg*.20)*even+held.rg*.11)*(busy+.10)+held.rg*vec2(.42,.20)*riffle+(mid.rg*.30+tiny.rg*.22)*(wk+pt.y+.8*vK.x),wg=f*g.x+vec2(-f.y,f.x)*g.y;vec3 n=normalize(vec3(-wg.x,1.,wg.y));
+  #ifdef CANYON
+  vec2 g=vM.yz*1.15+heave*.8+((big.rg*.20+mid.rg*.11)*even+held.rg*.09)*(busy+.12)+held.rg*vec2(.22,.10)*riffle+tiny.rg*(.10*(wk+vK.x)+.045*even*busy*smoothstep(40.,8.,z))
+  #else
+  vec2 g=vM.yz+heave+((big.rg*.17+mid.rg*.24+tiny.rg*.20)*even+held.rg*.11)*(busy+.10)+held.rg*vec2(.42,.20)*riffle+(mid.rg*.30+tiny.rg*.22)*(wk+pt.y+.8*vK.x)
+  #endif
+  ,wg=f*g.x+vec2(-f.y,f.x)*g.y;vec3 n=normalize(vec3(-wg.x,1.,wg.y));
   // coral mud, darker in streaks along the current and in the troughs
   float h=vM.x+.05*big.b*busy;vec3 mud=mix(${rgb(MUD.deep)},${rgb(MUD.coral)},smoothstep(-.16,.72,.5+streak*line.b*even+.14*big.b+.10*mid.b+h*crest));mud=mix(mud,${rgb(MUD.coral)}*.9,.35*slick)*tone;
-  float open=1.-.28*(skyl(p,vec2(-f.y,f.x))+skyl(p,vec2(f.y,-f.x))),sunny=smoothstep(-.03,.05,sunD.y-skyl(p,vec2(sunD.x,-sunD.z)+1e-4)),key=max(dot(n,normalize(vec3(-.42,.80,.42))),0.);vec3 light=skyC*(.30+.92*key*key)*mix(.72,1.,open)+sunC*max(dot(n,sunD),0.)*sunny*1.25,c=mud*light*1.16;
+  float open=1.-shade*(skyl(p,vec2(-f.y,f.x))+skyl(p,vec2(f.y,-f.x))),sunny=smoothstep(-.03,.05,sunD.y-skyl(p,vec2(sunD.x,-sunD.z)+1e-4)),key=max(dot(n,normalize(
+  #ifdef CANYON
+  vec3(f.x*.62,.78,-f.y*.62)
+  #else
+  vec3(-.42,.80,.42)
+  #endif
+  )),0.);vec3 light=skyC*(.30+.92*key*key)*mix(.72,1.,open)+sunC*max(dot(n,sunD),0.)*sunny*1.25,c=mud*light*1.16;
+  #ifdef CANYON
+  // the gray light between the walls would turn the mud mauve
+  c*=vec3(1.12,.96,.88);
+  // foam: soft on breaking crests, and gathered in broken lines that trail down the current
+  float lace=.5+.5*(tiny.a*.80+mid.b*.30)*even,lines=smoothstep(.45,1.,line.a*even)*smoothstep(-.35,.5,mid.b+big.b)*smoothstep(.8,2.4,A)*.50,shore=exp(-pow((d-.07)/.06,2.))*smoothstep(.2,1.2,A)*.6,amount=clamp(vK.x*.66*smoothstep(-.02,.22,vM.x+.08)+vK.y*.45+lines+rim*.25+wk*.7+riffle*.5*smoothstep(0.,.8,held.b)+shore,0.,1.),foam=smoothstep(.98-amount,1.50-amount,lace+.10)*smoothstep(0.,.3,amount);
+  c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*.7)*vec3(1.08,.98,.90)*light*1.5,foam*.75);
+  // reflections: the pale sky from faces that tilt up or away, and from the rest the wet walls, near black with pale strips.
+  // The strips stand upright, and the waves break them into short streaks of light
+  float nv=max(dot(n,v),.02),fr=.03+.80*pow(1.-nv,4.4);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(p,to),up=smoothstep(-.13,.09,r.y-.60*sk),strip=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/19.,r.y*.10+.2)).b*2.-1.,strip2=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/7.3,r.y*.14+.7)).b*2.-1.;
+  vec3 wall=mix(vec3(.050,.040,.036),vec3(.46,.32,.24),smoothstep(.02,.62,strip+.5*strip2))*(.55+1.1*r.y),sky=skyC*mix(1.32,1.10,r.y);c=mix(c,mix(wall*skyC,sky,up),fr*(1.-foam*.7));
+  // the tight wet shine of the gap in the walls downstream
+  c+=skyC*(1.-foam)*(.42*pow(max(dot(r,normalize(vec3(f.x*.80,.60,-f.y*.80))),0.),70.)+.16*pow(max(dot(r,normalize(vec3(-f.x*.45,.89,f.y*.45))),0.),30.));
+  c*=mix(.52,1.,smoothstep(.02,.24,edge));
+  #else
   // foam: on breaking crests, around what stands in the way, along the banks, and drawn out in lines
   float lace=.5+(mid.a*.22+big.a*.13+line.a*.15+tiny.a*.15)*even,shore=exp(-max(d,0.)/.16)*smoothstep(.25,1.4,A)*.42,lines=smoothstep(.34,.80,line.a*.6+line.b*.55)*smoothstep(1.,3.,A)*.34,amount=(vK.x*.60*smoothstep(-.05,.18,vM.x+.10)+vK.y*.5+lines+rim*.35+wk*.72+riffle*.62*smoothstep(-.1,.75,held.b+.5*held.r))*foamy+pt.y+shore;
   #ifdef TRUCKS
@@ -354,6 +391,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   vec3 nr=normalize(mix(n,vec3(0.,1.,0.),.18)),r=reflect(-v,nr);r.y=abs(r.y);float nv=max(dot(nr,v),0.)+.05+.05*smoothstep(20.,120.,z),fr=.045+.80*pow(1.-min(nv,1.),4.2),up=smoothstep(-.16,.22,r.y-skyl(p,r.xz*vec2(1.,-1.))+.04*mid.b);c=mix(c,mix(rockC*skyC*mix(.40,1.55,smoothstep(.02,.58,r.y+.05*mid.b)),skyC*mix(1.15,1.7,r.y),up),fr*(1.-foam*.6));
   // wet glints of the brightest cloud
   c+=skyC*(1.-foam*.8)*mix(.55,1.,up)*(.42*pow(max(dot(r,normalize(vec3(-.30,.86,.42))),0.),26.)+.20*pow(r.y,6.));
+  #endif
   c+=sunC*sunny*pow(max(dot(reflect(-v,n),sunD),0.),120.)*1.3;
   c=mix(c*mix(.70,1.,smoothstep(0.,.16,edge)),fogC,1.-exp(-fogD*fogD*dist*dist));gl_FragColor=vec4(c,smoothstep(0.,.07,edge));
   #include <colorspace_fragment>
@@ -482,9 +520,12 @@ export function makeWater({
   drops = 900,
   foamy = 1,
   rough = 1,
-  streak = 0.36,
-  crest = 0.95,
-  tone = 0.84,
+  streak = 0.2,
+  crest = 0.75,
+  tone = 1,
+  shade = 0.28,
+  rise = 1,
+  canyon = false,
   rock = [0.56, 0.43, 0.34],
 }) {
   const st = streamField(field),
@@ -496,6 +537,7 @@ export function makeWater({
     tele: { value: 1 },
     ...uniforms,
     wT: { value: roughWater(aniso) },
+    smT: { value: canyon ? roughWater(aniso, true) : null },
     stT: { value: st.tex },
     stB: { value: st.box },
     hz0: { value: hz0 },
@@ -510,9 +552,9 @@ export function makeWater({
     U.TK = { value: trucks.map(([x, y, deg]) => new THREE.Vector4(x, y, cos(a(deg)), sin(a(deg)))) };
     U.TV = { value: trucks.map(() => new THREE.Vector3(1, 0, 0)) };
   }
-  const defines = trucks ? { TRUCKS: 1 } : {},
+  const defines = { ...(trucks && { TRUCKS: 1 }), ...(canyon && { CANYON: 1 }) },
     head =
-      `const float rough=${fl(rough)},streak=${fl(streak)},crest=${fl(crest)},tone=${fl(tone)};vec2 WK(vec2 p){return vec2((p.x-(${fl(x0)}))/${fl(wide)},((${fl(y1)})-p.y)/${fl(tall)});}\n` +
+      `const float rough=${fl(rough)},streak=${fl(streak)},crest=${fl(crest)},tone=${fl(tone)},shade=${fl(shade)},rise=${fl(rise)};vec2 WK(vec2 p){return vec2((p.x-(${fl(x0)}))/${fl(wide)},((${fl(y1)})-p.y)/${fl(tall)});}\n` +
       front +
       WAVES,
     mat = new THREE.ShaderMaterial({

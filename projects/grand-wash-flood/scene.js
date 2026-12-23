@@ -673,6 +673,9 @@ float speed(vec2 p,vec4 st,float d){return min(6.,pow(d,.667)*sqrt(clamp((level(
       return [u * q, v * q];
     },
     drops: 1100,
+    canyon: true,
+    shade: 0.6,
+    rise: 1.3,
   });
 })();
 const waterMat = water.mat;
