@@ -85,6 +85,7 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 5. `pack_trailhead_water.py a50`
 6. `pack_storm.py`
 7. `pack_sky.py`, which traces the sky over the wash through the storm and writes `sky.bin` beside the page's code, in Git
+8. `pack_runoff.py`, which traces storm water off the slickrock for the trailhead and canyon views. It reads only the page data, so it also runs without the lidar tiles
 
 The files in `work/` come from these, which need the internet: `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `osm_lines.py`, `wide_fetch.py`, `storm_fetch.py` and `radar3d.py`. `camfit_search.py` and `camfit_second.py` found where the two canyon photos were taken. `find_camera.py` and `find_trucks.py` did the same for the trailhead video and the parked trucks.
 

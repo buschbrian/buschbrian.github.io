@@ -346,7 +346,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   float lace=.5+(mid.a*.22+big.a*.13+line.a*.15+tiny.a*.15)*even,shore=exp(-max(d,0.)/.16)*smoothstep(.25,1.4,A)*.42,lines=smoothstep(.34,.80,line.a*.6+line.b*.55)*smoothstep(1.,3.,A)*.34,amount=(vK.x*.60*smoothstep(-.05,.18,vM.x+.10)+vK.y*.5+lines+rim*.35+wk*.72+riffle*.62*smoothstep(-.1,.75,held.b+.5*held.r))*foamy+pt.y+shore;
   #ifdef TRUCKS
   // the pool under the waterfall boils white
-  amount=max(amount,(1.-smoothstep(.35,1.25,length((p-vec2(246.,104.))/vec2(9.,10.))+.25*big.b))*min(pool*1.3,.95));
+  amount=max(amount,(1.-smoothstep(.35,1.25,length((p-vec2(246.3,101.5))/vec2(7.,8.))+.25*big.b))*min(pool*1.3,.95));
   #endif
   amount=clamp(amount,0.,1.);float soft=.10+.30*smoothstep(30.,240.,z),foam=smoothstep(1.-amount-soft,1.-amount+soft,lace)*smoothstep(0.,.10,amount)*(.55+.45*smoothstep(-.6,.5,tiny.a+mid.b));
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},clamp(foam*.8+.3*mid.b,0.,1.))*light*1.14,foam*.85);

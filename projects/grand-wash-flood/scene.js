@@ -10,6 +10,7 @@ import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
+import { makeRunoff } from "./waterfall.js";
 import { makeWeather } from "./weather.js";
 import { rockScans, rockShader, carve, SOAK, soakFrom } from "./rock.js";
 import { makeWater } from "./water.js";
@@ -847,6 +848,16 @@ const atTrucks = () => {
         (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
         " deep";
 };
+const { skyC, sunC, fogC, fogD } = waterMat.uniforms,
+  // storm water off the canyon walls
+  shed = await makeRunoff({
+    S,
+    U: { time: U.time, fall: { value: 0 }, skyC, sunC, fogC, fogD },
+    NOISE,
+    file: "near_runoff.json.gz",
+    off: HERE,
+    rain: meta.rain,
+  });
 function setTime(m) {
   now = m;
   const T = W.times;
@@ -897,6 +908,7 @@ function setTime(m) {
   S.fog.color.copy(air.pale);
   S.fog.density = air.haze;
   waterMat.uniforms.fogD.value = S.fog.density;
+  shed.set(m);
   lift();
   const h = floor(m / 60);
   const clock = ((h + 11) % 12) + 1 + ":" + String(floor(m % 60)).padStart(2, "0") + (h < 12 ? " a.m." : " p.m.");

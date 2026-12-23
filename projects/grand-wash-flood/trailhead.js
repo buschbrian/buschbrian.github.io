@@ -11,6 +11,7 @@ import { loadVehicles, makeVehicle, footprints, canyonLight } from "./vehicles.j
 import { DATA as D, buffer, unzip } from "./data.js";
 import { rockShader, SOAK } from "./rock.js";
 import { makeWater } from "./water.js";
+import { makeWaterfall } from "./waterfall.js";
 import { DIRT, STAND, boulder, fallenLog, ledge, rockSkin, slab, standGround, strew, tint, wear } from "./slope.js";
 const { min, max, hypot, floor, sin, cos, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -675,100 +676,8 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
       rock: [0.36, 0.19, 0.13],
     });
   })();
-  // Bear Canyon coming off the cliff: sheets of water thrown clear of the lip. A pattern set at the lip falls with the water and stretches as it speeds up
-  const LIP = [249.2, 94.2, 73.1],
-    FOOT = 48.9,
-    fallM = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      uniforms: { time: U.time, much: U.fall, skyC: U.skyC, sunC: U.sunC, fogC: U.fogC, fogD: U.fogD },
-      vertexShader:
-        NOISE +
-        `attribute vec3 q;uniform float time,much;varying vec3 vq;varying float vT,vA;varying vec3 vP;void main(){float T=2.22,t=q.y*T,s=time-t,w=(1.3+2.6*sqrt(much))*(1.+.30*q.y);float gust=gn(vec2(s*1.7,q.z*7.))-.5;float v0=(.4+7.2*q.z)*(.55+.5*sqrt(much))+gust*1.2;vec2 out_=vec2(-.10,.995),side=vec2(.995,.10);float lat=q.x*w+(gn(vec2(q.x*2.+q.z*5.,s*1.3))-.5)*1.5*q.y-.6*q.y*q.y;vec2 p=vec2(${LIP[0]},${LIP[1]})+out_*(v0*t)+side*lat;float z=${LIP[2]}+.35*(1.-q.x*q.x)-.5*9.81*t*t*.98-.25*t;vq=q;vT=t;vP=vec3(p.x,z,-p.y);vec4 m=viewMatrix*vec4(vP,1.);gl_Position=projectionMatrix*m;}`,
-      fragmentShader:
-        NOISE +
-        `uniform float time,much,fogD;uniform vec3 skyC,sunC,fogC;varying vec3 vq,vP;varying float vT;void main(){float s=(time-vT);vec2 a=vec2(vq.x*3.4+vq.z*13.,s*2.6);float n=gn(a)*.42+gn(a*vec2(3.1,2.7)+5.)*.33+gn(a*vec2(8.3,5.9)+9.)*.25;float edge=1.-smoothstep(.55,1.,abs(vq.x)+(gn(vec2(s*2.4,vq.x*2.+vq.z*3.))-.5)*.7);float thick=mix(1.25,.70,vq.y)*(.55+.6*min(much,1.2));float al=smoothstep(.30,.56,n*thick+edge*.42-.12)*edge*smoothstep(0.,.015,vq.y)*(1.-smoothstep(.93,1.,vq.y)*.6)*smoothstep(.02,.12,much);
-      vec3 c=mix(vec3(.19,.118,.074),vec3(.62,.455,.33),smoothstep(.30,.72,n))*mix(1.,1.18,vq.y)*(skyC*.95+sunC*.5)*(.80+.28*vq.z);float dist=length(cameraPosition-vP);c=mix(c,fogC,1.-exp(-fogD*fogD*dist*dist));gl_FragColor=vec4(c,al*.62);\n#include <colorspace_fragment>\n}`,
-    });
-  for (let l = 0; l < 9; l++) {
-    const nx = 26,
-      ny = 44,
-      q = [],
-      I = [];
-    for (let j = 0; j <= ny; j++)
-      for (let i = 0; i <= nx; i++) {
-        q.push((i / nx) * 2 - 1, j / ny, l / 8);
-        if (i < nx && j < ny) {
-          const k = j * (nx + 1) + i;
-          I.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
-        }
-      }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("q", new THREE.Float32BufferAttribute(q, 3));
-    g.setAttribute("position", new THREE.Float32BufferAttribute(q, 3));
-    g.setIndex(I);
-    const o = new THREE.Mesh(g, fallM);
-    o.frustumCulled = false;
-    o.renderOrder = 3 + l * 0.1;
-    S.add(o);
-  }
-  {
-    const n = 4200,
-      g = new THREE.InstancedBufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 1, 3, 2]);
-    g.setAttribute(
-      "k",
-      new THREE.InstancedBufferAttribute(
-        Float32Array.from({ length: n * 4 }, (_, i) => rnd(i, 2, 93)),
-        4,
-      ),
-    );
-    g.instanceCount = n;
-    const m = new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: fallM.uniforms,
-      vertexShader:
-        NOISE +
-        `attribute vec4 k;uniform float time,much;varying vec2 u;varying float tq,r,tn,k_;varying vec3 vP;void main(){float T=2.22,t=fract(time/T*(.96+.08*k.w)+k.x)*T,q=t/T,x=0.;float id=floor(k.y*44.),jx=fract(k.y*44.)-.5,h1=gh(vec2(id,3.)),h2=gh(vec2(id,8.)),h3=gh(vec2(id,15.));x=(h1*2.-1.);float pulse=gn(vec2((time-t)*1.1+h3*40.,id));float w=(1.3+2.6*sqrt(much))*(1.+.30*q),v0=(.3+7.4*pow(h2,1.25)+(k.z-.5)*(.5+.5*h2))*(.55+.5*sqrt(much))+(pulse-.5)*1.3;vec2 p=vec2(${LIP[0]},${LIP[1]})+vec2(-.10,.995)*(v0*t)+vec2(.995,.10)*(x*w*.9+jx*(.35+1.1*q)-.6*q*q);float z=${LIP[2]}+.25*(1.-x*x)-.5*9.81*t*t*.98-.25*t,sz=(.20+.42*q)*(.5+1.1*k.w*k.w)*min(1.,.4+much);vP=vec3(p.x,z,-p.y);u=position.xy;r=k.y*9.+k.x*5.;tq=q;tn=k.w;k_=h2;tn=mix(k.w,h3,.65)+(pulse-.5)*.5;vec4 e=viewMatrix*vec4(vP,1.);e.xy+=position.xy*vec2(sz,sz*(1.2+.17*9.81*t));gl_Position=projectionMatrix*e;if(k.x*.6+k.w*.4>.25+much)gl_Position=vec4(2.);}`,
-      fragmentShader:
-        NOISE +
-        `uniform float fogD;uniform vec3 skyC,sunC,fogC;varying vec2 u;varying float tq,r,tn,k_;varying vec3 vP;void main(){float d=length(u),n=gn(u*vec2(3.2,1.7)+r*7.)*.6+gn(u*vec2(7.,3.6)+r*3.)*.4,o=smoothstep(.95,.35,d+(n-.5)*1.1)*smoothstep(0.,.03,tq);vec3 c=mix(vec3(.20,.125,.078),vec3(.66,.49,.355),clamp(n*1.0+u.y*.18-u.x*.14+(tn-.5)*.7,0.,1.))*mix(1.,1.15,tq)*(skyC*.95+sunC*.5);float dist=length(cameraPosition-vP);c=mix(c,fogC,1.-exp(-fogD*fogD*dist*dist));gl_FragColor=vec4(c,o*mix(.90,.50,tq)*mix(1.,.6,k_));\n#include <colorspace_fragment>\n}`,
-    });
-    const o = new THREE.Mesh(g, m);
-    o.frustumCulled = false;
-    o.renderOrder = 3.95;
-    S.add(o);
-  }
-  const mistM = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    uniforms: { time: U.time, much: U.fall, skyC: U.skyC, fogC: U.fogC },
-    vertexShader: `attribute vec4 k;uniform float time,much;varying vec2 u;varying float a;varying float r;void main(){float L=3.+3.*k.x,t=fract(time/L+k.y),big=(1.6+8.*t)*(.7+.6*k.z);vec3 c=vec3(${LIP[0] - 0.9}+(k.z-.5)*7.-t*(5.+7.*k.w),${FOOT}+.6+t*(2.+5.5*k.x)*(.5+k.w),-(${LIP[1] + 11}+(k.w-.5)*12.+t*4.*(k.x-.3)));u=position.xy;r=k.y*6.28;a=smoothstep(0.,.12,t)*(1.-t)*(1.-t)*min(much,1.1);vec4 m=viewMatrix*vec4(c,1.);m.xy+=position.xy*big;gl_Position=projectionMatrix*m;}`,
-    fragmentShader:
-      NOISE +
-      "uniform vec3 skyC;varying vec2 u;varying float a,r;void main(){float d=length(u),n=gn(u*2.3+r*9.)*.6+gn(u*5.1+r*5.)*.4;float o=a*smoothstep(1.,.15,d+(n-.5)*1.5)*.34;gl_FragColor=vec4(vec3(.60,.545,.525)*skyC,o*.5);\n#include <colorspace_fragment>\n}",
-  });
-  {
-    const n = 170,
-      g = new THREE.InstancedBufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3));
-    g.setIndex([0, 1, 2, 1, 3, 2]);
-    g.setAttribute(
-      "k",
-      new THREE.InstancedBufferAttribute(
-        Float32Array.from({ length: n * 4 }, (_, i) => rnd(i, 1, 91)),
-        4,
-      ),
-    );
-    g.instanceCount = n;
-    const o = new THREE.Mesh(g, mistM);
-    o.frustumCulled = false;
-    o.renderOrder = 4;
-    S.add(o);
-  }
+  // Bear Canyon coming off the cliff, and storm water off the slickrock around it
+  const falls = await makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain: meta.rain });
   weather.rain(S, { depth: [40, 150, 360], lean: 0.22, zoom: U.tele });
   // moving between places
   let go = null,
@@ -837,6 +746,7 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
       U.k.value = cl((m - T[f]) / (T[f + 1] - T[f]));
       const [q, b] = base(m);
       U.fall.value = b / 5.5;
+      falls.set(m);
       api.flow = q;
       water.aim();
       sun.intensity = e.direct;
@@ -862,6 +772,7 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
       return lerp(f(tA), f(tB), U.k.value) - hAt(x, y);
     },
     trucks: T,
+    runoff: falls.runoff,
     draw(d) {
       if (go) {
         go.k = min(1, go.k + d / 2.6);
