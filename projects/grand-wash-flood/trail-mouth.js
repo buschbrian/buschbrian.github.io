@@ -538,7 +538,16 @@ export async function makeTrailMouth(K) {
         r: 6.28 * rnd(i, 4, 51),
         s: k === "willow" ? max(1.1, w) : w,
         sy: h,
-        c: river ? green(i, 5, "#e9efd6", "#fff8dc", 0.95, 1.3).multiply(dull) : k.startsWith("juniper") ? green(i, 5, "#eee0b6", "#fff0ca", 1.6, 2.1) : green(i, 8, "#eee0bf", "#fff3d8", 1.05, 1.45),
+        c:
+          k === "tamarisk"
+            ? green(i, 5, "#f2e6c4", "#fff0c8", 0.85, 1.15)
+            : k === "willow"
+              ? green(i, 5, "#e4ead0", "#fbf4d8", 0.8, 1.1).multiply(dull)
+              : river
+                ? green(i, 5, "#e9efd6", "#fff8dc", 0.95, 1.3).multiply(dull)
+                : k.startsWith("juniper")
+                  ? green(i, 5, "#eee0b6", "#fff0ca", 1.6, 2.1)
+                  : green(i, 8, "#eee0bf", "#fff3d8", 1.05, 1.45),
       });
     });
     // thickets of willow and reed, as thick and as tall as the photo and the lidar show the growth to be
@@ -624,8 +633,8 @@ export async function makeTrailMouth(K) {
         left.small.push({ ...v0, z: z - 0.1 * sz, r: 6.28 * rnd(k, 5, 33), s: sz, sy: sz, c: tint(k, 47, 0.4) });
       } else if (c < 0.7 && p.d > 0.15 && lump > 0.4)
         left.stick.push({ ...v0, z: z + 0.02, r: turn + PI / 2 + 1.5 * (rnd(k, 5, 33) - 0.5), s: 0.5 + 1.5 * rnd(k, 6, 33) ** 2, c: green(k, 7, "#c9b79e", "#a58b6e", 0.6, 1) });
-      else if (c < 0.7016 && p.d > 0.35)
-        left.trunk.push({ ...v0, z: z + 0.02, r: turn + PI / 2 + 2.4 * (rnd(k, 5, 33) - 0.5), s: 1.6 + 2.2 * rnd(k, 6, 33), c: green(k, 7, "#b9a68c", "#9a8166", 0.6, 0.95) });
+      else if (c < 0.7016 && p.d > 0.35 && left.trunk.every((t) => hypot(t.x - q.x, t.y - q.y) > 15))
+        left.trunk.push({ ...v0, z: z + 0.02, r: turn + PI / 2 + 2.4 * (rnd(k, 5, 33) - 0.5), s: 1.1 + 1.7 * rnd(k, 6, 33), c: green(k, 7, "#b9a68c", "#9a8166", 0.6, 0.95) });
       else if (c > 0.93 && lump > 0.3 && v < 1.5) {
         // mats of twigs settle where the water was slow, in rows across the current
         const w = 0.4 + 0.7 * rnd(k, 6, 33) ** 2;
@@ -682,10 +691,11 @@ export async function makeTrailMouth(K) {
   };
 }
 
+// three places the modelled flood never reaches
 const SPOTS = [
-  { id: "road", name: "Highway 24 and lower parking", at: [1181, 903], look: [1150, 926], pitch: -0.05 },
-  { id: "river", name: "Ledge across the Fremont River", at: [1236, 956], look: [1172, 922], pitch: -0.19 },
-  { id: "shoulder", name: "Slickrock above the parking", at: [1120, 948], look: [1172, 922], pitch: -0.22 },
+  { id: "road", name: "Highway 24 and lower parking", at: [1121, 971.5], look: [1160, 919], pitch: -0.05 },
+  { id: "river", name: "Ledge across the Fremont River", at: [1236, 956], look: [1172, 922], pitch: -0.18 },
+  { id: "above", name: "Slickrock above Highway 24", at: [1221, 801], look: [1165, 926], pitch: -0.31 },
 ];
 
 // ---- signs, where UDOT's inventory of 2023 has them, with its sizes and wording. Their colors and wear are drawn in
@@ -901,7 +911,7 @@ const ROAD = `
   // the crumbled edge, then gravel with red dirt in it
   float rim=edge+(gn(vec2(u*1.3,sign(o)*5.))-.5)*.30+(gn(vec2(u*6.,sign(o)*9.))-.5)*.10,loose=smoothstep(-.03-po,.05+po,w-rim);
   float blown=smoothstep(.95,0.,rim-w)*smoothstep(.35,.75,gn(p*1.6)*.7+.3*c2.b);
-  vec2 f1;vec3 stone=washBed(p,.44+.2*gn(p*.4),.0,g4,f1);stone=mix(stone,vec3(dot(stone,vec3(.33)))*vec3(1.10,.98,.84),.45)*vec3(.74,.70,.62);
+  vec2 f1;vec3 stone=washBed(p*2.1,.40+.2*gn(p*.4),.0,g4*2.1,f1);stone=mix(stone,vec3(dot(stone,vec3(.33)))*vec3(1.10,.98,.84),.45)*vec3(.74,.70,.62);
   // wheels have packed the dirt where cars pull off
   stone*=mix(1.,.86,smoothstep(.4,.7,gn(vec2(u*.12,o*1.4)))*smoothstep(rim+.3,rim+1.4,w));
   // the banks above the culverts are the ground beside them: tan sand by the canyon, gravel by the river
@@ -914,7 +924,7 @@ const ROAD = `
   // mud and gravel from the flood, wet and red
   vec3 q=silt(p,1.-loose);
   if(q.x>.004){vec2 f2;vec3 mud=washBed(p*2.1,.06+.60*q.y,0.,g4*2.1,f2)*mix(vec3(.70,.50,.41),vec3(.74,.61,.53),q.y);float thin=smoothstep(.0,.95,q.x);
-    float bare=(1.-thin*.96)+.20*smoothstep(.62,.9,c1.a)*(1.-q.y)*(1.-thin);col=mix(mud*mix(.82,1.08,q.z),col*mix(vec3(1.),vec3(1.25,.80,.60),smoothstep(0.,.3,thin)),clamp(bare,0.,1.));
+    float bare=(1.-thin*.96)+.20*smoothstep(.62,.9,c1.a)*(1.-q.y)*(1.-thin);col=mix(mud*mix(.82,1.08,q.z),col*mix(vec3(1.),vec3(1.06,.80,.66),smoothstep(0.,.3,thin)),clamp(bare,0.,1.));
     float pool=smoothstep(.54,.62,gn(p*.45+3.)*.7+gn(p*1.9)*.3)*(1.-q.y)*smoothstep(.25,.6,thin);col*=mix(1.,.72,pool);lean=mix(lean,f2*.8,thin)*(1.-.92*pool);rough=mix(rough,mix(.55,.14,pool),thin);glow=mix(glow,mix(.22,1.05,pool),thin);loose=max(loose,thin);}
   diffuseColor.rgb=col;
   float ends=min(vA.z,vA.w)+(gn(p*2.7)-.5)*.35;diffuseColor.a=smoothstep(.02,.55,ends);
