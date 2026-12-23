@@ -21,12 +21,12 @@ from pathlib import Path
 
 import numpy as np
 
-from window import turner
+from window import Frame
 
 out, src = Path(sys.argv[1]), Path(sys.argv[2])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
-turn = turner(W, E)
+frame = Frame(region)
 FIRST, AFTER = region["years"]  # the period of the map
 EPOCH = datetime(2000, 1, 1, tzinfo=UTC)
 
@@ -76,7 +76,7 @@ for f in table["features"]:
     p = f["properties"]
     if p["Activity_Type"] == "Confirmed Eruption":
         eruptions.setdefault(p["Volcano_Number"], []).append(p)
-numbers = {(p["Volcano_Name"], round(turn(p["Longitude"]), 3), round(p["Latitude"], 3)): k for k, p in listed.items()}
+numbers = {(p["Volcano_Name"], *(round(float(v), 3) for v in frame.to(p["Longitude"], p["Latitude"]))): k for k, p in listed.items()}
 volcanoes, loose = [], 0
 for name, lon, lat, elevation, last, _, _ in drawn:
     k = numbers[name, lon, lat]
@@ -120,9 +120,9 @@ scene = json.loads((out / "scene.json").read_text())
 n, ids = scene["count"], scene["ids"].split(",")
 raw = (out / "quakes.bin").read_bytes()
 lon, lat, depth, mag = (np.frombuffer(raw, "<f4", n, 4 * n * k) for k in range(4))
-rows = {}
+rows, (w, e, s, top) = {}, frame.box
 for a in range(FIRST, AFTER):
-    url = f"https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&eventtype=earthquake&minmagnitude=4.5&minlongitude={W:g}&maxlongitude={E:g}&minlatitude={S:g}&maxlatitude={N:g}&starttime={a}-01-01&endtime={a + 1}-01-01"
+    url = f"https://earthquake.usgs.gov/fdsnws/event/1/query?format=csv&eventtype=earthquake&minmagnitude={region.get('least', 4.5)}&minlongitude={w:g}&maxlongitude={e:g}&minlatitude={s:g}&maxlatitude={top:g}&starttime={a}-01-01&endtime={a + 1}-01-01"
     with open(fetch(src / "usgs_csv" / f"{a}.csv", url), encoding="utf-8", newline="") as fh:
         rows.update({r["id"]: r for r in csv.DictReader(fh)})
 # Some older rows have lost their accents ("Bi?an"). Newer rows often spell the same town in full, and
@@ -150,8 +150,9 @@ names, index = {}, np.zeros((n, 3), dtype=np.uint16)
 for i, event in enumerate(ids):
     r = rows[event]
     # The file is newer than quakes.bin, so make sure that it still describes the same earthquake.
-    assert abs(turn(float(r["longitude"])) - float(lon[i])) < 1e-3
-    assert all(abs(float(r[key]) - float(v[i])) < 1e-3 for key, v in (("latitude", lat), ("depth", depth), ("mag", mag)))
+    u, v = frame.to(float(r["longitude"]), float(r["latitude"]))
+    assert abs(u - float(lon[i])) < 1e-3 and abs(v - float(lat[i])) < 1e-3
+    assert abs(max(float(r["depth"]), 0) - float(depth[i])) < 1e-3 and abs(float(r["mag"]) - float(mag[i])) < 1e-3
     near = re.fullmatch(r"([\d.]+) ?km ([NSEW]+) of (.+)", r["place"])
     # A few famous earthquakes have a title instead of a place.
     km, way, name = (round(float(near[1])), ways.index(near[2]), mend(near[3])) if near else (0, 16, "" if "Earthquake" in r["place"] else r["place"])

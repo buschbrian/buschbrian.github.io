@@ -15,13 +15,15 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
-from window import turner
+from window import Frame
 
 sys.stdout.reconfigure(encoding="utf-8")
 out, src = Path(sys.argv[1]), Path(sys.argv[2]) / "products"
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
-turn = turner(W, E)
+frame = Frame(region)
+turn = frame.turn
+older = region.get("history", [])
 STEP = 0.05  # degrees
 LEAST = 2.5  # intensities below this are not drawn, so the grids stop there
 
@@ -89,6 +91,7 @@ def turned(grid, x0, x1, y0, y1):
     along the coastline.
     """
     lo, la = np.meshgrid(np.linspace(x0, x1, grid.shape[1]), np.linspace(y0, y1, grid.shape[0]))
+    lo, la = frame.to(lo, la)
     inside = (lo > W) & (lo < E) & (la > S) & (la < N)
     dry = (height(lo, la) > 0).astype(float)
     if not 0.15 < dry[inside].mean() < 0.85:
@@ -98,8 +101,18 @@ def turned(grid, x0, x1, y0, y1):
     return down > up
 
 
+def span(x0, x1, y0, y1):
+    """The columns and rows of the map that a grid of degrees covers."""
+    if not frame.projected:
+        return x0, x1, y0, y1
+    # In the projection the grid is a curved shape. Take the box through the middles of its four sides.
+    # In the corners of the box, just outside the grid, the nearest value stands in.
+    mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+    return float(frame.to(x0, my)[0]), float(frame.to(x1, my)[0]), float(frame.to(mx, y0)[1]), float(frame.to(mx, y1)[1])
+
+
 events, blob, turns, offs = {}, bytearray(), [], []
-for i, event in enumerate(ids):
+for event in ids + older:
     if event not in index:
         continue
     info, item = index[event], {}
@@ -109,12 +122,17 @@ for i, event in enumerate(ids):
         assert np.isfinite(grid).all() and x0 < x1 and y0 < y1, event
         # The grid values are rounded to 0.1. A light blur takes the steps out of the contours.
         soft = ndi.gaussian_filter(grid, 0.9)
-        cols = np.arange(np.ceil(max(x0, W) / STEP - 1e-6), np.floor(min(x1, E) / STEP + 1e-6) + 1) * STEP
-        rows = np.arange(np.ceil(max(y0, S) / STEP - 1e-6), np.floor(min(y1, N) / STEP + 1e-6) + 1) * STEP
-        lo, la = np.meshgrid(cols, rows)
+        u0, u1, v0, v1 = span(x0, x1, y0, y1)
+        cols = np.arange(np.ceil(max(u0, W) / STEP - 1e-6), np.floor(min(u1, E) / STEP + 1e-6) + 1) * STEP
+        rows = np.arange(np.ceil(max(v0, S) / STEP - 1e-6), np.floor(min(v1, N) / STEP + 1e-6) + 1) * STEP
+        if len(cols) < 2 or len(rows) < 2:
+            print("shaking outside the window", event)
+            continue
+        gu, gv = np.meshgrid(cols, rows)
+        lo, la = frame.back(gu, gv)
         v = ndi.map_coordinates(soft, [(la - y0) / (y1 - y0) * (grid.shape[0] - 1), (lo - x0) / (x1 - x0) * (grid.shape[1] - 1)], order=1, mode="nearest")
         turns.append(turned(grid, x0, x1, y0, y1))
-        dry = height(lo, la) > 0
+        dry = height(gu, gv) > 0
         most = info["shakemap"]["maxmmi"]
         item["mmi"] = round(float(most), 1) if most not in (None, "None") else None
         # In two automatic files the published value is far below the grid and the PAGER counts.
@@ -156,14 +174,39 @@ for event in ids:
     for f in model["features"]:
         ring, p = f["geometry"]["coordinates"][0], f["properties"]
         assert len(ring) == 5 and ring[0] == ring[4]
-        rows.append([round(v, 4) for x, y, z in ring[:4] for v in (turn(x), y, max(z, 0) / 1000)] + [round(p["slip"], 2), round(p["trup"], 1), round(p["rise"], 1)])
+        rows.append([round(v, 4) for x, y, z in ring[:4] for v in (*frame.to(x, y), max(z, 0) / 1000)] + [round(p["slip"], 2), round(p["trup"], 1), round(p["rise"], 1)])
     start = model["metadata"]["epicenter"]
     # The "maximum-slip" field of older models holds something else, so take the largest patch.
     slip = np.array([r[12] for r in rows])
     ends = np.array([r[13] + r[14] for r in rows])
     i = ids.index(event)
-    faults[event] = {"start": [turn(start["lon"]), start["lat"], start["depth"]], "slip": float(slip.max()), "ends": float(ends[slip > 0.2 * slip.max()].max()), "patches": rows}
+    faults[event] = {"start": [*frame.to(start["lon"], start["lat"]), start["depth"]], "slip": float(slip.max()), "ends": float(ends[slip > 0.2 * slip.max()].max()), "patches": rows}
     print(event, "patches", len(rows), "slip", slip.max(), "over by", faults[event]["ends"], "model depth", start["depth"], "catalog depth", round(float(depth[i]), 1))
-text = json.dumps({"retrieved": (src / "retrieved.txt").read_text(), "step": STEP, "events": events, "faults": faults}, separators=(",", ":"))
+# ---------------------------------------------------------------- great earthquakes from before the map's period
+# Nobody has a slip model for these in the USGS catalog. ShakeMap has the area that ruptured, as a few planes.
+history = []
+for event in older:
+    f = json.loads((src.parent / "mt" / f"{event}.json").read_text(encoding="utf-8"))
+    p, (lon, lat, deep) = f["properties"], f["geometry"]["coordinates"]
+    u, v = frame.to(lon, lat)
+    assert frame.holds(u, v), event
+    history.append([event, round(float(u), 4), round(float(v), 4), deep, p["mag"], round(p["time"] / 1000 - 946684800), p["magType"].lower()])
+    rupture = json.loads((src / event / "rupture.json").read_text())
+    rows = []
+    for g in (f["geometry"] for f in rupture["features"]):
+        for ring in [r for polygon in g["coordinates"] for r in polygon] if g["type"] == "MultiPolygon" else []:
+            assert len(ring) == 5 and ring[0] == ring[4]
+            a, b, c, d = (np.array([*frame.to(x, y), z]) for x, y, z in ring[:4])
+            # Small pieces, so that each plane keeps its shape under the seafloor.
+            CUT = 12
+            corner = lambda s, t: (a * (1 - s) + b * s) * (1 - t) + (d * (1 - s) + c * s) * t
+            for i in range(CUT):
+                for j in range(CUT):
+                    rows.append([round(float(x), 4) for s, t in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)) for x in corner(s / CUT, t / CUT)] + [1, 0, 1])
+    if rows:
+        faults[event] = {"start": [round(float(u), 4), round(float(v), 4), deep], "slip": 1, "ends": 1, "extent": rupture["metadata"]["reference"], "patches": rows}
+    print("history", event, p["title"], "rupture pieces", len(rows), "shaking", "shake" in events.get(event, {}))
+packed = {"history": history} if older else {}
+text = json.dumps({"retrieved": (src / "retrieved.txt").read_text(), "step": STEP, "events": events, "faults": faults, **packed}, separators=(",", ":"))
 (out / "events.json").write_text(text)
 print("events.json", len(text), "gzip", len(gzip.compress(text.encode(), 6)))

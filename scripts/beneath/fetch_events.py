@@ -20,11 +20,11 @@ out.mkdir(exist_ok=True)
 s = json.loads((site / "scene.json").read_text())
 n, ids = s["count"], s["ids"].split(",")
 mag = struct.unpack(f"<{n}f", (site / "quakes.bin").read_bytes()[12 * n : 16 * n])
+# Great earthquakes from before the period of the map. They are not in quakes.bin.
+older = json.loads((site / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1]).get("history", [])
 jobs, index = [], {}
-for i in range(n):
-    if mag[i] < 5.95:
-        continue
-    pr = json.loads((src / "mt" / f"{ids[i]}.json").read_text(encoding="utf-8"))["properties"]["products"]
+for event in [ids[i] for i in range(n) if mag[i] >= 5.95] + older:
+    pr = json.loads((src / "mt" / f"{event}.json").read_text(encoding="utf-8"))["properties"]["products"]
     best = {k: max(v, key=lambda p: p["preferredWeight"]) for k, v in pr.items()}
     want = {}
     if "shakemap" in best:
@@ -34,6 +34,9 @@ for i in range(n):
         info = next((k for k in c if k.endswith("info.json")), None)
         if info:
             want["info.json"] = c[info]["url"]
+        rupture = next((k for k in c if k.endswith("rupture.json")), None)
+        if rupture and event in older:
+            want["rupture.json"] = c[rupture]["url"]
     if "losspager" in best:
         c = best["losspager"]["contents"]
         for name in ("json/exposures.json", "json/alerts.json", "pager.xml"):
@@ -44,8 +47,8 @@ for i in range(n):
         for name, v in c.items():
             if name.split("/")[-1] in ("FFM.geojson", "basic_inversion.param", "properties.json", "surface_deformation.disp", "complete_inversion.fsp"):
                 want["ffm_" + name.split("/")[-1]] = v["url"]
-    index[ids[i]] = {k: {"source": v["source"], "code": v["code"], "version": v["properties"].get("version"), "status": v["properties"].get("review-status"), "maxmmi": v["properties"].get("maxmmi"), "alert": v["properties"].get("alertlevel"), "updated": v["updateTime"]} for k, v in best.items() if k in ("shakemap", "losspager", "finite-fault")}
-    jobs += [(out / ids[i] / k, u) for k, u in want.items()]
+    index[event] = {k: {"source": v["source"], "code": v["code"], "version": v["properties"].get("version"), "status": v["properties"].get("review-status"), "maxmmi": v["properties"].get("maxmmi"), "alert": v["properties"].get("alertlevel"), "updated": v["updateTime"]} for k, v in best.items() if k in ("shakemap", "losspager", "finite-fault")}
+    jobs += [(out / event / k, u) for k, u in want.items()]
 
 
 def get(job):

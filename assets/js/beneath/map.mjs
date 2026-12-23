@@ -1,6 +1,6 @@
 // Page logic: loads the data, runs the story, and connects the controls to the scene.
 import * as T from "three";
-import { region, loadData, X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, lonAt, latAt, latText, lonText, secs, toDate, classNames, depthColors, depthClass, shakeSteps, shakeStep, fmt, mi, both, tall, miles, dateText } from "./data.mjs";
+import { region, loadData, projected, geo, X, Z, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, lonAt, latAt, latText, lonText, secs, toDate, classNames, depthColors, depthClass, shakeSteps, shakeStep, fmt, mi, both, tall, miles, dateText } from "./data.mjs";
 import { createScene, kindTint } from "./scene.mjs";
 import { buildStory } from "story";
 
@@ -20,7 +20,7 @@ const element = (tag, props = {}, ...children) => {
 
 let data, map, story, facts;
 let chapter = -1, selected = -1, volcano = -1, playing = null, rupturePlay = null, now = 0, span = null;
-const layers = { land: true, plates: true, volcanoes: true, mechanisms: false, boundaries: true, labels: true, drops: false, slip: false };
+const layers = { land: true, plates: true, volcanoes: true, mechanisms: false, boundaries: true, faults: true, labels: true, drops: false, slip: false };
 // What the card of the selected earthquake adds to the map. The choice stays on from one earthquake to the next.
 const more = { shaking: false, fault: false };
 
@@ -203,7 +203,7 @@ function showControls() {
   $("#liftout").textContent = lift < 1 ? "In place" : both(Math.round(lift));
   const middle = cut.on && chordMiddle();
   $("#cutpos").value = cut.on ? cut.offset : CUT_OFF;
-  $("#cutout").textContent = middle ? (Math.abs(cut.az - 90) < 0.5 ? latText(latAt(middle[1])) : cut.az < 0.5 ? lonText(lonAt(middle[0])) : "through " + latText(latAt(middle[1])) + ", " + lonText(lonAt(middle[0]))) : "Off";
+  $("#cutout").textContent = middle ? (projected ? "through " + spotText(lonAt(middle[0]), latAt(middle[1])) : Math.abs(cut.az - 90) < 0.5 ? latText(latAt(middle[1])) : cut.az < 0.5 ? lonText(lonAt(middle[0])) : "through " + latText(latAt(middle[1])) + ", " + lonText(lonAt(middle[0]))) : "Off";
   $("#cutaz").value = cut.az;
   $("#azout").textContent = compass(cut.az);
   $("#turnrow").classList.toggle("off", !cut.on);
@@ -211,6 +211,7 @@ function showControls() {
   $("#cutaz").setAttribute("aria-valuetext", $("#azout").textContent);
   $("#lift").setAttribute("aria-valuetext", $("#liftout").textContent);
 }
+const spotText = (u, v, digits) => { const [lon, lat] = geo(u, v); return latText(lat, digits) + ", " + lonText(lon, digits); };
 const offsetFor = (lon, lat, az) => {
   const [nx, nz] = map.cutNormal(az);
   return nx * X(lon) + nz * Z(lat);
@@ -277,7 +278,7 @@ function openChapter(k, instant) {
   rupturePlay = null;
   setSpan(c.span || "all");
   setMinMag(c.minMag || 0);
-  for (const name of ["plates", "volcanoes", "boundaries"]) setLayer(name, c.layers[name] !== false);
+  for (const name of ["plates", "volcanoes", "boundaries", ...data.faults ? ["faults"] : []]) setLayer(name, c.layers[name] !== false);
   const land = c.layers.land !== false;
   layers.land = land;
   press($('[data-layer="land"]'), land);
@@ -304,7 +305,7 @@ function openChapter(k, instant) {
 // ---------------------------------------------------------------- selected earthquake or volcano
 // The card holds one or the other. The arrows step through whichever kind is on it.
 const onVolcanoes = () => volcano >= 0 || selected < 0 && Boolean(story[Math.max(chapter, 0)].erupt);
-const position = (lat, lon) => element("span", { textContent: latText(lat, 2) + ", " + lonText(lon, 2) });
+const position = (lat, lon) => element("span", { textContent: spotText(lon, lat, 2) });
 function setCard() {
   const kind = onVolcanoes() ? "volcano that erupted since 2000" : "large earthquake";
   $("#prev").setAttribute("aria-label", "Previous " + kind);
@@ -317,6 +318,7 @@ function setCard() {
 function select(i, quiet) {
   selected = i;
   volcano = -1;
+  map.uniforms.uOld.value = i >= data.n ? data.time[i] : 1;
   if (i < 0) map.setStem(null);
   else map.setStem(data.lon[i], data.lat[i], data.depth[i]);
   if (i < 0) {
@@ -324,7 +326,7 @@ function select(i, quiet) {
     $("#when").textContent = "";
     $("#facts").textContent = onVolcanoes()
       ? "Click a cone, or step through the " + active().length + " that erupted from 2000 through 2025."
-      : "Click a ball or a cone, or step through the " + data.large.length + " earthquakes of magnitude 7 or more.";
+      : "Click a ball or a cone, or step through the " + (data.large.length + data.older.length) + " earthquakes of magnitude 7 or more.";
     $("#source").hidden = $("#beach").hidden = $("#felt").hidden = $("#closer").hidden = true;
   } else {
     $("#when").textContent = dateText(data.time[i], true);
@@ -359,7 +361,8 @@ function lastEruption({ last }) {
   if (!last) return "";
   const { going, exact } = last;
   // Both dates get the precision of the less certain one.
-  const [from, to] = [last.from, last.to].map(d => last.to[0] && !(last.from[2] && last.to[2]) ? [d[0], d[1], 0] : d);
+  const yearOnly = last.from[0] === last.to[0] && !last.to[1];
+  const [from, to] = [last.from, last.to].map(d => last.to[0] && !(last.from[2] && last.to[2]) ? [d[0], yearOnly ? 0 : d[1], 0] : d);
   if (going) return "Erupting since " + dayText(from);
   if (!exact) return "Last eruption about " + yearText(from[0]);
   return "Last eruption " + (!to[0] || String(from) === String(to) ? dayText(from) : dayText(from, from[0] !== to[0]) + " to " + dayText(to));
@@ -448,16 +451,18 @@ function describe(i) {
   if (!large && [10, 33, 35].includes(level)) text.push("Its depth is exactly " + both(level) + ", a common default for when the recordings cannot settle one.");
   else text.push(plateNote(i));
   if (large && data.depthAssigned(i)) text.push("An analyst assigned the depth.");
+  if (i >= data.n) text.push("It is older than the other earthquakes here and shows only while it is selected.");
   if (d.mmi) text.push("Strongest shaking on land: " + shakeName(d.mmi) + ".");
   if (d.people) {
     const above = k => d.people.slice(k - 1).reduce((a, b) => a + b, 0), k = [6, 5, 4].find(level => above(level) > 0);
     if (k) text.push("USGS estimates that about " + people(above(k)) + " people were in shaking of " + shakeStep(k)[1] + " or more.");
   }
-  if (fault && Math.abs(fault.start[2] - data.depth[i]) >= 8) text.push("The fault model starts " + (fault.start[2] > data.depth[i] ? "deeper" : "shallower") + " than the catalog, at " + both(Math.round(fault.start[2])) + ".");
+  if (fault && !fault.extent && Math.abs(fault.start[2] - data.depth[i]) >= 8) text.push("The fault model starts " + (fault.start[2] > data.depth[i] ? "deeper" : "shallower") + " than the catalog, at " + both(Math.round(fault.start[2])) + ".");
   $("#felt").textContent = text.filter(Boolean).join(" ");
   $("#felt").hidden = !$("#felt").textContent;
   $('[data-more="shaking"]').hidden = !d.shake;
   $('[data-more="fault"]').hidden = !fault;
+  $('[data-more="fault"]').textContent = fault?.extent ? "Rupture area" : "Fault slip";
   $("#closer").hidden = !d.shake && !fault;
 }
 const shakeName = mmi => mmi < 3.5 ? (mmi < 1.5 ? "I, not felt" : "II to III, weak") : shakeStep(mmi)[1] + ", " + shakeStep(mmi)[2];
@@ -474,6 +479,8 @@ function showMore(fly) {
     $("#slipmax").textContent = tall(shown.slip);
   }
   setLayer("slip", Boolean(shown));
+  // The area of an old rupture comes without slip.
+  if (shown?.extent) $("#slipkey").hidden = true;
   $("#shakekey").hidden = !shake;
   const wanted = selected;
   if (!shake) map.setShaking(null);
@@ -493,17 +500,17 @@ function showMore(fly) {
     const land = shake || !fault;
     layers.land = land;
     press($('[data-layer="land"]'), land);
-    if (data.time[selected] > now || data.time[selected] < span.t0) { stopPlay(); if (data.time[selected] < span.t0 || data.time[selected] >= span.t1) setSpan("all"); else setTime(span.t1 - 1); }
+    if (selected < data.n && (data.time[selected] > now || data.time[selected] < span.t0)) { stopPlay(); if (data.time[selected] < span.t0 || data.time[selected] >= span.t1) setSpan("all"); else setTime(span.t1 - 1); }
     map.go(closeShot(selected), { lift: closeLift(selected), land: land ? 1 : 0, scale: 1, cut: { on: false } }, 1500);
     press($("#depthscale"), false);
-    if (fault) playRupture(null, fault.ends + 6, Math.max(fault.ends / 4, 5));
+    if (fault && !fault.extent) playRupture(null, fault.ends + 6, Math.max(fault.ends / 4, 5));
   } else {
     layers.land = c.layers.land !== false;
     press($('[data-layer="land"]'), layers.land);
     map.go(chapterShot(1), { lift: c.lift || 0, land: layers.land ? 1 : 0 });
   }
 }
-const visible = i => data.time[i] >= span.t0 && data.time[i] <= now && data.mag[i] >= map.uniforms.uMinMag.value && map.uniforms.uOn.value[depthClass(data.depth[i])] && !map.hidden(X(data.lon[i]), Z(data.lat[i]));
+const visible = i => i >= data.n ? i === selected && !map.hidden(X(data.lon[i]), Z(data.lat[i])) : data.time[i] >= span.t0 && data.time[i] <= now && data.mag[i] >= map.uniforms.uMinMag.value && map.uniforms.uOn.value[depthClass(data.depth[i])] && !map.hidden(X(data.lon[i]), Z(data.lat[i]));
 function pick(x, y, reach) {
   let best = -1, score = reach;
   const pixel = 1 / (2 * Math.tan(map.camera.fov * Math.PI / 360)) * stage.clientHeight;
@@ -548,7 +555,7 @@ function browse(dir) {
     selectVolcano(data.volcanoes.indexOf(list[at < 0 ? (dir > 0 ? 0 : list.length - 1) : (at + dir + list.length) % list.length]));
     return;
   }
-  const list = data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1);
+  const list = [...span.key === "all" ? data.older : [], ...data.large.filter(i => data.time[i] >= span.t0 && data.time[i] < span.t1)];
   if (!list.length) return;
   // With none of them selected, start at the largest.
   const at = list.indexOf(selected);
@@ -635,7 +642,7 @@ function drawLabels() {
     put("volcano", v.name, p[0], p[1] + 12);
   }
   if (layers.labels) {
-    if (above || !layers.land) for (const [text, kind, lo, la] of places) {
+    if (above || !layers.land) for (const [text, kind, lo, la] of [...(story[Math.max(chapter, 0)].labels || []).map(([text, ...at]) => [text, "city", ...at]), ...places]) {
       if (!layers.land && kind === "sea") continue;
       if (view === "section" && kind !== "city" || kind === "land" && !layers.land || map.hidden(X(lo), Z(la)) || layers.land && map.sheetHidden(X(lo), Z(la))) continue;
       if (view === "section" && Math.abs(map.uniforms ? distanceToCut(lo, la) : 0) > 120) continue;
@@ -733,7 +740,8 @@ function fillLegend() {
     return button;
   }));
   // The balls grow 1.7 times for each step of one in magnitude. The key keeps the same ratios.
-  $("#sizes").append(...[4.5, 5.5, 6.5, +Math.max(...data.mag).toFixed(1)].map(m => {
+  const top = data.mag.subarray(0, data.n).reduce((a, b) => Math.max(a, b)), least = region.least || 4.5;
+  $("#sizes").append(...[...least < 4 ? [least, 4.5, 6.5] : [4.5, 5.5, 6.5], +top.toFixed(1)].map(m => {
     const dot = element("i"), size = 2.4 * 10 ** (0.235 * (m - 4.5));
     dot.style.width = dot.style.height = size + "px";
     return element("span", {}, dot, String(m));
@@ -863,9 +871,9 @@ async function start() {
   ({ chapters: story, facts } = buildStory(data));
   $("#total").textContent = fmt(data.n);
   $("#retrieved").textContent = new Date(data.retrieved).toLocaleDateString("en-GB", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" });
-  const at = d => data.depth.reduce((c, v) => c + (v === d ? 1 : 0), 0);
+  const at = d => data.depth.subarray(0, data.n).reduce((c, v) => c + (v === d ? 1 : 0), 0);
   $("#shakemaps").textContent = facts.maps + " of the " + facts.six;
-  $("#faults").textContent = Object.keys(data.products.faults).length;
+  $("#faults").textContent = Object.values(data.products.faults).filter(f => !f.extent).length;
   $("#assigned").textContent = facts.assigned + " of the " + facts.six;
   $("#cones").textContent = data.volcanoes.length;
   $("#eruptioncount").textContent = facts.eruptions + " eruptions at " + facts.erupted;
