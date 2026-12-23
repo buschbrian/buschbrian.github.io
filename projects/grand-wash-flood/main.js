@@ -3,7 +3,7 @@ const $ = (id) => document.getElementById(id);
 const launch = $("launch"),
   status = $("status"),
   asked = new URLSearchParams(location.search).get("view"),
-  view = ["storm", "lot"].includes(asked) ? asked : "wash";
+  view = ["storm", "lot", "trail"].includes(asked) ? asked : "wash";
 if (document.createElement("canvas").getContext("webgl2")) launch.hidden = false;
 else status.textContent = "This scene needs WebGL 2, which this browser does not provide.";
 launch.addEventListener("click", open);

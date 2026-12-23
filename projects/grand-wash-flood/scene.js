@@ -9,6 +9,7 @@ import { rnd } from "./twigs.js";
 import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "./slope.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
+import { makeTrail } from "./trail.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeRunoff } from "./waterfall.js";
 import { makeWeather } from "./weather.js";
@@ -759,7 +760,9 @@ let mode = "wash",
   storm = null,
   asked = null,
   lot = null,
-  askedLot = null;
+  askedLot = null,
+  trail = null,
+  askedTrail = null;
 const spots = $("spots"),
   noteLot = $("noteLot");
 spots.querySelectorAll("button").forEach(
@@ -781,15 +784,16 @@ xb.onclick = () => {
 };
 async function show(v) {
   wanted = v;
-  const missing = (v === "storm" && !storm) || (v === "lot" && !lot);
+  const missing = (v === "storm" && !storm) || (v === "lot" && !lot) || (v === "trail" && !trail);
   $("loading").hidden = !missing;
-  if (missing) $("loading").textContent = v === "storm" ? "Loading the storm" : "Loading the trailhead";
+  if (missing) $("loading").textContent = { storm: "Loading the storm", lot: "Loading the trailhead", trail: "Loading the trail" }[v];
   try {
     await load_(v);
   } catch (err) {
     console.error(err);
     if (v === "storm") asked = null;
-    else askedLot = null;
+    else if (v === "lot") askedLot = null;
+    else askedTrail = null;
     if (wanted === v) $("loading").textContent = "This view did not load. Select it again to retry.";
     return;
   }
@@ -798,6 +802,7 @@ async function show(v) {
   mode = v;
   ctl.enabled = v === "wash";
   if (lot) lot.ctl.enabled = v === "lot";
+  if (trail) trail.ctl.enabled = v === "trail";
   spots.hidden = noteLot.hidden = v !== "lot";
   mark();
   shadeAt = -99;
@@ -819,23 +824,16 @@ async function load_(v) {
       if (Q.has("flash")) storm.still(now);
     }
   }
+  const shared = { R, Q, U, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN, leaves };
+  if (v === "trail" && !trail) {
+    askedTrail ??= makeTrail(shared);
+    trail = await askedTrail;
+    trail.size(innerWidth, innerHeight);
+    if (Q.has("s")) trail.walk.go(+Q.get("s"));
+    dbg.trail = trail;
+  }
   if (v === "lot" && !lot) {
-    askedLot ??= makeTrailhead({
-      R,
-      Q,
-      U,
-      STACK,
-      ROCK,
-      ROCKS,
-      NOISE,
-      DIRT_T,
-      sheet,
-      weather,
-      meta,
-      wind,
-      AN,
-      leaves,
-    });
+    askedLot ??= makeTrailhead(shared);
     lot = await askedLot;
     lot.size(innerWidth, innerHeight);
     if (Q.has("spot")) lot.see(Q.get("spot"));
@@ -918,7 +916,7 @@ function setTime(m) {
   $("clock").textContent = clock;
   $("s").setAttribute("aria-valuetext", clock);
   if (storm) storm.set(m);
-  lot?.set(m, {
+  const light = {
     direct,
     hemi: calmHemi,
     hemiC: hemi.color,
@@ -927,13 +925,17 @@ function setTime(m) {
     fogC: S.fog.color,
     fogD: S.fog.density,
     from: air.from,
-  });
+  };
+  lot?.set(m, light);
+  trail?.set(m, light);
   const mm = rainAt(m);
   $("sub").textContent =
     mode === "storm"
       ? "June 23, 2022, over Capitol Reef. Looking " + storm.facing()
       : mode === "lot"
         ? "Grand Wash trailhead. " + atTrucks()
+        : mode === "trail"
+          ? "Grand Wash, " + (trail.walk.where() / 1609).toFixed(1) + " miles down the trail"
         : "Grand Wash, Capitol Reef. " +
           (mm > 2
             ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour"
@@ -953,6 +955,7 @@ const size = () => {
   cam.updateProjectionMatrix();
   storm?.size(innerWidth, innerHeight, R.getPixelRatio());
   lot?.size(innerWidth, innerHeight);
+  trail?.size(innerWidth, innerHeight);
 };
 addEventListener("resize", size);
 size();
@@ -977,6 +980,10 @@ R.setAnimationLoop((t) => {
     lightning(t / 1000, d);
     lot.hemi.intensity = lot.sky * (1 + bolt * 0.5);
     lot.draw(d);
+  } else if (mode === "trail") {
+    lightning(t / 1000, d);
+    trail.hemi.intensity = trail.sky * (1 + bolt * 0.5);
+    trail.draw(d);
   } else {
     lightning(t / 1000, d);
     ctl.update();
@@ -1014,4 +1021,4 @@ const dbg = (window.dbg = {
   frames: 0,
   gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
 });
-if (["storm", "lot"].includes(Q.get("view"))) show(Q.get("view"));
+if (["storm", "lot", "trail"].includes(Q.get("view"))) show(Q.get("view"));
