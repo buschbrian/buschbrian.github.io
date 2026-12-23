@@ -691,7 +691,8 @@ export async function makeTrailMouth(K) {
   };
 }
 
-// three places the modelled flood never reaches
+// Three places to stand. The two on rock stay dry in the model. At the road stop the model's water arrives at the edge, with no depth to
+// speak of in any saved minute
 const SPOTS = [
   { id: "road", name: "Highway 24 and lower parking", at: [1121, 971.5], look: [1160, 919], pitch: -0.05 },
   { id: "river", name: "Ledge across the Fremont River", at: [1236, 956], look: [1172, 922], pitch: -0.18 },
