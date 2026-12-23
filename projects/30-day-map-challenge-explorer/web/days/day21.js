@@ -13,13 +13,13 @@ const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 export default async function build(ctx) {
   const { THREE, EX, makeWorld, viewOf, surf, HV, realGeo, reliefTex, normTex, terrain, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const M = await json(XB + 'assets/explore/day21.json');
-  const P = new Float32Array(await (await fetch(XB + 'assets/explore/day21-runs.bin')).arrayBuffer());
+  const P = new Float32Array(await ctx.buffer('assets/explore/day21-runs.bin'));
   const loader = new THREE.TextureLoader();
 
   // ---- patches: UTM grid -> terrain km by each patch's fitted affine map ----
   const patches = await Promise.all(M.patches.map(async (p, k) => {
     const [hbuf, tex] = await Promise.all([
-      fetch(XB + `assets/explore/day21-p${k}.bin`).then((r) => r.arrayBuffer()),
+      ctx.buffer(`assets/explore/day21-p${k}.bin`),
       loader.loadAsync(XB + `assets/explore/day21-p${k}.jpg`),
     ]);
     return { ...p, h: new Uint16Array(hbuf), tex };

@@ -14,7 +14,7 @@ const TYPE = { TM: ['#c06a2a', 'Transverse Mercator'], LC1: ['#1a8f80', 'Lambert
 export default async function build(ctx) {
   const { THREE, makeWorld, surf, viewOf, look, draped, json, $ } = ctx;
   const meta = await json(XB + 'assets/explore/day22.json');
-  const buf = await (await fetch(XB + 'assets/explore/day22.bin')).arrayBuffer();
+  const buf = await ctx.buffer('assets/explore/day22.bin');
   const { rows, cols } = meta, n = rows * cols;
   const xy = new Float32Array(buf, 0, n * 2);
   // feet per mile per node, Float32, NaN where there is no value (Web Mercator's +1,300 to +1,800 survive whole)

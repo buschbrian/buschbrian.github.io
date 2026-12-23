@@ -133,7 +133,7 @@ const page = `<!doctype html>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="${escape(DESCRIPTION)}">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#faf9f5">
     <!-- A dated snapshot should not compete in search with the note that
          explains it. This follows the decision recorded in CONTENT-BACKLOG.md
          on 2026-08-24. Remove this line if the page should be indexed. -->
