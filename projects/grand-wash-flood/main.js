@@ -1,15 +1,25 @@
 // Opens the scene when a reader asks for it, or at once when the address names a view.
 const $ = (id) => document.getElementById(id);
 const launch = $("launch"),
+  walk = $("launchTrail"),
   status = $("status"),
   asked = new URLSearchParams(location.search).get("view"),
-  view = ["storm", "lot", "trail"].includes(asked) ? asked : "wash";
-if (document.createElement("canvas").getContext("webgl2")) launch.hidden = false;
+  named = ["storm", "lot", "trail"].includes(asked) ? asked : "wash";
+let view = named;
+if (document.createElement("canvas").getContext("webgl2")) launch.hidden = walk.hidden = false;
 else status.textContent = "This scene needs WebGL 2, which this browser does not provide.";
 launch.addEventListener("click", open);
+walk.addEventListener("click", () => {
+  view = "trail";
+  // scene.js opens the view the address names
+  const u = new URL(location.href);
+  u.searchParams.set("view", "trail");
+  history.replaceState(null, "", u);
+  open();
+});
 
 async function open() {
-  launch.disabled = true;
+  launch.disabled = walk.disabled = true;
   status.textContent = "Loading the canyon";
   try {
     await import("./scene.js");

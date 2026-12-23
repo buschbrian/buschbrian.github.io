@@ -10,6 +10,7 @@ import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrail } from "./trail.js";
+import { clockText } from "./trail-map.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeRunoff } from "./waterfall.js";
 import { makeWeather } from "./weather.js";
@@ -692,9 +693,12 @@ const rainAt = (m) => {
 };
 const soakAt = soakFrom(rainAt);
 const dry = (m) => {
-  for (let k = 0; k < 90; k++) if (rainAt(m - k) > 1) return "Rain here stopped " + k + " minutes ago";
-  return "No rain here yet";
+  for (let k = 0; k < 90; k++) if (rainAt(m - k) > 1) return "Radar estimate: little or no rain here for " + k + " minutes";
+  return "Radar estimate: no rain here yet";
 };
+// the rain record stops at 1:58 p.m. and the storm's last scan is 1:56. Neither says that the rain stopped
+const RAIN_END = meta.rain[meta.rain.length - 1][0],
+  LAST_SCAN = RAIN_END - 2;
 let now = +(Q.get("t") || 715),
   playing = false;
 const strikes = sky_.flashes.filter((f) => hypot(f[1], f[2]) < 12);
@@ -803,6 +807,7 @@ async function show(v) {
   ctl.enabled = v === "wash";
   if (lot) lot.ctl.enabled = v === "lot";
   if (trail) trail.ctl.enabled = v === "trail";
+  $("sub").dataset.view = v;
   spots.hidden = noteLot.hidden = v !== "lot";
   mark();
   shadeAt = -99;
@@ -824,12 +829,12 @@ async function load_(v) {
       if (Q.has("flash")) storm.still(now);
     }
   }
-  const shared = { R, Q, U, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN, leaves };
+  const shared = { R, Q, U, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN, leaves, setTime, getTime: () => now };
   if (v === "trail" && !trail) {
     askedTrail ??= makeTrail(shared);
     trail = await askedTrail;
     trail.size(innerWidth, innerHeight);
-    if (Q.has("s")) trail.walk.go(+Q.get("s"));
+    trail.walk.open(Q);
     dbg.trail = trail;
   }
   if (v === "lot" && !lot) {
@@ -844,8 +849,8 @@ const atTrucks = () => {
   const [x, y] = lot.trucks[1],
     f = max(0, lot.depth(x, y)) * 3.281;
   return f < 0.3
-    ? "The road is dry"
-    : "Water at the parked trucks: about " +
+    ? "In the model, the road is dry"
+    : "Modelled water at the parked trucks: about " +
         (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
         " deep";
 };
@@ -911,8 +916,7 @@ function setTime(m) {
   waterMat.uniforms.fogD.value = S.fog.density;
   shed.set(m);
   lift();
-  const h = floor(m / 60);
-  const clock = ((h + 11) % 12) + 1 + ":" + String(floor(m % 60)).padStart(2, "0") + (h < 12 ? " a.m." : " p.m.");
+  const clock = clockText(m);
   $("clock").textContent = clock;
   $("s").setAttribute("aria-valuetext", clock);
   if (storm) storm.set(m);
@@ -928,24 +932,33 @@ function setTime(m) {
   };
   lot?.set(m, light);
   trail?.set(m, light);
-  const mm = rainAt(m);
+  const mm = rainAt(m),
+    ended = m > RAIN_END,
+    gone = " Rain estimate not available after " + clockText(RAIN_END) + " The last storm scan was at " + clockText(LAST_SCAN);
   $("sub").textContent =
     mode === "storm"
-      ? "June 23, 2022, over Capitol Reef. Looking " + storm.facing()
+      ? "June 23, 2022, over Capitol Reef. Looking " + storm.facing() + (m > LAST_SCAN ? ". Held at the last storm scan, " + clockText(LAST_SCAN) : "")
       : mode === "lot"
-        ? "Grand Wash trailhead. " + atTrucks()
+        ? "Grand Wash trailhead. " + atTrucks() + (ended ? "." + gone : "")
         : mode === "trail"
-          ? "Grand Wash, " + (trail.walk.where() / 1609).toFixed(1) + " miles down the trail"
-        : "Grand Wash, Capitol Reef. " +
-          (mm > 2
-            ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour"
-            : mm > 0.2
-              ? "Light rain here"
-              : dry(m));
+          ? ""
+          : "Grand Wash, Capitol Reef. " +
+            (ended
+              ? gone.trim() + " The modelled water goes on."
+              : mm > 2
+                ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour (radar estimate)"
+                : mm > 0.2
+                  ? "Light rain here (radar estimate)"
+                  : dry(m));
+  $("norain").hidden = !(ended && mode === "trail");
   $("s").value = m;
 }
-$("s").oninput = (e) => setTime(+e.target.value);
+$("s").oninput = (e) => {
+  trail?.walk.stopFollow();
+  setTime(+e.target.value);
+};
 $("play").onclick = (e) => {
+  trail?.walk.stopFollow();
   playing = !playing;
   e.target.textContent = playing ? "Pause" : "Play";
 };
@@ -969,7 +982,9 @@ R.setAnimationLoop((t) => {
   U.time.value += d;
   wind.value += d;
   if (mode === "wash") water.step(d);
-  if (playing) setTime(now + d * 1.5 > 859 ? 715 : now + d * 1.5);
+  // minutes of the afternoon each second. On the trail it runs slower, so the water can be seen to rise where you stand
+  const rate = mode === "trail" ? 0.5 : 1.5;
+  if (playing && !(mode === "trail" && trail.walk.following())) setTime(now + d * rate > 859 ? 715 : now + d * rate);
   if (mode === "storm") {
     storm.flash(now, t / 1000);
     storm.render(d, Q.has("shot"));
