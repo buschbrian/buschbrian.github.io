@@ -205,7 +205,7 @@ export const nose = (x, y, s) => {
 };
 const headed = (x, y) => ss(0.565, 0.62, x) * ss(0.9, 0.95, y);
 
-// ---- coat colour in rest pose
+// ---- coat color in rest pose
 const C = (r, g, b) => {
     const c = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
     return [c.r, c.g, c.b];
@@ -405,7 +405,7 @@ export function build(cell = 0.008) {
       const q = exp(-max(d, -0.03) / t);
       if (q > 1e-4) w.set(v.b, max(w.get(v.b) || 0, q));
     }
-    // small shares fade to nothing, and the rest still add up to one: a sum just below one pulls the skin millimetres away
+    // small shares fade to nothing, and the rest still add up to one: a sum just below one pulls the skin millimeters away
     const all = [...w.values()].reduce((a, b) => a + b, 0),
       o = [...w]
         .map(([b, q]) => [b, max(0, q / all - 0.012)])
@@ -764,7 +764,7 @@ export function hairs(geo, photo, count, seed = 7) {
     tip[3 * i] = (dx * dk + wx + nx * lift) * len + qx * pm;
     tip[3 * i + 1] = (dy * dk + wy + ny * lift) * len + qy * pm;
     tip[3 * i + 2] = (dz * dk + wz + nz * lift) * len + qz * pm;
-    // colour: the skin's own, or the photo where the side of the body faces it
+    // color: the skin's own, or the photo where the side of the body faces it
     const pw =
         ss(0.42, 0.74, abs(nz)) *
         (1 - ss(0.875, 0.925, y)) *
@@ -774,7 +774,7 @@ export function hairs(geo, photo, count, seed = 7) {
         ss(-0.545, -0.5, x),
       ao = at(A.ao, 1, 0, u, v, t),
       j = (cl(floor(((1 - y) / 0.768) * 192), 0, 191) * 256 + cl(floor(((x + 0.6) / 1.024) * 256), 0, 255)) * 4,
-      // the photo gives light and dark; most of its colour gives way to the grey-brown of a winter coat
+      // the photo gives light and dark; most of its color gives way to the gray-brown of a winter coat
       ph = [lin(photo[j]), lin(photo[j + 1]), lin(photo[j + 2])],
       pl = ph[0] * 0.3 + ph[1] * 0.59 + ph[2] * 0.11,
       [r, gr, bl] = [1.1, 0.978, 0.99].map((q, i) => mix(at(A.color, 3, i, u, v, t) * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
@@ -796,7 +796,7 @@ export function hairs(geo, photo, count, seed = 7) {
       bi[4 * i + q] = A.bi[4 * w + q];
       bw[4 * i + q] = Math.round(A.bw[4 * w + q] * 255);
     }
-    // the shares must add up to one, or the hair floats millimetres off the skin
+    // the shares must add up to one, or the hair floats millimeters off the skin
     bw[4 * i] += 255 - bw[4 * i] - bw[4 * i + 1] - bw[4 * i + 2] - bw[4 * i + 3];
   }
   return { root, tip, nrm, data, size, bi, bw };

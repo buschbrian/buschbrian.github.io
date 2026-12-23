@@ -506,6 +506,8 @@ export async function start(say = () => {}, show = () => {}) {
     }
     if (view === "old" && v !== "old") land();
     if (view === "deer" && v !== "deer" && sq.c > 0.02 && !cut && !calm) {
+      // halfway to the crossing, ease out from where the camera is
+      if (sq.ph === "hop") Object.assign(sq, { u: 0, p0: cam.position.clone(), q0: ctl.target.clone() });
       sq.next = v;
       sq.ph = "leave";
       document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
@@ -525,6 +527,7 @@ export async function start(say = () => {}, show = () => {}) {
         c: 0,
         ph: cut || calm ? "walk" : "down",
         w: 0,
+        still: 0,
         u: cut || calm ? 1 : 0,
         next: null,
         t: CL.stops[0].t,
@@ -827,7 +830,7 @@ export async function start(say = () => {}, show = () => {}) {
       sq.still = s.name === "highway" ? sm(10, 11.2, sq.w) : 0;
       sq.t += (go_ * (1 - sq.still) * 0.00102) / Math.max(0.05, pace(sq.i, sq.t));
       if (s.name === "highway" && sq.w > 15 && !sq.hold) {
-        // on to the crossing, 490 metres down the fence, without going back up to the map
+        // on to the crossing, 490 meters down the fence, without going back up to the map
         Object.assign(sq, { ph: "hop", w: 0, p0: cam.position.clone(), q0: ctl.target.clone() });
       } else if (sq.w > (s.bed ? 40 : 15)) sq.ph = "up";
     } else if (sq.ph === "hop") {

@@ -13,7 +13,7 @@ const v3 = (v) => `vec3(${v.toArray().map((n) => n.toFixed(5))})`,
     vec3 low = mix(vec3(.300, .325, .398), vec3(.86, .62, .36), side), pale = mix(vec3(.325, .420, .545), vec3(.62, .62, .60), side);
     vec3 c = mix(vec3(.052, .118, .262), pale, exp(-y * 3.4));
     c = mix(c, low, exp(-y * 15.));
-    // the pink band opposite the sun, over the blue-grey one
+    // the pink band opposite the sun, over the blue-gray one
     float b = (y - .135) / .085;
     c = mix(c, vec3(.620, .440, .392), exp(-b * b) * .6 * (1. - side));
     c += vec3(1., .72, .42) * (pow(mu, 6.) * .10 + pow(mu, 48.) * .22);
@@ -68,7 +68,7 @@ export function makeSky() {
               float comb = fb(w * vec2(.9, 5.2)), fine = n2(w * vec2(2.4, 17.) + 40.) * .6 + n2(w * vec2(5., 37.)) * .34;
               c = mix(c, lit * 1.02, smoothstep(.40, .74, broad) * smoothstep(.22, .78, comb * .72 + fine * .34) * .72 * smoothstep(.02, .22, d.y));
             }
-            // a few low clouds: flat and grey below, lit on the side toward the sun
+            // a few low clouds: flat and gray below, lit on the side toward the sun
             vec2 p = d.xz / (d.y + .075) * .62 + vec2(now * .0011, 5.);
             float f = d.y < .42 ? fb(p) : 0., body = smoothstep(.60, .72, f) * smoothstep(.02, .06, d.y) * (1. - smoothstep(.22, .42, d.y));
             if (body > 0.) c = mix(c, mix(mix(vec3(.30, .31, .39), c, .35), lit, smoothstep(-.03, .13, f - fb(p + to * .22))), body * .8);

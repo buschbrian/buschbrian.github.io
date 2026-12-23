@@ -813,7 +813,7 @@ export function limb(seed = 1) {
   return done();
 }
 
-// a dry ponderosa cone, in metres, lying on its side. Its scales stand open in two sets of spirals, dark inside, each
+// a dry ponderosa cone, in meters, lying on its side. Its scales stand open in two sets of spirals, dark inside, each
 // with a thick pale end
 export function cone(seed = 1) {
   const { R, B } = sprout(seed + 200),
@@ -921,7 +921,7 @@ export function log(seed = 1) {
   return join(body, done());
 }
 
-// x, z and size of up to four deer, in the metres the plants stand in. Grass leans away from them. Size 0 is no deer
+// x, z and size of up to four deer, in the meters the plants stand in. Grass leans away from them. Size 0 is no deer
 export const HERD = { value: Array.from({ length: 4 }, () => new V3()) };
 const num = (v) => v.toFixed(4),
   // a gust is a front that crosses the field at about 5 m a second, uneven along its length
@@ -1027,7 +1027,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
             vec2 e = texture2D(turn, vMapUv).xy * 2. - 1.;
             normal = normalize(normal + (T * e.x + B * e.y) * k * sign(s0.x * s1.y - s1.x * s0.y) * .95);
           } else {
-            // rise is the height of the bark in metres
+            // rise is the height of the bark in meters
             vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0);
             float k = dot(q0, a);
             normal = normalize(max(abs(k), 1e-9) * normal - sign(k) * (dFdx(rise) * a + dFdy(rise) * b));
@@ -1067,7 +1067,7 @@ const BARK = `
         for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),h=b2(i+g,n),r=g+.12+.76*h-f;float d=length(r);if(d<a){b=a;a=d;k=fract(h.x*7.3+h.y*3.7);}else b=min(b,d);}
         return vec2(b-a,k);
       }
-      // juniper and sagebrush: long twisted strips of fiber that lift and shred, grey outside and brown where they have
+      // juniper and sagebrush: long twisted strips of fiber that lift and shred, gray outside and brown where they have
       // torn away
       vec3 strips(vec2 q, out float rise){
         float n=floor(q.x*.5);vec2 p=vec2((q.x-2.*n)*n+q.y*.16,q.y);

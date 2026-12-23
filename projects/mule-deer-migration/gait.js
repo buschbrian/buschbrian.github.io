@@ -220,7 +220,7 @@ export function herdRig(n) {
   const past = Array.from({ length: n }, () => ({ k: 0, phase: 0, clock: 0 })),
     hooves = Array.from({ length: n }, () => LEGS.map(() => [0, 0, 0]));
   // look = [yaw, pitch] of the head against the body, ears = [left, right] and tail are turns, bend is the curve of
-  // the path under the deer in radians a metre, ground(x, z) is how far the land is above the plane of the deer's feet
+  // the path under the deer in radians a meter, ground(x, z) is how far the land is above the plane of the deer's feet
   const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, bend = 0, breath = 0, ground, clock, idle }) => {
     const t = ((phase % 1) + 1) % 1,
       p = k < 0.002 ? side(a, t) : k > 0.998 ? side(b, t) : blend(side(a, t), side(b, t), k),
