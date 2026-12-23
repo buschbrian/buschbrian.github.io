@@ -212,18 +212,18 @@ const C = (r, g, b) => {
   },
   cm = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const K = {
-  back: C(87, 78, 72),
-  side: C(117, 106, 98),
-  low: C(106, 95, 86),
+  back: C(86, 77, 73),
+  side: C(116, 105, 100),
+  low: C(105, 94, 88),
   pale: C(196, 185, 170),
-  leg: C(138, 125, 113),
+  leg: C(137, 124, 115),
   shin: C(119, 106, 95),
   white: C(236, 229, 218),
   dark: C(60, 53, 46),
   black: C(24, 21, 20),
   hoof: C(31, 28, 27),
   lobe: C(150, 124, 112),
-  face: C(135, 122, 112),
+  face: C(134, 121, 114),
   crown: C(52, 44, 37),
   brisket: C(70, 62, 56),
   tan: C(128, 114, 102),
@@ -777,7 +777,7 @@ export function hairs(geo, photo, count, seed = 7) {
       // the photo gives light and dark; most of its colour gives way to the grey-brown of a winter coat
       ph = [lin(photo[j]), lin(photo[j + 1]), lin(photo[j + 2])],
       pl = ph[0] * 0.3 + ph[1] * 0.59 + ph[2] * 0.11,
-      [r, gr, bl] = [1.12, 0.985, 0.92].map((q, i) => mix(at(A.color, 3, i, u, v, t) * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
+      [r, gr, bl] = [1.1, 0.978, 0.99].map((q, i) => mix(at(A.color, 3, i, u, v, t) * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
       grey = r * 0.3 + gr * 0.59 + bl * 0.11,
       // tone runs in streaks along the lie of the coat; one hair hardly differs from the next
       lie = dx * dk * x + dy * dk * y + dz * dk * z,
