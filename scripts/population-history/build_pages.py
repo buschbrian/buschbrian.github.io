@@ -126,7 +126,7 @@ def page(title, description, url, body, css, kind, image_alt, published, extra="
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="{description}">
-    <meta name="theme-color" content="#ffffff">
+    <meta name="theme-color" content="#faf9f5">
     <title>{short} | Brian Busch, GISP</title>
     <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
     <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
