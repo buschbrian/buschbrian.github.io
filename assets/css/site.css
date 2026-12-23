@@ -21,26 +21,31 @@
 }
 
 :root {
-  /* palette */
-  --cosmic: #1b2978;
-  --indigo: #19366c;
+  /* palette: paper and ink */
+  --fa-paper: #faf9f5;
+  --fa-ink: #142a42;
+  --fa-deep: #112940;
+  --fa-rust: #974421;
+  --fa-peach: #ffcea5;
+  --cosmic: var(--fa-ink);
+  --indigo: var(--fa-deep);
   --teal: #75cdd6;
   --white: #ffffff;
   --obsidian: #000000;
   --silver: #7488a5;
-  --cerulean: #579dc0; /* decoration only: 3.0:1 on white */
-  --cerulean-text: #286a8f; /* same hue for text: 5.9:1 on white, 4.6:1 on the header over the hero */
-  --storm: #466187;
+  --cerulean: var(--fa-rust);
+  --cerulean-text: var(--fa-rust);
+  --storm: #4a5868;
 
   /* roles */
-  --paper: var(--white);
+  --paper: var(--fa-paper);
   --text: var(--obsidian);
   --heading: var(--cosmic);
-  --body: #22262e;
+  --body: #24303d;
   --muted: var(--storm);
-  --line: rgba(116, 136, 165, .34);
-  --line-strong: rgba(27, 41, 120, .22);
-  --accent: var(--cosmic);
+  --line: rgba(20, 42, 66, .2);
+  --line-strong: rgba(20, 42, 66, .4);
+  --accent: var(--fa-rust);
 
   /* type */
   --font-sans: Inter, "TWK Lausanne", "Helvetica Neue", system-ui, sans-serif;
@@ -815,36 +820,15 @@ body.lightbox-open { overflow: hidden; }
 .splat-viewer .btn:focus-visible { outline: 2px solid var(--cerulean-text); outline-offset: 2px; }
 .splat-status { margin-top: 12px; font-size: var(--fs-caption); line-height: 1.6; letter-spacing: .04em; color: var(--muted); min-height: 1.6em; }
 
-/* --- field atlas design ---
-   Pages that opt in with body.field-atlas get a paper and ink palette.
-   Other pages keep the palette above. */
-.field-atlas {
-  --fa-paper: #faf9f5;
-  --fa-ink: #142a42;
-  --fa-deep: #112940;
-  --fa-rust: #974421;
-  --fa-peach: #ffcea5;
-  --paper: var(--fa-paper);
-  --heading: var(--fa-ink);
-  --cosmic: var(--fa-ink);
-  --indigo: var(--fa-deep);
-  --accent: var(--fa-rust);
-  --body: #24303d;
-  --muted: #4a5868;
-  --cerulean-text: var(--fa-rust);
-  --cerulean: var(--fa-rust);
-  --line: rgba(20, 42, 66, .2);
-  --line-strong: rgba(20, 42, 66, .4);
-  background: var(--fa-paper);
-}
-.field-atlas .site-header { background: rgba(250, 249, 245, .94); }
-.field-atlas ::selection { background: var(--fa-peach); color: var(--fa-ink); }
-.field-atlas :focus-visible { outline-color: var(--fa-rust); }
-.field-atlas .skip-link { background: var(--fa-ink); }
-.field-atlas .brand em { color: var(--fa-rust); }
-.field-atlas .site-nav a[aria-current="page"] { text-decoration-color: var(--fa-rust); }
+/* --- paper and ink details --- */
+.site-header { background: rgba(250, 249, 245, .94); }
+::selection { background: var(--fa-peach); color: var(--fa-ink); }
+:focus-visible { outline-color: var(--fa-rust); }
+.skip-link { background: var(--fa-ink); }
+.brand em { color: var(--fa-rust); }
+.site-nav a[aria-current="page"] { text-decoration-color: var(--fa-rust); }
+.eyebrow, .kicker { color: var(--fa-rust); }
 .field-atlas h1, .field-atlas h2, .field-atlas h3 { color: var(--fa-ink); }
-.field-atlas .eyebrow, .field-atlas .kicker { color: var(--fa-rust); }
 .field-atlas .tag-row span { border-color: var(--line-strong); color: var(--fa-ink); }
 
 /* Home */

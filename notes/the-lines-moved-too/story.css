@@ -8,7 +8,7 @@
   overflow-x: clip;
 }
 .lm [hidden] { display: none; }
-.lm-story-page .site-header { background: #fff; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax); border-bottom-color: transparent; }
+.lm-story-page .site-header { background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax); border-bottom-color: transparent; }
 .lm a:not(.lm-button) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .lm-locked { overflow: hidden; }
 .lm-tip {
