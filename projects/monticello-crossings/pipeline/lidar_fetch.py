@@ -10,7 +10,7 @@ structures at these sites were built in 2019, so the lidar shows the road as it 
 import json, os, subprocess, sys
 from pathlib import Path
 from pyproj import Transformer
-SITES = {"arch": (-109.3369, 37.820553), "culvert": (-109.3383362, 37.8002832), "elk": (-109.3756765, 37.768774)}  # Utah DWR crossing layer
+SITES = {"arch": (-109.3369, 37.820553), "culvert": (-109.3383362, 37.8002832), "elk": (-109.3756765, 37.768774)}  # Utah DWR crossing layer. "culvert" is the 2019 arch beside the old culvert
 SIZE = 2400; EPT = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/USGS_LPC_UT_Southern_B2_2018_LAS_2019/ept.json"
 if __name__ == "__main__":
     name = sys.argv[1]; out = Path(os.environ["MONTICELLO"]) / "lidar"; out.mkdir(parents=True, exist_ok=True)

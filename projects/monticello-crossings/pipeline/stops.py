@@ -21,7 +21,8 @@ D = Path(os.environ["MONTICELLO"]); OUT = Path(__file__).parent.parent / "data";
 FLOOR = dict(elk=2175.6, culvert=2095.9)
 LL = Transformer.from_crs(4326, 26912, always_xy=True); BACK = Transformer.from_crs(26912, 4326, always_xy=True)
 # where each structure lies, in meters east and south of the point in the DWR layer, and the way its barrel runs (east,
-# south). The arch and the wash at the old culvert show in the lidar. The elk crossing is at its DWR point.
+# south). The arch shows in the lidar. The old culvert has no point in the layer, so it is set where the wash
+# meets the road, near the arch built at the same milepost in 2019. The elk crossing is at its DWR point.
 SHAPES = dict(
     arch=dict(at=(-2.2, 0), way=(1, 0), kind="arch", rise=10 * FT, span=15 * FT, length=59 * FT, bevel=1.75, collar=[1, .5], straw=0),
     culvert=dict(at=(-14.8, 70), way=(.968, .25), kind="pipe", rise=7 * FT, span=7.5 * FT, length=60 * FT, bevel=1.5, straw=0),
@@ -65,7 +66,7 @@ def ground(name):
 # the mountains, as in spring. At the culvert one deer goes through and the others do not. Just over half of the passes
 # the cameras saw there did not go through.
 WALKS = dict(
-    arch=dict(start=19, clear=[(15, -3, 2.8), (19, -4.5, 2.6)], bed=[(46, 5), (38, 3.2), (30, 1.2), (22, .3), (14, 0), (0, .1), (-14, 0), (-22, -.6), (-32, -2.5), (-44, -3), (-56, -6)]),
+    arch=dict(start=19, clear=[(15, -3, 2.8), (19, -4.5, 2.6), (26.5, -2.6, 2), (29.5, -2.2, 2)], bed=[(46, 5), (38, 3.2), (30, 1.2), (22, .3), (14, 0), (0, .1), (-14, 0), (-22, -.6), (-32, -2.5), (-44, -3), (-56, -6)]),
     culvert=dict(start=13, lush=.13, wait=[13.5, 5], bed=[(-44, 7), (-36, 4.4), (-28, 1.8), (-21, .5), (-16.6, .3), (-15.1, 1.1), (-14.8, 2.7), (-15.6, 4.6), (-18, 6.6), (-24, 9.5), (-34, 14), (-48, 20)],
         others=[dict(gap=-9, side=0, at=.31, path=[(-44, 7), (-36, 4.4), (-28, 1.8), (-21, .4), (-14, 0), (0, 0), (13, 0), (22, .6), (34, 3), (50, 6)]),
                 dict(gap=2.4, side=0, at=.83, stop=24.2, path=[(-46, 3), (-38, .8), (-30, -1.8), (-23, -3.1), (-19, -2.6), (-16, -1.6), (-10, 0)]),

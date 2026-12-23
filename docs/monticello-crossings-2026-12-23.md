@@ -5,11 +5,11 @@ This note records the decisions, sources and checks behind [the Monticello scene
 ## Decisions
 
 - **The counts lead.** US 89 has published routes of collared deer. The US 191 herd has a published corridor but no public routes, so this scene does not show tracked trips. It has something US 89 lacks, which is weekly camera counts at two crossings a mile and a half apart, one built for deer and one built for water.
-- **Weeks read from a chart.** The report prints totals for the whole study and shows the weeks only as bars. `counts.py` measures the bars, about 2 deer to the pixel at the arch and 1 at the culvert. The weekly sums come to 22,862 seen and 22,439 through at the arch, and 5,866 and 2,797 at the culvert. Those are 0.4 to 1.2 percent under the printed totals, so the page gives the printed totals and uses the weekly values only for the timeline. The columns and labels on the map add up the weekly values.
+- **Weeks read from a chart.** The report prints totals for the whole study and shows the weeks only as bars. `counts.py` measures the bars, about 2 deer to the pixel at the arch and 1 at the culvert. The weekly sums come to 22,860 seen and 22,437 through at the arch, and 5,868 and 2,797 at the culvert. Those are 0.4 to 1.2 percent under the printed totals, so the page gives the printed totals and uses the weekly values only for the timeline. The columns and labels on the map add up the weekly values.
 - **One figure for 25 passes.** Each small deer reaches its crossing in the week it was counted. Its path is drawn in: a least-cost route through the corridor that DWR mapped from 140 collared deer. The report does not say which way deer were going, so half are drawn each way.
 - **"Did not go through."** The report sorts the rest into deer that turned back at the entrance and deer that moved past. At the old culvert 1,747 of the 3,070 turned back. The scene draws all of them turning at the mouth, and the page says they were not all turned back.
-- **The 2019 work is drawn faintly.** The fence south of mile 66 and the elk crossing came at the end of the count or after it. They are on the map because the elk stop needs them.
-- **Three stops at life size.** The walks are drawn in. At the arch the deer head west, toward the mountains, as they would in spring. At the culvert one deer stands at the mouth and turns back, two hang back and one goes through, close to the share in the count. At the elk crossing a small group of cows walks through.
+- **The 2019 work.** The fence south of mile 66 and the elk crossing came at the end of the count or after it. They are on the map because the elk stop needs them. That fence is drawn faintly, and the elk crossing carries its year. Smaller marks show the other crossings in DWR's layer: the 2019 arch at milepost 65.1 and two at Devil's Canyon with no year given.
+- **Three stops at life size.** The walks are drawn in. At the arch the deer head west, toward the mountains, as they would in spring. At the culvert one deer stands at the mouth and turns back, two hang back and one goes through. That shows what the cameras saw, not the share: just under half of the passes there went through. At the elk crossing a small group of cows walks through.
 - **New parts, shared with US 89.** `elk.js` shapes a cow elk from the doe's body and walk, 1.4 times as tall and about 4.5 feet at the shoulder. `plants.js` grows Gambel oak. `road.js` takes sizes for a crossing, with a pipe and, in `box.js`, a concrete box beside the steel arch. `close.js` takes a second kind of animal, walks that stop or turn back, and road settings for each stop. US 89 asks for none of these, and 12 frames of its scene match the version before this work pixel for pixel.
 - **Oaks and junipers.** The lidar gives the place, height and width of each tall plant. Which are Gambel oaks is a guess from their color in the aerial photo.
 - **Counts only.** Records of animals hit on this road are left out of the scene, its data and this note on purpose.
@@ -19,17 +19,17 @@ This note records the decisions, sources and checks behind [the Monticello scene
 | Crossing | Milepost | Built | Height | Width | Length | Source |
 |---|---|---|---|---|---|---|
 | Steel arch | 68.2 | 2016 | 10 ft | 15 ft | 94 ft at the floor, 59 ft at the crown | Cramer (November 2019) |
-| Old culvert | 66.7 | Not given | 7 ft | 7.5 ft | 81 ft at the floor | Cramer (November 2019) |
+| Old culvert | 66.7 | Not given | 7 ft | 7.5 ft | 81 ft | Cramer (November 2019) |
 | Elk crossing | 63.7 | 2019 | 14.5 ft | 26 ft | 54 ft | Watershed Restoration Initiative, project 5032 |
 
-The report says crews poured a concrete floor in the old culvert and put a wing fence on its west side before the count, and both are drawn. The floor height of the elk crossing, the pipe-arch shape of the culvert, the reach of the wing fence, the guardrail lengths and the distance from the road to the fence are estimates. The lidar was flown in 2018, before the elk crossing was built, so the ground there is cut to fit it.
+The scene takes the 81 feet as the length at the floor, with ends cut to the slope. The report says crews poured a concrete floor in the old culvert and put a wing fence on its west side before the count, and both are drawn. The floor height of the elk crossing, the pipe-arch shape of the culvert, the reach of the wing fence, the guardrail lengths and the distance from the road to the fence are estimates. The lidar was flown in 2018, before the elk crossing was built, so the ground there is cut to fit it.
 
 ## Where the sources disagree
 
 - The arch is 15 feet wide in the report and 15.5 in DWR's crossing layer. The scene uses the report. The layer also gives its height as 105, which looks like 10.5 with the point missing.
-- The report counts 22,947 passes at the arch. A later state project page says "over 19,000". The scene uses the report.
-- The old culvert sits about 72 meters south of its point in the DWR layer, where the wash meets the road in the lidar. The scene uses the lidar.
-- Mileposts for the same crossing differ by up to 0.2 mile between the report, the project pages and the DWR layer.
+- Mileposts for the same crossing differ by about 0.1 mile between the report, the project pages and the DWR layer, and by up to 0.2 mile from where UDOT's own mileposts put it. The table gives the report's or the project's.
+
+The DWR layer has no point for the old culvert. Its point at milepost 66.7 is a larger arch built there in 2019. The lidar shows a wash meeting the road about 72 meters south of that point, so the life-size stop puts the culvert there. That place is an estimate. On the wide map the two are too close to tell apart, and one mark stands for both.
 
 ## Sources
 

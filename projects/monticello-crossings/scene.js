@@ -86,7 +86,7 @@ export async function start(say = () => {}, show = () => {}) {
     bands = { value: bandT };
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = bandT.anisotropy = R.capabilities.getMaxAnisotropy();
-  let coarse;
+  let coarse, under;
   {
     const P = new Float32Array(gw * gh * 3),
       U = new Float32Array(gw * gh * 2),
@@ -128,9 +128,8 @@ export async function start(say = () => {}, show = () => {}) {
     };
     coarse = (v) => g.index !== (v ? half : full) && g.setIndex(v ? half : full);
     world.add(new THREE.Mesh(g, m));
-    const f = new THREE.Mesh(new THREE.CircleGeometry(4000, 64).rotateX(-PI / 2), sky.floor());
-    f.position.y = 4.2;
-    scene.add(f);
+    under = new THREE.Mesh(new THREE.CircleGeometry(4000, 64).rotateX(-PI / 2), sky.floor());
+    scene.add(under);
   }
 
   // lines that hold their width on screen
@@ -220,8 +219,8 @@ export async function start(say = () => {}, show = () => {}) {
   }
   wall(S.wanted, 0.26, "#ffd56b", 0.12);
   ribbon([drape(S.wanted, 0.26, 0.08)], 3, "c=vec3(1.,.72,.20);o=fract(T*.16)<.55?1.:0.;");
-  // a small arch over the road at each crossing
-  for (const { xz: [x, z] } of S.under) {
+  // a small arch over the road at each crossing, smaller where there is no stop or count
+  for (const [i, { xz: [x, z], box }] of S.under.entries()) {
     const k = S.road.map((p, i) => [hypot(p[0] - x, p[1] - z), i]).sort((a, b) => a[0] - b[0])[0][1],
       [a, b] = [S.road[max(0, k - 2)], S.road[min(S.road.length - 1, k + 2)]];
     for (const [g, color] of [
@@ -229,6 +228,7 @@ export async function start(say = () => {}, show = () => {}) {
       [new THREE.CircleGeometry(0.16, 28, 0, PI), "#2a1c26"],
     ]) {
       const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }));
+      m.scale.setScalar(i < 2 || box ? 1 : 0.6);
       m.position.set(x, surf(x, z) + 0.03, z);
       m.rotation.y = -atan2(b[1] - a[1], b[0] - a[0]);
       soft_.push([m.material, 1]);
@@ -396,8 +396,8 @@ export async function start(say = () => {}, show = () => {}) {
       herd: "Two ways under US 191, watched by cameras from February 2018 to July 2019. Each small deer stands for 25 passes. Gold went through. Blue did not.",
       north: "This is the herd's corridor, mapped from collared deer. It meets US 191 again north of town, where the state lists more crossings and fence as a top need.",
       arch: "The 2016 steel arch: 10 feet high and 15 feet wide. Of 22,947 passes on camera, 22,528 went through.",
-      culvert: "The old drainage culvert, 7 feet high. Of 5,900 passes, 2,830 went through. The others turned back or walked on by.",
-      elk: "Cameras never saw an elk go through the arch. This concrete box, 26 feet wide, was built for them in 2019, and cameras placed the next spring saw cow elk use it.",
+      culvert: "The old culvert, 7 feet high. Of 5,900 passes, 2,830 went through. The others turned back or walked on by.",
+      elk: "In 17 months, the cameras saw no elk go through the arch. This concrete box, 26 feet wide, was built in 2019, and cameras placed the next spring saw cow elk use it.",
     };
   let view = "",
     T = Q.has("w") ? +Q.get("w") : 0,
@@ -453,10 +453,14 @@ export async function start(say = () => {}, show = () => {}) {
         k = 0.5 * q,
         [lx, lz] = [mix(ax, mx, k), mix(az, mz, k)],
         [ex, ez] = on(mix(-39, -29.6, q), mix(-5.5, 0.7, q)),
-        turn = orb[0],
-        [dx, dz] = [ex - lx, ez - lz],
-        x = lx + (dx * cos(turn) - dz * sin(turn)) * orb[2],
+        // a drag stops before the camera reaches the road fill
+        turn = (orb[0] = cl(orb[0], -1.2, 1.2)),
+        [dx, dz] = [ex - lx, ez - lz];
+      let x = lx + (dx * cos(turn) - dz * sin(turn)) * orb[2],
         z = lz + (dx * sin(turn) + dz * cos(turn)) * orb[2];
+      const over = max(0, g.inArch(x, z)[0] + 16);
+      x -= over * a.ax;
+      z -= over * a.az;
       return { eye: km(x, g.gy(x, z) + 1.4 + cl(orb[1], -0.4, 3), z), look: km(lx, g.gy(lx, lz) + 0.9, lz) };
     }
     const big = g.big,
@@ -594,13 +598,20 @@ export async function start(say = () => {}, show = () => {}) {
     cam.fov = lens();
     cam.updateProjectionMatrix();
     RES.value.set(innerWidth, innerHeight);
+    clearOf();
     chart();
   }
   // the Monday of each week, near enough for a month name
   const month = (i) => new Date(Date.UTC(CT.weeks[i][0], 0, 4 + 7 * (CT.weeks[i][1] - 1))).toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
   const P3 = new V3();
   let was = -1,
-    told = "";
+    told = "",
+    boxes = [];
+  // the parts of the screen a name on the map must not cover
+  const clearOf = () => {
+    boxes = ["#back", "#date", "#nav", "#say", "#row", "#use", "#key", "#tl"].map((q) => $(q).getBoundingClientRect()).filter((b) => b.width);
+    for (const l of LB) l.half = l.e.offsetWidth / 2;
+  };
   function draw(dt) {
     if (onGround()) follow(dt);
     const low = onGround() && st.c > 0.02,
@@ -629,6 +640,8 @@ export async function start(say = () => {}, show = () => {}) {
     }
     BAND.value = cl(BAND.value + ((view === "north" ? 1 : 0) - BAND.value) * (1 - exp(-dt * 2.4)));
     cam.updateMatrixWorld();
+    // the flat ground past the edge of the map stays below the land while its height settles to true scale
+    under.position.y = 4.2 * ys;
     document.body.classList.toggle("near", c > 0.5);
     document.body.classList.toggle("north", view === "north");
     FADE.value = low ? 1 - sm(0.2, 0.55, c) : 1;
@@ -652,12 +665,13 @@ export async function start(say = () => {}, show = () => {}) {
       const none = !off && wk < 74 && !CT.arch.seen[wk] && !CT.culvert.seen[wk];
       $("#n").textContent = none ? "No deer on camera this week" : off || wk > 73 ? "No cameras at the arch this week" : num(CT.arch.through[wk]) + " passes through the arch this week";
       $("#m").textContent = none ? "" : num(CT.culvert.through[wk]) + " of " + num(CT.culvert.seen[wk]) + " through the old culvert";
-      $("#scrub").setAttribute("aria-valuetext", month(wk) + ", " + num(CT.arch.through[wk]) + " passes through the arch");
+      $("#scrub").setAttribute("aria-valuetext", month(wk) + ", " + $("#n").textContent + ". " + $("#m").textContent);
+      clearOf();
       chart();
     }
     $("#scrub").value = T / WEEKS;
     const key = onGround() && st.ph === "up" ? "herd" : view;
-    if (key !== told && SAY[key]) $("#say").textContent = SAY[(told = key)];
+    if (key !== told && SAY[key]) ($("#say").textContent = SAY[(told = key)]), clearOf();
     const seen = [];
     for (const l of LB) {
       P3.copy(l.p);
@@ -672,7 +686,7 @@ export async function start(say = () => {}, show = () => {}) {
           Math.abs(P3.x) > 1.02 ||
           P3.y < -0.6 ||
           P3.y > 0.95 ||
-          (px < 480 && (py > innerHeight - 300 || py < 190)) ||
+          boxes.some((b) => px + l.half > b.left - 6 && px - l.half < b.right + 6 && py > b.top - 4 && py - 20 < b.bottom + 4) ||
           seen.some(([x, y]) => Math.abs(x - px) < 190 && Math.abs(y - py) < 26);
       if (!off) seen.push([px, py]);
       l.e.style.opacity = off ? 0 : 1;
