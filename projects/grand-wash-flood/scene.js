@@ -978,6 +978,7 @@ async function load_(v) {
     asked ??= makeStorm(R, sunAt, Q);
     storm = await asked;
     storm.size(innerWidth, innerHeight, R.getPixelRatio());
+    dbg.storm = storm;
     if (Q.has("xray")) xb.click();
     if (Q.has("shot")) {
       storm.set(now);
