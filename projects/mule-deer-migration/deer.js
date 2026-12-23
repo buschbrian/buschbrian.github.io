@@ -158,7 +158,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
     vertexShader: `
       attribute vec3 hr, ht, hn; attribute vec4 hc, hb, hw; attribute vec2 hs;
       uniform vec4 pal[${nb * 3}]; uniform float wide, px, calm;
-      varying vec3 vCol, vSun; varying float vTurn;
+      varying vec3 vCol, vSun; varying float vTurn, vCover;
       struct Hemi { vec3 direction, skyColor, groundColor; };
       struct Sun { vec3 direction, color; };
       #if NUM_HEMI_LIGHTS > 0
@@ -187,7 +187,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         vec3 V = normalize(-mvPosition.xyz), T = normalize(mv * TURN(t));
         if (dot(N, normalize(-(modelViewMatrix * MOVE(hr)).xyz)) < mix(-.02, -.35, smoothstep(.008, .022, hs.y))) { gl_Position = vec4(2., 2., 2., 1.); return; } // hidden behind the body
         vec3 side = normalize(cross(T, V) + 1e-5);
-        float w = max(hs.x * wide, -mvPosition.z * px * .85) * (s < .5 ? 1. : 1. - 1.4 * (s - .5));
+        float full = max(hs.x * wide, -mvPosition.z * px * .85), w = full * (s < .5 ? 1. : 1. - 1.4 * (s - .5));
+        vCover = clamp(hs.x * wide / full, .5, 1.); // a hair thinner than a pixel covers only its share
         mvPosition.xyz += side * (position.x * w * .5);
         gl_Position = projectionMatrix * mvPosition;
 
@@ -224,7 +225,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         #include <fog_vertex>
       }`,
     fragmentShader: `
-      varying vec3 vCol, vSun; varying float vTurn;
+      varying vec3 vCol, vSun; varying float vTurn, vCover;
       uniform float gloom;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
@@ -239,13 +240,14 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           lit = texture(directionalShadowMap[0], vShade);
         #endif
-        gl_FragColor = vec4(vCol * gloom * mix(3.6, 1., lit * vTurn) + vSun * lit, 1.); // in shade the eye opens to the sky
+        gl_FragColor = vec4(vCol * gloom * mix(3.6, 1., lit * vTurn) + vSun * lit, vCover); // in shade the eye opens to the sky
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
   mat.side = THREE.DoubleSide;
+  mat.alphaToCoverage = true;
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false;
   m.receiveShadow = true;
