@@ -34,13 +34,14 @@ This note records the decisions and checks behind [Beneath Alaska](/projects/ben
 | The same three pages before and after the change to the shared code | Ten chapters each, no pixel and no text different |
 | Chapter text at 1440 by 900 | Nothing to scroll in any of the eleven. The panel scrolls by up to 71 px in some |
 | Page at 320, 390, 768 and 1024 pixels | Nothing wider than the screen |
-| Drawing speed while the years play, 1440 by 900 | 36 to 41 frames a second. The Tonga map, measured right after it, had 32 to 42. See below |
+| Drawing speed while the years play, 1440 by 900 | 129 frames a second on integrated Intel graphics, the same as the Tonga map right after it. The volcano chapter had 56. See below |
+| Drawing speed of the Tonga map with the old and the new shared code | 129 and 128 to 129 frames a second |
 | Leaving a chapter or the years while they play | The next chapter starts clean |
 | Keyboard, volcano cards, Depth ×2, and the shaking of 1938 and 1946 | All work |
 | Finished video | 57.6 seconds, 1,728 frames, checked by eye in every scene |
 | Console | No messages |
 
-The Tonga note gives 162 frames a second. The browser was using the integrated graphics chip in the later measurement. It may have used the other one in the first, but that was not recorded. The scripts take about 2 ms of each frame on both maps.
+An earlier measurement on the same day gave 36 to 41 frames a second for this map and 32 to 42 for the Tonga map. Why both were slower then is not known. The two maps were alike each time. They were not compared with the live Japan page.
 
 ## Data traps
 
@@ -48,7 +49,7 @@ The Tonga note gives 162 frames a second. The browser was using the integrated g
 - Of the 67,930 depths, 5,618 are exactly 10 km, 2,724 exactly 35 km and 311 exactly 33 km.
 - An analyst assigned the depth of 12 of the 43 earthquakes of magnitude 6 or more.
 - For `ak021d1u1nos` the published intensity is 6.0 and the grid reaches 7.0. The page uses the grid.
-- Sources differ on how far the pipeline crossing moved in 2002. A USGS fact sheet gives 14 ft (4.3 m) and a later study almost 20 ft (6 m). The chapter gives the range.
+- Sources differ on how far the pipeline crossing moved in 2002. A USGS fact sheet gives 14 ft (4.3 m) and a later study almost 20 ft (6 m). A USGS report on the ground there has 18 ft (5.5 m). The chapter gives the range.
 - The model for 2002 has up to 15 m of slip at depth. Geologists measured about 9 m at the surface.
 - The ShakeMap rupture for 1964 is a MultiPolygon with several rings in one part.
 - A cut through Cook Inlet at a right angle to the volcanoes (125°) made the earthquakes look as if they were outside the plate. At 110° through 60.2° N, 152° W, 99% of those near the cut are inside it.

@@ -95,7 +95,7 @@ export function buildStory(data) {
     },
     {
       key: "denali", title: "The Denali Fault, 2002", select: denali, more: ["fault"], rupture: true, span: "denali",
-      text: "On 3 November 2002 the ground broke along " + both(340) + " of the Alaska Range, mostly on the Denali Fault. The break ran east, under the Trans-Alaska Pipeline, and shifted the ground there by 14 to 19 ft (4 to 6 m). The pipeline held. It had been built to slide, on a fault that geologists had already mapped. The violet lines are active faults.",
+      text: "On 3 November 2002 the ground broke along " + both(340) + " of the Alaska Range, mostly on the Denali Fault. The break ran east, under the Trans-Alaska Pipeline, and shifted the ground there by 14 to 20 ft (4 to 6 m). The pipeline held. It had been built to slide, on a fault that geologists had already mapped. The violet lines are active faults.",
       labels: [["Pipeline crossing", ...at(-145.74, 63.39)]],
       shot: { at: over(-145.4, 63.2, -10), turn: 34, tilt: 62, size: 260, wide: 400 }, lift: 0, layers: { land: false, plates: false, volcanoes: false }
     },
