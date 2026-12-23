@@ -188,13 +188,13 @@ edge = flat[xx > X0 + nx - 4]
 h, qx, qy, ox, oy = [np.zeros_like(z) for _ in range(5)]
 cum = np.ones_like(z)
 rain, ki, kk = np.zeros((1, 1), "f4"), np.zeros((ny, 1), np.int64), np.zeros((1, nx), np.int64)
-every, river = spans(zone, 64), spans(zone & (lab >= 120), 64)
+every = spans(zone, 64)
 fed, pipe, eased, out = np.zeros(len(src)), np.zeros(2), np.zeros(2), 0.0
 ah, au, av, n = [np.zeros(len(flat)) for _ in range(3)] + [0]
 F, TM, BK = [], [], []
 T, step, hm, nxt, W0 = START, 0, 0.1, FIRST + EVERY, time.time()
-sp = river
-live = sp
+sp = every
+live, filling = sp, True
 lost = np.zeros(len(every))
 set_parallel_chunksize(24)
 only = np.zeros(len(src))
@@ -204,10 +204,10 @@ if full.exists():
     k = np.load(full)
     h[:], qx[:], qy[:], T, early, out = k["h"], k["qx"], k["qy"], FIRST, k["early"], k["out"]
 while T < END:
-    if T >= FIRST and sp is river:
+    if T >= FIRST and filling:
         if not full.exists():
             np.savez_compressed(full, h=h, qx=qx, qy=qy, early=early, out=out)
-        sp = every
+        filling = False
         only[:] = 1
         print("river flows out at %.2f m3/s in its last 10 minutes alone" % ((out - early) / 600))
         fed[:], pipe[:], out, begin = 0, 0, 0.0, h.sum(dtype="f8")
@@ -216,7 +216,7 @@ while T < END:
     q = np.array([np.interp(T, clock, a) for a in Q]) * only if step % 8 == 0 or T < FIRST + 0.1 else q
     if T < FAST:
         q[-1] = max(RIVER, 6.0)
-    if step % 8 == 0 or sp is every and T < FIRST + 0.1:
+    if step % 8 == 0 or T < FIRST + 0.1 and not filling:
         live = sp[awake(h, sp)]
     keep(ox, qx, live)
     keep(oy, qy, live)
