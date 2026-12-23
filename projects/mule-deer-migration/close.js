@@ -2,7 +2,7 @@
 // trees come from USGS lidar. Grass, sage and stones are drawn in. They were not surveyed.
 import * as THREE from "three";
 import { deerMaterial, furMesh, grow, herdMesh, coatTextures, SKIN } from "./deer.js";
-import { HALT, STRIDE, herdRig, mind } from "./gait.js";
+import { HALT, STRIDE, heed, herdRig, lookUp, mind } from "./gait.js";
 import { SUN, rock } from "./land.js";
 import { aimSun, skyLight } from "./sky.js";
 import {
@@ -680,6 +680,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         cards,
         litter,
         land,
+        ground,
         wide,
         mt,
         gy,
@@ -694,7 +695,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
     }),
   );
 
-  // the light from the map stays with the deer until it is big enough to see
+  // a mark takes over from the small deer on the map until this one is big enough to see
   const mg = new THREE.BufferGeometry();
   mg.setAttribute("position", new THREE.Float32BufferAttribute([0, 0, 0], 3));
   const MU = { o: { value: 0 }, px: { value: 1 } },
@@ -716,7 +717,8 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   G.add(mark);
   let cur = null,
     ph = 0,
-    yaw = null;
+    yaw = null,
+    heeds = [];
   return {
     stops,
     scene: S,
@@ -730,6 +732,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         s.grp.visible = true;
         cur = s;
         yaw = null;
+        heeds = [];
       }
       const [x, z] = s.loc(t),
         k = ys * 3;
@@ -748,7 +751,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       body.setMatrixAt(0, M);
       fur.matrix.copy(M);
       // the others follow from how far the tracked deer has come, so every frame of the walk can be drawn again
-      const others = s.company(t, still);
+      const others = s.company(t, still, wind.value);
       others.forEach((o, i) => {
         M.compose(P.set(o.x, o.y, o.z), Q.setFromEuler(E.set(0, o.yaw, o.pitch, "YZX")), Z.set(o.k, o.k, o.k));
         body.setMatrixAt(i + 1, M);
@@ -760,6 +763,9 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       [{ x, z }, ...others].forEach((o, i) => {
         const g = s.gloom(o.x, o.z);
         body.geometry.attributes.tint.setX(i, (i ? MATES[i - 1].light : 1) * mix(0.35, 1, g));
+        // each deer blinks at its own pace
+        const blink = (wind.value + 1.6 * i) % (4.3 + 0.7 * i);
+        body.geometry.attributes.tint.setZ(i, blink < 0.24 ? sin((blink / 0.24) * PI) : 0);
         (i ? herd.furs[i - 1] : fur).material.uniforms.gloom.value = g;
       });
       body.geometry.attributes.tint.needsUpdate = true;
@@ -778,15 +784,15 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           dx = cam.position.x - o.x,
           dz = cam.position.z - o.z,
           // where the camera is, as a turn of the head
-          seen = Math.atan2(-(e * dx + c * dz), c * dx - e * dz),
-          [phase, clip, next, share] = o.anim;
+          seen = (heeds[i] = heed(heeds[i], Math.atan2(-(e * dx + c * dz), c * dx - e * dz), dt)),
+          [phase, clip, next, share, eat] = o.anim;
         rig.pose(i, {
           phase,
           a: clip,
           b: next,
           mix: share,
           bend: o.bend || 0,
-          ...mind(wind.value, i, seen, clip === 3 ? 1 - share : 0, i ? 0 : still),
+          ...mind(wind.value, i, seen, clip === 3 ? 1 - share : 0, clip === 3 ? 0 : still, eat),
           ground: (lx, lz) => (s.gy(o.x + o.k * (c * lx + e * lz), o.z + o.k * (c * lz - e * lx)) - o.y) / o.k - lx * sin(o.pitch),
         });
       });
@@ -815,7 +821,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         if (o.visible) o.pose(i + 1, q.k / (view * far), view, HAIRS, q.k);
       });
       s.wide.value = sm(1700, 8500, d);
-      for (const part of s.grp.children) part.visible = part === s.land || d < 2600;
+      for (const part of s.grp.children) part.visible = part === s.land || part === s.ground || d < 2600;
       if (s.cards) {
         show.value = 1 - sm(12, 40, cam.position.y / k - y);
         s.litter.much.value = mix(0.3, 1, show.value); // from high up it would ring every tree
@@ -829,7 +835,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       }
       mark.position.set(x, y + 0.7, z);
       const hp = (0.93 * vh) / (2 * d * Math.tan((cam.fov * PI) / 360));
-      MU.o.value = 1 - sm(14, 60, hp);
+      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(4300, 7300, d));
       MU.px.value = pr;
       mark.visible = MU.o.value > 0.01;
       return d;
@@ -867,12 +873,13 @@ function file(bed, gy, t0) {
         u = d - q.gap,
         [ax, az] = bed.at(u + 0.45),
         [bx, bz] = bed.at(u - 0.45),
+        [cx, cz] = bed.at(u + 1.25),
         yaw = Math.atan2(bz - az, ax - bx),
         x = (ax + bx) / 2 + sin(yaw) * q.side,
         z = (az + bz) / 2 + cos(yaw) * q.side,
         r = 0.42 * m.k,
         pitch = Math.atan2(gy(x + cos(yaw) * r, z - sin(yaw) * r) - gy(x - cos(yaw) * r, z + sin(yaw) * r), 2 * r);
-      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim: [(((q.at + u / (STRIDE * m.k)) % 1) + 1) % 1, 0, 1, 0], d, u };
+      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim: [(((q.at + u / (STRIDE * m.k)) % 1) + 1) % 1, 0, 1, 0], bend: cl(sin(Math.atan2(az - cz, cx - ax) - yaw), -0.4, 0.4), d, u };
     });
   };
   where.meets = ([ax, az, bx, bz]) => Array.from({ length: 60 }, (_, i) => bed.at(i)).some(([x, z]) => hypot(x - (ax + bx) / 2, z - (az + bz) / 2) < 1.3);
@@ -1068,14 +1075,17 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
     done.push({ ...m, from, go, u, b, len });
   }
 
-  const where = (t, still) => {
+  const where = (t, still, clock = 0) => {
     const d = metres(t);
-    return done.map((m) => {
+    return done.map((m, i) => {
       const v = m.u(d),
         [x, z] = place(v, m.b(v)),
         [ax, az] = place(v + 0.4, m.b(v + 0.4)),
         [bx, bz] = place(v - 0.4, m.b(v - 0.4)),
+        [cx, cz] = place(v + 1.2, m.b(v + 1.2)),
         yaw = Math.atan2(bz - az, ax - bx),
+        // it looks and bends into the turn ahead
+        bend = cl(sin(Math.atan2(az - cz, cx - ax) - yaw), -0.4, 0.4) * (m.graze ? sm(m.go, m.go + 1.2, d) : 1),
         r = 0.42 * m.k,
         pitch = Math.atan2(gy(x + cos(yaw) * r, z - sin(yaw) * r) - gy(x - cos(yaw) * r, z + sin(yaw) * r), 2 * r),
         stride = STRIDE * m.k;
@@ -1084,10 +1094,10 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
       if (m.graze && d < m.go) {
         // head down, nibbling, then lifting: the legs are the walk's own at HALT, so nothing moves when it sets off
         const lift = sm(m.go - 1.8, m.go - 0.5, d);
-        anim = [HALT + min(0, d - (m.go - 1.8)) * 0.12, 3, 0, lift];
+        anim = [HALT, 3, 0, max(lift, lookUp(clock, i + 1)), 1 - lift];
       }
       anim[0] = ((anim[0] % 1) + 1) % 1;
-      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim, d, b: m.b(v), u: v };
+      return { x, y: gy(x, z), z, yaw, pitch, k: m.k, anim, bend, d, b: m.b(v), u: v };
     });
   };
   // does any deer walk into this line on the ground

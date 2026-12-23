@@ -6,8 +6,8 @@ const stages = root.querySelector(".build-stages");
 const say = root.querySelector("#build-say");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const WORDS = [
-  "25 bones. The walk moves only these, and the rest follows.",
-  "100 rounded parts, each tied to one bone.",
+  "30 bones. They carry the walk, and the skin and muscles follow.",
+  "130 rounded parts, each tied to one bone.",
   "The parts melt into one skin, so the seams disappear.",
   "The light and dark of the coat come from my own photo of a mule deer.",
   "150,000 separate hairs follow the direction the coat lies.",

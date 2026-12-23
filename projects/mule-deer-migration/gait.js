@@ -1,12 +1,15 @@
 // How the deer moves: a four-beat walk, standing and grazing, solved in 3D for every deer in every frame.
 // The body is posed first, then each leg is bent so that its hoof meets the ground under it.
 import * as THREE from "../30-day-map-challenge-explorer/three/build/three.core.js"; // the same copy, by path, so the tests can load it
-import { B, BONES, J, LEGS, cl, mix, ss } from "./body.js";
+import { B, BONES, FLEX, J, LEGS, cl, mix, ss } from "./body.js";
 const { sin, cos, hypot, atan2, PI, exp } = Math;
 
 export const STRIDE = 0.94,
   REST = 0.15, // strides a second that close.js still counts while the tracked deer stands
   HALT = 8 / 48; // a point in the walk with every hoof near the ground, where a deer can stop and start
+const SWING = 1, // how far the shoulder blade turns, in radians, and slides, for each meter the hoof is ahead
+  SLIDE = 0.075,
+  SINK = 0.11; // how far the pastern gives under a loaded leg, in radians
 const DUTY = 0.64,
   REACH = (STRIDE * DUTY) / 2,
   rot = ([x, y], a) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)],
@@ -35,40 +38,42 @@ const D0 = DUTY,
 // hoof and cannon angles in degrees through one stride of a leg, tuned so that no joint jumps or runs out of reach
 const HOOF = {
   F: [
-    [0, 4],
+    [0, -2],
     [0.05, 0],
     [D0 * 0.78, 0],
-    [D0, -43],
-    [sw(0.38), -12],
-    [sw(0.86), 13],
+    [D0, -39.6],
+    [sw(0.306), -40.8],
+    [sw(0.376), -36.3],
+    [sw(0.958), -6.1],
   ],
   H: [
-    [0, 3],
+    [0, 4.5],
     [0.05, 0],
     [D0 * 0.74, 0],
-    [D0, -39.5],
-    [sw(0.35), -43],
-    [sw(0.85), -5.8],
+    [D0, -42.3],
+    [sw(0.091), -51.9],
+    [sw(0.844), 3.7],
+    [sw(0.934), -2.4],
   ],
 };
 const CAN = {
   F: [
-    [0, 17],
-    [D0 * 0.5, 1.7],
-    [D0 * 0.85, -7.1],
-    [D0, -15.7],
-    [sw(0.5), -32],
-    [sw(0.706), -15.2],
-    [sw(0.812), 2.8],
+    [0, 19],
+    [D0 * 0.5, -2.9],
+    [D0 * 0.85, -19.2],
+    [D0, -26.8],
+    [sw(0.389), -27.5],
+    [sw(0.731), -1.3],
+    [sw(0.8), 10],
   ],
   H: [
-    [0, 16.9],
-    [D0 * 0.5, -6.6],
-    [D0 * 0.85, -25.7],
-    [D0, -36.5],
-    [sw(0.245), -43.2],
-    [sw(0.841), 4.4],
-    [sw(0.925), 12.5],
+    [0, 17.7],
+    [D0 * 0.5, -10.3],
+    [D0 * 0.85, -19],
+    [D0, -39.1],
+    [sw(0.085), -43.9],
+    [sw(0.809), 8.2],
+    [sw(0.931), 8.4],
   ],
 };
 const swing = (s) => mix(s, ss(0, 1, s), 0.75), // how far through its swing a hoof is, and how high
@@ -112,23 +117,31 @@ function side(clip, t) {
       };
     });
   return {
-    y: w ? -0.016 + 0.009 * c2(0.05) : br * 0.5,
-    pitch: w ? 1.1 * rad * c2(0.08) : clip === 2 ? -1.5 * rad : 0,
-    hip: w ? 1.2 * rad * c2(0.3) : 0,
+    // each end of the trunk is highest over the middle of its own legs' steps, so the chest rises as the hips sink
+    y: w ? -0.016 + 0.003 * c2(-0.05) - (halt ? 0.012 : 0) : br * 0.5,
+    pitch: w ? 1.1 * rad * c2(-0.05) - (halt ? 3 * rad : 0) : clip === 2 ? -3 * rad : 0,
+    hip: w ? 1.4 * rad * c2(-0.07) : 0,
+    // the weight moves over the standing leg, first at the hips and then at the chest
+    swayHip: w ? 0.016 * c1(-0.3) : 0,
+    swayChest: w ? 0.013 * c1(-0.52) : 0,
     // the hips swing with the hind legs, the chest against them
-    sway: w ? 0.011 * c1(0.1) : clip === 1 ? 0.005 * c1(0) : 0,
     yawHip: w ? 3.4 * rad * c1(0.02) : 0,
     yawChest: w ? -2.3 * rad * c1(0.24) : 0,
-    rollHip: w ? 2.6 * rad * c1(0.14) : 0,
-    rollChest: w ? 1.7 * rad * c1(0.36) : 0,
+    // each end drops a little on the side of the leg in the air, and the hips drop most
+    rollHip: w ? 3.6 * rad * c1(0.16) : 0,
+    rollChest: w ? 1.5 * rad * c1(-0.02) : 0,
     neck: gait
-      ? [2, 2, 1].map((a, i) => a + (3.1 - i * 0.7) * c2(0.19 + i * 0.025))
+      ? [2, 2, 1].map((a, i) => a + (4.3 - i * 0.9) * c2(0.19 + i * 0.025))
       : clip === 1
         ? [0, 0, 0].map((a, i) => a + 1.2 * sin(2 * PI * t + i))
-        : [-46, -33, -20].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
-    head: gait ? -3 - 4.4 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 62 + 4 * sin(6 * PI * t),
+        : [-52, -40, -27].map((a, i) => a + 2.4 * sin(4 * PI * t + i)),
+    head: gait ? -3 - 5.6 * c2(0.23) : clip === 1 ? 2 * sin(2 * PI * t) : 66 + 4 * sin(6 * PI * t),
     ear: gait ? 5 * c2(0.4) : 0,
-    tail: w ? 4 * c2(0.2) : 0,
+    // the tail hangs from the hips and follows them late, its tip later still
+    tail: w ? 3 * c2(-0.17) : 0,
+    tip: w ? 5 * c2(-0.25) : 0,
+    wag: w ? -0.055 * c1(0.04) : 0,
+    wagTip: w ? -0.1 * c1(-0.05) : 0,
     legs,
   };
 }
@@ -206,22 +219,25 @@ const X = Array.from({ length: BONES.length }, () => new THREE.Matrix4()),
   M = new THREE.Matrix4(),
   N = new THREE.Matrix4(),
   E = new THREE.Euler(),
+  T = new THREE.Matrix4(),
   P = new THREE.Vector3();
 // turn about a point: yaw, roll and pitch in radians
 const about = (m, x, y, z, yaw, roll, pitch = 0) =>
   m.makeRotationFromEuler(E.set(roll, yaw, pitch, "YXZ")).multiply(N.makeTranslation(-x, -y, -z)).premultiply(N.makeTranslation(x, y, z));
 
-// One row of the texture for each deer, three texels for each bone: the rows of its matrix.
+// One row of the texture for each deer: three texels for each bone, the rows of its matrix, then one for each muscle,
+// how far it slides the skin along the body and how far it pushes it out.
 export function herdRig(n) {
-  const W = BONES.length * 3,
+  const W = BONES.length * 3 + FLEX.length * 2 + 1,
     data = new Float32Array(W * n * 4),
     map = new THREE.DataTexture(data, W, n, THREE.RGBAFormat, THREE.FloatType);
   map.needsUpdate = true;
   const past = Array.from({ length: n }, () => ({ k: 0, phase: 0, clock: 0 })),
     hooves = Array.from({ length: n }, () => LEGS.map(() => [0, 0, 0]));
   // look = [yaw, pitch] of the head against the body, ears = [left, right] and tail are turns, bend is the curve of
-  // the path under the deer in radians a meter, ground(x, z) is how far the land is above the plane of the deer's feet
-  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, bend = 0, breath = 0, ground, clock, idle }) => {
+  // the path under the deer in radians a meter, chew opens the jaw and grind moves it sideways, both in radians, tip is
+  // the turn of the end of the tail, shift is how far a standing deer leans to its left in meters, ground(x, z) is how far the land is above the plane of the deer's feet
+  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, tip = tail, chew = 0, grind = 0, shift = 0, bend = 0, breath = 0, ground, clock, idle }) => {
     const t = ((phase % 1) + 1) % 1,
       p = k < 0.002 ? side(a, t) : k > 0.998 ? side(b, t) : blend(side(a, t), side(b, t), k),
       put = (bone, extra, rest, now, turn) => {
@@ -248,12 +264,22 @@ export function herdRig(n) {
       hipRest = [-0.1, 0.8],
       hipNow = ap(hipRest, rest, now, p.pitch),
       chest = new THREE.Matrix4(),
-      pelvis = new THREE.Matrix4();
-    about(chest, 0, 0.78, 0, p.yawChest + bend * 0.22, p.rollChest + tilt);
-    about(pelvis, 0, 0.78, 0, p.yawHip - bend * 0.3, p.rollHip + tilt);
-    for (const q of [chest, pelvis]) q.elements[14] += p.sway;
+      pelvis = new THREE.Matrix4(),
+      loin = new THREE.Matrix4();
+    about(chest, 0.2, 0.78, 0, p.yawChest + bend * 0.22, p.rollChest + tilt - shift * 0.8);
+    about(pelvis, -0.24, 0.78, 0, p.yawHip - bend * 0.3, p.rollHip + tilt - shift * 2.4);
+    chest.elements[14] += p.swayChest + shift * 0.7;
+    pelvis.elements[14] += p.swayHip + shift;
+    {
+      // the loin joins the back of the ribs to the front of the hips
+      const front = P.set(0.1, 0.78, 0).applyMatrix4(chest).z,
+        back = P.set(-0.18, 0.78, 0).applyMatrix4(pelvis).z;
+      about(loin, -0.04, 0.78, 0, atan2(back - front, 0.28), (p.rollHip + p.rollChest) / 2 + tilt - shift * 1.6);
+      loin.elements[14] += (front + back) / 2;
+    }
     put(B.chest, chest, rest, now, p.pitch);
     put(B.pelvis, pelvis, hipRest, hipNow, p.pitch + p.hip);
+    put(B.loin, loin, hipRest, hipNow, p.pitch + p.hip / 2);
 
     let turn = p.pitch,
       up = [rest, now, turn];
@@ -269,6 +295,8 @@ export function herdRig(n) {
       put(B[name], reach, J[name], at, turn);
       up = [J[name], at, turn];
     });
+    const jawAt = ap(J.jaw, ...up);
+    put(B.jaw, T.copy(reach).multiply(about(M, jawAt[0], jawAt[1], 0, grind, 0)), J.jaw, jawAt, turn - chew);
     const earAt = ap(J.ear, ...up);
     [
       ["earL", 1],
@@ -279,18 +307,29 @@ export function herdRig(n) {
       put(B[name], M.premultiply(reach), J.ear, earAt, turn + (p.ear + (i ? -3 : 3)) * rad - v * 0.12);
     });
     const tailAt = ap(J.tail, hipRest, hipNow, p.pitch + p.hip);
-    about(M, tailAt[0], tailAt[1], 0, 0, tail);
-    put(B.tail, M.premultiply(pelvis), J.tail, tailAt, p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35);
+    about(T, tailAt[0], tailAt[1], 0, 0, tail + p.wag);
+    const tailTurn = p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35,
+      tipAt = plus(rot(sub(J.tail2, J.tail), tailTurn), tailAt);
+    put(B.tail, T.premultiply(pelvis), J.tail, tailAt, tailTurn);
+    put(B.tail2, T.multiply(about(M, tipAt[0], tipAt[1], 0, 0, tip - tail + p.wagTip)), J.tail2, tipAt, tailTurn + p.tip * rad - Math.abs(tip) * 0.25);
 
     LEGS.forEach(([n, s], i) => {
       const fr = n[0] === "F",
         R = fr ? J.F : J.H,
         l = p.legs[i],
+        load = cl(l.load + s * shift * 14),
+        hoof = l.hoof + SINK * load,
         z = s * 0.077,
-        root = fr ? ap(R[0], rest, now, p.pitch) : ap(R[0], hipRest, hipNow, p.pitch + p.hip);
-      // the shoulder blade slides on the ribs: forward with the leg, and up when the leg carries weight
-      root[0] += l.dx * (fr ? 0.32 : 0.07);
-      root[1] += fr ? 0.013 * (l.load - 0.45) : 0;
+        root = fr ? ap(J.blade, rest, now, p.pitch) : ap(R[0], hipRest, hipNow, p.pitch + p.hip);
+      if (fr) {
+        // the shoulder blade slides and turns on the ribs: forward with the leg, and up when the leg carries weight
+        const swung = p.pitch + l.dx * SWING;
+        root[0] += l.dx * SLIDE;
+        root[1] += 0.013 * (load - 0.45);
+        put(B[s > 0 ? "bladeL" : "bladeR"], chest, J.blade, root, swung);
+        const point = plus(root, rot(sub(R[0], J.blade), swung));
+        [root[0], root[1]] = point;
+      } else root[0] += l.dx * 0.07;
       P.set(root[0], root[1], z).applyMatrix4(fr ? chest : pelvis);
       const top = [P.x, P.y],
         toe = [R[4][0] + l.x, l.y + land[i]],
@@ -298,7 +337,7 @@ export function herdRig(n) {
         fall = P.y - toe[1],
         splay = atan2(out, fall);
       toe[1] = P.y - hypot(out, fall);
-      const fet = plus(toe, rot(sub(R[3], R[4]), l.hoof)),
+      const fet = plus(toe, rot(sub(R[3], R[4]), hoof)),
         l1 = hypot(...sub(R[1], R[0])),
         l2 = hypot(...sub(R[2], R[1]));
       let kn = plus(fet, rot(sub(R[2], R[3]), l.can));
@@ -318,60 +357,134 @@ export function herdRig(n) {
       put(j, leg, R[0], top, th - ang(R[0], R[1]));
       put(j + 1, leg, R[1], mid, ang(mid, kn) - ang(R[1], R[2]));
       put(j + 2, leg, R[2], kn, shin);
-      put(j + 3, leg, R[3], ft, l.hoof);
+      put(j + 3, leg, R[3], ft, hoof);
       P.set(R[4][0], R[4][1], z).applyMatrix4(X[j + 3]);
       // height is above the land under the hoof, for its shade
       hooves[row][i] = [P.x, P.y - land[i], P.z, P.y];
     });
+
+    // how hard each muscle works, from the angles of the joints it moves and the weight on the leg
+    const lean = (b) => atan2(data[(row * W + b * 3 + 1) * 4], data[(row * W + b * 3) * 4]),
+      work = (m, v) => {
+        const { a, c, out, slide } = FLEX[m % FLEX.length],
+          o = (row * W + BONES.length * 3 + m) * 4,
+          k = (v * slide) / hypot(c[0] - a[0], c[1] - a[1]);
+        data.set([(a[0] - c[0]) * k, (a[1] - c[1]) * k, 0, v * out], o);
+      };
+    LEGS.forEach(([n, s], i) => {
+      const l = p.legs[i],
+        j = B[n + "1"],
+        m = s > 0 ? 0 : FLEX.length,
+        ahead = cl(l.dx / REACH, -1, 1),
+        // weight taken early in the step, and pushed off late in it
+        early = l.load * (0.6 + 0.4 * ahead),
+        late = l.load * (0.6 - 0.4 * ahead),
+        mid = lean(j + 1) - lean(j), // elbow or stifle
+        low = lean(j + 2) - lean(j + 1); // knee or hock
+      if (n[0] === "F") {
+        work(m, 0.15 + 0.9 * ss(-0.1, 0.6, mid) + 0.3 * early);
+        work(m + 1, 0.1 + 1.1 * early - 0.5 * ss(0, 0.7, mid));
+        work(m + 2, 0.1 + 0.9 * ss(0.1, 1, -low) + 0.3 * l.load);
+      } else {
+        work(m + 3, 0.1 + 0.9 * early);
+        work(m + 4, 0.1 + 0.6 * early + 0.8 * ss(0.05, 0.45, -mid));
+        work(m + 5, 0.05 + 1.1 * late);
+        work(m + 6, 0.1 + 0.9 * late + 0.3 * ss(0.3, 0.8, -low));
+      }
+    });
+    data.set([0, 0, 0, 0.0025 * breath], (row * W + BONES.length * 3 + FLEX.length * 2) * 4);
     map.needsUpdate = true;
   };
   return { map, data, width: W, hooves, pose };
 }
 
-// What a deer pays attention to at one moment of its own clock. seen is the turn toward the camera, graze and still
-// run from 0 to 1. Built from the clock alone, so each frame of the film can be drawn again.
+// What a deer pays attention to at one moment of its own clock. seen is the turn toward the camera. graze (head down),
+// still and eat (chewing, head up or down) run from 0 to 1. Built from the clock alone, so each frame of the film can be drawn again.
 const chance = (i, j) => {
     const v = sin(i * 127.1 + j * 311.7) * 43758.5453;
     return v - Math.floor(v);
   },
-  pulse = (t, a, b, soft) => ss(a, a + soft, t) * (1 - ss(b - soft * 1.4, b, t));
-export function mind(clock, who, seen, graze = 0, still = 0) {
+  pulse = (t, a, b, soft) => ss(a, a + soft, t) * (1 - ss(b - soft * 1.4, b, t)),
+  // a slow walk between chance values from -1 to 1: it holds each one, then takes `soft` seconds to reach the next
+  roam = (t, who, key, span, soft) => {
+    const u = t / span + chance(who, key),
+      n = Math.floor(u);
+    return mix(chance(n, who * 17 + key), chance(n + 1, who * 17 + key), ss(1 - soft / span, 1, u - n)) * 2 - 1;
+  };
+// how far a grazing deer has its head up, from 0 to 1: a few seconds now and then, at its own times
+export function lookUp(clock, who) {
+  const span = 13 + 4 * chance(who, 5),
+    u = clock / span + chance(who, 6),
+    from = 4 + 4 * chance(who, Math.floor(u) + 200);
+  return pulse((u % 1) * span, from, from + 5, 1.6);
+}
+// where a deer thinks the camera is. It follows a fast camera at its own pace, so the head never jumps
+export const heed = (at, to, dt) => {
+  if (at === undefined || !dt) return to;
+  const by = Math.atan2(sin(to - at), cos(to - at)),
+    next = at + cl(by, -0.9 * dt, 0.9 * dt);
+  return Math.atan2(sin(next), cos(next));
+};
+export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
   // one glance in each stretch of nine to twelve seconds
   const span = 9.5 + 2.2 * chance(who, 1),
     u = clock / span + chance(who, 2) * 0.6 + (who ? 0 : 0.28),
     n = Math.floor(u),
     t = (u - n) * span,
-    from = 1.5 + 3.5 * chance(who, n + 10),
-    until = from + 2.4 + 1.3 * chance(who, n + 40),
-    quick = 0.5 + 0.3 * chance(who, n + 60), // no two turns take the same time
-    turned = (late) => pulse(t - late, from, until, quick) * (1 - graze) * (Math.abs(seen) < 2.3 ? 1 : 0),
+    from = 1.5 + 3 * chance(who, n + 10),
+    until = from + 3 + 1.3 * chance(who, n + 40),
+    quick = 0.75 + 0.5 * chance(who, n + 60), // no two turns take the same time
+    turned = (late) => pulse(t - late, from, until, quick) * (1 - graze) * (1 - ss(1.8, 2.4, Math.abs(seen))),
     glance = turned(0),
-    neck = turned(0.2),
-    alert = Math.max(glance, still),
+    neck = turned(0.25),
+    // a deer that has stopped looks up, eases, and looks up again
+    alert = Math.max(glance, still * (who ? 0.5 + 0.5 * roam(clock, who, 7, 5.3 + who * 0.6, 1.1) : 0.8 + 0.2 * roam(clock, who, 7, 5.3, 1.1))),
     ears = [0, 1].map((e) => {
-      const v = clock / 3.1 + e * 0.47 + who * 0.31,
+      const every = 2.9 + 0.5 * chance(who, e + 80),
+        v = clock / every + e * 0.47 + who * 0.31,
         m = Math.floor(v),
-        w = (v - m) * 3.1,
+        w = (v - m) * every,
         // an ear swings back to listen, and now and then flicks at a fly
-        back = chance(m, e * 7 + who) > 0.45 ? pulse(w, 0.4, 2.3, 0.3) * (0.5 + 0.5 * chance(m, e + 90)) : 0,
-        flick = chance(m, e * 5 + who + 50) > 0.6 ? pulse(w, 2.4, 2.72, 0.09) * 0.8 : 0;
+        back = chance(m, e * 7 + who) > 0.45 ? pulse(w, 0.3, 2.2, 0.45) * (0.5 + 0.5 * chance(m, e + 90)) : 0,
+        flick = chance(m, e * 5 + who + 50) > 0.6 ? pulse(w, 2.3, 2.62, 0.09) * 0.8 : 0;
       return back * (1 - 0.8 * alert) + flick - 0.28 * alert;
     }),
-    beat = clock / 4.3 + who * 0.37,
-    wag = chance(Math.floor(beat), who + 70) > 0.5 ? pulse((beat % 1) * 4.3, 0.5, 1.7, 0.2) * sin(clock * 15) : 0;
+    // two or three flicks of the tail, the tip a moment behind the root
+    every = 4.1 + 1.9 * chance(who, 71),
+    flick = (late) => {
+      const v = (clock - late) / every + who * 0.37,
+        m = Math.floor(v);
+      return chance(m, who + 70) > 0.5 ? pulse((v - m) * every, 0.5, 1.8, 0.35) * sin((clock - late) * (13 + 3 * chance(who, m + 72))) : 0;
+    },
+    tail = (late) => 0.36 * flick(late) + 0.05 * sin((clock - late) * 2.1 + who);
   const drift = (late) => (0.09 * sin((clock - late) * 0.61 + who * 2) + 0.05 * sin((clock - late) * 1.37 + who)) * (1 - graze * 0.7),
     way = cl(seen, -1.3, 1.3);
+  // Chewing: bouts with a pause between them, the jaw opening to one side and closing to the other. Grazing, she tugs at
+  // a tuft in the pause; standing, only some of the bouts are chewed.
+  const bout = 5.6 + 1.6 * chance(who, 30),
+    c = clock / bout + chance(who, 31),
+    cn = Math.floor(c),
+    ct = (c - cn) * bout,
+    rest = 1.3 + 0.9 * chance(cn, who + 32),
+    munch = pulse(ct, rest, bout, 0.3) * Math.max(eat, chance(cn, who + 33) > 0.45 ? 0.8 * still : 0),
+    jaw = clock * 2 * PI * (1.45 + 0.2 * chance(who, 34)),
+    tug = pulse(ct, 0.05, rest, 0.3) * graze;
   return {
     clock,
-    idle: REST * still,
+    idle: who ? 0 : REST * still,
     look: [
-      way * glance + (1 - glance) * drift(0),
-      // the head dips as it swings round, then comes up to look
-      (0.1 * alert - 0.3 * neck * (1 - neck) * Math.abs(way)) * (1 - graze),
-      way * neck + (1 - neck) * drift(0.25),
+      way * glance + (1 - glance) * drift(0) + graze * 0.16 * roam(clock, who, 35, bout, 1.6),
+      // the head dips as it swings round, then comes up to look with the nose still angled down
+      (0.1 * alert - (0.3 * neck * (1 - neck) + 0.24 * neck) * Math.abs(way)) * (1 - graze) + tug * 0.05 * (1 - cos(clock * 8.5)) + graze * 0.03 * (1 + roam(clock, who, 36, bout * 0.7, 1.2)),
+      way * neck + (1 - neck) * drift(0.25) + graze * 0.16 * roam(clock - 0.2, who, 35, bout, 1.6),
     ],
     ears,
-    tail: 0.42 * wag + 0.05 * sin(clock * 2.1 + who),
-    breath: sin(clock * 1.9 + who),
+    tail: tail(0),
+    tip: 1.5 * tail(0.08),
+    chew: 0.11 * munch * (0.5 - 0.5 * cos(jaw)) + 0.05 * tug * (0.5 - 0.5 * cos(clock * 8.5)),
+    grind: 0.05 * munch * sin(jaw + 0.6),
+    // a standing deer rests on one side, then the other
+    shift: 0.02 * still * roam(clock, who, 37, 5.5 + 2.5 * chance(who, 38), 1.7),
+    breath: sin(clock * (1.75 + 0.3 * chance(who, 39)) + who),
   };
 }

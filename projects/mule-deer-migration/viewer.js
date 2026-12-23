@@ -46,15 +46,17 @@ function skeleton() {
   const add = (bone, a, c, ra = 0.013, rb = 0.009, k = 1.5) => out.get(bone).push(rod(a, c, ra * k, rb * k));
   const flat = ([x, y]) => [x, y, 0];
   add("pelvis", flat(J.tail), [-0.34, 0.84, 0]);
-  add("pelvis", [-0.34, 0.84, 0], [-0.04, 0.85, 0]);
-  add("chest", [-0.04, 0.85, 0], flat(J.neck1), 0.013, 0.013);
+  add("pelvis", [-0.34, 0.84, 0], [-0.13, 0.848, 0]);
+  add("loin", [-0.13, 0.848, 0], [0.04, 0.84, 0]);
+  add("chest", [0.04, 0.84, 0], flat(J.neck1), 0.013, 0.013);
   add("neck1", flat(J.neck1), flat(J.neck2), 0.015, 0.011);
   add("neck2", flat(J.neck2), flat(J.neck3), 0.013, 0.01);
   add("neck3", flat(J.neck3), flat(J.head), 0.013, 0.01);
   add("head", flat(J.head), [0.79, 1.0, 0], 0.024, 0.009);
-  add("tail", flat(J.tail), [-0.555, 0.65, 0], 0.01, 0.005);
+  add("tail", flat(J.tail), flat(J.tail2), 0.01, 0.008);
+  add("tail2", flat(J.tail2), [-0.541, 0.65, 0], 0.008, 0.005);
   for (const s of [1, -1]) {
-    add("chest", flat(J.neck1), [...J.F[0], 0.074 * s], 0.009, 0.013);
+    add(s > 0 ? "bladeL" : "bladeR", [...J.blade, 0.05 * s], [...J.F[0], 0.076 * s], 0.009, 0.013);
     add("pelvis", [-0.34, 0.84, 0], [...J.H[0], 0.07 * s], 0.009, 0.013);
     add("head", flat(J.head), [...J.ear, 0.04 * s], 0.012, 0.008);
     add(s > 0 ? "earL" : "earR", [...J.ear, 0.04 * s], [0.525, 1.326, 0.185 * s], 0.008, 0.004);
