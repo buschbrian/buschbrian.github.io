@@ -1014,7 +1014,7 @@ export function portraitMesh(pics, list, height, show) {
           vec4 px = texture2D(pics, p0) * w0 + texture2D(pics, p1) * w1;
           if (px.a < .03) discard;
           vec3 tone = px.rgb / px.a;
-          tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(1.09, .99, .87), .5 * smoothstep(50., 300., length(vViewPosition)));
+          tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(1.09, 1., .87), .3 + .32 * smoothstep(40., 220., length(vViewPosition)));
           diffuseColor.rgb *= tone * tone;
           float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))));
           diffuseColor.a = clamp(px.a * 1.12 + (grain - .5) * .22, 0., 1.) * show;`,
