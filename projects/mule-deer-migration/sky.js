@@ -62,14 +62,16 @@ export function makeSky() {
           if (d.y > .012) {
             // high ice cloud, combed out along the wind
             vec2 q = d.xz / (d.y + .16), w = mat2(.84, .54, -.54, .84) * q + vec2(now * .0016, 0.);
-            w += .55 * vec2(fb(w * .7 + 3.), fb(w * .7 + 11.));
-            float broad = fb(w * vec2(.42, .75) + 20.), comb = fb(w * vec2(.9, 5.2)), fine = fb(w * vec2(2.4, 17.) + 40.);
-            float ice = smoothstep(.40, .74, broad) * smoothstep(.22, .78, comb * .72 + fine * .34);
-            c = mix(c, lit * 1.02, ice * .72 * smoothstep(.02, .22, d.y));
+            w += .5 * vec2(n2(w * .8 + 3.) + .4 * n2(w * 1.9), n2(w * .8 + 11.) + .4 * n2(w * 1.9 + 5.));
+            float broad = fb(w * vec2(.42, .75) + 20.);
+            if (broad > .4) {
+              float comb = fb(w * vec2(.9, 5.2)), fine = n2(w * vec2(2.4, 17.) + 40.) * .6 + n2(w * vec2(5., 37.)) * .34;
+              c = mix(c, lit * 1.02, smoothstep(.40, .74, broad) * smoothstep(.22, .78, comb * .72 + fine * .34) * .72 * smoothstep(.02, .22, d.y));
+            }
             // a few low clouds: flat and grey below, lit on the side toward the sun
             vec2 p = d.xz / (d.y + .075) * .62 + vec2(now * .0011, 5.);
-            float f = fb(p), g = fb(p + to * .22), body = smoothstep(.60, .72, f) * smoothstep(.02, .06, d.y) * (1. - smoothstep(.22, .42, d.y));
-            c = mix(c, mix(mix(vec3(.30, .31, .39), c, .35), lit, smoothstep(-.03, .13, f - g)), body * .8);
+            float f = d.y < .42 ? fb(p) : 0., body = smoothstep(.60, .72, f) * smoothstep(.02, .06, d.y) * (1. - smoothstep(.22, .42, d.y));
+            if (body > 0.) c = mix(c, mix(mix(vec3(.30, .31, .39), c, .35), lit, smoothstep(-.03, .13, f - fb(p + to * .22))), body * .8);
             c += vec3(1., .86, .66) * (smoothstep(.99985, .99996, mu) * 6. + pow(mu, 900.) * .5) * (1. - .8 * body);
           }
           // three rows of mesas and benches, each paler than the one before it
