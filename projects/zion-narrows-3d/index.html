@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="14">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="The Narrows of Zion National Park in 3D, drawn from USGS lidar points. Follow the river from the Temple of Sinawava.">
+  <meta name="description" content="A walk up the river in Zion’s Narrows in 3D. The walls and trees come from USGS lidar, and the sun follows the date and hour.">
   <meta name="theme-color" content="#0b0f1c">
   <title>The Narrows in 108 million points in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -14,43 +14,91 @@
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/zion-narrows-3d/">
   <meta property="og:title" content="The Narrows in 108 million points in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="The Narrows of Zion National Park in 3D, drawn from USGS lidar points. Follow the river from the Temple of Sinawava.">
+  <meta property="og:description" content="A walk up the river in Zion’s Narrows in 3D. The walls and trees come from USGS lidar, and the sun follows the date and hour.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/zion-narrows-3d.jpg">
-  <meta property="og:image:alt" content="The Narrows of Zion drawn from lidar points. Color shows height above the river.">
+  <meta property="og:image:alt" content="The river between the sandstone walls of Zion’s Narrows in late afternoon light, in a 3D scene built from lidar.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/zion-narrows-3d/">
   <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/zion-narrows-3d/narrows.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
 </head>
 <body>
 <main id="intro">
   <picture>
     <source type="image/webp" srcset="/assets/images/r/zion-narrows-3d-480.webp 480w, /assets/images/r/zion-narrows-3d-960.webp 960w, /assets/images/r/zion-narrows-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/zion-narrows-3d.jpg" alt="The Narrows of Zion drawn from lidar points. Color shows height above the river." width="1440" height="900">
+    <img src="/assets/images/zion-narrows-3d.jpg" alt="The river between the sandstone walls of Zion’s Narrows in late afternoon light, in a 3D scene built from lidar." width="1440" height="900">
   </picture>
   <div id="intro-copy">
     <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
     <h1>The Narrows in 108 million points</h1>
-    <p>Lidar is a laser survey from an aircraft. This survey has 108.8 million points in a block of 1 by 1.9 miles. The scene loads 4.3 million of them. Follow the river from the Temple of Sinawava to Orderville Canyon.</p>
+    <p>Stand in the Virgin River between the walls of Zion’s Narrows. The rock, the overhangs and the trees come from a laser survey flown over the canyon. Walk upstream from the Temple of Sinawava to Orderville Canyon, and see when the sun reaches the water on any day of the year.</p>
     <div id="intro-actions">
       <button id="launch" type="button" hidden>Open the 3D scene</button>
       <a href="/notes/zion-narrows-lidar/">Read the note</a>
       <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
     </div>
-    <p class="hint">The scene downloads about 32 MB. The full river walk downloads about 25 MB more. It works best on a computer with a graphics card.</p>
+    <p class="hint">The scene opens with about 30 MB. The whole walk loads about 35 MB more as you go, and the lidar points add 24 MB.</p>
     <p id="status" role="status"></p>
   </div>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/zion-narrows-lidar/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
+<div id="experience" class="canyon" data-mode="above" hidden>
+  <canvas id="view" tabindex="0" role="application" aria-label="3D view of the Narrows"></canvas>
+  <div id="labels"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/zion-narrows-lidar/">Read the note</a> <button type="button" id="hide" aria-expanded="true" aria-controls="panel dock">Hide<span class="long"> panels</span></button></div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" id="to-above" aria-pressed="true"><span class="long">From </span>above</button>
+      <button type="button" id="to-river" aria-pressed="false"><span class="long">In the </span>river</button>
+      <button type="button" id="walk" aria-pressed="false">Walk<span class="long"> upstream</span></button>
+      <button type="button" id="dots" role="switch" aria-checked="false">Lidar <span class="long">points </span><span id="dots-word">off</span></button>
+    </div>
+  </div>
+  <section id="panel" class="hud" aria-label="This place on the river">
+    <h2 id="place-name">Mile 0.0</h2>
+    <p id="place-near"></p>
+    <dl id="facts">
+      <dt>Walls apart, 10 ft up</dt><dd id="wide"></dd>
+      <dt>Rock above the river</dt><dd id="high"></dd>
+      <dt>Open sky</dt><dd id="open"></dd>
+      <dt>Sun on the water</dt><dd id="sunlit"></dd>
+    </dl>
+    <figure class="cut">
+      <svg id="slice" viewBox="0 0 284 190" role="img" aria-label="A cut across the canyon at this place, looking upstream"></svg>
+      <figcaption>The canyon cut across here, looking upstream. The thin line points toward the sun.</figcaption>
+    </figure>
+    <p class="hint river-only">Drag to look around. Walk with the arrow keys or W, A, S and D.</p>
+    <p class="hint above-only">Drag to turn the view and scroll to zoom. Choose a place on the river to stand there.</p>
+    <details>
+      <summary>About this scene</summary>
+      <ul class="about">
+        <li>The rock is a surface through the laser returns of a 2016 survey, at true scale. Overhangs are kept. Where the laser could not reach, the surface is filled in smoothly.</li>
+        <li>Each tuft of leaves stands where a laser pulse met a plant. The leaves, their colors, the trunks and the fall color are drawn.</li>
+        <li>The sun is placed for the date and time. Its light bounces from wall to wall, worked out from the canyon’s shape. Trees do not count in the sun times.</li>
+        <li>Lidar does not see the river bed here. The depth, the waves and the loose stones are drawn. The river is faster where the survey shows it falling more steeply.</li>
+        <li>The layers, stains and cracks on the walls are drawn from general knowledge of the rock, so do not look for a real crack here.</li>
+        <li>Turn on the lidar points to see the measurements. Each dot is one laser return.</li>
+        <li>The map for Day 14 uses the 108.8 million returns in a block of 1 by 1.9 miles.</li>
+        <li>The scene shows the canyon’s shape. It does not show water level, flash flood danger or closures. Check with the park before a trip.</li>
+      </ul>
+      <p class="credit">Lidar: USGS 3D Elevation Program, Zion National Park, 2016. Aerial photographs: USDA NAIP, 2024. Both from Microsoft Planetary Computer. Wider terrain: USGS. Trail miles: OpenStreetMap contributors. Rock and stone textures: Poly Haven, CC0.</p>
+    </details>
+  </section>
+  <section id="dock" class="hud" aria-label="Place, time and date">
+    <div id="dock-head"><h2>Where the sun<i></i> reaches the river on <span id="day-word">May 7</span></h2><button type="button" id="play" aria-pressed="false">Play the day</button></div>
+    <canvas id="strip" aria-hidden="true"></canvas>
+    <ol id="ticks" aria-hidden="true"></ol>
+    <div id="sliders">
+      <label for="place">Place <input id="place" type="range" min="0" max="2394" step="1" value="1262"><output id="place-out" for="place"></output></label>
+      <label for="hour">Time <input id="hour" type="range" min="330" max="1290" step="1" value="975"><output id="time-word" for="hour"></output></label>
+      <label for="day">Date <input id="day" type="range" min="1" max="365" step="1" value="127"><output id="day-out" for="day"></output></label>
+    </div>
+  </section>
+  <div id="caption" role="status"></div>
+  <p id="say" class="visually-hidden" role="status"></p>
 </div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<script type="module" src="/projects/zion-narrows-3d/main.js"></script>
 </body>
 </html>
