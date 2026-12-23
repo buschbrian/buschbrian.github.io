@@ -8,6 +8,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { isPacked, unpack } from './packed.js';
+import { colorOf, radiusOf, seat, spread, vessels } from '/projects/western-reservoirs-3d/vessels.js';
 import { CARRY_SCALE, EDGES, HALF, MAX_PORTALS, REACH, extent, makePortal, makeRimTexture, oblique, portalDepthMaterial, portalMaterial, resetShape, setEdge, splat,
   stepPortal, writeBlobs, writeRim } from './portal.js';
 
@@ -271,7 +272,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     return t;
   })();
   const sunDir = (az, alt) => new THREE.Vector3(Math.sin(az * Math.PI / 180) * Math.cos(alt * Math.PI / 180), Math.sin(alt * Math.PI / 180), -Math.cos(az * Math.PI / 180) * Math.cos(alt * Math.PI / 180));
-  const SUN = { dusk: [sunDir(245, 14), 0], day: [sunDir(300, 40), 0.5], night: [sunDir(135, 30), 0.4], earth: [sunDir(245, 20), 0.35] };
+  const SUN = { dusk: [sunDir(245, 14), 0], day: [sunDir(300, 40), 0.5], night: [sunDir(135, 30), 0.4], earth: [sunDir(245, 20), 0.35], paper: [sunDir(315, 41), 1] };
   reliefTex.colorSpace = THREE.SRGBColorSpace;
   reliefTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 
@@ -324,6 +325,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     day: { horizon: '#d9e2ea', low: '#c4d4e4', belt: '#ffffff', high: '#8fb1d4', zen: '#4f7cb0', beltOn: 0, starsOn: 0, sunGlow: 0.45, sunCol: '#fff3dc', bloom: 0.10 },
     night: { horizon: '#141b24', low: '#10161e', belt: '#000000', high: '#0b1017', zen: '#05080c', beltOn: 0, starsOn: 1.0, sunGlow: 0.0, sunCol: '#88a8ff', bloom: 0.38 },
     earth: { horizon: '#2a241d', low: '#2b251e', belt: '#5a4636', high: '#1d1914', zen: '#100d0a', beltOn: 1, starsOn: 0.35, sunGlow: 0.55, sunCol: '#e8a26a', bloom: 0.28 },
+    paper: { horizon: '#ece7da', low: '#ece7da', belt: '#ffffff', high: '#e6e3d9', zen: '#cfd6d6', beltOn: 0, starsOn: 0, sunGlow: 0, bloom: 0 },
   };
 
   function makeWorld(o) {
@@ -333,28 +335,31 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const tmat = new THREE.MeshBasicMaterial({ map: reliefTex, color: new THREE.Color(...(o.tint ?? [1, 1, 1])),
       polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
     const [sun, boost0] = SUN[o.sky] ?? SUN.dusk, boost = o.relief ?? boost0;
-    if (o.sat !== undefined || boost > 0) {
+    if (o.sat !== undefined || o.plaster || boost > 0) {
       // pull the dusk-baked relief toward grey before tinting, so each world keeps its own light; then, if asked, shade
       // its slopes for that world's sun, normalised so flat ground keeps the relief's own brightness
       tmat.onBeforeCompile = (sh) => {
         sh.uniforms.normMap = { value: normTex }; sh.uniforms.sunDir = { value: sun }; sh.uniforms.boost = { value: boost };
+        if (o.shade) { sh.uniforms.shade = o.shade; sh.fragmentShader = 'uniform sampler2D shade;\n' + sh.fragmentShader; }
         sh.fragmentShader = 'uniform sampler2D normMap; uniform vec3 sunDir; uniform float boost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
            ${o.openSea ? 'if (abs(vLandY) < 1e-5) discard;' : ''}
            ${o.sat !== undefined ? `diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722))), diffuseColor.rgb, ${o.sat.toFixed(3)});` : ''}
+           ${o.plaster ? `diffuseColor.rgb = min(pow(dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.36) * vec3(${o.plaster}), vec3(0.94));` : ''}
            if (boost > 0.0) {
              vec2 ng = texture2D(normMap, vMapUv).rg * 2.0 - 1.0;
              vec3 nrm = normalize(vec3(ng.x, sqrt(max(1.0 - dot(ng, ng), 0.0)), ng.y));
              float lit = max(dot(nrm, sunDir), 0.0) / max(sunDir.y, 0.42);
              diffuseColor.rgb *= mix(1.0, clamp(0.52 + 0.48 * lit, 0.48, 1.24), boost);
-           }`);
+           }
+           ${o.shade ? 'diffuseColor.rgb *= pow(texture2D(shade, vec2(vMapUv.x, 1.0 - vMapUv.y)).rgb, vec3(2.2));' : ''}`);
         // openSea: the sea has no height, so the base plane shows there
         if (o.openSea) {
           sh.vertexShader = 'varying float vLandY;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLandY = position.y;');
           sh.fragmentShader = 'varying float vLandY;\n' + sh.fragmentShader;
         }
       };
-      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}|sea${!!o.openSea}`;
+      tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}|sea${!!o.openSea}|shade${!!o.shade}|plaster${o.plaster ?? ''}`;
     }
     if (o.geo) scene.add(new THREE.Mesh(o.geo, tmat));
     else for (const g of o.flat ? tilesFlat : tilesReal) scene.add(new THREE.Mesh(g, tmat));
@@ -585,121 +590,16 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   };
   hub.leave = () => { panelHoverDay = null; };
 
-  // ---------------- Day 1: reservoirs as glass tubes, water level = share stored ----------------
-  // the dusk relief paints flat lowlands in sky colours, which read as water next to the tubes: warm, near-grey earth here
-  const w01 = makeWorld({ id: 1, sky: 'dusk', tint: [1.0, 0.9, 0.78], sat: 0.15, fog: 0.00018, relief: 0.24, bloomStrength: 0.16, openSea: true });
+  // ---------------- Day 1: reservoirs as glass cylinders, volume = capacity, water = what was stored ----------------
+  // The cylinders and their shadows are the ones in the full scene, /projects/western-reservoirs-3d/.
+  const w01 = makeWorld({ id: 1, sky: 'paper', hudTone: 'paper', labelTone: 'day', plaster: [1.72, 1.64, 1.48], fog: 0.00006, openSea: true, dof: false, shade: { value: null } });
   {
-    const scene = w01.scene;
-    const d01Sun = sunDir(245, 22);
-    const res = d01.res, n = res.length, maxcap = Math.max(...res.map((r) => r.cap));
-    const TUBE = 34;
-    const rad = res.map((r) => 2.2 + 17 * Math.sqrt(r.cap / maxcap));
-    const base = res.map((r) => surf(w01.hv, r.x, -r.y));
-    const cylOpen = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true).translate(0, 0.5, 0);
-    // Two-pass glass: BackSide interior before opaque fill, FrontSide Fresnel/specular sorted back-to-front after fill.
-    // Tubes seat slightly below `base` so sloped valleys never show a floating gap or dark protruding collar.
-    const SEAT = 1.6;
-    const makeGlassMat = (front) => new THREE.ShaderMaterial({
-      transparent: true, side: front ? THREE.FrontSide : THREE.BackSide, depthWrite: false,
-      uniforms: { sunDir: { value: d01Sun }, isFront: { value: front ? 1 : 0 } },
-      vertexShader: `varying vec3 vNormalW, vViewDir; varying float vH;
-        void main() {
-          vH = position.y;
-          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-          vViewDir = normalize(cameraPosition - wp.xyz);
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }`,
-      fragmentShader: `uniform vec3 sunDir; uniform float isFront; varying vec3 vNormalW, vViewDir; varying float vH;
-        void main() {
-          vec3 n = normalize(vNormalW) * (gl_FrontFacing ? 1.0 : -1.0);
-          vec3 v = normalize(vViewDir);
-          float ndv = clamp(abs(dot(n, v)), 0.0, 1.0);
-          float fres = pow(1.0 - ndv, 2.5);
-          if (isFront < 0.5) {
-            float backAlpha = clamp(0.03 + fres * 0.14, 0.0, 0.22);
-            gl_FragColor = vec4(vec3(0.62, 0.72, 0.84), backAlpha);
-            #include <colorspace_fragment>
-            return;
-          }
-          vec3 h = normalize(normalize(sunDir) + v);
-          float spec = pow(max(dot(n, h), 0.0), 54.0);
-          float topBand = smoothstep(0.93, 1.0, vH) * 0.28;
-          vec3 glassCol = mix(vec3(0.76, 0.86, 0.96), vec3(1.0, 0.93, 0.85), topBand * 0.7);
-          float alpha = clamp(0.04 + fres * 0.34 + spec * 0.52 + topBand * 0.26, 0.0, 0.78);
-          vec3 col = glassCol + vec3(1.0, 0.94, 0.84) * spec * 1.15;
-          gl_FragColor = vec4(col, alpha);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const glassBack = new THREE.InstancedMesh(cylOpen, makeGlassMat(false), n);
-    const glassFront = new THREE.InstancedMesh(cylOpen, makeGlassMat(true), n);
-    const rim = new THREE.InstancedMesh(new THREE.RingGeometry(0.88, 1, 48).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: '#f4efe6', transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }), n);
-    // Opaque water column with vertical depth shading and built-in top meniscus highlight (no separate disc to z-fight)
-    const fillMat = new THREE.ShaderMaterial({
-      uniforms: { sunDir: { value: d01Sun }, warm: { value: WARM } },
-      vertexShader: `varying vec3 vNormalW, vViewDir, vCol; varying float vH, vCap;
-        void main() {
-          vH = position.y;
-          vCap = step(0.5, normal.y);
-          vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
-          vNormalW = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
-          vViewDir = normalize(cameraPosition - wp.xyz);
-          vCol = instanceColor;
-          gl_Position = projectionMatrix * viewMatrix * wp;
-        }`,
-      fragmentShader: `uniform vec3 sunDir, warm; varying vec3 vNormalW, vViewDir, vCol; varying float vH, vCap;
-        void main() {
-          vec3 n = normalize(vNormalW), v = normalize(vViewDir);
-          float ndl = max(dot(n, normalize(sunDir)), 0.0);
-          float depthShade = mix(0.68, 1.04, smoothstep(0.0, 1.0, vH));
-          vec3 sideCol = vCol * depthShade * (0.58 + 0.56 * ndl);
-          vec3 h = normalize(normalize(sunDir) + v);
-          float capSpec = pow(max(dot(n, h), 0.0), 32.0) * 0.35;
-          float capFres = pow(1.0 - clamp(abs(dot(n, v)), 0.0, 1.0), 2.0) * 0.18;
-          vec3 capCol = mix(vCol * 1.12, warm, 0.18 + capFres) + vec3(1.0, 0.95, 0.88) * capSpec;
-          gl_FragColor = vec4(mix(sideCol, capCol, vCap), 1.0);
-          #include <colorspace_fragment>
-        }`,
-    });
-    const fill = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.96, 0.96, 1, 40).translate(0, 0.5, 0), fillMat, n);
-    const m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion(), v = new THREE.Vector3(), s = new THREE.Vector3();
-    const glassMats = new Array(n), rimMats = new Array(n);
-    const glassOrder = new Int32Array(n), glassDist = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      glassOrder[i] = i;
-      const gm = new THREE.Matrix4().compose(v.set(res[i].x, base[i] - SEAT, -res[i].y), q0, s.set(rad[i], TUBE + SEAT, rad[i]));
-      const rm = new THREE.Matrix4().compose(v.set(res[i].x, base[i] + TUBE, -res[i].y), q0, s.set(rad[i], 1, rad[i]));
-      glassMats[i] = gm; rimMats[i] = rm;
-      glassBack.setMatrixAt(i, gm);
-      glassFront.setMatrixAt(i, gm);
-      rim.setMatrixAt(i, rm);
-    }
-    glassBack.renderOrder = 1; fill.renderOrder = 2; glassFront.renderOrder = 3; rim.renderOrder = 4;
-    scene.add(glassBack, fill, glassFront, rim);
-    const sortCam = new THREE.Vector3(1e9, 1e9, 1e9);
-    const sortIdx = Array.from({ length: n }, (_, i) => i);
-    w01.beforeRender = (camera) => {
-      if (camera.position.distanceToSquared(sortCam) < 4) return;
-      sortCam.copy(camera.position);
-      const cx = sortCam.x, cy = sortCam.y, cz = sortCam.z;
-      for (let i = 0; i < n; i++) {
-        const dx = res[i].x - cx, dy = base[i] + TUBE * 0.5 - cy, dz = -res[i].y - cz;
-        glassDist[i] = dx * dx + dy * dy + dz * dz;
-      }
-      sortIdx.sort((a, b) => glassDist[b] - glassDist[a]);
-      for (let k = 0; k < n; k++) {
-        const idx = sortIdx[k];
-        glassOrder[k] = idx;
-        glassFront.setMatrixAt(k, glassMats[idx]);
-        rim.setMatrixAt(k, rimMats[idx]);
-      }
-      glassFront.instanceMatrix.needsUpdate = true;
-      rim.instanceMatrix.needsUpdate = true;
-    };
-    const classes = d01.classes.map(([lo, c, label]) => ({ lo, c: new THREE.Color(c), hex: c, label }));
-    const colorOf = (pct) => { for (let i = classes.length - 1; i > 0; i--) if (pct >= classes[i].lo) return classes[i]; return classes[0]; };
+    const res = d01.res.map((r) => ({ ...r, r: radiusOf(r.cap) })), n = res.length;
+    const stand = spread(res);
+    const glass = vessels(n, { sun: SUN.paper[0].toArray(), linear: true, area: [gx0, gz0, (gc - 1) * step, (gr - 1) * step] });
+    const base = res.map((r, i) => seat((x, y) => surf(w01.hv, x, -y), stand[i].x, stand[i].y, r.r));
+    w01.scene.add(glass.group);
+    w01.beforeRender = (camera) => { glass.sort(camera); w01.shade.value = glass.shadows(renderer); };
     const months = d01.months.map((m) => new Date(m + '-15T00:00:00'));
     const monthNames = months.map((m) => m.toLocaleString('en-US', { month: 'long', year: 'numeric' }));
     let shown = -1;
@@ -711,16 +611,8 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         // an observed month shows as itself; between months, interpolate only when both ends were observed
         const a = res[i].m[i0], b = res[i].m[i1];
         const val = t < 1e-6 ? a : t > 1 - 1e-6 ? b : (a == null || b == null ? null : a + (b - a) * t);
-        if (val == null) {
-          fill.setMatrixAt(i, m4.compose(v.set(0, -99, 0), q0, s.set(0, 0, 0)));
-          continue;
-        }
-        const pct = 100 * val / res[i].cap;
-        const hFill = Math.max(0.05, TUBE * Math.min(pct, 100) / 100);
-        fill.setMatrixAt(i, m4.compose(v.set(res[i].x, base[i] - SEAT, -res[i].y), q0, s.set(rad[i], hFill + SEAT, rad[i])));
-        fill.setColorAt(i, colorOf(pct).c);
+        glass.set(i, { x: stand[i].x, y: base[i], z: -stand[i].y, r: res[i].r, share: val == null ? null : val / res[i].cap, show: val == null ? 0.55 : 1 });
       }
-      fill.instanceMatrix.needsUpdate = true; if (fill.instanceColor) fill.instanceColor.needsUpdate = true;
       const k = Math.round(f);
       const mEl = $('d01-month'), cEl = $('d01-combined'), sl = $('d01-slider');
       if (mEl && mEl.textContent !== monthNames[k]) mEl.textContent = monthNames[k];
@@ -736,20 +628,22 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     w01.stop = () => { playing = 0; };
     w01.setMonth(months.length - 1);
     w01.pick = (ray) => {
-      const hit = ray.intersectObject(glassFront, false)[0];
+      const hit = glass.pick(ray.ray);
       if (!hit) return null;
-      const r = res[glassOrder[hit.instanceId]], k = Math.round(shown);
-      const val = r.m[k];
+      const r = res[hit.i], val = r.m[Math.round(shown)];
       return `<b>${r.n}</b><br>${val == null ? 'no record this month' : (100 * val / r.cap).toFixed(1) + '% full'} · capacity ${fmt(Math.round(r.cap))} acre-feet`;
     };
-    w01.view = viewOf(look(-320, 120), 2050, 0.72);
+    w01.view = viewOf(look(-200, -30), 2560, 0.68);
+    const ramp = [0, 0.25, 0.5, 0.75, 1].map((v) => `rgb(${colorOf(v).map((c) => Math.round(c * 255)).join(' ')}) ${v * 100}%`).join(', ');
     w01.panel = () => `<h4>${'Monthly mean storage'}</h4>
       <div class="row"><span class="big" id="d01-combined"></span><span>combined capacity stored<br>${d01.complete} complete records</span></div>
       <div class="row" style="justify-content:space-between"><span id="d01-month"></span><button id="d01-play">Play</button></div>
       <input id="d01-slider" type="range" min="0" max="${months.length - 1}" step="0.01" value="${months.length - 1}">
-      <h4 style="margin-top:10px">Water level: share of capacity stored</h4>
-      ${classes.slice().reverse().map((k) => `<div class="row"><span class="sw" style="background:${k.hex}"></span>${k.label}</div>`).join('')}
-      <div class="hint">Tube width: capacity. Hover a tube for its numbers.</div>
+      <h4 style="margin-top:10px">Water: share of capacity stored</h4>
+      <div style="height:10px;border-radius:5px;background:linear-gradient(90deg, ${ramp})"></div>
+      <div class="row" style="justify-content:space-between"><span>Empty</span><span>Full</span></div>
+      <div class="hint">The volume of each cylinder is a reservoir's capacity. Hover one for its numbers.</div>
+      <div class="hint"><a href="/projects/western-reservoirs-3d/">Open the full scene</a> for river regions, Lake Powell and Lake Mead.</div>
       <div class="credit">Data: nine public reservoir providers, as pinned for the Western Water Dashboard figure (snapshot Oct 31, 2026). ${fmt(res.length)} reservoirs.</div>`;
     w01.bind = () => {
       $('d01-slider').oninput = (e) => { w01.stop(); w01.setMonth(+e.target.value); };
