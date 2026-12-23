@@ -105,6 +105,7 @@ test("Interactive maps and standalone 3D apps appear in the Projects catalog", (
     "/projects/beneath-alaska/",
     "/projects/where-the-plates-went/",
     "/projects/lake-bonneville/",
+    "/projects/bonneville-lighthouses/",
     "/projects/park-sound/",
     "/projects/scent-strata/",
     "/projects/grand-wash-flood/",

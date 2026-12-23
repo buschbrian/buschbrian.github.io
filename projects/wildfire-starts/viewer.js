@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
 import { load, loadStorm, createScene, DECK, TALL } from "./scene.js";
-import { LAST, NATURAL, PEOPLE, between, dayNumber, yearOf, seasonOf, say as date, clock, acresText } from "./model.js";
+import { LAST, NATURAL, PEOPLE, between, dayNumber, yearOf, seasonOf, seasonMove, say as date, clock, acresText } from "./model.js";
 
 const $ = (id) => document.getElementById(id);
 const { min, max, floor, round, hypot, PI, sin, cos, exp, log } = Math;
@@ -42,7 +42,7 @@ export async function start(onStep) {
   const title = (t) => PRETTY[t] ?? t.toLowerCase().replace(/(^|[\s(-])\w/g, (c) => c.toUpperCase());
 
   // Everything that moves with the view is one list of numbers, so one curve carries the scene from any state to any other.
-  const now = { ...VIEWS.years.set, day: LAST, minute: MIDNIGHT };
+  const now = { ...VIEWS.years.set, day: LAST, minute: MIDNIGHT, dark: 0 };
   let view = "years", minute = 0, playing = false, dirty = 3, nav = null, flight = null, turn = null, picked = -1, busyStorm = false;
   const wake = (n = 2) => { dirty = max(dirty, n); };
 
@@ -53,6 +53,7 @@ export async function start(onStep) {
     U.uSpan.value = now.span;
     U.uNow.value = now.day;
     U.uFlare.value = now.flare;
+    U.uKeep.value.z = now.dark;
     U.uYears.value = max(0.25, min(now.span, max(1, now.day)) / 365.25);
     U.uHeat.value = now.heat;
     U.uScar.value = now.scar;
@@ -86,17 +87,28 @@ export async function start(onStep) {
   // Moving between views.
   let tween = null;
   function moveTo(goal, seconds) {
+    goal = { dark: 0, ...goal };
     if (reduce.matches || seconds <= 0) { Object.assign(now, goal); apply(); return Promise.resolve(); }
-    return new Promise((done) => { tween?.done(); tween = { from: { ...now }, goal, t: 0, seconds, done }; wake(); });
+    if (goal.span === SEASON && now.span > SEASON / 2 && now.span <= SEASON * 1.5 && Math.abs(goal.day - now.day) > 400) now.day = goal.day; // seasons years apart do not blend
+    const inward = goal.span === SEASON && now.span > SEASON * 1.5, outward = goal.span === LAST && now.span > SEASON / 2 && now.span < LAST / 1.5;
+    if (inward || outward && !now.dark) { const year = yearOf(inward ? goal.day - 1 : now.day - 40); U.uKeep.value.set(dayNumber(year), dayNumber(year + 1), now.dark); }
+    return new Promise((done) => { tween?.done(); tween = { from: { ...now }, goal, t: 0, seconds, done, inward, season: inward || outward, middle: U.uKeep.value.x + 197 }; wake(); }); // about July 16
   }
   function stepTween(dt) {
     const w = tween;
     w.t = min(1, w.t + dt / w.seconds);
-    const k = ease(w.t);
+    const [far, dark] = w.season ? seasonMove(w.t, w.inward) : [w.t], k = ease(far);
     for (const [key, to] of Object.entries(w.goal)) {
       const a = w.from[key];
       now[key] = key === "span" || key === "flare" ? exp(log(a) + (log(to) - log(a)) * k) : a + (to - a) * k;
     }
+    if (w.season) {
+      now.dark = w.inward && w.t < 1 ? max(w.from.dark, dark) : dark;
+      // The season that stays lit moves straight from its place in one stack to its place in the other.
+      const place = (s) => (s.day - w.middle) / s.span, a = place(w.from);
+      now.day = w.middle + (a + (place(w.goal) - a) * k) * now.span;
+    }
+    if (w.t >= 1) Object.assign(now, w.goal); // rounding can leave a value a hair off
     apply();
     read();
     if (w.t >= 1) { tween = null; w.done(); }
@@ -235,7 +247,7 @@ export async function start(onStep) {
     endTour();
     setPlay(false);
     tween = null;
-    Object.assign(now, VIEWS[view].set);
+    Object.assign(now, VIEWS[view].set, { dark: 0 });
     if (view === "storm") minute = Number(track.value); else now.day = Number(track.value);
     apply();
     read(true);
@@ -431,7 +443,7 @@ export async function start(onStep) {
     setCause(0, true);
     setCause(1, true);
     tween?.done(); tween = null; flight?.done(); flight = null;
-    Object.assign(now, VIEWS[view].set);
+    Object.assign(now, VIEWS[view].set, { dark: 0 });
     setPlay(false);
     setNav();
     shift();

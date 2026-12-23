@@ -63,8 +63,8 @@ export const J = {
 // ---- body volumes: bone, from, to, radii, sideways squash, blend. A blend of 0 carries on from the volume before it, so
 // the joint between them does not swell
 export const V = [];
-let link = 0;
-const put = (b, a, c, ra, rb, zs = 1, k = 0.03) => V.push({ b: B[b], a, c, ra, rb, zs, k: k || V[V.length - 1].k, link: k ? ++link : link });
+export const filler = (V, link = 0) => (b, a, c, ra, rb, zs = 1, k = 0.03) => V.push({ b: B[b], a, c, ra, rb, zs, k: k || V[V.length - 1].k, link: k ? ++link : link });
+const put = filler(V);
 // barrel: deepest behind the elbow, drawn up toward the flank
 put("chest", [0.2, 0.738, 0], [0.06, 0.728, 0], 0.178, 0.188, 0.63);
 put("loin", [0.06, 0.728, 0], [-0.04, 0.743, 0], 0.188, 0.176, 0.7, 0);
@@ -183,25 +183,26 @@ const cone = (v, x, y, z, fat) => {
 };
 // eyeballs, and the lids that wrap them: points around the opening, then a thin roll of skin between each pair
 // the opening faces a little forward: c and s turn it about the upright axis
-export const EYE = { x: 0.654, y: 1.105, z: 0.0405, r: 0.0178, c: cos(0.3), s: sin(0.3) };
-const eyed = (x, s) => (x - EYE.x) * EYE.c - (s - EYE.z) * EYE.s;
-const LIDS = [];
-{
-  const N = 14,
+export const EYE = { x: 0.654, y: 1.105, z: 0.0405, r: 0.0178, c: cos(0.3), s: sin(0.3), k: 1 };
+export const lids = (EYE) => {
+  const { k } = EYE,
+    L = [],
+    N = 14,
     rim = (i) => {
       const a = (i / N) * 2 * PI,
         up = sin(a) > 0,
-        u = 0.0178 * cos(a),
-        v = (up ? 0.0122 : 0.0094) * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
+        u = 0.0178 * k * cos(a),
+        v = (up ? 0.0122 : 0.0094) * k * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
         r = EYE.r + 0.0008,
         w = sqrt(max(1e-6, r * r - u * u - v * v));
       return [EYE.x + u * EYE.c + w * EYE.s, EYE.y + v, EYE.z + w * EYE.c - u * EYE.s];
     };
   for (let i = 0; i < N; i++) {
     const t = i < N / 2 ? 0.0024 : 0.0018;
-    LIDS.push({ a: rim(i), c: rim(i + 1), ra: t, rb: t, zs: 1, k: 0.004 });
+    L.push({ a: rim(i), c: rim(i + 1), ra: t, rb: t, zs: 1, k: 0.004 });
   }
-}
+  return L;
+};
 // the nose is cut flat in front and grooved down the middle; deer.js paints the nostrils, which are finer than the mesh
 const snout = (d, x, y, s) => {
     const a = (x - 0.8) * 0.864 - (y - 1) * 0.503,
@@ -209,9 +210,11 @@ const snout = (d, x, y, s) => {
       g = abs(d - e);
     return max(d, e) + (g < 0.007 ? ((0.007 - g) * (0.007 - g)) / 0.028 : 0) + 0.0011 * exp(-(s * s) / 4e-6) * ss(0, 0.008, a);
   };
+const further = (x) => own.long * ss(0.66, 0.76, x); // how much longer the muzzle is here than a deer's
 const socket = (d, x, y, z) => {
-  const s = abs(z);
-  if (x > 0.775) return snout(d, x, y, s);
+  const s = abs(z),
+    { EYE, LIDS } = own;
+  if (x > 0.775) return snout(d, x - 0.864 * further(x), y + 0.503 * further(x), s);
   if (abs(x - EYE.x) > 0.045 || abs(y - EYE.y) > 0.045) return d;
   d = max(d, EYE.r - 0.0006 - hypot(x - EYE.x, y - EYE.y, s - EYE.z));
   for (const v of LIDS) {
@@ -242,10 +245,10 @@ export const nose = (x, y, s) => {
     w = u > 0 ? 0.0192 - 0.5 * max(0, u - 0.009) : mix(0.0192, 0.0042, ss(0, -0.015, u));
   return ss(-0.0015, 0.0015, w - s) * ss(-0.002, 0.002, a - mix(0.006, -0.004, ss(-0.006, 0.016, u))) * ss(-0.022, -0.018, u);
 };
-const headed = (x, y) => ss(0.565, 0.62, x) * ss(0.9, 0.95, y);
+export const headed = (x, y) => ss(0.565, 0.62, x) * ss(0.9, 0.95, y);
 
 // ---- coat color in rest pose
-const C = (r, g, b) => {
+export const C = (r, g, b) => {
     const c = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
     return [c.r, c.g, c.b];
   },
@@ -335,11 +338,11 @@ function coat(x, y, z, nx, ny, nz) {
 }
 
 // ---- the ears: axis, open side and width, for the left ear with s = 1
-export const EARS = { long: 0.22 };
+export const EARS = { long: 0.22, wide: 0.0525, point: 0.58, torn: 0.13, ax: [-0.2, 0.76, 0.58], fr: [0.78, 0.08, 0.5] };
 const A3 = (a) => new THREE.Vector3(...a);
-export const earAxes = (s) => {
-  const ax = A3([-0.2, 0.76, 0.58 * s]).normalize(),
-    fr = A3([0.78, 0.08, 0.5 * s]);
+export const earAxes = (s, E = EARS) => {
+  const ax = A3([E.ax[0], E.ax[1], E.ax[2] * s]).normalize(),
+    fr = A3([E.fr[0], E.fr[1], E.fr[2] * s]);
   fr.addScaledVector(ax, -fr.dot(ax)).normalize();
   return { ax, fr, sd: new THREE.Vector3().crossVectors(ax, fr), base: A3([J.ear[0] - 0.012, J.ear[1] - 0.004, 0.05 * s]) };
 };
@@ -394,10 +397,11 @@ export function muscles(P) {
 // ---- mesh the volume (surface nets, then snapped to the true surface)
 const rel = (x, y, z) => {
   const r = ss(-0.2, -0.1, x) * ss(0.2, 0.1, x) * ss(0.55, 0.64, y) * ss(0.9, 0.82, y);
-  return r ? 0.0004 * r * sin((x + 0.38 * (y - 0.7)) * 150) : 0;
+  return r ? own.ribs * r * sin((x + 0.38 * (y - 0.7)) * 150) : 0;
 };
 export function build(cell = 0.008) {
-  const fat = cell * 0.95 > 0.0125 ? cell * 0.95 : 0,
+  const { V, EYE, EARS, K, coat } = own,
+    fat = cell * 0.95 > 0.0125 ? cell * 0.95 : 0,
     lo = [-0.6, -0.02 - cell, -0.215],
     hi = [0.86, 1.24, 0.215],
     // cells shrink where the detail is: the head, the lower legs, and near the middle plane
@@ -512,6 +516,7 @@ export function build(cell = 0.008) {
       let q = exp(-max(cone(v, x, y, z, 0), -0.03) / t);
       if (side) q *= ss(-0.03, 0.03, side === "L" ? z : -z) * free; // a leg does not pull on the other side
       else if (v.b === B.pelvis) q *= mix(1, free, ss(0.85, 0.8, y));
+      if (own.hold) q *= own.hold(v.b, x, y);
       if (q > 1e-4) w.set(v.b, max(w.get(v.b) || 0, q));
     }
     // small shares and the fifth largest fade to nothing, so no bone lets go at once, and the rest still add up to one: a
@@ -614,11 +619,11 @@ export function build(cell = 0.008) {
   const EU = 30,
     EV = 20;
   for (const s of [1, -1]) {
-    const { ax, fr, sd, base } = earAxes(s);
+    const { ax, fr, sd, base } = earAxes(s, EARS);
     const pt = (u, v, o) => {
-      const w = 0.0525 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.58) * (1 - 0.12 * u) + 0.004,
+      const w = EARS.wide * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), EARS.point) * (1 - 0.12 * u) + 0.004,
         cu = mix(2.15, 0.85, ss(0, 0.6, u)),
-        nick = s > 0 ? 1 - 0.13 * exp(-(((u - 0.66) / 0.028) ** 2)) * ss(0.5, 1, v) : 1, // torn long ago
+        nick = s > 0 ? 1 - EARS.torn * exp(-(((u - 0.66) / 0.028) ** 2)) * ss(0.5, 1, v) : 1, // torn long ago
         a = v * cu,
         R = (w * nick) / sin(min(cu, PI / 2)),
         r = R + o;
@@ -642,7 +647,7 @@ export function build(cell = 0.008) {
           const rim = max(ss(mix(0.88, 0.66, u), 0.99, abs(v)), ss(0.8, 0.97, u));
           let c =
             side > 0
-              ? cm(cm(K.side, K.back, 0.45), K.dark, rim * 0.55)
+              ? cm(EARS.tone || cm(K.side, K.back, 0.45), K.dark, rim * 0.55)
               : cm(cm(K.white, K.lobe, ss(0.62, 0.1, abs(v)) * 0.6 + ss(0.35, 0, u) * 0.3), K.dark, rim * 0.8);
           const q = side > 0 ? 1 : mix(0.42, 1, ss(0, 0.55, u));
           c = c.map((e) => e * q);
@@ -694,7 +699,7 @@ export function build(cell = 0.008) {
 }
 
 // ---- fur: one instance per hair, combed along the body, tips drawn into locks. The hair rides the same bones as the skin.
-const comb = (x, y) => {
+export const comb = (x, y) => {
   const b = 1 - ss(0.44, mix(0.6, 0.78, ss(-0.2, -0.36, x)), y),
     n = ss(0.26, 0.4, x) * ss(0.7, 0.8, y),
     h = headed(x, y);
@@ -702,7 +707,7 @@ const comb = (x, y) => {
   [u, v] = [mix(u, -0.62, n), mix(v, -0.78, n)];
   return [mix(u, -0.95, h), mix(v, 0.45, h)];
 };
-const speck = (i, j, k) => {
+export const speck = (i, j, k) => {
     const v = sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453;
     return v - floor(v);
   },
@@ -719,7 +724,7 @@ const speck = (i, j, k) => {
 // how near a point is to the line of the mouth, which deer.js paints
 const lip = (x, y, a, b) => ss(b, a, abs(y - 0.9835 + (x - 0.79) * 0.42)) * ss(0.728, 0.745, x);
 // ---- a season of weather. Where the coat stands up in rough locks, 0 to 1
-const shag = (x, y, z) => {
+export const shag = (x, y, z) => {
   const s = abs(z),
     hind = ss(-0.3, -0.42, x),
     where = max(
@@ -741,7 +746,7 @@ const WORN = [
 const worn = (x, y, z) => {
   let w = 0;
   if (abs(z) > 0.03)
-    for (const [a, b, r, l, q] of WORN) {
+    for (const [a, b, r, l, q] of own.WORN) {
       const d = hypot(x - a, y - b) / r;
       if (d < 1.4) w = max(w, (z > 0 ? l : q) * ss(1, 0.25, d + (cloud(x * 60, y * 60, z * 30) - 0.5) * 0.9));
     }
@@ -754,7 +759,13 @@ const BURRS = [
 ];
 // how much of the photo shows in the coat on the side of the body
 export const PHOTO = 0.6;
+// ---- what one kind of animal has of its own. elk.js gives another; if set, more adds to how the hair grows and
+// hold says how much of its pull a bone keeps at a point
+export const DEER = { V, EYE, LIDS: lids(EYE), EARS, K, WORN, BURRS, PHOTO, coat, comb, shag, long: 0, ribs: 0.0004 };
+let own = DEER;
 export function hairs(geo, photo, count, seed = 7) {
+  const { EYE, K, BURRS, PHOTO, coat, comb, shag, more } = own,
+    eyed = (x, s) => (x - EYE.x) * EYE.c - (s - EYE.z) * EYE.s;
   let r_ = seed;
   const rnd = () => {
     r_ = (r_ + 0x6d2b79f5) | 0;
@@ -789,6 +800,7 @@ export function hairs(geo, photo, count, seed = 7) {
     set(0.024, 0.11, 0.9, 0.3, 1.6, ss(-0.36, -0.46, x) * ss(0.52, 0.76, y) * ss(0.13, 0.1, s));
     set(0.0065, 0.06, 0.6, 0.15, 2.8, leg);
     set(mix(0.0085, 0.0035, muzzle), 0.07, 0.55, 0.15, mix(3.4, 4.8, muzzle), head);
+    more?.(set, x, y, z, head, leg);
     if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y)));
   };
   const cum = new Float64Array(nt),
@@ -809,7 +821,7 @@ export function hairs(geo, photo, count, seed = 7) {
       [vx, vy, vz] = [X[c] - X[a], X[c + 1] - X[a + 1], X[c + 2] - X[a + 2]],
       f = A.fur[a / 3],
       eu = eyed(X[a], abs(X[a + 2])),
-      eye = X[a] > 0.6 && abs(X[a + 2]) > 0.03 && hypot(eu, (X[a + 1] - EYE.y + 0.18 * eu) * 1.35) < 0.0205;
+      eye = X[a] > 0.6 && abs(X[a + 2]) > 0.03 && hypot(eu, (X[a + 1] - EYE.y + 0.18 * eu) * 1.35) < 0.0205 * EYE.k;
     if (f > 0.0012 && !eye) {
       kind(X[a], X[a + 1], X[a + 2], top(t), f);
       sum += hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * K_[4];
@@ -922,7 +934,7 @@ export function hairs(geo, photo, count, seed = 7) {
     tip[3 * i + 1] = (dy * dk + wy + ny * lift) * len + qy * pm;
     tip[3 * i + 2] = (dz * dk + wz + nz * lift) * len + qz * pm;
     // hairs on the line of the mouth sink under the skin, so the line stays whole from far off
-    const sunk = 0.004 * lip(x, y, 0.0026, 0.0036) * headed(x, y);
+    const sunk = 0.004 * lip(x - 0.864 * further(x), y + 0.503 * further(x), 0.0026, 0.0036) * headed(x, y);
     if (sunk) for (let q = 0; q < 3; q++) root[3 * i + q] -= nrm[3 * i + q] * sunk;
     if (burr) for (let q = 0; q < 3; q++) root[3 * i + q] += nrm[3 * i + q] * 0.012; // caught in the tips of the coat
     // color: the skin's own, or the photo where the side of the body faces it
@@ -976,18 +988,26 @@ export function hairs(geo, photo, count, seed = 7) {
   return { root, tip, nrm, data, size, bi, bw };
 }
 
-export function make({ cell, count, photo }) {
-  const geo = build(cell),
-    hair = count ? hairs(geo, photo, count) : null;
-  if (hair) hair.mus = muscles(hair.root);
-  return {
-    index: geo.index.array,
-    skin: Object.entries(geo.attributes).map(([name, a]) => [name, a.array, a.itemSize]),
-    hair,
-  };
+export function make({ cell, count, photo }, as = DEER) {
+  own = as;
+  try {
+    const geo = build(cell),
+      hair = count ? hairs(geo, photo, count) : null;
+    if (hair) hair.mus = muscles(hair.root);
+    return {
+      index: geo.index.array,
+      skin: Object.entries(geo.attributes).map(([name, a]) => [name, a.array, a.itemSize]),
+      hair,
+    };
+  } finally {
+    own = DEER;
+  }
 }
-if (typeof document === "undefined" && typeof postMessage === "function")
-  onmessage = (e) => {
-    const o = make(e.data);
-    postMessage(o, [o.index.buffer, ...o.skin.map((s) => s[1].buffer), ...Object.values(o.hair || {}).map((a) => a.buffer)]);
-  };
+export const serve = (as) => {
+  if (typeof document === "undefined" && typeof postMessage === "function")
+    onmessage = (e) => {
+      const o = make(e.data, as);
+      postMessage(o, [o.index.buffer, ...o.skin.map((s) => s[1].buffer), ...Object.values(o.hair || {}).map((a) => a.buffer)]);
+    };
+};
+serve(DEER);

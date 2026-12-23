@@ -11,7 +11,7 @@ The page's code is in `projects/grand-wash-flood/`. The data is too large for Gi
 
 `manifest.json` lists every file with its size and checksum, and `bucket.py` moves the files.
 
-The published version is `v2`. The trail view's files and the corrected trailhead and canyon water are not in it. With them, `local/web/` is 59 files and 78 MB, and it goes up as `v3`, the next version. Until then `v2` has no trail data, and `bucket.py pull web` fetches only `v2`.
+The published version is `v3`: 59 files, 78 MB. It added the trail view's files and the corrected trailhead and canyon water to `v2`.
 
 ## Set up a computer
 
@@ -165,8 +165,8 @@ No script downloads the lidar tiles, the radar volumes, the hourly rain or most 
 ## Publish new data
 
 ```sh
-uv run --no-project --python ../local/venv python bucket.py push-web v3
+uv run --no-project --python ../local/venv python bucket.py push-web v4
 uv run --no-project --python ../local/venv python bucket.py push-work work-trail
 ```
 
-The first uploads `local/web/` as a new version (the next one is `v3`) and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`. `wrangler` takes at most 300 MB for one file, so the two whole-trail results, about 230 MB each, have their own archives: `work-trail` for the clear culverts and `work-trail-clog` for the blocked ones. `work-trail-other` holds the smaller trail files, and `source-trail` the lidar tile and aerial photos for Highway 24. A new run tag needs its own line in `PARTS`.
+The first uploads `local/web/` as a new version (the next one is `v4`) and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`. `wrangler` takes at most 300 MB for one file, so the two whole-trail results, about 230 MB each, have their own archives: `work-trail` for the clear culverts and `work-trail-clog` for the blocked ones. `work-trail-other` holds the smaller trail files, and `source-trail` the lidar tile and aerial photos for Highway 24. These four are not in the private bucket yet. A new run tag needs its own line in `PARTS`.

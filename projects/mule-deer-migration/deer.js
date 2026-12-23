@@ -1,11 +1,12 @@
 // A mule deer, built in code after a photo of a doe: coat and fur. body.js makes the body and the hairs, gait.js moves them.
 // Metres; x forward, y up, z to the side; hooves at y = 0. Proportions measured from a side-on photograph.
 import * as THREE from "three";
-import { B, BONES, EARS, EYE, J, PHOTO, V, cl, earAxes, make, mix, ss } from "./body.js";
+import { B, BONES, DEER, J, V, cl, earAxes, make, mix, ss } from "./body.js";
+import { ELK } from "./elk.js";
 export { BONES, J, V };
 const { sqrt, floor } = Math,
   glsl = (v) => `vec3(${[...v].map((q) => q.toFixed(4))})`,
-  ear = earAxes(1);
+  KIND = { deer: DEER, elk: ELK };
 
 // ---- shading. Each instance reads its own row of the rig, and carries tint = (light, warmth, how far the eyes are shut)
 export const SKIN =
@@ -19,7 +20,7 @@ const HAIR =
   "uniform sampler2D hairM,coatM;varying vec3 vH;float st1(vec2 p,vec2 f,float k){return texture2D(hairM,vec2(dot(p,f)*k*.17,dot(p,vec2(-f.y,f.x))*k)).r;}float strand(vec3 p,vec3 n,float k){vec3 w=pow(abs(n),vec3(4.));w/=w.x+w.y+w.z;float l=1.-smoothstep(.46,.60,p.y),nk=smoothstep(.26,.40,p.x)*smoothstep(.70,.80,p.y),hd=smoothstep(.565,.62,p.x)*smoothstep(.90,.95,p.y);\nfloat s=mix(st1(p.xy,vec2(-.86,-.51),k),st1(p.xy,vec2(-.12,-.99),k),l);if(nk>.0)s=mix(s,st1(p.xy,vec2(-.62,-.78),k),nk);if(hd>.0)s=mix(s,st1(p.xy,vec2(-.90,.43),k),hd);\nreturn s*w.z+st1(p.xz,vec2(1.,0.),k)*w.y+st1(p.zy,vec2(0.,1.),k)*w.x;}float hr(vec3 p,vec3 n,float k){vec3 w=pow(abs(n),vec3(3.));w/=w.x+w.y+w.z;float l=(1.-smoothstep(.44,.58,p.y)),h=smoothstep(.30,.42,p.x)*smoothstep(.70,.80,p.y)*(1.-smoothstep(.55,.62,p.x));p*=k;" +
   "float s=texture2D(hairM,p.xy).r,v=texture2D(hairM,p.yx).r,d=texture2D(hairM,vec2(p.x*.62+p.y*.78,p.y*.62-p.x*.78)).r;s=mix(mix(s,d,h),v,l);return s*w.z+texture2D(hairM,p.xz).r*w.y+texture2D(hairM,p.yz).r*w.x;}\n";
 // lids, nose pad, nostrils and mouth, painted per pixel where the mesh is too coarse
-const EYES = `vec2 eyeAt(vec3 q){q-=vec3(${EYE.x},${EYE.y},${EYE.z});vec2 e=vec2(q.x*${EYE.c.toFixed(4)}-q.z*${EYE.s.toFixed(4)},q.y);e.y+=.18*e.x;return e;}\n`;
+const EYES = ({ EYE }) => `vec2 eyeAt(vec3 q){q-=vec3(${EYE.x},${EYE.y},${EYE.z});vec2 e=vec2(q.x*${EYE.c.toFixed(4)}-q.z*${EYE.s.toFixed(4)},q.y);e.y+=.18*e.x;return e${EYE.k === 1 ? "" : `/${EYE.k}`};}\n`;
 const FACE =
   `if(vR.x>.6&&vK<1.5&&vK>-.5){vec3 q=vec3(vR.xy,abs(vR.z));vec2 e=eyeAt(q);float er=length(e/vec2(.0205,e.y>0.?.0158:.0128));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.018,.013,.011),1.-smoothstep(.93,1.10,er));fz*=smoothstep(.93,1.10,er);` +
   "float a=(q.x-.8)*.864-(q.y-1.)*.503,u=(q.x-.8)*.503+(q.y-1.)*.864,w=u>0.?.0192-.5*max(0.,u-.009):mix(.0192,.0042,1.-smoothstep(-.015,0.,u));" +
@@ -30,11 +31,14 @@ const FACE =
   // a brown iris with a level pupil
   `if(vK>1.5){vec2 e=eyeAt(vec3(vR.xy,abs(vR.z)));diffuseColor.rgb=mix(vec3(.026,.013,.007),vec3(.004,.004,.006),max(1.-smoothstep(.8,1.2,length(e/vec2(.0085,.0042))),smoothstep(.0105,.0135,length(e))));float edge=e.y-mix(.0145,-.0092,vT.z)-40.*e.x*e.x*(1.-2.*vT.z);lidK=vT.z>.01?smoothstep(-.0007,.0007,edge):0.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.068,.054)*(.7+.6*h2)*smoothstep(-.001,.0035,edge),lidK);}`;
 // the thin ear lets sunlight through, darker along its veins. sun(z) is the shadow map read z nearer the sun
-const EAR =
-  `if(vK<-.5){vec3 e=vec3(vR.xy,abs(vR.z))-${glsl(ear.base)};float u=dot(e,${glsl(ear.ax)})/${EARS.long},t=dot(e,${glsl(ear.sd)})/.0525/(.3+.9*u),v=t*1.7+.14*sin(u*10.+t*5.),l=1.-smoothstep(.02,.09,abs(fract(v)-.5)),fine=1.-smoothstep(.03,.12,abs(fract(v*2.6+u*3.)-.5));` +
+const EAR = ({ EARS }, ear = earAxes(1, EARS)) =>
+  `if(vK<-.5){vec3 e=vec3(vR.xy,abs(vR.z))-${glsl(ear.base)};float u=dot(e,${glsl(ear.ax)})/${EARS.long},t=dot(e,${glsl(ear.sd)})/${`${EARS.wide}`.slice(1)}/(.3+.9*u),v=t*1.7+.14*sin(u*10.+t*5.),l=1.-smoothstep(.02,.09,abs(fract(v)-.5)),fine=1.-smoothstep(.03,.12,abs(fract(v*2.6+u*3.)-.5));` +
   "float through=max(0.,-dot(normal,directionalLights[0].direction)),lit=1.;\n#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0\nlit=texture(directionalShadowMap[0],vDirectionalShadowCoord[0].xyz/vDirectionalShadowCoord[0].w-vec3(0.,0.,.0008));\n#endif\n" +
   "outgoingLight+=directionalLights[0].color*vec3(.030,.031,.034)*through*lit*mix(.55,1.1,smoothstep(0.,.7,u))*(1.-.5*l*(1.-.6*u))*(1.-.22*fine);}";
-export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
+export function deerMaterial(rig, tex, { rim = "#ffc48a", kind = "deer" } = {}) {
+  const own = KIND[kind],
+    // a longer muzzle carries the painted nose and mouth with it
+    face = own.long ? FACE.replace("vec2 e=", `q.xy-=vec2(.864,-.503)*${own.long}*smoothstep(.66,.76,q.x);vec2 e=`).replace("float a=", `q.z*=${own.slim};float a=`) : FACE;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88, metalness: 0, side: THREE.DoubleSide });
   const u = {
     rig: { value: rig.map },
@@ -61,17 +65,17 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
     s.fragmentShader =
       "varying vec3 vR,vT,vN0;varying float vF,vK,vA;uniform vec3 rimC;uniform float rimK;\n" +
       HAIR +
-      EYES +
+      EYES(own) +
       s.fragmentShader
         .replace(
           "#include <color_fragment>",
           "#include <color_fragment>\nfloat pad=0.,lidK=0.,lw=fwidth(vR.y),fz=vF>.0015?1.:0.;vec3 n0=normalize(vN0);" +
             "float h1=mix(hr(vR,n0,4.5),strand(vR,n0,16.),.65),h2=mix(hr(vR+.37,n0,11.),strand(vR+.37,n0,34.),.75);" +
-            "float side=" + PHOTO + "*smoothstep(.3,.8,abs(n0.z))*(1.-smoothstep(.84,.925,vR.y))*step(0.,n0.z*vR.z+.002),reg=(1.-smoothstep(.15,.35,vR.x))*smoothstep(.38,.48,vR.y)*smoothstep(-.53,-.40,vR.x)*fz;" +
+            "float side=" + own.PHOTO.toFixed(1) + "*smoothstep(.3,.8,abs(n0.z))*(1.-smoothstep(.84,.925,vR.y))*step(0.,n0.z*vR.z+.002),reg=(1.-smoothstep(.15,.35,vR.x))*smoothstep(.38,.48,vR.y)*smoothstep(-.53,-.40,vR.x)*fz;" +
             "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;ph=mix(dot(ph,vec3(.3,.59,.11))*vec3(1.07,.99,.96),ph,.3);" +
             "vec3 own=diffuseColor.rgb*mix(1.,(.76+.48*h1)*(.82+.36*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*1.08*mix(1.,vA,.8)*(.80+.40*h2),pw);" +
             "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.95)*mix(1.,.82,fz);" +
-            FACE +
+            face +
             "diffuseColor.rgb*=vT.x*mix(vec3(1.),vec3(1.05,1.,.94),vT.y);\n",
         )
         .replace(
@@ -88,15 +92,15 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
         )
         .replace(
           "#include <opaque_fragment>",
-          "fz*=1.-pad;float fr=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),2.6);\n#if NUM_DIR_LIGHTS>0\n{vec3 T=normalize(vH+normal*(h2-.5)*.5),Lh=normalize(directionalLights[0].direction+normalize(vViewPosition));float th=dot(T,Lh),sn=sqrt(max(0.,1.-th*th)),wr=smoothstep(-.15,.45,dot(normal,directionalLights[0].direction));float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.02)*.6,0.,1.);outgoingLight+=directionalLights[0].color*fz*wr*sh*(pow(sn,60.)*.018+pow(sn,14.)*.085*diffuseColor.rgb*2.)*(.4+1.2*h2);}\n" + EAR + "\n#endif\noutgoingLight+=rimC*fr*rimK*fz*(.25+.75*smoothstep(-.3,.7,(vec4(normal,0.)*viewMatrix).y))*(.5+h1)*(diffuseColor.rgb*1.3+.03);\nif(vK>1.5){vec3 vd=normalize(vViewPosition),rf=reflect(-vd,normal),up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float sk=smoothstep(-.05,.75,dot(rf,up));outgoingLight+=(1.-lidK)*(vec3(.30,.33,.42)*sk*(.05+.35*pow(1.-max(dot(vd,normal),0.),3.))+vec3(1.,.95,.86)*(.2*smoothstep(.978,.998,dot(normal,normalize(vd*.45+normalize(vH)*.8+up*.34)))+.05*smoothstep(.80,1.,dot(normal,normalize(vd*.4+normalize(vH)*.8-up*.40)))));}\n#include <opaque_fragment>",
+          "fz*=1.-pad;float fr=pow(max(0.,1.-abs(dot(normalize(vViewPosition),normal))),2.6);\n#if NUM_DIR_LIGHTS>0\n{vec3 T=normalize(vH+normal*(h2-.5)*.5),Lh=normalize(directionalLights[0].direction+normalize(vViewPosition));float th=dot(T,Lh),sn=sqrt(max(0.,1.-th*th)),wr=smoothstep(-.15,.45,dot(normal,directionalLights[0].direction));float sh=clamp(dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.02)*.6,0.,1.);outgoingLight+=directionalLights[0].color*fz*wr*sh*(pow(sn,60.)*.018+pow(sn,14.)*.085*diffuseColor.rgb*2.)*(.4+1.2*h2);}\n" + EAR(own) + "\n#endif\noutgoingLight+=rimC*fr*rimK*fz*(.25+.75*smoothstep(-.3,.7,(vec4(normal,0.)*viewMatrix).y))*(.5+h1)*(diffuseColor.rgb*1.3+.03);\nif(vK>1.5){vec3 vd=normalize(vViewPosition),rf=reflect(-vd,normal),up=(viewMatrix*vec4(0.,1.,0.,0.)).xyz;float sk=smoothstep(-.05,.75,dot(rf,up));outgoingLight+=(1.-lidK)*(vec3(.30,.33,.42)*sk*(.05+.35*pow(1.-max(dot(vd,normal),0.),3.))+vec3(1.,.95,.86)*(.2*smoothstep(.978,.998,dot(normal,normalize(vd*.45+normalize(vH)*.8+up*.34)))+.05*smoothstep(.80,1.,dot(normal,normalize(vd*.4+normalize(vH)*.8-up*.40)))));}\n#include <opaque_fragment>",
         );
   };
-  m.customProgramCacheKey = () => "deer";
+  m.customProgramCacheKey = () => kind;
   return m;
 }
 
 // ---- the body and its hairs, made in a worker
-export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
+export async function grow(tex, { cell = 0.011, count = 150000, kind = "deer" } = {}) {
   const cv = document.createElement("canvas");
   cv.width = 256;
   cv.height = 192;
@@ -110,11 +114,11 @@ export async function grow(tex, { cell = 0.011, count = 150000 } = {}) {
   const job = { cell, count, photo: cx.getImageData(0, 0, 256, 192).data };
   let work = null;
   const { index, skin, hair } = await new Promise((done, fail) => {
-    work = new Worker(new URL("./body.js", import.meta.url), { type: "module" });
+    work = new Worker(new URL(kind === "elk" ? "./elk.js" : "./body.js", import.meta.url), { type: "module" });
     work.onmessage = (e) => done(e.data);
     work.onerror = fail;
     work.postMessage(job);
-  }).catch(() => make(job));
+  }).catch(() => make(job, KIND[kind]));
   work?.terminate();
   const shape = new THREE.BufferGeometry();
   for (const [name, a, n] of skin) shape.setAttribute(name, new THREE.BufferAttribute(a, n));

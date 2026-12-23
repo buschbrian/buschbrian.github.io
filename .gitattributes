@@ -18,3 +18,11 @@
 *.woff2 binary
 *.bin binary
 projects/30-day-map-challenge-explorer/three/** -whitespace
+*.u16 binary
+*.f16 binary
+*.gz binary
+*.glb binary
+*.wasm binary
+*.ttf binary
+projects/bonneville-lighthouses/three/** -whitespace
+projects/bonneville-lighthouses/fonts/** -whitespace
