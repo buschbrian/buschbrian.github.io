@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Where the plates went | Brian Busch</title>
+  <meta name="description" content="A 3D globe of the moving plates from 250 million years ago to today, with the sunken ocean floor inside the Earth.">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/where-the-plates-went/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Where the plates went">
+  <meta property="og:description" content="250 million years of moving plates on a 3D globe, with a surface that clears to show the ocean floor that sank.">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/where-the-plates-went/">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/where-the-plates-went-card.jpg">
+  <link rel="stylesheet" href="plates.css">
+  <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
+</head>
+<body>
+  <header>
+    <a href="/3d/">← 3D maps</a>
+    <span><button type="button" id="reset">Reset view</button><button type="button" id="notes">Map notes</button></span>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas tabindex="0" role="img" aria-label="Globe of the plates through time. Drag to turn it and scroll to zoom. Space plays or pauses. The left and right arrow keys step through time."></canvas>
+      <div id="labels" aria-hidden="true"></div>
+      <div id="wait" role="status">Loading 250 million years of plate motion…</div>
+    </div>
+    <section id="story" aria-label="Story">
+      <div class="mast"><h1>Where the plates went</h1><p>Moving continents, and the ocean floor that sank beneath them.</p></div>
+      <div id="chapter" aria-live="polite"><h2 id="chapterTitle">One continent comes apart</h2><p id="chapterText"></p></div>
+      <nav id="steps" aria-label="Chapters"><button type="button" id="prev" aria-label="Previous chapter">←</button><div id="dots"></div><button type="button" id="next" aria-label="Next chapter">→</button></nav>
+    </section>
+    <section id="panel" aria-label="Map controls and legend">
+      <div><label class="t" for="glass">Surface</label><input id="glass" type="range" min="0" max="100" value="5"><div class="ends"><span>Solid</span><span>Clear</span></div></div>
+      <fieldset><legend>Show</legend><div class="pair">
+        <label><input type="checkbox" id="slabs" checked>Slabs</label>
+        <label><input type="checkbox" id="lines" checked>Boundaries</label>
+        <label><input type="checkbox" id="names" checked>Names</label>
+        <label><input type="checkbox" id="farallon">Farallon only</label></div></fieldset>
+      <div><p class="t">Slabs, million years since sinking</p><div class="ramp" id="slabRamp"></div><div class="ends"><span>0</span><span>100</span><span>200</span></div><div class="ends" id="deep"></div></div>
+      <div><p class="t">Ocean floor, age in million years</p><div class="ramp" id="floorRamp"></div><div class="ends"><span>0</span><span>90</span><span>180</span></div></div>
+      <div class="key" id="key"></div>
+      <div><div class="row t"><label for="rate">Deep sinking</label><output id="rateOut" for="rate"></output></div><input id="rate" type="range" min="11" max="19" value="13" step="1"></div>
+    </section>
+    <section id="timeline" aria-label="Time">
+      <div class="now"><button type="button" id="play" aria-label="Play"></button><div><div id="when"></div><div><span id="era"></span> <span id="guess" hidden>slab depths here are a guess</span></div></div></div>
+      <input id="time" type="range" min="0" max="250" step="0.1" value="0" aria-label="Time">
+      <div class="eras" id="eras" aria-hidden="true"></div>
+      <div class="ticks" id="ticks" aria-hidden="true"></div>
+    </section>
+  </main>
+  <footer><span>Plate motions: <a href="https://doi.org/10.5194/se-13-1127-2022">Müller et al. (2022)</a>, CC BY 4.0, adapted.</span><span>The slabs are inferred from the plate motions, not measured.</span></footer>
+  <dialog id="about" aria-labelledby="aboutTitle">
+    <form method="dialog"><button type="submit">Close</button></form>
+    <h2 id="aboutTitle">How to read the map</h2>
+    <p>The surface and the slabs are not equally certain. The surface is a published reconstruction. The slabs are worked out from it with a few simple rules.</p>
+    <h3>The surface</h3>
+    <p>Plate motions, ridges and trenches follow Müller et al. (2022), in its mantle reference frame. Its authors advise against using it for detailed work on the Pacific. Coastlines are today's shapes, moved with their plates, so old shorelines are not shown. Land colors only help you follow each continent. The dot marks Utah for scale.</p>
+    <p>The ocean floor is rebuilt from the ridges. Gray floor is older than the model run or missing from it.</p>
+    <h3>The slabs</h3>
+    <p>The map remembers where each trench stood and lets the floor sink from there. It goes down at a slope of 50° and 2 in (50 mm) a year to 410 mi (660 km), then straight down at the speed set in the panel. The slope and the first speed are round numbers chosen for this map. Published averages for the deep mantle run from about 0.4 to 0.75 in (11 to 19 mm) a year.</p>
+    <p>The link between depth and age is well supported only to about 130 million years. Slabs older than that are faint and gray at every date. Slabs are removed at the core to keep the view clear, though real slab material may collect there.</p>
+    <h3>The slabs compared with Slab2</h3>
+    <p>Slab2 is a USGS model of today's slabs. The slabs drawn here were compared with it at depths of 62 mi (100 km) or more. The typical distance between the two is <span data-fact="half"></span>. Greece, Izu and the Marianas, Manila and the Ryukyu Islands are closest. South America is <span data-fact="south"></span> off, because the plate there goes down at a gentler slope than 50°. The slabs under Calabria, the Caribbean, the Hindu Kush, the Pamir and the Puysegur Trench are missing or far from their mapped place.</p>
+    <h3>What the map leaves out</h3>
+    <p>Real slabs bend, tear and spread out. Under the western United States the Farallon slab probably lay nearly flat from about 80 to 45 million years ago. Under Japan and China some slabs lie flat near 410 mi (660 km). Neither is shown.</p>
+    <p>Continents are marked as colliding where both sides are continent and close faster than 0.4 in (10 mm) a year. That rule was written for this map. Short pink pieces can appear and vanish. The outlines overlap there, while real crust folds and thickens. For the same reason the dark patch between India and Asia about 50 million years ago is most likely not a real sea. It is room that the rigid outlines leave open.</p>
+    <p>“Farallon only” keeps the Farallon plate and the pieces it broke into: Vancouver and Juan de Fuca, Rivera, Cocos and Nazca.</p>
+    <h3>Sources</h3>
+    <ul>
+      <li>Plate model: Müller et al. (2022), <i>Solid Earth</i> 13, 1127–1159, <a href="https://doi.org/10.5194/se-13-1127-2022">doi:10.5194/se-13-1127-2022</a>. Data version 1.2.4, <a href="https://zenodo.org/records/13636799">Zenodo 13636799</a>, CC BY 4.0. Resampled for this map.</li>
+      <li>Sinking speeds: Butterworth et al. (2014), <i>Journal of Geodynamics</i> 73, 1–13, <a href="https://doi.org/10.1016/j.jog.2013.10.006">doi:10.1016/j.jog.2013.10.006</a>. Domeier et al. (2016), <i>Geophysical Research Letters</i> 43, 4945–4953, <a href="https://doi.org/10.1002/2016GL068827">doi:10.1002/2016GL068827</a>.</li>
+      <li>Today's slabs: Hayes et al. (2018), Slab2, <i>Science</i> 362, 58–61, <a href="https://doi.org/10.1126/science.aat4723">doi:10.1126/science.aat4723</a>. Data, <a href="https://doi.org/10.5066/F7PV6JNV">doi:10.5066/F7PV6JNV</a>.</li>
+      <li>Farallon slab: Grand, van der Hilst and Widiyantoro (1997), <i>GSA Today</i> 7(4), 1–7.</li>
+      <li>Tethys slabs: Van der Voo, Spakman and Bijwaard (1999), <i>Earth and Planetary Science Letters</i> 171, 7–20.</li>
+      <li>Flat slabs near 410 mi (660 km): Fukao and Obayashi (2013), <i>Journal of Geophysical Research: Solid Earth</i> 118, 5920–5938, <a href="https://doi.org/10.1002/2013JB010466">doi:10.1002/2013JB010466</a>.</li>
+      <li>India and Asia: Hu et al. (2015), <i>Geology</i> 43, 859–862, <a href="https://doi.org/10.1130/G36872.1">doi:10.1130/G36872.1</a>. Bouilhol et al. (2013), <i>Earth and Planetary Science Letters</i> 366, 163–175, <a href="https://doi.org/10.1016/j.epsl.2013.01.023">doi:10.1016/j.epsl.2013.01.023</a>.</li>
+    </ul>
+    <p><a href="/projects/beneath-japan/">Open Beneath Japan →</a></p>
+  </dialog>
+  <script>
+    for (const kind of ["error", "unhandledrejection"]) addEventListener(kind, () => {
+      const wait = document.getElementById("wait");
+      if (wait) wait.textContent = "The globe could not start. It needs a browser with WebGL 2.";
+    }, true);
+  </script>
+  <script type="module" src="plates.mjs"></script>
+</body>
+</html>

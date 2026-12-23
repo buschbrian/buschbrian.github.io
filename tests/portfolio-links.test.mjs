@@ -99,6 +99,7 @@ test("Interactive maps and standalone 3D apps appear in the Projects catalog", (
     "/projects/beneath-japan/",
     "/projects/beneath-eastern-indonesia/",
     "/projects/beneath-solomon-sea/",
+    "/projects/where-the-plates-went/",
     "/projects/lake-bonneville/",
     "/projects/park-sound/",
     "/projects/scent-strata/",
