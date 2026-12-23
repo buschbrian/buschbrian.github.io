@@ -197,7 +197,7 @@ export default async function build(ctx) {
         <button id="d25-play">Walk the recording</button></div>
       <input id="d25-slider" type="range" min="0" max="${seconds}" step="0.05" value="${st.t}">
       <div class="row" style="margin-top:6px"><button id="d25-path" class="${st.path ? 'on' : ''}">Camera path</button>
-        <button id="d25-raw" class="${st.kind === 'raw' ? 'on' : ''}">All 2,000,000 (48 MB)</button></div>
+        <button id="d25-raw" class="${st.kind === 'raw' ? 'on' : ''}">All 2,000,000 (25 MB)</button></div>
       <div class="hint" id="d25-count"></div>
       <div class="hint">The cleaned model has 986,045 splats. "All" shows every splat Brush trained, including floaters.
         When needed for frame rate, the viewer thins splats evenly across the view. The model has no north and no scale.
@@ -210,10 +210,10 @@ export default async function build(ctx) {
       $('d25-path').onclick = (e) => { st.path = !st.path; pathLine.visible = st.path; e.target.classList.toggle('on', st.path); };
       $('d25-raw').onclick = async (e) => {
         const want = st.kind === 'raw' ? 'clean' : 'raw';
-        e.target.disabled = true; e.target.textContent = want === 'raw' ? 'Loading 48 MB…' : 'All 2,000,000 (48 MB)';
+        e.target.disabled = true; e.target.textContent = want === 'raw' ? 'Loading 25 MB…' : 'All 2,000,000 (25 MB)';
         await load(want); use(want);
         e.target.disabled = false; e.target.classList.toggle('on', want === 'raw');
-        e.target.textContent = 'All 2,000,000 (48 MB)';
+        e.target.textContent = 'All 2,000,000 (25 MB)';
         st.budget = Math.min(st.budget, meta.kinds[want].n);
       };
       play(st.playing); updateCount();

@@ -282,8 +282,8 @@ function snagWakes(list, f, x0, y1, wide, tall, res = 2) {
 
 // Shared by the surface, the driftwood and the spray. Each view puts four functions in front of it: lev(p), the model's
 // level; bedz(p), the ground; speed(p, st, depth), the current along the stream in meters a second; outside(p).
-const WAVES = `
-uniform sampler2D wT,stT;uniform vec4 stB;uniform float time;
+export const WAVES = `
+uniform float time;
 #ifdef TRUCKS
 uniform vec4 TK[3];uniform vec3 TV[3];
 // water parting around the parked trucks: height, broken water
@@ -292,7 +292,10 @@ vec2 parted(vec2 p){vec2 o=vec2(0.);for(int i=0;i<3;i++){vec2 q=p-TK[i].xy,f=TV[
   vec2 e=abs(vec2(dot(q,TK[i].zw),dot(q,vec2(-TK[i].w,TK[i].z))))-vec2(2.85,.97);float line=exp(-pow(max(max(e.x,e.y),0.)/.13,2.));
   o.x+=up*(.85*bow+.50*arm-.38*dip+.55*tail*sin(clamp(b*1.25,0.,18.)-1.2)*exp(-bb*.12));o.y=max(o.y,smoothstep(.6,2.2,v)*max(max(bow*.62,arm*.60),max(tail*.50,line*.55)));}return o;}
 #endif
+#ifndef TRAIL
+uniform sampler2D wT,stT;uniform vec4 stB;
 vec4 stream(vec2 p){vec4 a=texture2D(stT,vec2((p.x-stB.x)/stB.z,(stB.y-p.y)/stB.w));a.zw=normalize(a.zw+1e-5);return a;}
+#endif
 float lowN(vec2 u){return textureLod(wT,u,5.).b*2.-1.;}
 float wh(float n){return fract(sin(n*12.9898)*43758.5453);}
 // height about the model's level. brk is where the water breaks, from 0 to 1
@@ -372,21 +375,24 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   float lace=.5+.5*(tiny.a*.80+mid.b*.30)*even,lines=smoothstep(.45,1.,line.a*even)*smoothstep(-.35,.5,mid.b+big.b)*smoothstep(.8,2.4,A)*.50,shore=exp(-pow((d-.07)/.06,2.))*smoothstep(.2,1.2,A)*.6,amount=clamp(vK.x*.66*smoothstep(-.02,.22,vM.x+.08)+vK.y*.45+lines+rim*.25+wk*.7+riffle*.5*smoothstep(0.,.8,held.b)+shore,0.,1.),foam=smoothstep(.98-amount,1.50-amount,lace+.10)*smoothstep(0.,.3,amount);
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*.7)*vec3(1.08,.98,.90)*light*1.5,foam*.75);
   // reflections: the pale sky from faces that tilt up or away, and from the rest the wet walls, near black with pale strips.
-  // The strips stand upright, and the waves break them into short streaks of light
-  float nv=max(dot(n,v),.02),fr=.03+.80*pow(1.-nv,4.4);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(p,to),up=smoothstep(-.13,.09,r.y-.60*sk),strip=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/19.,r.y*.10+.2)).b*2.-1.,strip2=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/7.3,r.y*.14+.7)).b*2.-1.;
-  vec3 wall=mix(vec3(.050,.040,.036),vec3(.46,.32,.24),smoothstep(.02,.62,strip+.5*strip2))*(.55+1.1*r.y),sky=skyC*mix(1.32,1.10,r.y);c=mix(c,mix(wall*skyC,sky,up),fr*(1.-foam*.7));
+  // The strips stand upright, and the waves break them into short streaks of light.
+  // Rough water blurs the sky it mirrors, so no patch of it may go white or have a hard edge
+  float nv=max(dot(n,v),.02),fr=.03+.42*pow(1.-nv,3.4);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(p,to),up=smoothstep(-.18,.20,r.y-.60*sk),strip=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/19.,r.y*.10+.2)).b*2.-1.,strip2=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/7.3,r.y*.14+.7)).b*2.-1.;
+  vec3 wall=mix(vec3(.050,.040,.036),vec3(.46,.32,.24),smoothstep(.02,.62,strip+.5*strip2))*(.55+1.1*r.y),sky=skyC*mix(1.10,1.02,r.y);c=mix(c,mix(wall*skyC,sky,up),fr*(1.-foam*.7));
   // the tight wet shine of the gap in the walls downstream
   c+=skyC*(1.-foam)*(.42*pow(max(dot(r,normalize(vec3(f.x*.80,.60,-f.y*.80))),0.),70.)+.16*pow(max(dot(r,normalize(vec3(-f.x*.45,.89,f.y*.45))),0.),30.));
   c*=mix(.52,1.,smoothstep(.02,.24,edge));
   #else
   // foam: on breaking crests, around what stands in the way, along the banks, and drawn out in lines
-  float lace=.5+(mid.a*.22+big.a*.13+line.a*.15+tiny.a*.15)*even,shore=exp(-max(d,0.)/.16)*smoothstep(.25,1.4,A)*.42,lines=smoothstep(.34,.80,line.a*.6+line.b*.55)*smoothstep(1.,3.,A)*.34,amount=(vK.x*.60*smoothstep(-.05,.18,vM.x+.10)+vK.y*.5+lines+rim*.35+wk*.72+riffle*.62*smoothstep(-.1,.75,held.b+.5*held.r))*foamy+pt.y+shore;
+  // the line along the banks, a meter or so wide and never under about three pixels, is what tells the flood from soil of
+  // nearly the same color through the haze
+  float lace=.5+(mid.a*.22+big.a*.13+line.a*.15+tiny.a*.15)*even,shore=exp(-max(d,0.)/.40-max(d,0.)*length(fwidth(p))/max(fwidth(d),.0004)/(1.2+3.*length(fwidth(p))))*smoothstep(.2,1.,A)*1.2,lines=smoothstep(.34,.80,line.a*.6+line.b*.55)*smoothstep(1.,3.,A)*.34,amount=(vK.x*.60*smoothstep(-.05,.18,vM.x+.10)+vK.y*.5+lines+rim*.35+wk*.72+riffle*.62*smoothstep(-.1,.75,held.b+.5*held.r))*foamy+pt.y+shore;
   #ifdef TRUCKS
   // the pool under the waterfall boils white
   amount=max(amount,(1.-smoothstep(.35,1.25,length((p-vec2(246.3,101.5))/vec2(7.,8.))+.25*big.b))*min(pool*1.3,.95));
   #endif
   amount=clamp(amount,0.,1.);float soft=.10+.30*smoothstep(30.,240.,z),foam=smoothstep(1.-amount-soft,1.-amount+soft,lace)*smoothstep(0.,.10,amount)*(.55+.45*smoothstep(-.6,.5,tiny.a+mid.b));
-  c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},clamp(foam*.8+.3*mid.b,0.,1.))*light*1.14,foam*.85);
+  c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},clamp(foam*.8+.3*mid.b,0.,1.))*light*1.4,foam*.88);
   // reflections: rock below the skyline, storm sky above it
   vec3 nr=normalize(mix(n,vec3(0.,1.,0.),.18)),r=reflect(-v,nr);r.y=abs(r.y);float nv=max(dot(nr,v),0.)+.05+.05*smoothstep(20.,120.,z),fr=.045+.80*pow(1.-min(nv,1.),4.2),up=smoothstep(-.16,.22,r.y-skyl(p,r.xz*vec2(1.,-1.))+.04*mid.b);c=mix(c,mix(rockC*skyC*mix(.40,1.55,smoothstep(.02,.58,r.y+.05*mid.b)),skyC*mix(1.15,1.7,r.y),up),fr*(1.-foam*.6));
   // wet glints of the brightest cloud
@@ -438,7 +444,7 @@ const tube = (P, N, C, pts, rad, sides, tone, end) => {
       }
 };
 // torn wood: a trunk or branch with broken limbs, about one meter to each side of its middle, or a raft of juniper litter
-function wood(seed, kind) {
+export function wood(seed, kind) {
   const P = [],
     N = [],
     C = [],

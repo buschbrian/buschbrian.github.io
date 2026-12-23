@@ -2,6 +2,7 @@
 #intro img { object-position: 60% 50%; }
 #intro picture::after { background: linear-gradient(35deg, rgba(11, 15, 28, .95) 0%, rgba(11, 15, 28, .8) 36%, transparent 74%); }
 #intro .hint { margin: 12px 0 0; }
+#intro-actions #launch { background: var(--glass); color: var(--paper); }
 
 .flood { background: #000; }
 .flood canvas { touch-action: none; }
@@ -13,6 +14,10 @@
 #clock, #sub { margin: 0; text-shadow: 0 0 4px rgba(11, 15, 28, .6), 0 1px 14px rgba(11, 15, 28, .8); }
 #clock { margin-top: 14px; font-size: clamp(30px, 3.4vw, 46px); font-weight: 700; line-height: 1.05; }
 #sub { max-width: 34ch; font-size: 16px; line-height: 1.35; }
+#sub:empty { display: none; }
+#trailtext { max-width: 36ch; text-shadow: 0 0 4px rgba(11, 15, 28, .9), 0 1px 14px rgba(11, 15, 28, .9); }
+#trailtext p { margin: 3px 0 0; font-size: 15px; line-height: 1.35; }
+#trailtext[hidden], #norain[hidden] { display: none; }
 #side { display: flex; flex-direction: column; align-items: flex-end; gap: 14px; }
 .aside { box-sizing: border-box; width: 330px; max-width: 100%; margin: 0; padding: 11px 14px; font-size: 13.5px; line-height: 1.45; background: var(--glass); border-radius: 8px; }
 .aside[hidden] { display: none; }
@@ -51,5 +56,44 @@
   #row { flex-wrap: wrap; gap: 8px 12px; }
   #row input { flex: 1 1 60%; }
   #about div { right: auto; left: 0; }
+}
+/* the whole trail: the plan and its controls sit at the lower left, the walking buttons at the lower right */
+#trail { position: relative; margin-bottom: 12px; pointer-events: none; }
+#trail > :is(#map, .how, .acts) { max-width: 292px; }
+#trail[hidden] { display: none; }
+#map { display: block; width: 100%; height: 190px; margin-bottom: 6px; background: var(--glass); border: 1px solid var(--rule); border-radius: 8px; pointer-events: auto; cursor: pointer; }
+#trail .how { margin: 0 0 6px; font-size: 12.5px; line-height: 1.35; text-shadow: 0 0 4px #0b0f1c, 0 0 10px #0b0f1c; }
+#trail .acts { display: flex; gap: 6px; margin-top: 6px; }
+#trail .acts > * { pointer-events: auto; }
+#stop { flex: 1; min-width: 0; min-height: 40px; }
+#follow { flex: 1; }
+#mapshow { display: none; }
+#said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+#walkpad { display: none; position: absolute; right: 0; bottom: 0; flex-direction: column; gap: 10px; }
+#walkpad button { width: 84px; min-height: 56px; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#fade { position: absolute; inset: 0; background: #05070d; opacity: 0; pointer-events: none; transition: opacity .18s; }
+#fade.on { opacity: 1; }
+@media (any-pointer: coarse) { #walkpad { display: flex; } }
+@media (max-width: 760px), (max-height: 620px) {
+  #trail { margin-bottom: 8px; }
+  #trail > :is(#map, .acts) { max-width: 252px; }
+  #map, #trail .how { display: none; }
+  #trail.mapped #map { display: block; height: 150px; }
+  #mapshow { display: block; }
+  #trail button, #stop { font-size: 11px; padding: 5px 7px; }
+  #walkpad button { padding: 5px 2px; }
+  #trailtext p { font-size: 13px; }
+}
+@media (max-width: 420px) {
+  #walkpad { position: static; flex-direction: row; gap: 6px; margin-top: 6px; }
+  #walkpad button { flex: 1; width: auto; min-height: 46px; }
+  #trail > :is(#map, .acts) { max-width: none; }
+  #experience:has(#trail:not([hidden])) #clock { font-size: 26px; margin-top: 4px; }
+  #experience:has(#trail:not([hidden])) #nav button { padding: 4px 7px; letter-spacing: .02em; }
+  #trailtext p { font-size: 12.5px; margin-top: 2px; }
+}
+@media (max-height: 700px) and (max-width: 760px) {
+  #trail.mapped #map { height: 120px; }
+  #trail.mapped #walkpad { display: none; }
 }
 .shot :is(#top, #bar, #shade) { display: none; }
