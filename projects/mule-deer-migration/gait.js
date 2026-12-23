@@ -1,7 +1,7 @@
 // How the deer moves: a four-beat walk, standing and grazing, solved in 3D for every deer in every frame.
 // The body is posed first, then each leg is bent so that its hoof meets the ground under it.
 import * as THREE from "../30-day-map-challenge-explorer/three/build/three.core.js"; // the same copy, by path, so the tests can load it
-import { B, BONES, J, LEGS, cl, mix, ss } from "./body.js";
+import { B, BONES, FLEX, J, LEGS, cl, mix, ss } from "./body.js";
 const { sin, cos, hypot, atan2, PI, exp } = Math;
 
 export const STRIDE = 0.94,
@@ -225,9 +225,10 @@ const X = Array.from({ length: BONES.length }, () => new THREE.Matrix4()),
 const about = (m, x, y, z, yaw, roll, pitch = 0) =>
   m.makeRotationFromEuler(E.set(roll, yaw, pitch, "YXZ")).multiply(N.makeTranslation(-x, -y, -z)).premultiply(N.makeTranslation(x, y, z));
 
-// One row of the texture for each deer, three texels for each bone: the rows of its matrix.
+// One row of the texture for each deer: three texels for each bone, the rows of its matrix, then one for each muscle,
+// how far it slides the skin along the body and how far it pushes it out.
 export function herdRig(n) {
-  const W = BONES.length * 3,
+  const W = BONES.length * 3 + FLEX.length * 2 + 1,
     data = new Float32Array(W * n * 4),
     map = new THREE.DataTexture(data, W, n, THREE.RGBAFormat, THREE.FloatType);
   map.needsUpdate = true;
@@ -361,6 +362,37 @@ export function herdRig(n) {
       // height is above the land under the hoof, for its shade
       hooves[row][i] = [P.x, P.y - land[i], P.z, P.y];
     });
+
+    // how hard each muscle works, from the angles of the joints it moves and the weight on the leg
+    const lean = (b) => atan2(data[(row * W + b * 3 + 1) * 4], data[(row * W + b * 3) * 4]),
+      work = (m, v) => {
+        const { a, c, out, slide } = FLEX[m % FLEX.length],
+          o = (row * W + BONES.length * 3 + m) * 4,
+          k = (v * slide) / hypot(c[0] - a[0], c[1] - a[1]);
+        data.set([(a[0] - c[0]) * k, (a[1] - c[1]) * k, 0, v * out], o);
+      };
+    LEGS.forEach(([n, s], i) => {
+      const l = p.legs[i],
+        j = B[n + "1"],
+        m = s > 0 ? 0 : FLEX.length,
+        ahead = cl(l.dx / REACH, -1, 1),
+        // weight taken early in the step, and pushed off late in it
+        early = l.load * (0.6 + 0.4 * ahead),
+        late = l.load * (0.6 - 0.4 * ahead),
+        mid = lean(j + 1) - lean(j), // elbow or stifle
+        low = lean(j + 2) - lean(j + 1); // knee or hock
+      if (n[0] === "F") {
+        work(m, 0.15 + 0.9 * ss(-0.1, 0.6, mid) + 0.3 * early);
+        work(m + 1, 0.1 + 1.1 * early - 0.5 * ss(0, 0.7, mid));
+        work(m + 2, 0.1 + 0.9 * ss(0.1, 1, -low) + 0.3 * l.load);
+      } else {
+        work(m + 3, 0.1 + 0.9 * early);
+        work(m + 4, 0.1 + 0.6 * early + 0.8 * ss(0.05, 0.45, -mid));
+        work(m + 5, 0.05 + 1.1 * late);
+        work(m + 6, 0.1 + 0.9 * late + 0.3 * ss(0.3, 0.8, -low));
+      }
+    });
+    data.set([0, 0, 0, 0.0025 * breath], (row * W + BONES.length * 3 + FLEX.length * 2) * 4);
     map.needsUpdate = true;
   };
   return { map, data, width: W, hooves, pose };
