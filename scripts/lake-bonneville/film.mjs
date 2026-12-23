@@ -99,7 +99,7 @@ export async function openFilm() {
     { from: 19, to: 22.2, title: "About " + near(high.area_km2 / 2.589988, 100) + " square miles", text: "At its highest the lake covered " + near(high.area_km2, 100) + " km² in this model." },
     { from: 23, to: 27.9, title: "Salt Lake City, underwater", text: "About " + feet(cityNow) + " of water stood over this spot." },
     { from: 28.7, to: 32.2, title: "Red Rock Pass, Idaho", text: "Just north of here the lake is about to spill over a low divide." },
-    { from: 32.6, to: 40.8, title: "The Bonneville Flood", text: "The lake drops " + feet(flood[0] - flood[1]) + " in one modeled year. The route is approximate and its width is illustrative." },
+    { from: 32.6, to: 40.8, title: "The Bonneville Flood", text: "The lake drops " + feet(flood[0] - flood[1]) + " in one modeled year. The route is approximate, and the depth and width are illustrative." },
     { from: 45, to: 48.4, title: "The lake settles, then shrinks", text: "The red line marks the shore it left behind." },
     { from: 49, to: 52.6, title: "What is left", text: "As the climate warms, the water draws back to the lowest ground." },
     { from: 53.4, to: 57, title: "The lake was heavy", text: "In the model its weight bent the ground down by as much as " + feet(high.maxRise) + ". The sheet below is stretched 800 times." },

@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="1">
+<html lang="en" data-day="1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Monthly storage at 405 reservoirs in 11 western states, shown as 3D glass tubes from November 2025 through September 2026.">
-  <meta name="theme-color" content="#0b0f1c">
+  <meta name="description" content="405 western reservoirs as glass cylinders drawn at one scale, month by month, with a close look at the real basins of Lake Powell and Lake Mead.">
+  <meta name="theme-color" content="#f7f4ec">
   <title>Western reservoir storage in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
@@ -14,43 +14,93 @@
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/western-reservoirs-3d/">
   <meta property="og:title" content="Western reservoir storage in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="Monthly storage at 405 reservoirs in 11 western states, shown as 3D glass tubes from November 2025 through September 2026.">
+  <meta property="og:description" content="405 western reservoirs as glass cylinders drawn at one scale, month by month, with a close look at the real basins of Lake Powell and Lake Mead.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/western-reservoirs-3d.jpg">
-  <meta property="og:image:alt" content="Glass tubes stand on 3D terrain of California and Nevada. The fill in each tube shows reservoir storage.">
+  <meta property="og:image:alt" content="Glass cylinders of water stand on a white relief model of the West. The two largest, Lake Mead and Lake Powell, are mostly empty.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/western-reservoirs-3d/">
-  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/western-reservoirs-3d/water.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/western-reservoirs-3d/app.js"></script>
 </head>
 <body>
-<main id="intro">
-  <picture>
-    <source type="image/webp" srcset="/assets/images/r/western-reservoirs-3d-480.webp 480w, /assets/images/r/western-reservoirs-3d-960.webp 960w, /assets/images/r/western-reservoirs-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/western-reservoirs-3d.jpg" alt="Glass tubes stand on 3D terrain of California and Nevada. The fill in each tube shows reservoir storage." width="1440" height="900">
-  </picture>
-  <div id="intro-copy">
-    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
-    <h1>Western reservoir storage</h1>
-    <p>Each glass tube is one of 405 reservoirs in 11 western states. Tube width shows capacity. The water level shows the share of capacity stored. Move through the months from November 2025 to September 2026.</p>
-    <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
-      <a href="/notes/western-reservoir-storage/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
+<main id="experience">
+  <section id="map" aria-label="3D map">
+    <canvas tabindex="0" aria-label="Relief model of the West with a glass cylinder for each reservoir. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
+    <div class="labels" aria-hidden="true"></div>
+    <div class="veil" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div id="views" role="group" aria-label="View">
+      <button type="button" data-view="reservoirs" aria-pressed="true">Reservoirs</button>
+      <button type="button" data-view="regions" aria-pressed="false">River regions</button>
+      <button type="button" data-view="all" aria-pressed="false">All together</button>
+      <button type="button" data-view="powell" aria-pressed="false">Lake Powell</button>
+      <button type="button" data-view="mead" aria-pressed="false">Lake Mead</button>
     </div>
-    <p class="hint">The scene downloads about 8 MB. It works best on a computer with a graphics card.</p>
-    <p id="status" role="status"></p>
+    <div class="end"><a href="/notes/western-reservoir-storage/">Map notes</a><button type="button" id="about">About the data</button></div>
+  </header>
+  <section id="card" aria-label="What the map shows">
+    <h1>Western reservoir storage</h1>
+    <div class="actions">
+      <button type="button" id="tour">Guided tour</button>
+      <input id="find" type="search" list="names" placeholder="Find a reservoir" aria-label="Find a reservoir" autocomplete="off">
+      <datalist id="names"></datalist>
+    </div>
+    <div id="story">
+      <h2 id="name">September 2026</h2>
+      <p id="text">405 reservoirs west of the Continental Divide.</p>
+    </div>
+    <dl id="facts"></dl>
+    <svg id="gauge" viewBox="0 0 288 150" role="img" hidden></svg>
+    <div id="key">
+      <i aria-hidden="true"></i>
+      <span>Empty</span><span>Water color shows share of capacity</span><span>Full</span>
+    </div>
+    <label id="sheet" hidden><input type="checkbox" checked> Show the full lake as a sheet of glass</label>
+    <button type="button" id="clear" hidden>Back to all reservoirs</button>
+  </section>
+  <div class="tools" role="group" aria-label="Map tools">
+    <button type="button" id="labels" aria-pressed="true">Labels</button>
+    <button type="button" id="reset" aria-label="Reset view">↺</button>
+    <button type="button" id="in" aria-label="Zoom in">+</button>
+    <button type="button" id="out" aria-label="Zoom out">−</button>
   </div>
+  <section id="deck" aria-label="Month">
+    <button type="button" id="play" aria-label="Play the months"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg></button>
+    <div id="when"><strong id="month"></strong><span id="share"></span></div>
+    <div id="chart">
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+        <line x1="0" x2="1000" y1="50" y2="50" class="half"/>
+        <path id="area"/><path id="curve"/><line id="cursor" x1="1000" x2="1000" y1="0" y2="100"/>
+      </svg>
+      <span class="scale" aria-hidden="true">Full</span><span class="scale mid" aria-hidden="true">Half</span>
+      <input id="time" type="range" min="0" max="10" step="0.01" value="10" aria-label="Month">
+      <div id="ticks" aria-hidden="true"></div>
+    </div>
+  </section>
+  <div id="tip" hidden></div>
+  <p id="load" role="status">Loading the model of the West…</p>
+  <noscript><p>This map needs JavaScript. <a href="/notes/western-reservoir-storage/">The Day 1 map shows the same reservoirs.</a></p></noscript>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/western-reservoir-storage/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
-</div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of my <a href="/notes/western-reservoir-storage/">Day 1 map</a> for the 2026 30 Day Map Challenge. It shows monthly mean storage at 405 reservoirs from November 2025 through September 2026, from the nine public sources behind my Western Water Dashboard.</p>
+  <h3>How to read a cylinder</h3>
+  <p>Every cylinder has the same proportions and the same scale. Its volume is the reservoir's capacity, and the water in it is what was stored that month. Joining cylinders keeps the scale, so the water in the single tank is the same water that stood in the small ones. A cylinder is a symbol and not the shape of the lake. A few stand slightly beside their reservoir, because crowded ones would overlap. Some reservoirs held a little more than their listed capacity, and their cylinders are drawn full.</p>
+  <p>Totals and the joined tanks use the 388 reservoirs with a value for every month. The model ends at the Continental Divide because the dashboard covers the five river regions west of it.</p>
+  <h3>Lake Powell and Lake Mead</h3>
+  <p>These two views show the real basins. The shorelines are the ground at each month's mean lake level, as recorded by the Bureau of Reclamation. The orange ground is what a full lake would cover.</p>
+  <p>Filled to the top, these basins hold 24.97 million acre-feet in Lake Powell, within 1 percent of the USGS table for 2018, and 29.60 million in Lake Mead, about 2 percent under Reclamation's table for 2009.</p>
+  <h3>Limits</h3>
+  <p>The storage of these two lakes counts only the water above the lowest outlets in the dam, but the capacities behind the percentages are larger than the space above them. Measured against that space, September would read about 22% at Lake Powell and 25% at Lake Mead, instead of 20% and 24%. I kept the posted numbers so that this scene agrees with the map and the dashboard.</p>
+  <p>The basins use 60-meter cells, so narrow side canyons are rough and each dam is a simple wall. Lake Powell's bed is from surveys up to 2018 and Lake Mead's is from 2001, and sediment has moved since then. Heights are drawn 7 times larger than life in the West and 5 times around the lakes.</p>
+  <h3>Sources</h3>
+  <p>Storage comes from the Day 1 data. Lake levels are Reclamation daily records. Land elevation comes from the USGS 3D Elevation Program, the bed of Lake Powell from <a href="https://doi.org/10.5066/P9XX0J1Y">Poppenga and others</a>, and the bed of Lake Mead from <a href="https://pubs.usgs.gov/of/2003/of03-320/">USGS Open-File Report 03-320</a>. River regions are from the USGS Watershed Boundary Dataset, state lines from the U.S. Census Bureau, and rivers and lakes from Natural Earth. I worked through the data and the page with Claude.</p>
+</dialog>
 </body>
 </html>

@@ -73,4 +73,10 @@ export function seasonOf(day) {
   const d = dateOf(day);
   return (Date.UTC(2024, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(2024, 0, 1)) / DAY / 366;
 }
+// A move between one season and all years runs the date through as many as 32 summers in a second or two. If they all stayed lit, the picture would flash.
+// The other years go dark before the date runs, or come back after it. Returns how far the move is, and how dark the other years are.
+const part = (t, a, b) => { const v = Math.min(1, Math.max(0, (t - a) / (b - a))); return v * v * (3 - 2 * v); };
+export function seasonMove(t, inward) {
+  return inward ? [Math.max(0, (t - 0.15) / 0.85), t < 1 ? part(t, 0, 0.25) : 0] : [Math.min(1, t / 0.85), 1 - part(t, 0.72, 1)];
+}
 export const acresText = (a) => a >= 10 ? Math.round(a).toLocaleString("en-US") : a >= 1 ? String(Math.round(a * 10) / 10) : a >= 0.1 ? String(Math.round(a * 10) / 10) : "less than 0.1";

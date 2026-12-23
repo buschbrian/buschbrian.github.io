@@ -8,7 +8,8 @@ This note is about the film on [the video page](/projects/lake-bonneville/videos
 - **Drawn from the page.** `scripts/lake-bonneville/film.mjs` moves the camera and the time of the real map. The page only gained access to its shader values in `scene.js`, so that the water moves with the film and not with the clock.
 - **Numbers.** Area, depth, sag and the drop of the flood are read from the model when the film starts. Feet are rounded to 10 and square miles to 100.
 - **Time.** The counter runs back once from 2026 to 35,000 years ago, and later jumps back for the weight of the lake and for the solid. The flood year is slowed to eight seconds.
-- **Limits.** They are those of the map. The route of the flood is approximate, its width and motion are illustrative, and relief is exaggerated three times. The film says so.
+- **Limits.** They are those of the map. The route of the flood is approximate, its depth, width and motion are illustrative, and relief is exaggerated three times. The film says so.
+- **Second version.** The film was made again on December 23, after the flood changed from a ribbon to water that fills the valley. Browsers keep each video for a year, so the file has a new name, `lake-bonneville-overview-2.mp4`.
 
 ## Make it again
 
@@ -18,7 +19,7 @@ This note is about the film on [the video page](/projects/lake-bonneville/videos
 4. Put the frames together:
 
 ```sh
-ffmpeg -framerate 60 -i FRAMES/%04d.jpg -vf "fps=30,scale=1600:900:out_color_matrix=bt709:out_range=tv:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -tune animation -crf 30 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an lake-bonneville-overview.mp4
+ffmpeg -framerate 60 -i FRAMES/%04d.jpg -vf "fps=30,scale=1600:900:out_color_matrix=bt709:out_range=tv:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -tune animation -crf 30 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an lake-bonneville-overview-2.mp4
 ```
 
 For the version kept outside the repository, use `scale=1920:1080` with the same color options, no `fps` filter, and `-crf 19`.
