@@ -1,6 +1,6 @@
 # Playbook for the Beneath maps
 
-How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/) and [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/). The numbers and decisions behind those two are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md) and [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md).
+How to make another 3D map of the earthquakes, plates and volcanoes under a place, using what was learned on [Beneath Japan](/projects/beneath-japan/), [Beneath Eastern Indonesia](/projects/beneath-eastern-indonesia/) and [Beneath the Solomon Sea](/projects/beneath-solomon-sea/). The numbers and decisions behind them are in their own notes: [Japan, USGS layers](beneath-japan-usgs-2026-12-22.md), [Japan, volcanoes and cards](beneath-japan-volcanoes-2026-12-22.md), [Eastern Indonesia](beneath-eastern-indonesia-2026-12-22.md) and [the Solomon Sea](beneath-solomon-sea-2026-12-22.md).
 
 ## Steps
 
@@ -10,62 +10,61 @@ How to make another 3D map of the earthquakes, plates and volcanoes under a plac
 python scripts/survey-place.py WEST EAST SOUTH NORTH SLAB2_DIR
 ```
 
-It counts earthquakes, default depths, fault models, volcanoes, eruptions and Slab2 plates from the public catalogs. For the two finished maps it gives the numbers that are on their pages.
+It counts earthquakes, default depths, fault models, volcanoes, eruptions and Slab2 plates from the public catalogs. For Japan and Indonesia it gives the numbers that are on their pages.
 
 A place fits this design when it has at least one Slab2 plate, earthquakes well below 70 km and a large earthquake with a fault model. Without a plate at depth the block is mostly empty, so the place needs a different catalog and a different story. See [Places](#places).
+
+Look for a Slab2 supplement as well: a file such as `sol_slab2_sup_02.23.18.csv` next to the depth grid means that the plate turns past vertical there, and step 3 then needs one more script. Four places in Slab2 have one: the Solomon Islands, Kermadec with Tonga, Izu-Bonin and the Mariana Islands.
 
 Keep the output. Steps 2 and 3 need its arcs, plates and counts.
 
 **Done when** the owner has picked the place, the window and the one earthquake that gets its own chapter, and has said whether a tsunami model is wanted.
 
-### 2. Copy the Indonesia folder
+### 2. Start the page folder
 
-Copy `projects/beneath-eastern-indonesia/`, not the Japan one. It draws any number of plates, keeps most of the place in `region.mjs` and downloads its own sources. Work in a Git worktree on a new branch, and keep downloads in a folder outside the repository.
+Work in a Git worktree on a new branch, and keep downloads in a folder outside the repository. Copy `region.mjs`, `story.mjs` and `index.html` from the finished map that is most like the new place. The code that draws the map is in `assets/js/beneath/` and the scripts that build the data are in `scripts/beneath/`. Neither is copied.
 
-`region.mjs` holds the window, floor, plates, volcanic arcs and second names of volcanoes. Everything after `export default` has to stay plain JSON, because Python reads it too. Set the floor below the deepest plate, or `prepare.py` stops. Keep `terrain` and `texture` in the shape of the window in kilometers, which gets narrower away from the equator. Indonesia has one terrain cell for about 2.3 km. A thin piece of a plate at the edge of the window can stay out of `plates`.
-
-The place is also written into these files:
-
-| File | What to change |
+| File | What it holds |
 |---|---|
-| `fetch_sources.py` | The window, typed in again on the `W,E,S,N=` line, and the years if they change |
-| `prepare_cards.py` | The date in `retrieved` near the end |
-| `data.mjs` | The ids of the featured earthquakes (`PALU`, `MORO`) and the names in `named` |
-| `map.mjs` | The `palu` period in `spans`, the labels in `places`, the label spots in `plateNames`, the country cut from short place names in `placeText`, the point of the first section in `offsetFor`, and `RUPTURE_END` and `RUPTURE_SHOWN` |
-| `scene.mjs` | `PALU`, whose fault loads first, so the featured earthquake must have a patch file |
-| `story.mjs` | Every chapter |
-| `index.html` | Title, description, addresses in the head, headings, period buttons, the end of the slip slider, credits and map notes |
+| `region.mjs` | Everything that belongs to the place: window, floor, plates and their colors, volcanic arcs, second names of volcanoes, named earthquakes, the featured earthquake and its period, camera sizes and labels |
+| `story.mjs` | The chapters and the numbers in them |
+| `index.html` | Title, description, addresses in the head, headings, period buttons, credits and map notes |
 
-Some numbers fit the size of the Indonesia block, 1,890 by 2,110 km, and look wrong on a smaller or larger one:
+Everything after `export default` in `region.mjs` has to stay plain JSON, because Python reads it too. A few of its fields need care:
 
-- `OUT` in `scene.mjs` and the matching `offset: 1450` near the end of `map.mjs`, a cut so far out that it misses the block.
-- `CUT_OFF` in `map.mjs` and the `cutpos` slider in `index.html`, which end at 1,040 km.
-- The camera sizes in `cutShot`, `MAP_SHOT` and the opening `map.jump`, all in `map.mjs`.
+- `floor` goes below the deepest plate, or `prepare.py` stops.
+- `terrain` and `texture` keep the shape of the window in kilometers, which gets narrower away from the equator. Both finished maps have one terrain cell for about 2.3 km.
+- `ocean` lists the Bird (2003) plates that feed the slab, for the hatched sketch on the ocean side.
+- `view.out` is a cut so far out that it misses the block. The other sizes in `view` are camera distances.
+- `slip.shown` is the last second on the slider and `slip.end` has to be longer than the slip in every fault model. `prepare_events.py` prints that.
+- `solid` names a slab that turns past vertical. Leave it out for the others.
+- A thin piece of a plate at the edge of the window can stay out of `plates`, with a sentence in the map notes.
 
-A featured period runs from the day before the earthquake to a month after it, in steps of six hours.
-
-**Done when** a search of the `.mjs`, `.py`, `.html` and `.css` files, ignoring case, finds no Indonesian place, `PALU`, `MORO` or old window. The data files still have the old names until step 3.
+**Done when** a search of the new folder, ignoring case, finds no name, id or window from the place it was copied from.
 
 ### 3. Build the data
 
 The scripts need numpy, scipy, pillow and contourpy. DATA is the outside folder and SLAB2 the unpacked [Slab2 release](https://www.sciencebase.gov/catalog/item/5aa1b00ee4b0b1c392e86467). PB2002 holds `boundaries.json` and `plates.json`, which are `PB2002_boundaries.json` and `PB2002_plates.json` from [fraxen/tectonicplates](https://github.com/fraxen/tectonicplates/tree/master/GeoJSON) renamed. Slab2 and PB2002 are worldwide, so the copies made for Japan serve every place.
 
-1. `fetch_sources.py DATA`
-2. `prepare.py DATA SLAB2`
-3. `prepare_layers.py DATA SLAB2 PB2002`
-4. `fetch_events.py DATA`
-5. `prepare_events.py DATA`
-6. `prepare_cards.py DATA`
+Run these from the root of the repository. PLACE is the page folder, such as `projects/beneath-solomon-sea`.
 
-`prepare_events.py` prints how long the slip lasts in each fault model. Set `RUPTURE_END` above the longest.
+1. `python scripts/beneath/fetch_sources.py PLACE DATA`
+2. `python scripts/beneath/prepare.py PLACE DATA SLAB2`
+3. `python scripts/beneath/prepare_layers.py PLACE DATA SLAB2 PB2002`
+4. `python scripts/beneath/prepare_solid.py PLACE DATA SLAB2`, only for a place with `solid`
+5. `python scripts/beneath/fetch_events.py PLACE DATA`
+6. `python scripts/beneath/prepare_events.py PLACE DATA`
+7. `python scripts/beneath/prepare_cards.py PLACE DATA`
 
-**Done when** the earthquakes, volcanoes and eruptions match the survey, and a second run of the four prepare scripts leaves `git status` unchanged. The two fetch scripts write a new retrieval time, so they do change it. The survey counts every fault model, and the page leaves out those without a patch file.
+`prepare_events.py` prints how long the slip lasts in each fault model. Set `slip.end` above the longest.
+
+**Done when** the earthquakes, volcanoes and eruptions match the survey, and a second run of the prepare scripts leaves `git status` unchanged. The two fetch scripts write a new retrieval time, so they do change it. The survey counts every fault model, and the page leaves out those without a patch file.
 
 ### 4. Check the data against its source
 
 Compare what the page draws with something the scripts did not use:
 
-- ShakeMap grids against the coastline, so that none is upside down.
+- ShakeMap grids against the coastline, so that none is upside down. Where the land is only small islands this test is weak. Then compare the strongest shaking with the epicenter, as read and flipped.
 - The highest ShakeMap value on land against the published maximum, in both directions.
 - Fault diagrams against the USGS nodal planes, if the tensor code changed.
 - Earthquakes below 70 km against the plate tops, as a share within 50 km.
@@ -97,7 +96,25 @@ python -c "import http.server as h; h.SimpleHTTPRequestHandler.extensions_map['.
 
 **Done when** the repository checks in `AGENTS.md` and `node --test tests/*.test.mjs` pass and the console is clean.
 
-### 7. Add it to the site
+### 7. Make the video
+
+`scripts/beneath/film.mjs` plays a film of the page one frame at a time, and `scripts/beneath/films/<slug>.mjs` holds the camera keys, captions and moments of each place. The page itself is not changed. Numbers in the captions come from the loaded data, as in the chapters.
+
+1. Open the page at 1600 by 900 with reduced motion off, and wait until it stands still.
+2. Run `window.film = await (await import("/scripts/beneath/film.mjs")).openFilm("<slug>")` in the page.
+3. `film.skip(seconds)` jumps ahead. Look at one frame of every scene first and correct the keys.
+4. Reload, then repeat `film.step()` and a screenshot `film.frames` times. A film of 46 seconds has 1,380 frames and takes about 2 GB as PNG files. Recording took about 10 minutes for each film. The browser can close on the way, so move the frames out in small batches. `film.skip()` goes back to where it stopped.
+5. Put them together:
+
+```sh
+ffmpeg -framerate 30 -i %04d.png -c:v libx264 -preset veryslow -tune animation -crf 28 -pix_fmt yuv420p -movflags +faststart -an <slug>-overview.mp4
+```
+
+Copy the videos page of the Solomon Sea, with a poster of 1600 by 900 pixels.
+
+**Done when** the finished file has been checked by eye at every scene and its length, size and frame count are in the note.
+
+### 8. Add it to the site
 
 A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `README.md` and `tests/portfolio-links.test.mjs`. It needs a card image of 1440 by 904 pixels with WebP copies 480 and 960 pixels wide, and a dated note in `docs/` with decisions, checks, data traps and rebuild steps.
 
@@ -128,6 +145,9 @@ A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `R
 - It ends near the trench. The ocean side of a plate is a sketch and is hatched on the map.
 - Its names come from places. Take plate names from USGS event summaries and Bird (2003).
 - It has an uncertainty for every point, and the maps do not show it yet.
+- A depth grid holds one depth for each place, so it stops where a slab turns past vertical. The rest is in a supplement of separate points, one line for each depth. Without it the Solomon Sea slab would end far above its deepest earthquakes. `prepare_solid.py` joins the two into one surface, by distance along the slab and depth, and fills a box of cells with the distance to it. The page draws the solid and the face of any cut from that box.
+- The supplement leaves gaps, such as up to about 50 km below the end of the grid, and has no thickness for close to half of its points. Say in the map notes what was filled in.
+- For a slab close to vertical, "above" and "below" mean little. Give the shortest distance in any direction. Do not give the depth of the slab under a volcano where the slab does not pass below it.
 
 **Smithsonian volcano list**
 
@@ -143,7 +163,7 @@ A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `R
 
 **Flat grid**
 
-- The block scales longitude at one latitude. That is about 2% off at the edges of Indonesia, 12% in Japan and 15% in Kamchatka. Say how much in the map notes. A real map projection would remove the error, but the relief and plate grids then have to be reprojected in the prepare scripts. Whether 15% is acceptable is the owner's decision.
+- The block scales longitude at one latitude. That is about 1.5% off at the edges of the Solomon Sea map, 2% in Indonesia, 12% in Japan and 15% in Kamchatka. Say how much in the map notes. A real map projection would remove the error, but the relief and plate grids then have to be reprojected in the prepare scripts. Whether 15% is acceptable is the owner's decision.
 
 **Longitude 180**
 
@@ -169,7 +189,7 @@ Counts for 2000 through 2025, from the survey on December 22, 2026.
 | Tonga, Fiji and Samoa | 176, 192, -26, -13 | 15,138 | 7,890 | 5,814 | 701 | 20 | 8 | 32 | 29 at 10 |
 | Chile | -77, -62, -39, -17 | 8,486 | 3,566 | 117 | 627 | 16 | 11 | 70 | 27 at 5 |
 | Central America and southern Mexico | -106, -82, 7, 21 | 5,195 | 1,001 | 0 | 284 | 18 | 16 | 77 | 126 at 18 |
-| New Britain and the Solomon Islands | 145, 163, -12, -2 | 11,560 | 2,878 | 147 | 632 | 29 | 22 | 42 | 64 at 9 |
+| New Britain and the Solomon Islands (built) | 144, 163, -12, -2 | 11,782 | 2,963 | 147 | 632 | 29 | 22 | 45 | 65 at 10 |
 | Vanuatu | 162, 174, -24, -10 | 10,982 | 2,491 | 116 | 677 | 42 | 18 | 15 | 33 at 7 |
 | Philippines | 117, 129, 4, 20 | 8,233 | 2,234 | 211 | 678 | 16 | 8 | 22 | 40 at 5 |
 | Western Indonesia | 93, 117, -12, 7 | 9,009 | 978 | 91 | 651 | 24 | 17 | 53 | 113 at 21 |
@@ -188,7 +208,7 @@ Hawaii, Iceland, Cascadia and southern Italy do not fit this design. At magnitud
 
 ## Shared code
 
-Japan and Indonesia have separate copies of the drawing code. A third copy means every fix is made three times. Decide before the third map whether `map.mjs`, `scene.mjs`, `shaders.mjs` and `map.css` move to one folder that every place loads.
+Indonesia and the Solomon Sea load the same code from `assets/js/beneath/`. A change there reaches both pages, so compare the other map before and after with the same screenshots. Japan still has its own copy, because the tsunami is written into it. To move it over, the tsunami layer would first have to become an optional part of the shared code, as `solid` is.
 
 ## Ideas to try
 
