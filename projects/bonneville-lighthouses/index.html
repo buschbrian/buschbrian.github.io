@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Twelve imagined lighthouses around Lake Bonneville in 3D, each as large as the Utah temple or meetinghouse it follows, on USGS terrain.">
+  <meta name="theme-color" content="#edece3">
+  <title>Twelve lighthouses the lake never had | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/bonneville-lighthouses/">
+  <meta property="og:title" content="Twelve lighthouses the lake never had | Brian Busch, GISP">
+  <meta property="og:description" content="Twelve imagined lighthouses around Lake Bonneville in 3D, each as large as the Utah temple or meetinghouse it follows, on USGS terrain.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/bonneville-lighthouses-card.jpg">
+  <meta property="og:image:alt" content="An imagined lighthouse with six stone spires, lit from inside, on a brushy hilltop above Lake Bonneville at dusk.">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/bonneville-lighthouses/">
+  <link rel="stylesheet" href="/projects/bonneville-lighthouses/style.css">
+  <link rel="stylesheet" href="/projects/bonneville-lighthouses/page.css">
+  <noscript><style>:root { --ink: #f1ede2; --soft: #d3d6de; --panel: rgba(28, 36, 54, .74); --halo: rgba(10, 16, 30, .8); } #still { display: block; } #bar, #wait { display: none; }</style></noscript>
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/bonneville-lighthouses/app.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <p class="k"><a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a> <span>Lake Bonneville</span></p>
+    <h1>Twelve lighthouses the lake never had</h1>
+    <p id="sub" aria-live="polite">The lake at its highest, about 18,000 years ago. Choose a light, or zoom in, to go to it.</p>
+  </header>
+  <canvas id="c" role="img" aria-label="3D relief model of Lake Bonneville with twelve imagined lighthouses around it"></canvas>
+  <div id="labels" role="group" aria-label="Lighthouses"></div>
+  <div id="scale" aria-hidden="true"></div>
+  <div id="bar" role="group" aria-label="Time and view">
+    <button id="play" type="button" aria-pressed="false">Play the day</button>
+    <label for="t"><span id="clock">6:12 pm</span></label>
+    <input id="t" type="range" min="0" max="24" step="0.02" value="18.2" aria-label="Time of day">
+    <div class="set" role="group" aria-label="Go to a time">
+      <button type="button" data-t="6.6">Sunrise</button>
+      <button type="button" data-t="10">Morning</button>
+      <button type="button" data-t="17.3">Evening</button>
+      <button type="button" data-t="18.45">Dusk</button>
+      <button type="button" data-t="21.5">Night</button>
+    </div>
+    <div id="near" class="set" role="group" aria-label="Look at" hidden>
+      <button type="button" data-v="all">Whole building</button>
+      <button type="button" data-v="door">From the ground</button>
+      <button type="button" data-v="light">The light</button>
+    </div>
+    <button id="home" type="button" hidden>Whole lake</button>
+  </div>
+  <details>
+    <summary>About</summary>
+    <div class="about">
+      <p>These lighthouses are imagined. The buildings follow published measurements, mapped outlines and photographs of Utah temples and meetinghouses, with their tops opened up to hold a lamp. They are studies, not survey drawings.</p>
+      <p>Every lighthouse is as large as the building it follows, from a 54-foot chapel to a 214-foot temple, and stands on the real shape of its hilltop. From above they are far too small to see, so each is a mark by day and a light by night. Zoom in to see one up close. The land is drawn five times too tall in the whole-lake view and settles to its true height on the way down.</p>
+      <p>The terraces they stand on are invented. The ground colors, brush and stones are a picture of the cold sagebrush country of the time, not a survey. The elevation data is from today, so some present-day roads and cuts still show in the ground.</p>
+      <p>The beams on the whole-lake view follow real sightlines, with the earth’s curve. Up close, a light you can see on the horizon really is above it. The sun follows its path for late September.</p>
+      <p>The history of the lake itself is in <a href="/projects/lake-bonneville/">35,000 years of Lake Bonneville</a>.</p>
+      <p class="credit">Terrain: USGS 3D Elevation Program. Great Salt Lake bed: USGS topobathymetric model. Lake level and crustal rebound: a simple elastic plate model after Bills, Adams and Oviatt (2018). Sagebrush country: after the abstract of <a href="https://www.usgs.gov/publications/late-quaternary-environmental-change-bonneville-basin-western-usa">Madsen and others (2001)</a>. Reference photos for the buildings: Wikimedia Commons. Two building outlines: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+      <p class="credit">Software: three.js (<a href="/projects/30-day-map-challenge-explorer/three/LICENSE">MIT</a>) and the Draco decoder (<a href="/projects/bonneville-lighthouses/three/draco/LICENSE">Apache 2.0</a>). Type: Source Sans 3 (<a href="/projects/bonneville-lighthouses/fonts/LICENSE.md">SIL Open Font License</a>).</p>
+    </div>
+  </details>
+  <p id="err" role="alert" hidden></p>
+  <p id="wait" role="status">Loading the lake…</p>
+  <noscript><p class="note">The 3D scene needs JavaScript. This picture shows one of the lighthouses.</p></noscript>
+  <img id="still" src="/assets/images/bonneville-lighthouses-card.jpg" alt="An imagined lighthouse with six stone spires, lit from inside, on a brushy hilltop above Lake Bonneville at dusk." width="1440" height="900" loading="lazy">
+</main>
+</body>
+</html>
