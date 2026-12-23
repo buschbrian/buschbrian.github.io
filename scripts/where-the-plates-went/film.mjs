@@ -28,7 +28,7 @@ const FARALLON = [29, 37.6];                                    // only this pla
 const eras = [["Triassic", 250, 201.4], ["Jurassic", 201.4, 143.1], ["Cretaceous", 143.1, 66], ["Paleogene", 66, 23], ["Neogene", 23, 2.6], ["", 2.6, 0]];
 
 // A smooth line through the keys that never swings past one of them.
-function curve(pts) {
+export function curve(pts) {
   const n = pts.length, slope = pts.slice(1).map((p, i) => (p[1] - pts[i][1]) / (p[0] - pts[i][0]));
   const m = pts.map((_, i) => i === 0 || i === n - 1 || slope[i - 1] * slope[i] <= 0 ? 0 : 2 * slope[i - 1] * slope[i] / (slope[i - 1] + slope[i]));
   return t => {
@@ -39,8 +39,8 @@ function curve(pts) {
   };
 }
 const track = Object.fromEntries(Object.entries(keys).map(([name, pts]) => [name, curve(pts)]));
-const ease = x => { const v = Math.min(Math.max(x, 0), 1); return v * v * (3 - 2 * v); };
-const fade = (t, from, to, edge = 0.45) => ease(Math.min((t - from) / edge, (to - t) / edge));
+export const ease = x => { const v = Math.min(Math.max(x, 0), 1); return v * v * (3 - 2 * v); };
+export const fade = (t, from, to, edge = 0.45) => ease(Math.min((t - from) / edge, (to - t) / edge));
 
 export async function openFilm() {
   const { globe } = window, story = globe.story.map(c => c.text).join(" ");

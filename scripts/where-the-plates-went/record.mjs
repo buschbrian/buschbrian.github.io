@@ -1,4 +1,4 @@
-// Serves the site on this computer and saves the frames that film.mjs draws.
+// Serves the site on this computer and saves the frames that a film.mjs draws. Lake Bonneville uses it too.
 // node scripts/where-the-plates-went/record.mjs FRAMES_FOLDER [PORT]
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
@@ -24,8 +24,8 @@ createServer(async (request, response) => {
     }
     const file = normalize(path.endsWith("/") ? path + "index.html" : path);
     let body = await readFile(join(root, file));
-    // The film asks for two device pixels per CSS pixel, before the globe measures its window.
-    if (path === page && url.searchParams.has("film")) body = String(body).replace("<head>", '<head><script>Object.defineProperty(window,"devicePixelRatio",{get:()=>2})</script>');
+    // The film asks for two device pixels per CSS pixel, before the page measures its window.
+    if (path.endsWith("/") && url.searchParams.has("film")) body = String(body).replace("<head>", '<head><script>Object.defineProperty(window,"devicePixelRatio",{get:()=>2})</script>');
     response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" }).end(body);
   } catch {
     response.writeHead(404).end();

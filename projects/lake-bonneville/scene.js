@@ -583,7 +583,7 @@ export function map(root, data, inspect, interrupt) {
   for (let i = 0; i <= 700; i++) peaks.push(Math.max(peaks.at(-1) ?? 0, data.at(35000 - 35076 * i / 700)[1]));
 
   return {
-    mode, zoom, currentPose, ready, draw,
+    mode, zoom, currentPose, ready, draw, uniforms,
     finish() { moving = false; render(); },
     select(point) {
       selected = point;
