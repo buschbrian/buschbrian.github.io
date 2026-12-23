@@ -886,7 +886,7 @@ export async function start(say = () => {}, show = () => {}) {
     }
     sq.hd = mixA(sq.hd, raw, 1 - Math.exp(-dt * 3));
     const hd = sq.hd,
-      wide_ = CL.stops[sq.i].name === "highway" ? 2.85 : 1.25,
+      wide_ = CL.stops[sq.i].name === "highway" ? 2.5 : 1.25,
       lit = (p) => Math.cos(hd + p) * SUN.x + Math.sin(hd + p) * SUN.z,
       sd = sq.sd || (sq.sd = wide_ * (lit(1.25) > lit(-1.25) ? 1 : -1));
     const az = mixA(
