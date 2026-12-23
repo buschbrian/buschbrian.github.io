@@ -46,8 +46,8 @@ const HAIRS = 0.08; // the most of the hairs each of them draws
 function team({ tx, shape, hair, kind }, size = 1) {
   const rig = herdRig(1 + MATES.length),
     body = herdMesh(shape, deerMaterial(rig, tx, { kind }), 1 + MATES.length),
-    fur = furMesh(hair, rig, undefined, { kind }),
-    herd = { on: true, furs: MATES.map(() => furMesh(hair, rig, fur, { kind })), at: [] };
+    fur = furMesh(hair, rig),
+    herd = { on: true, furs: MATES.map(() => furMesh(hair, rig, fur)), at: [] };
   for (const o of [fur, ...herd.furs]) o.matrixAutoUpdate = false;
   MATES.forEach((q, i) => body.geometry.attributes.tint.setXYZ(i + 1, q.light, q.warm, 0));
   const dep = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
@@ -67,12 +67,14 @@ function team({ tx, shape, hair, kind }, size = 1) {
 
 // workers make the deer and the twig sheet while the map downloads
 export async function growParts(load, url, more = {}) {
-  const deer = async () => {
-    const tx = await coatTextures(load, url("hair.png"), url("coat.jpg"));
-    return { tx, ...(await grow(tx)) };
-  };
-  const [sheet, made, leaves] = await Promise.all([twigSheet(), deer(), more.oak && twigSheet("oak")]);
-  return { sheet, leaves, ...made };
+  const coat = coatTextures(load, url("hair.png"), url("coat.jpg")),
+    animal = async (kind) => {
+      const tx = await coat;
+      return { tx, kind, ...(await grow(tx, { kind })) };
+    };
+  const [sheet, deer, elk, leaves] = await Promise.all([twigSheet(), animal("deer"), more.elk && animal("elk"), more.oak && twigSheet("oak")]);
+  // a cow elk stands about 1.4 times as tall as the doe
+  return { sheet, leaves, ...deer, elk: elk && { ...elk, size: 1.4 } };
 }
 
 export async function closeUp({ renderer, data, url, load, at, route, surf, fence, haze, parts }) {
