@@ -55,11 +55,11 @@ vec4 rkScan(float i,vec3 q,vec3 dx,vec3 dy,vec3 w,float size,vec2 slide){vec4 o=
   if(w.y>0.){vec3 t=rkCopy(i,q.xz*s+.37,dx.xz*s,dy.xz*s,slide);o+=w.y*vec4(t.x*2.-1.,0.,t.y*2.-1.,t.z*t.z*2.4);}
   if(w.z>0.){vec3 t=rkCopy(i,q.xy*s+.71,dx.xy*s,dy.xy*s,vec2(1.));o+=w.z*vec4(t.xy*2.-1.,0.,t.z*t.z*2.4);}return o;}
 // upright joints: x is the nearness of a crack, y how far this block stands out
-vec2 rkJoint(vec3 p,vec3 n,vec2 dir,float gap,float seed,float px){float t=dot(p.xy,dir)/gap+(gn(p.xy*.021+seed)-.5)*.9+(gn(vec2(p.z*.09+seed,seed))-.5)*.10,i=floor(t),f=t-i,j=.5+.6*(gh(vec2(i,seed))-.5),d=(f-j)*gap,w=.07+px*.9;
-  float see=1.-smoothstep(.70,.93,abs(dot(n.xy,dir))/max(length(n.xy),.05));float b0=gh(vec2(i,seed+5.)),b1=gh(vec2(i+1.,seed+5.)),there=smoothstep(.30,.48,gn(vec2(i*7.3+seed,p.z*.045)));
+vec2 rkJoint(vec3 p,vec3 n,vec2 dir,float gap,float seed,float px){float t=dot(p.xy,dir)/gap+(gn(p.xy*.021+seed)-.5)*.9+(gn(vec2(p.z*.09+seed,seed))-.5)*.10,i=floor(t),f=t-i,j=.5+.6*(gh(vec2(i,seed))-.5),d=(f-j)*gap+(gn(vec2(p.z*.75,i+seed))-.5)*.55+(gn(vec2(p.z*3.1,i))-.5)*.14,w=(.05+.16*gn(vec2(p.z*.4+9.,i)))+px*.8;
+  float see=1.-smoothstep(.70,.93,abs(dot(n.xy,dir))/max(length(n.xy),.05));float b0=gh(vec2(i,seed+5.)),b1=gh(vec2(i+1.,seed+5.)),there=smoothstep(.34,.56,gn(vec2(i*7.3+seed,p.z*.05))*.72+gn(vec2(i*3.1,p.z*.42))*.28);
   return vec2((1.-smoothstep(0.,w,abs(d)))*min(1.,.10/w+.15)*see*there,(mix(b0,b1,smoothstep(-.12,.12,d))-.5)*see);}
 // wind-laid crossbeds: sets t meters thick between tilted planes, each with layers that sweep down toward the southeast and flatten at the base
-vec3 rkSweep(vec3 p,float b,float t,float seed,float px){float k=b/t+(gn(p.xy*.009+seed)-.5)*1.1,i=floor(k),f=k-i,a=-.8+(gh(vec2(i,seed))-.5)*1.5;float q=dot(p.xy,vec2(cos(a),sin(a)))+t*2.1*log(f+.08),fp=px*(1.+2.1/(f+.08));
+vec3 rkSweep(vec3 p,float b,float t,float seed,float px){float k=b/t+(gn(p.xy*.009+seed)-.5)*1.1,i=floor(k),f=k-i,a=-.8+(gh(vec2(i,seed))-.5)*1.5;float q=dot(p.xy,vec2(cos(a),sin(a)))+t*2.1*log(f+.08),fp=px*(1.+2.8/(f+.05));
   float l=(gn(vec2(q*.33,i*3.+seed))-.5)*.9*smoothstep(1.6,.5,fp)+(gn(vec2(q*1.15,i*5.))-.5)*.8*smoothstep(.55,.15,fp)+(gn(vec2(q*4.1,i*7.))-.5)*.5*smoothstep(.16,.05,fp);
   return vec3(l,smoothstep(.05+px/t,0.,f)*min(1.,.25*t/max(px*4.,.25*t)),gh(vec2(i,seed+2.)));}
 vec3 rockFace(vec3 p,vec3 n,float dist,float wet){
@@ -75,25 +75,28 @@ vec3 rockFace(vec3 p,vec3 n,float dist,float wet){
   vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,px),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,px);float crack=max(j1.x,j2.x);
   if(wg>.01){ // Wingate: sheer, smooth and red, with dark varnish and pale mineral streaks
     vec4 a=rkScan(0.,q,dx,dy,w,19.,vec2(1.)),d=vec4(0.);float m=smoothstep(.45,.62,big);if(m>.01)d=rkScan(1.,q,dx,dy,w,15.,vec2(1.,.6));a=mix(a,d,m*.8);vec3 x=rkSweep(p,b,9.,4.,px);
-    vec3 r=mix(vec3(.395,.158,.102),vec3(.455,.215,.142),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
-    float scar=smoothstep(.60,.615+px*.02,big*.6+mid*.4);r=mix(r,vec3(.53,.275,.18),scar*.6);
-    float dark=smoothstep(.46,.68,st*.8+big*.25)*(1.-scar*.75);r=mix(r,vec3(.215,.085,.064),dark*.62);
-    float pale=smoothstep(.54,.76,gn3(vec3(s*.9+31.,p.z*.022))*.6+s3*.4)*smoothstep(.42,.60,gn3(vec3(p.xy*.055+21.,p.z*.03)))*fall;r=mix(r,vec3(.60,.41,.315),pale*.60);
-    lit+=wg*a.w;c+=wg*r*mix(1.,a.w,.62);bump+=wg*a.xyz*.85;h+=wg*(j1.y*.8+j2.y*.7+x.x*.05-scar*.22);o*=1.-wg*crack*.72;}
+    vec3 r=mix(vec3(.350,.130,.086),vec3(.425,.185,.122),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
+    float scar=smoothstep(.60,.615+px*.02,big*.6+mid*.4);r=mix(r,vec3(.49,.235,.155),scar*.6);
+    float dark=smoothstep(.40,.70,st*.75+big*.28)*(1.-scar*.75);r=mix(r,vec3(.205,.078,.060),dark*.60);
+    float pale=smoothstep(.50,.78,gn3(vec3(s*.8+31.,p.z*.020))*.62+s3*.38)*smoothstep(.34,.58,gn3(vec3(p.xy*.055+21.,p.z*.03)))*fall;r=mix(r,vec3(.64,.45,.36),pale*.66);
+    lit+=wg*a.w;c+=wg*r*mix(1.,a.w,.50);bump+=wg*a.xyz*.65;h+=wg*(j1.y*.8+j2.y*.7+x.x*.05-scar*.22);o*=1.-wg*crack*.72;}
   if(ka>.01){ // Kayenta: ledges of sandstone between thin red beds that wear back, and a white sandstone near the top
     float white=smoothstep(168.,171.,b)*(1.-smoothstep(183.,186.,b)),k=b*.40+(gn(vec2(b*.16,3.))-.5)*2.2+(gn(p.xy*.014+5.)-.5)*1.3,i=floor(k),f=k-i,e=.05+px*.5,h0=gh(vec2(i-1.,31.)),h1=gh(vec2(i,31.)),h2=gh(vec2(i+1.,31.)),tone=gh(vec2(i,57.));
     float out_=mix(h0,h1,smoothstep(0.,e*2.,f)),soft=1.-smoothstep(.22,.42,h1);vec4 a=rkScan(3.,q,dx,dy,w,5.5,vec2(1.,0.)),d=rkScan(2.,q,dx,dy,w,9.,vec2(1.,0.));a=mix(d,a,max(soft,.35));
-    vec3 r=mix(mix(vec3(.41,.200,.128),vec3(.535,.325,.222),smoothstep(.2,.9,tone)),vec3(.305,.122,.080),soft*.85);r=mix(r,vec3(.64,.50,.385),white*.85);
+    float tan_=smoothstep(188.,212.,b);vec3 r=mix(mix(vec3(.44,.225,.142),vec3(.61,.425,.310),smoothstep(.15,.85,tone)),mix(vec3(.315,.122,.080),vec3(.43,.235,.155),tan_),soft*.85);r=mix(r,vec3(.56,.385,.275),tan_*.55*(1.-soft));r=mix(r,vec3(.64,.50,.385),white*.85);
     float th=gn(vec2(b*3.1,i))*.6+gn(vec2(b*8.3,i+4.))*.4;r*=1.+(th-.5)*.35*smoothstep(.30,.08,px);r=mix(r,vec3(.22,.098,.070),smoothstep(.50,.66,st)*.45*(1.-soft));
-    lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.70);bump+=ka*a.xyz*.95;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
+    lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.80);bump+=ka*a.xyz*1.1;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
   if(nv>.01){ // Navajo: pale buff, great sweeping crossbeds, brown varnish on the sheer faces
     vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px);
-    vec3 r=mix(vec3(.475,.325,.218),vec3(.55,.415,.295),x.z);r=mix(r,vec3(.52,.36,.20),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
+    vec3 r=mix(vec3(.535,.350,.245),vec3(.60,.445,.330),x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
     float sheer=1.-smoothstep(.25,.55,n.z),patch_=smoothstep(.505,.555,big*.42+mid*.28+st*.36);r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);
     r=mix(r,vec3(.165,.100,.075),smoothstep(.56,.72,s2*.55+s3*.45+.16*(s1-.5))*.55*fall);
-    lit+=nv*a.w;c+=nv*r*mix(1.,a.w,.66);bump+=nv*a.xyz*.85;h+=nv*(x.x*mix(.16,.26,up)-x.y*.20+(j1.y+j2.y)*.7-patch_*sheer*.05);o*=1.-nv*max(crack*.70,x.y*.34);}
-  // grain close up
-  float close=smoothstep(55.,8.,dist);if(close>.01){vec4 g=rkScan(4.,q,dx,dy,w,1.9,vec2(1.));c*=mix(1.,g.w,.55*close);lit*=mix(1.,g.w,close);bump+=g.xyz*.45*close;}
+    lit+=nv*a.w;c+=nv*r*mix(1.,a.w,.85);bump+=nv*a.xyz*1.1;h+=nv*(x.x*mix(.16,.26,up)-x.y*.20+(j1.y+j2.y)*.7-patch_*sheer*.05);o*=1.-nv*max(crack*.70,x.y*.34);}
+  // broken rock on the lean at the foot of a wall and between ledges
+  float rub=smoothstep(.42,.62,n.z)*(1.-smoothstep(216.,226.,b));if(rub>.01){vec4 g=rkScan(2.,p*vec3(1.,1.,1.3),sx*vec3(1.,1.,1.3),sy*vec3(1.,1.,1.3),w,5.,vec2(1.));vec3 e=mix(vec3(.37,.175,.112),vec3(.56,.38,.28),smoothstep(.35,.65,gn(p.xy*.9)*.6+gn(p.xy*2.3)*.4));c=mix(c,e*g.w,rub*.7);bump=mix(bump,g.xyz*1.3,rub*.7);h*=1.-rub*.6;}
+  // cracks a hand wide, then grain, as the camera comes near
+  float close=smoothstep(130.,25.,dist);if(close>.01){vec4 g=rkScan(2.,q+3.7,dx,dy,w,3.3,vec2(1.));c*=mix(1.,g.w,.42*close);lit*=mix(1.,g.w,.6*close);bump+=g.xyz*.55*close;}
+  close=smoothstep(45.,8.,dist);if(close>.01){vec4 g=rkScan(4.,q,dx,dy,w,1.3,vec2(1.));c*=mix(1.,g.w,.60*close);lit*=mix(1.,g.w,close);bump+=g.xyz*.5*close;}
   // rain sheets down the stained lines first
   float run=smoothstep(.50,.64,st+.10*(big-.5))*wet;rkWet=run;c*=1.-.40*run;
   if(run>.01&&px<.25){float fl=gn3(vec3(s*5.3,p.z*.55+rockT*3.4))*.6+gn3(vec3(s*13.,p.z*1.4+rockT*6.))*.4;c=mix(c,vec3(.45,.255,.185),run*smoothstep(.52,.78,fl)*.42*smoothstep(.25,.05,px));h+=run*(fl-.5)*.03*smoothstep(.12,.03,px);}
@@ -227,7 +230,7 @@ export function carve(P, A, I, off, size, most = 4) {
   // smooth the line of the wall
   const S = new Float32Array(n * 3),
     C = new Uint16Array(n);
-  for (let k = 0; k < 10; k++) {
+  for (let k = 0; k < 7; k++) {
     S.fill(0);
     C.fill(0);
     for (let t = 0; t < tri.length; t += 3)

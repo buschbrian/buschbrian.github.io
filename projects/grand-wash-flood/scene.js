@@ -121,7 +121,7 @@ vec4 fromPhoto(sampler2D ph,sampler2D dp,vec3 c,vec4 g,vec2 size,vec3 p){vec3 q=
   float fw=q.x*sw+q.y*cw,rt=q.x*cw-q.y*sw,dd=fw*cp+q.z*sp,up=-fw*sp+q.z*cp;if(dd<3.)return vec4(0.);float u=rt/dd,v=up/dd;vec2 k=vec2(.5+(u*cr-v*sr)*g.w*size.y/size.x,.5+(u*sr+v*cr)*g.w);
   vec2 e=min(k,1.-k);if(min(e.x,e.y)<0.)return vec4(0.);vec2 d=texture2D(dp,vec2(k.x,1.-k.y)).rg;float l=length(q);if(d.g<.01)return vec4(0.);vec4 o=texture2D(ph,k);o.a*=d.g*smoothstep(0.,.12,min(e.x,e.y))*(1.-smoothstep(2.,5.,abs(l-d.r)-l*.03));
   // the photos were taken in sun: lift the black shadows, and lean on the drawn rock where they hold nothing
-  float L=dot(o.rgb,vec3(.3,.59,.11));o.rgb=mix(vec3(1.40,.92,.66)*L,o.rgb,smoothstep(.02,.13,L))*.94*(L+.062)/(L+.016);o.a*=mix(.40,1.,smoothstep(.015,.10,L));return o;}
+  float L=dot(o.rgb,vec3(.3,.59,.11));o.rgb=mix(vec3(1.40,.92,.66)*L,o.rgb,smoothstep(.02,.13,L))*vec3(.96,.93,.86)*(L+.062)/(L+.016);o.a*=mix(.40,1.,smoothstep(.015,.10,L));return o;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec3 bend=vec3(0.);float claim=0.;
 `;
@@ -168,7 +168,7 @@ function skin(kind) {
       ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35);` : ""}
       vec3 col=mix(floor_,wall,steep);
       vec4 b=fromPhoto(ph1,dp1,pos1,ang1,vec2(${PH[1].w}.,${PH[1].h}.),vW),a=fromPhoto(ph0,dp0,pos0,ang0,vec2(${PH[0].w}.,${PH[0].h}.),vW);
-      float okb=b.a*smoothstep(.06,.26,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(.06,.26,dot(normalize(pos0-vW),nn));
+      float okb=b.a*smoothstep(.22,.42,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(.08,.26,dot(normalize(pos0-vW),nn));
       float grain=mix(1.,rkL,.45*steep*smoothstep(90.,15.,dist));
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
