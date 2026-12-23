@@ -368,9 +368,11 @@ export async function makeTrailMouth(K) {
       for (let i = 0; i < CN; i++) {
         const k = j * n + i;
         if (!(W[2 * k + 1] || W[2 * k + 3] || W[2 * (k + n) + 1] || W[2 * (k + n) + 3])) continue;
-        // the same two triangles as the ground under it
-        const [a, b, c, d] = [vert(i, j), vert(i, j + 1), vert(i + 1, j), vert(i + 1, j + 1)];
-        I.push(a, b, c, c, b, d);
+        // the same two triangles as the ground under it, which splits each square where its two ends differ least (trail-carve.js)
+        const [a, b, c, d] = [vert(i, j), vert(i, j + 1), vert(i + 1, j), vert(i + 1, j + 1)],
+          y = (v) => P[3 * v + 1];
+        if (abs(y(a) - y(d)) <= abs(y(c) - y(b))) I.push(a, b, d, a, d, c);
+        else I.push(a, b, c, c, b, d);
       }
     const low = dressed("low", base, HEAD + COVER, LOW, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1.5, polygonOffsetUnits: -2 });
     put(new THREE.Mesh(build(P, A, I), low), -0.8).receiveShadow = true;
