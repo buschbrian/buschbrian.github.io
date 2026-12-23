@@ -702,7 +702,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           "#include <alphatest_fragment>",
           `if (!solid) {
             float a = diffuseColor.a, grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy + floor(fract(vL.yz * 3.) * 9.), vec2(.06711056, .00583715))));
-            a = clamp((a - ${CUT}) / max(fwidth(a), mix(.02, .8, smoothstep(.8, 3., fine))) + .5, 0., 1.) * smoothstep(.02, .13, edge);
+            a = clamp((a - ${CUT}) / max(fwidth(a), mix(.02, .8, smoothstep(.8, 3., fine))) + .5 + .22 * smoothstep(4., 14., fine) * smoothstep(.12, .4, a), 0., 1.) * smoothstep(.02, .13, edge);
             ${bake ? "if (a <= grain) discard;" : "a += (grain - .5) * .22 * step(.001, a) * step(a, .999); if (a < .06) discard;"}
             diffuseColor.a = a;
           }`,
@@ -754,7 +754,7 @@ const BARK = `
         if(close>0.)g=mix(.5,bw(p*vec2(15.,1.1),15.*n),close);
         float lift=edge*(.45+.55*tone);
         rise=(.017*lift+.008*f+.003*g)*min(1.,n/22.);
-        return mix(vec3(.62,.40,.30),vec3(1.22,1.17,1.10),clamp(lift*.75+f*.75-.2,0.,1.))*mix(.36,1.,edge)*(.58+.5*f+.34*g);
+        return mix(vec3(.72,.50,.40),vec3(1.34,1.36,1.36),clamp(lift*.8+f*.8-.12,0.,1.))*mix(.36,1.,edge)*(.62+.5*f+.36*g);
       }`;
 // light passes through a leaf to its far side, and a little of it slips through the leaves that shade it
 const LEAFLIGHT = `#include <lights_lambert_pars_fragment>
