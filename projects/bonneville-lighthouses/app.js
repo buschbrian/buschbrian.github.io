@@ -759,6 +759,7 @@ let at = null,
   loading = null,
   next = null,
   touched = false,
+  back = null, // where to return if the next place does not load
   focusLater = null;
 const mid = new V3(-2, 0, -38),
   subHome = $("#sub").textContent;
@@ -796,8 +797,8 @@ async function settle(s) {
     if (n !== want) return;
     loading = fly = null;
     if (at === s) {
-      show(here && here.near.visible ? here.site : null);
-      if (calm) place(at ? siteView(at) : homeView());
+      show(back && here?.site === back ? back : null);
+      to(at ? siteView(at) : homeView());
     }
     aim = here?.site ?? null;
     pick = true;
@@ -952,6 +953,7 @@ function to(v) {
 function go(s) {
   const key = document.activeElement === s.el;
   fail("");
+  if (!at || here?.site === at) back = at;
   show(s);
   settle(s);
   to(siteView(s));
@@ -1150,6 +1152,30 @@ const pv = new V3(),
   NARROW = { "Lead Mine Hills": 0, Dugway: 1, "Sand Mountain": 1 },
   NICE = [10, 20, 50, 100, 200, 500, 1000, 2000, 5280, 2 * 5280, 5 * 5280, 10 * 5280, 20 * 5280, 50 * 5280, 100 * 5280];
 const boxes = [];
+const clash = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+function arrange(names) {
+  // each name takes its first free spot; if some are crowded out, try again with those first and keep the fullest result
+  let best = null;
+  for (let n = 0, order = names; n < 9; n++) {
+    const taken = [],
+      lost = [];
+    for (const q of order) {
+      q.at = q.spots.find((a) => !taken.some((b) => clash(a, b)));
+      if (q.at) taken.push([q.at[0] - 3, q.at[1] - 2, q.at[2] + 3, q.at[3] + 2]);
+      else lost.push(q);
+    }
+    if (!best || lost.length < best.lost) best = { lost: lost.length, at: names.map((q) => q.at) };
+    if (!lost.length) break;
+    order = [...lost, ...order.filter((q) => q.at)];
+  }
+  names.forEach(({ o }, i) => {
+    const a = best.at[i];
+    o.style.visibility = a ? "visible" : "hidden";
+    if (!a) return;
+    o.style.textAlign = a[4];
+    o.style.transform = `translate(${a[0]}px,${a[1]}px)`;
+  });
+}
 function labels() {
   const real = U.uReal.value,
     d = cam.position.distanceTo(ctl.target),
@@ -1157,13 +1183,17 @@ function labels() {
     stand = at && !fly && here?.site === at && real > 0.9 && d < 1.5,
     target = !fly && d > 1 ? (at ?? (d < 90 ? aim : null)) : null; // the one being approached keeps its name until it can be seen
   boxes.length = 0;
-  if (map)
+  if (map) {
+    const b = $("#scale");
+    boxes.push([b.offsetLeft, b.offsetTop, b.offsetLeft + b.offsetWidth, b.offsetTop + b.offsetHeight]);
     for (const s of sites) {
       pv.set(s.x, up(s.lamp) * U.uVE.value, s.z).project(cam);
       const x = ((pv.x + 1) / 2) * innerWidth,
         y = ((1 - pv.y) / 2) * innerHeight;
       boxes.push([x - 7, y - 7, x + 7, y + 7]); // a name never covers another light
     }
+  }
+  const names = [];
   for (const s of sites) {
     const o = s.el,
       far = stand && s.clear;
@@ -1176,7 +1206,7 @@ function labels() {
     const x = ((pv.x + 1) / 2) * innerWidth,
       y = ((1 - pv.y) / 2) * innerHeight,
       floor = $("#bar").offsetTop;
-    let ok = pv.z < 1 && x > 0 && x < innerWidth && y > 0 && y < floor;
+    const ok = pv.z < 1 && x > 0 && x < innerWidth && y > 0 && y < floor;
     if (far) {
       const t = Math.round(s.far / 1.609344) + " miles";
       if (o.dataset.t !== t) {
@@ -1194,38 +1224,37 @@ function labels() {
       delete o.dataset.k;
       delete o.dataset.t;
     }
-    if (ok) {
-      // beside its light, on whichever side is free; left out if every side is taken
-      const w = o.offsetWidth,
-        h = o.offsetHeight,
-        g = 12,
-        first = (innerWidth < 700 ? NARROW[s.q.name] : undefined) ?? SIDE[s.q.name] ?? 1,
-        spot = [first, -first || 1, 0, 2, -1, 1]
-          .map((k) =>
-            k === 1
-              ? [x + g, y - h / 2, "left"]
-              : k === -1
-                ? [x - g - w, y - h / 2, "right"]
-                : [x - w / 2, k ? y - g - h : y + g, "center"],
-          )
-          .find(
-            ([a, b]) =>
-              a > 2 &&
-              a + w < innerWidth - 2 &&
-              b > 4 &&
-              b + h < floor - 4 &&
-              !boxes.some((q) => a < q[2] && a + w > q[0] && b < q[3] && b + h > q[1]) &&
-              !(s !== target && a < head.r && b < head.b),
-          );
-      ok = !!spot;
-      if (spot) {
-        boxes.push([spot[0] - 3, spot[1] - 2, spot[0] + w + 3, spot[1] + h + 2]);
-        o.style.textAlign = spot[2];
-        o.style.transform = `translate(${spot[0]}px,${spot[1]}px)`;
-      }
+    if (!ok) {
+      o.style.visibility = "hidden";
+      continue;
     }
-    o.style.visibility = ok ? "visible" : "hidden";
+    // beside its light, on whichever side is free; left out if every side is taken
+    const w = o.offsetWidth,
+      h = o.offsetHeight,
+      g = 12,
+      first = (innerWidth < 700 ? NARROW[s.q.name] : undefined) ?? SIDE[s.q.name] ?? 1,
+      right = [x + g, y - h / 2, "left"],
+      left = [x - g - w, y - h / 2, "right"],
+      below = [x - w / 2, y + g, "center"],
+      above = [x - w / 2, y - g - h, "center"],
+      sides = first > 0 ? [right, left, below, above] : first < 0 ? [left, right, below, above] : [below, right, above, left],
+      corners = [x + 9, x - 9 - w].flatMap((a, k) => [y + 9, y - 9 - h].map((b) => [a, b, k ? "right" : "left"]));
+    names.push({
+      o,
+      spots: [...sides, ...corners]
+        .map(([a, b, align]) => [a, b, a + w, b + h, align])
+        .filter(
+          (a) =>
+            a[0] > 2 &&
+            a[2] < innerWidth - 2 &&
+            a[1] > 4 &&
+            a[3] < floor - 4 &&
+            !boxes.some((b) => clash(a, b)) &&
+            !(s !== target && a[0] < head.r && a[1] < head.b),
+        ),
+    });
   }
+  arrange(names);
   if (focusLater && focusLater.style.visibility === "visible") {
     focusLater.focus();
     focusLater = null;
