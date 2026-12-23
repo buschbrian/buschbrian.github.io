@@ -20,4 +20,4 @@ This scene is also Day 8 in the 30-day explorer. The flood rules, the walls and 
 - **Water.** Shallow and deep water differ more, and faint relief from the lake bed shows through. The colors in the key match the map.
 - **View.** The opening view keeps the lake clear of the panel. The blur is off in this scene.
 - **Labels.** They are measured when they first appear, so they no longer overlap.
-- **Size.** The elevation grid is packed as in the Lake Bonneville map, in 5 cm steps up to 16 m above the datum and half meters above that. It went from 11.6 MB to 1.6 MB. The scene now downloads about 20 MB.
+- **Size.** The elevation grid is packed as in the Lake Bonneville map, in 5 cm steps up to 16 m above the datum and half meters above that. It went from 11.6 MB to 1.6 MB. The scene then downloaded about 20 MB. [A later change](explorer-data-2026-12-23.md) brought it to about 11 MB.

@@ -118,7 +118,7 @@ export default async function build(ctx) {
   const lensTexes = {};
   const nlcdLoader = new THREE.TextureLoader();
   const loadNlcd = async (yr) => {
-    const tex = await nlcdLoader.loadAsync(XB + `assets/explore/day20-nlcd-${yr}.png`);
+    const tex = await nlcdLoader.loadAsync(XB + `assets/explore/day20-nlcd-${yr}.webp`);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;
     tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();

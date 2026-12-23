@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { isPacked, unpack } from './packed.js';
 import { CARRY_SCALE, EDGES, HALF, MAX_PORTALS, REACH, extent, makePortal, makeRimTexture, oblique, portalDepthMaterial, portalMaterial, resetShape, setEdge, splat,
   stepPortal, writeBlobs, writeRim } from './portal.js';
 
@@ -128,17 +129,29 @@ const POST_FS = `
 
 // solo: one day's scene on a page of its own, without the hub, the portals to other days, the tours or the index.
 export async function startExplorer(startDay, { solo = false } = {}) {
-  const parts = json(XB + "assets/parts.json");
-  const fetchBuffer = async (path) => {
-    const response = await fetch(XB + path);
+  const VERSION = "?v=2";   // change it when a data file changes, so that no browser mixes old and new files
+  const parts = json(XB + "assets/parts.json" + VERSION);
+  const fetchBytes = async (path) => {
+    const response = await fetch(XB + path + VERSION);
     if (!response.ok) throw new Error(path + " " + response.status);
-    const data = await response.arrayBuffer(), [a, b] = new Uint8Array(data, 0, 2);
-    // The .bin files are gzip, to keep the published site small. A file that is not packed also works.
-    return a === 0x1f && b === 0x8b ? new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : data;
+    return response.arrayBuffer();
+  };
+  // The .bin files are gzip, to keep the published site small. A file that is not packed also works.
+  const open = async (blob) => {
+    const [a, b] = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+    return a === 0x1f && b === 0x8b ? new Response(blob.stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : blob.arrayBuffer();
+  };
+  const fetchBuffer = async (path) => {
+    const data = await open(new Blob([await fetchBytes(path)]));
+    return isPacked(data) ? unpack(data) : data;
   };
   async function buffer(path) {
     const lengths = (await parts)[path];
     if (!lengths) return fetchBuffer(path);
+    if (typeof lengths === "number") {   // one packed file, cut into parts
+      const names = Array.from({ length: lengths }, (_, i) => path.replace(/\.bin$/, "." + String(i + 1).padStart(2, "0") + ".bin"));
+      return unpack(await open(new Blob(await Promise.all(names.map(fetchBytes)))));
+    }
     const chunks = await Promise.all(lengths.map(async (length, i) => {
       const name = path.replace(/\.bin$/, "." + String(i + 1).padStart(2, "0") + ".bin");
       const content = await fetchBuffer(name);
@@ -159,7 +172,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     json(XB + "assets/explore/day01.json"),
     buffer("assets/heights.bin"),
     buffer("assets/explore/utah-mask.bin"),
-    new THREE.TextureLoader().loadAsync(XB + "assets/relief.jpg"),
+    new THREE.TextureLoader().loadAsync(XB + "assets/relief.webp"),
     document.fonts.load("600 20px Bahn"),
   ]);
   const heights = new Float32Array(heightData);
