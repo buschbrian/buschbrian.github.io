@@ -163,12 +163,12 @@ def follow(p, area, top_at, cell):
     rows, x, z, t, vx, vz, free, far, fell = [], 0.0, mid[0], 0.0, 1.0, 0.0, False, 9.0, 0.0
     dt = 0.01
     at = lambda q, x: np.interp(x, S, q)
-    while x < S[-1] - STEP and t < 400:
-        i = int(x / STEP)
-        rock = at(bedline, x)
+    end = S[-1] - STEP
+    while (x < end or free) and t < 400:  # water in the air at the end of a line still falls to the ground
+        i = min(int(x / STEP), len(S) - 1)
         if free:
             vz -= G * dt
-            x += vx * dt
+            x = min(x + vx * dt, end)
             z += vz * dt
             if z <= at(bedline, x):
                 hit, z, free = -vz, at(bedline, x), False
@@ -191,7 +191,7 @@ def follow(p, area, top_at, cell):
             vz, z = (new - z) / dt, new
         t += dt
         far += np.hypot(vx, vz) * dt
-        if far < (0.8 if free or tilt > 0.6 else 1.4) and fell < 3:
+        if far < (0.8 if free or tilt > 0.6 else 1.4) and fell < 3 and (x < end or free):
             continue
         far = 0.0
         i = min(int(x / STEP), len(S) - 1)

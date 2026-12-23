@@ -4,6 +4,8 @@
 import * as THREE from "three";
 import { rnd } from "./twigs.js";
 import { unzip } from "./data.js";
+import { MUD } from "./water.js";
+import { relief } from "./rock.js";
 const { min, max, floor, hypot } = Math;
 // a frame on the rim: a runs along the cliff (to the northeast), d out from it, z up
 const O = [250.5, 94.5],
@@ -89,10 +91,11 @@ function put(S, g, m, order) {
   S.add(o);
   return o;
 }
+const rgb = (c, k = 1) => "vec3(" + c.map((v) => (v * k).toFixed(3)).join() + ")";
 const common = (NOISE) =>
   NOISE +
   `uniform float time,much,fogD;uniform vec3 skyC,sunC,fogC;
-    const vec3 DARK=vec3(.235,.105,.052),MID=vec3(.54,.262,.142),PALE=vec3(.86,.53,.335);
+    const vec3 DARK=${rgb(MUD.deep, 0.72)},MID=${rgb(MUD.coral, 0.74)},PALE=${rgb(MUD.froth)},BLACK=vec3(.030,.013,.010);
     vec2 g2(vec2 p){float a=gh(p)*6.2831853;return vec2(cos(a),sin(a));}
     // smooth noise and its slope
     vec3 nd(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.),ga=g2(i),gb=g2(i+vec2(1,0)),gc=g2(i+vec2(0,1)),gd=g2(i+vec2(1,1));float a=dot(ga,f),b=dot(gb,f-vec2(1,0)),c=dot(gc,f-vec2(0,1)),d=dot(gd,f-vec2(1,1)),k=a-b-c+d;return vec3(a+u.x*(b-a)+u.y*(c-a)+u.x*u.y*k,ga+u.x*(gb-ga)+u.y*(gc-ga)+u.x*u.y*(ga-gb-gc+gd)+du*(u.yx*k+vec2(b,c)-a));}
@@ -159,10 +162,9 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
         float half_=(.9+2.0*sq)*(1.+.7*down)+.7*sq*smoothstep(60.5,59.,z),m=1.-smoothstep(-1.2,2.4,abs(a-.1-.4*down)-half_+(n-.5)*4.-drip*1.4*down);
         float side=smoothstep(.35,.8,much);m=max(m,side*(1.-smoothstep(-.4,1.,abs(a+6.4)-.7-.7*down+(n-.5)*2.)));
         float foot=1.-smoothstep(4.,9.,length(vec2(a*.8,d-6.4))+(n-.5)*4.);m=max(m,foot*sq*mix(.45,1.,smoothstep(.9,.6,vN.y)));m*=smoothstep(.004,.05,much)*smoothstep(-4.5,-1.,d+(n-.5)*2.);
-        if(m<.01)discard;float q=fogD*length(cameraPosition-vP);vec3 c=mix(vec3(1.),mix(vec3(.74,.67,.63),vec3(.52,.44,.40),smoothstep(.3,.9,m+(n-.5)*.5)),m);gl_FragColor=vec4(mix(vec3(1.),c,exp(-q*q)),1.);}`,
+        if(m<.01)discard;gl_FragColor=vec4(haze(BLACK,vP),m*mix(.38,.80,smoothstep(.35,.85,m+(n-.5)*.6)*smoothstep(.85,.6,vN.y)));` +
+          END,
         {
-          blending: THREE.MultiplyBlending,
-          premultipliedAlpha: true,
           polygonOffset: true,
           polygonOffsetFactor: -1,
           polygonOffsetUnits: -2,
@@ -330,7 +332,7 @@ export async function makeWaterfall({ S, U, NOISE, LEVEL, lv, hAt, rain }) {
   return runoff;
 }
 // Storm water off the slickrock: lines traced down the terrain by pipeline/pack_runoff.py. One mesh of ribbons, one of splashes
-export async function makeRunoff({ S, U, NOISE, file, rain }) {
+export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
   let packed;
   try {
     packed = await unzip(file);
@@ -382,12 +384,14 @@ export async function makeRunoff({ S, U, NOISE, file, rain }) {
       if (fell) hits.push([at(1, 0), at(1, 2), -at(1, 1), wide * 0.24, fell, area]);
       line.points.push([at(1, 0), at(1, 1), at(1, 2), wide * 0.5, on]);
       const end = min(1, k / 5, (path.n - 1 - k) / 2 + 0.15);
+      const way = [at(2, 1) - at(0, 1), at(0, 0) - at(2, 0)].map((v) => v / max(wide, 0.01)), // out from the wall
+        bump = off && v > 3.2 ? max(on ? -1 : 0, relief(at(1, 0), at(1, 1), at(1, 2), way[0], way[1], off)) : 0;
       for (const [c, e] of [
         [0, -1],
         [1, 0],
         [2, 1],
       ]) {
-        P.push(at(c, 0), at(c, 2), -at(c, 1));
+        P.push(at(c, 0) + way[0] * bump, at(c, 2), -at(c, 1) - way[1] * bump);
         Q.push(e * wide * 0.5, t, v, on);
         A.push(area, air, since, n + 0.5 + end * 0.49);
         if (c < 2 && k < path.n - 1) {
@@ -419,8 +423,10 @@ export async function makeRunoff({ S, U, NOISE, file, rain }) {
       // on rock it is a thin sheet with ripples, in the air it breaks into threads and clumps
       float body=1.-smoothstep(.35,1.15,e+(h-.42)*-.8),al=body*smoothstep(.0,.62,.78*pow(min(f,1.),.3)+(h-.42)*mix(.9,1.5,air)-.26*air*(1.-min(half_*.3,.8))+.06+.30*flat_+.25*burst)*mix(.94,.84,on*(1.-min(half_*.4,1.)));al*=smoothstep(.0,.06,f)*clamp(end,0.,1.);
       float up=clamp(.66+t3.x*.35-t1.y*.05-lump.z*big*.13,0.,1.);vec3 c=mix(DARK*1.5,MID,smoothstep(.05,.42,h));c=mix(c,PALE,smoothstep(.40,1.0,h*.6+up*.35+.16*air+.15*burst)*.85)*light(up);
-      float q=fogD*length(cameraPosition-vP),wet=(1.-smoothstep(half_*.50,half_*1.0,abs(vq.x)+(nd(vec2(vP.x+vP.z,vP.y)*1.1).x)*half_*.7))*vq.w*.46*smoothstep(3.2,5.2,vq.z)*smoothstep(0.,.05,f)*clamp(end,0.,1.)*exp(-q*q);
-      gl_FragColor=vec4(haze(c,vP),1.);\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*al,al+wet*(1.-al));}`,
+      // little water is clear: black rock shows through it and only its threads catch the sky. Much water, or water on soil, is mud
+      float mud=max(smoothstep(1500.,7000.,vr.x*min(f,1.)),flat_),shine=smoothstep(.12,1.15,h+.35*t3.x+.2*burst+.12*air),glint=smoothstep(.62,.95,h+t2.x*.5);c=mix(mix(MID*.5*skyC,skyC*vec3(.70,.63,.59),shine)+skyC*.30*glint,c,.12+.88*mud);al*=mix(.30+.55*shine,1.,mud);
+      float wet=(1.-smoothstep(half_*.30,half_*1.0,abs(vq.x)+(nd(vec2(vP.x+vP.z,vP.y*.35)*1.3).x)*half_*.8))*mix(.45,.78,vq.w)*smoothstep(3.2,5.2,vq.z)*smoothstep(0.,.05,f)*clamp(end,0.,1.);
+      float a_=al+wet*(1.-al);gl_FragColor=vec4(haze(mix(BLACK,c,al/max(a_,.001)),vP),a_);\n#include <colorspace_fragment>\ngl_FragColor.rgb*=a_;}`,
       {
         side: THREE.DoubleSide,
         premultipliedAlpha: true,
