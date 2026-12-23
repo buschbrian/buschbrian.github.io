@@ -19,9 +19,12 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
+from window import turner
+
 out, src, slab2, pb2002 = (Path(a) for a in sys.argv[1:5])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
+turn = turner(W, E)
 KM = 111.195
 EAST = KM * np.cos(np.radians((S + N) / 2))
 scene = json.loads((out / "scene.json").read_text())
@@ -193,7 +196,7 @@ def slab_thickness(key):
     path = next(slab2.rglob(f"{key}_slab2_thk_*.xyz"))
     full = np.full((PR, PC), np.nan)
     data = np.genfromtxt(path, delimiter=",")
-    lon = np.where(data[:, 0] > 180, data[:, 0] - 360, data[:, 0])
+    lon = turn(data[:, 0])
     i, j = (lon - W) * 10, (data[:, 1] - S) * 10
     ok = (np.abs(i - np.round(i)) < 0.01) & (np.abs(j - np.round(j)) < 0.01) & (i > -0.5) & (i < PC - 0.5) & (j > -0.5) & (j < PR - 0.5) & np.isfinite(data[:, 2])
     full[np.round(j[ok]).astype(int), np.round(i[ok]).astype(int)] = data[ok, 2]
@@ -209,7 +212,9 @@ def plate_polygon(codes):
             continue
         geometry = f["geometry"]
         for poly in [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]:
-            draw.polygon([((x - W) * 10 * k + k / 2, (y - S) * 10 * k + k / 2) for x, y in poly[0]], fill=255)
+            # The file splits a plate at 180 degrees, so each part is drawn at every number its place can have.
+            for shift in (-360, 0, 360):
+                draw.polygon([((x + shift - W) * 10 * k + k / 2, (y - S) * 10 * k + k / 2) for x, y in poly[0]], fill=255)
     return np.asarray(mask.resize((PC, PR), Image.BOX)) > 127
 
 
@@ -273,6 +278,7 @@ for f in json.loads((pb2002 / "boundaries.json").read_text())["features"]:
         k = max(1, int(np.hypot((b - a)[0] * EAST, (b - a)[1] * KM) // 5))
         dense.append(a + (b - a) * np.linspace(0, 1, k + 1)[1:, None])
     pts = np.concatenate(dense)
+    pts[:, 0] = turn(pts[:, 0])
     inside = (pts[:, 0] >= W) & (pts[:, 0] <= E) & (pts[:, 1] >= S) & (pts[:, 1] <= N)
     run = []
     for p, ok in zip(pts, inside):
@@ -303,7 +309,7 @@ arcs = region["arcs"]
 volcanoes = []
 for f in json.loads((src / "gvp" / "volcanoes.json").read_text(encoding="utf-8"))["features"]:
     p = f["properties"]
-    lon, lat = p["Longitude"], p["Latitude"]
+    lon, lat = turn(p["Longitude"]), p["Latitude"]
     if not (W <= lon <= E and S <= lat <= N):
         continue
     d = next((v for v in (under(k, lon, lat) for k in arcs.get(p["Subregion"], ())) if v), None)

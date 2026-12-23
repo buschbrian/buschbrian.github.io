@@ -77,5 +77,3 @@ if len(sys.argv) > 5:
                     depths.append(-float(z))
         if depths:
             print(f"  {path.name[:3]}: {len(depths)} points, {min(depths):.0f} to {max(depths):.0f} km deep")
-if W < 180 < E:
-    print("The window crosses 180 degrees. The prepare scripts do not handle that yet.")

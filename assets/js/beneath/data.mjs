@@ -18,7 +18,8 @@ export const lonAt = x => x / EAST + LON0;
 export const latAt = z => LAT0 - z / KM;
 export const FLOOR = region.floor; // depth of the bottom of the block, in km
 export const latText = (lat, digits = 1) => Math.abs(lat).toFixed(digits) + "° " + (lat < 0 ? "S" : "N");
-export const lonText = (lon, digits = 1) => Math.abs(lon).toFixed(digits) + "° " + (lon < 0 ? "W" : "E");
+// A window across the 180th meridian counts on past 180, so 185 is 175° W.
+export const lonText = (lon, digits = 1) => Math.abs(lon > 180 ? lon - 360 : lon).toFixed(digits) + "° " + (lon < 0 || lon > 180 ? "W" : "E");
 
 // The data are metric. The page gives US units first, with the metric value beside them.
 export const miles = km => km / 1.609344;

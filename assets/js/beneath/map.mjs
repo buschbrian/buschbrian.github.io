@@ -232,7 +232,7 @@ const closeLift = i => more.shaking && data.detail(i).shake ? (smallFault(i) ? 8
 // A view of one earthquake: its shaking on the lifted land above, and the earthquake and its fault below.
 function closeShot(i) {
   const depth = data.depth[i], lift = closeLift(i), fault = smallFault(i), great = more.fault && data.fault(i) && !fault;
-  const high = lift + depth, size = great ? 900 : Math.max(fault ? 240 : 470, high * 1.35 + (fault ? 110 : 260));
+  const high = lift + depth, size = great ? Math.max(900, high * 1.35 + 260) : Math.max(fault ? 240 : 470, high * 1.35 + (fault ? 110 : 260));
   return { at: [X(data.lon[i]), (lift - depth) / 2, Z(data.lat[i])], turn: fault ? 38 : 24, tilt: lift ? 66 : 58, size, wide: size * 1.15 };
 }
 // Open the lifted surface in front of the earthquake, or the sea would hide what is below.
@@ -376,7 +376,7 @@ function selectVolcano(k, quiet) {
   if (selected >= 0) select(-1, quiet);
   volcano = k;
   const v = data.volcanoes[k], text = [];
-  $("#when").textContent = v.type + ", " + (v.arc.includes("Province") ? v.country.replace("-", " and ") : v.arc + " arc");
+  $("#when").textContent = v.type + ", " + (v.arc.includes("Province") ? v.country.replace("-", " and ") : v.arc.includes("Group") ? v.arc : v.arc + " arc");
   $("#name").textContent = v.full;
   $("#facts").replaceChildren(...v.elevation === null ? [] : [v.elevation < 0 ? "Top " + tall(-v.elevation) + " below sea level · " : tall(v.elevation) + " high · "], position(v.lat, v.lon));
   if (v.last) {
