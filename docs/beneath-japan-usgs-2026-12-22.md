@@ -42,4 +42,4 @@ The scripts are in `projects/beneath-japan/`. Each takes a working folder outsid
 
 ## Not done
 
-The overview film on [the videos page](/projects/beneath-japan/videos/) was recorded before this change. It shows the slip of the March 2011 earthquake, which the map already had, and none of the new layers. The 30-second film was replaced later the same day and shows the tsunami, the shaking and fault slip of the 2016 Kumamoto earthquake, and the fault types. The page says what each film shows.
+The overview film on [the videos page](/projects/beneath-japan/videos/) was replaced later the same day. It shows the tsunami, and the shaking and slip of the 2016 Kumamoto earthquake. See [its note](beneath-japan-film-2026-12-22.md). The 30-second film was replaced later the same day and shows the tsunami, the shaking and fault slip of the 2016 Kumamoto earthquake, and the fault types. The page says what each film shows.
