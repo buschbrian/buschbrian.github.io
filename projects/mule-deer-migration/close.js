@@ -761,6 +761,9 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       [{ x, z }, ...others].forEach((o, i) => {
         const g = s.gloom(o.x, o.z);
         body.geometry.attributes.tint.setX(i, (i ? MATES[i - 1].light : 1) * mix(0.35, 1, g));
+        // each deer blinks at its own pace
+        const blink = (wind.value + 1.6 * i) % (4.3 + 0.7 * i);
+        body.geometry.attributes.tint.setZ(i, blink < 0.24 ? sin((blink / 0.24) * PI) : 0);
         (i ? herd.furs[i - 1] : fur).material.uniforms.gloom.value = g;
       });
       body.geometry.attributes.tint.needsUpdate = true;
@@ -830,7 +833,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       }
       mark.position.set(x, y + 0.7, z);
       const hp = (0.93 * vh) / (2 * d * Math.tan((cam.fov * PI) / 360));
-      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(500, 3500, d));
+      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(2600, 4600, d));
       MU.px.value = pr;
       mark.visible = MU.o.value > 0.01;
       return d;

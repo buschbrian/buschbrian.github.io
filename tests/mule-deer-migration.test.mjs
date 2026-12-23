@@ -54,4 +54,8 @@ test("tracks are brightest where the most trips pass, and never outside 0 to 1",
 test("the small deer on the map can use the skinning of the life-size ones", () => {
   // herd.js swaps this name for a row of its own
   assert.match(read("deer.js").match(/export const SKIN =[\s\S]*?;\n(?=\/\/|const|export)/)[0], /gl_InstanceID/);
+  // and none of its own attributes may hide a function the shared code calls
+  const names = [...read("herd.js").matchAll(/each\("(\w+)"/g)].map((m) => m[1]);
+  assert.equal(names.length, 3);
+  for (const name of names) assert.doesNotMatch(read("deer.js"), new RegExp(`\\b${name}\\(`));
 });

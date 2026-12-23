@@ -15,7 +15,7 @@ export function makeHerd(n, { sun, haze }) {
   rig.pose(STEPS, { phase: 0, a: 2 });
 
   const g = new THREE.InstancedBufferGeometry();
-  for (const k of ["position", "normal", "color", "bi", "bw"]) g.setAttribute(k, body.attributes[k]);
+  for (const k of ["position", "normal", "color", "bi", "bw", "mus"]) g.setAttribute(k, body.attributes[k]);
   g.setIndex(body.index);
   const each = (name, size) => {
     const a = new THREE.InstancedBufferAttribute(new Float32Array(n * size), size).setUsage(THREE.DynamicDrawUsage);
@@ -24,7 +24,7 @@ export function makeHerd(n, { sun, haze }) {
   };
   const spot = each("spot", 4), // where its feet are, and its size
     way = each("way", 2),
-    step = each("step", 3); // two rows of the rig and the share of the second
+    pair = each("pair", 3); // two rows of the rig and the share of the second
   const uni = {
     rig: { value: rig.map },
     sun: { value: sun },
@@ -39,9 +39,9 @@ export function makeHerd(n, { sun, haze }) {
       vertexColors: true,
       uniforms: uni,
       vertexShader:
-        "attribute vec4 spot;attribute vec2 way;attribute vec3 step;varying vec3 N,C,E;varying float V;\n" +
+        "attribute vec4 spot;attribute vec2 way;attribute vec3 pair;varying vec3 N,C,E;varying float V;\n" +
         SKIN.replaceAll("gl_InstanceID", "row").replace("uniform sampler2D rig;", "uniform sampler2D rig;int row;") +
-        `void main(){vec4 a,b,c,d,e,f;row=int(step.x+.5);rigAt(a,b,c);if(step.z>.001){row=int(step.y+.5);rigAt(d,e,f);a=mix(a,d,step.z);b=mix(b,e,step.z);c=mix(c,f,step.z);}
+        `void main(){vec4 a,b,c,d,e,f;row=int(pair.x+.5);rigAt(a,b,c);if(pair.z>.001){row=int(pair.y+.5);rigAt(d,e,f);a=mix(a,d,pair.z);b=mix(b,e,pair.z);c=mix(c,f,pair.z);}
 vec4 q=vec4(position,1.);vec3 p=vec3(dot(a,q),dot(b,q),dot(c,q)),n=normalize(rigTurn(a,b,c,normal));
 mat3 turn=mat3(way.x,0.,way.y,0.,1.,0.,-way.y,0.,way.x);vec4 v=viewMatrix*vec4(turn*p*spot.w+spot.xyz,1.);
 gl_Position=projectionMatrix*v;V=gl_Position.w;
@@ -66,13 +66,13 @@ N=turn*n;C=color;E=normalize(cameraPosition-(turn*p*spot.w+spot.xyz));}`,
         k = Math.floor(u) % STEPS;
       spot.setXYZW(i, x, y, z, size);
       way.setXY(i, Math.cos(heading), Math.sin(heading));
-      if (walk > 0.98) step.setXYZ(i, k, (k + 1) % STEPS, u - Math.floor(u));
-      else step.setXYZ(i, k, STEPS, 1 - walk);
+      if (walk > 0.98) pair.setXYZ(i, k, (k + 1) % STEPS, u - Math.floor(u));
+      else pair.setXYZ(i, k, STEPS, 1 - walk);
     },
     show(count) {
       g.instanceCount = count;
       m.visible = count > 0;
-      spot.needsUpdate = way.needsUpdate = step.needsUpdate = true;
+      spot.needsUpdate = way.needsUpdate = pair.needsUpdate = true;
     },
   };
 }

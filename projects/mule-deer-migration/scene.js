@@ -289,6 +289,7 @@ export async function start(say = () => {}, show = () => {}) {
   wall(S.planned, 0.55, "#ffd56b", 0.1);
   ribbon([{ p: drape(S.planned, 0.55, 0.1), t: (u) => u * 0.9 }], 3, "c=vec3(1.,.72,.20);o=fract(T)<.55?1.:0.;");
   // each open crossing is a small arch over the road
+  const arches = [];
   for (const [x, z] of S.under) {
     const near = S.fence.map((p, i) => [Math.hypot(p[0] - x, p[1] - z), i]).sort((a, b) => a[0] - b[0])[0][1],
       [a, b] = [S.fence[Math.max(0, near - 2)], S.fence[Math.min(S.fence.length - 1, near + 2)]],
@@ -297,7 +298,8 @@ export async function start(say = () => {}, show = () => {}) {
       [new THREE.TorusGeometry(0.3, 0.075, 10, 28, Math.PI), "#fff7ea"],
       [new THREE.CircleGeometry(0.28, 28, 0, Math.PI), "#2a1c26"],
     ]) {
-      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true }));
+      arches.push(m.material);
       m.position.set(x, surf(x, z) + 0.06, z);
       m.rotation.y = turn;
       scene.add(m);
@@ -747,7 +749,8 @@ export async function start(say = () => {}, show = () => {}) {
     lg.attributes.position.needsUpdate = lg.attributes.k.needsUpdate = true;
     LU.c.value.set(f ? "#ffb05c" : "#a6e3a1");
     LU.px.value = (R.getPixelRatio() * innerHeight) / Math.tan((cam.fov * Math.PI) / 360) / 2500; // the light keeps the size of its deer on any screen
-    LU.fade.value = view === "deer" ? 1 - sm(0.3, 0.5, sq.c) : shown;
+    LU.fade.value = view === "deer" ? 1 - sm(0.24, 0.35, sq.c) : shown;
+    for (const m of arches) m.opacity = view === "deer" ? 1 - sm(0.08, 0.24, sq.c) : shown;
     herd.uni.glow.value.copy(LU.c.value);
     herd.uni.fade.value = LU.fade.value;
     herd.show(herd.uni.fade.value > 0.01 ? n : 0);
