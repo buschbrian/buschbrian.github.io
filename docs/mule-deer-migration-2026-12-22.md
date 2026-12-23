@@ -18,7 +18,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 - **Evening light.** The sun is 21 degrees up at the stops and 28 in the ground image, from the same direction. At 17 degrees, tree shadow covered the lead deer at the junipers.
 - **Walk.** `gait.js` works out each leg from the ground under it. Tests hold hoof slides under 2 cm for one deer, walking and stopping. In the scene, where the deer also turn, the largest slide measured was 5.3 cm.
 - **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Do not add a second copy.
-- **Film.** The film is silent, 72.5 seconds long and 16 MB at 1600 by 900. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
+- **Film.** The film is silent, 91 seconds long and 20 MB at 1600 by 900. It was made again on December 23 with the rebuilt scene and the crossing. The three seconds that show the first version of the scene come from the earlier film, because that version is not kept. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
 
 ## Results of the checks
 
@@ -26,7 +26,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 |---|---|
 | `old_map_camera.py` and `scene_data.py` run again | Same `paper.json`, `scene.json` and `heights.bin` |
 | Counts on the pages against the data | Held by `tests/mule-deer-migration.test.mjs` |
-| Film | 2,175 frames |
+| Film | 2,731 frames |
 | Widths | No sideways scroll at 320, 500, 768, 1024 and 1440 pixels. No real phone was tested. |
 | Speed before the lidar version | About 18 to 28 frames a second at the stops at 1440 by 810 on Intel Iris Xe graphics, with other programs running. No other graphics card was tested. |
 | Speed now | 6 to 9 ms a frame at 1512 by 860 on an Apple M6, and 10 to 15 ms at 2646 by 1505. Not tested on slower graphics. |
@@ -40,6 +40,6 @@ The scripts are in `projects/mule-deer-migration/pipeline/`. They read and write
 2. `scene_data.py` makes `scene.json`, `heights.bin` and the ground image.
 3. `stops.py` makes the 10 m ground for the first three stops, and `lidar.py` then adds the 1 m ground, the trees and the crossing. `coat.py` makes the coat from the photo.
 4. `old_map_camera.py` makes `paper.json`.
-5. `film.js` sets each film frame on the page opened with `?still&test`. The server that serves it and the FFmpeg commands are not kept.
+5. `film.js` sets each film frame on the page opened with `?still&test`, draws the captions over it and posts it to a local address. The program that saves the frames and the FFmpeg commands that join them, with fades of 12 frames, are not kept.
 
 The steps that made `corridors.webp` and the WebP copies of the ground images are not kept as scripts. The route and corridor files come from Ungulate Migrations of the Western United States, Volume 2.
