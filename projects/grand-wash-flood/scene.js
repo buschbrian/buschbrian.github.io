@@ -1,6 +1,6 @@
 // Grand Wash, Capitol Reef, June 23, 2022. Meters: x east, y up, z south, from 482000 E 4235800 N 1600 m.
 // The ground is USGS lidar. The rock on the walls comes from two public-domain photos, laid back on the lidar from where
-// they were taken. Stones, plant shapes and the sky are drawn in. The water level comes from the flood model.
+// they were taken, and from rock.js where they do not reach. Stones, plant shapes and the sky are drawn in. The water level comes from the flood model.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { shrub, bunch, juniper, plantMaterial, twigSheet } from "./plants.js";
@@ -9,6 +9,7 @@ import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
 import { makeWeather } from "./weather.js";
+import { rockScans, rockShader, carve } from "./rock.js";
 const Q = new URLSearchParams(location.search),
   { min, max, hypot, floor, sin, cos, PI } = Math;
 if (Q.has("shot")) document.body.classList.add("shot");
@@ -23,7 +24,7 @@ const bin = (f, T) => buffer(f).then((b) => new T(b)),
   loader = new THREE.TextureLoader(),
   load = (u) => loader.loadAsync(u);
 const meta = await get("meta.json").then((r) => r.json());
-const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, wn, ws, naip, sheet, ...scans] = await Promise.all([
+const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, ...scans] = await Promise.all([
   bin("near_z.bin", Uint16Array),
   bin("near_ao.bin", Uint8Array),
   bin("far_z.bin", Float32Array),
@@ -34,8 +35,6 @@ const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, wn, ws, naip, sheet, ...scans]
   bin("depth_NP11.bin", Float32Array),
   load(D + "photo_NP01.webp"),
   load(D + "photo_NP11.webp"),
-  load(D + "wall_north.webp"),
-  load(D + "wall_south.webp"),
   load(D + "naip.jpg"),
   twigSheet(),
   ...["rock_face_03", "worn_rock_natural_01", "rocky_trail", "gravelly_sand"].flatMap((n) => [
@@ -62,11 +61,12 @@ const N = meta.near,
   F = meta.far,
   W = meta.water,
   AN = R.capabilities.getMaxAnisotropy();
-for (const t of [p0, p1, wn, ws, naip]) {
+for (const t of [p0, p1, naip]) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = AN;
 }
-for (const t of [wn, ws]) t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
+const ROCKS = await rockScans(BASE, AN),
+  HERE = [1000, 800]; // from this view's frame to the trailhead's, for the height in the rock beds
 // the eight scanned rock pictures go into one stack, because a shader can only hold 16 separate pictures
 const STACK = (() => {
   const n = 1024,
@@ -115,13 +115,15 @@ const GROUND =
   NOISE +
   LEVEL +
   ROCK +
+  rockShader(HERE) +
   `
-uniform sampler2D ph0,ph1,dp0,dp1,wallN,wallS;uniform vec3 pos0,pos1;uniform vec4 ang0,ang1;uniform float uWet;varying vec3 vW,vNo;varying float vAo;
+uniform sampler2D ph0,ph1,dp0,dp1;uniform vec3 pos0,pos1;uniform vec4 ang0,ang1;uniform float uWet;varying vec3 vW,vNo;varying float vAo;
 vec4 fromPhoto(sampler2D ph,sampler2D dp,vec3 c,vec4 g,vec2 size,vec3 p){vec3 q=p-c;float cw=cos(g.x),sw=sin(g.x),cp=cos(g.y),sp=sin(g.y),cr=cos(g.z),sr=sin(g.z);
   float fw=q.x*sw+q.y*cw,rt=q.x*cw-q.y*sw,dd=fw*cp+q.z*sp,up=-fw*sp+q.z*cp;if(dd<3.)return vec4(0.);float u=rt/dd,v=up/dd;vec2 k=vec2(.5+(u*cr-v*sr)*g.w*size.y/size.x,.5+(u*sr+v*cr)*g.w);
-  vec2 e=min(k,1.-k);if(min(e.x,e.y)<0.)return vec4(0.);float d=texture2D(dp,vec2(k.x,1.-k.y)).r,l=length(q);vec4 o=texture2D(ph,k);o.a*=smoothstep(0.,.035,min(e.x,e.y))*(1.-smoothstep(3.,6.,l-d-l*.03));return o;}
+  vec2 e=min(k,1.-k);if(min(e.x,e.y)<0.)return vec4(0.);vec2 d=texture2D(dp,vec2(k.x,1.-k.y)).rg;float l=length(q);if(d.g<.01)return vec4(0.);vec4 o=texture2D(ph,k);o.a*=d.g*smoothstep(0.,.12,min(e.x,e.y))*(1.-smoothstep(2.,5.,abs(l-d.r)-l*.03));
+  // the photos were taken in sun: lift the black shadows, and lean on the drawn rock where they hold nothing
+  float L=dot(o.rgb,vec3(.3,.59,.11));o.rgb=mix(vec3(1.40,.92,.66)*L,o.rgb,smoothstep(.04,.20,L)*.8)*vec3(.98,.91,.86)*(L+.062)/(L+.016);o.a*=mix(.40,1.,smoothstep(.015,.10,L));return o;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
-vec3 spare(float a,float z,float b){vec2 u=vec2(a+gn(vec2(z*.05,1.))*1.5,z+gn(vec2(a*.03,z*.05))*2.+gn(vec2(a*.02,3.))*7.);return mix(texture2D(wallN,u/vec2(52.,46.)).rgb,texture2D(wallS,u/vec2(54.,28.)).rgb,smoothstep(.52,.70,gn(vec2(a*.017+7.,z*.011)))*.8*smoothstep(34.,44.,z));}
 vec3 bend=vec3(0.);float claim=0.;
 `;
 function skin(kind) {
@@ -132,8 +134,7 @@ function skin(kind) {
       ph1: { value: p1 },
       dp0: { value: DP[0] },
       dp1: { value: DP[1] },
-      wallN: { value: wn },
-      wallS: { value: ws },
+      rocks: ROCKS,
       stack: STACK,
       pos0: C0.pos,
       ang0: C0.ang,
@@ -158,44 +159,57 @@ function skin(kind) {
           `
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);
       ${kind === "far" ? `if(vW.x>${(N.x0 + 3).toFixed(1)}&&vW.x<${(N.x0 + (N.nx - 1) * N.s - 3).toFixed(1)}&&vW.y>${(N.y0 + 3).toFixed(1)}&&vW.y<${(N.y0 + (N.ny - 1) * N.s - 3).toFixed(1)})discard;` : ""}
-      vec3 aw=pow(abs(nn),vec3(4.));aw/=aw.x+aw.y+aw.z;
-      // rock no photo shows: a flat piece of the same wall, repeated
-      vec2 pw=pow(abs(nn.yx)+.001,vec2(6.));pw/=pw.x+pw.y;vec3 wall=spare(vW.x,vW.z,vW.y)*pw.x+spare(vW.y+31.,vW.z,vW.x)*pw.y;
-      vec3 fine=tri(0.,vW/3.1,aw),fine2=tri(2.,vW/.83,aw);
-      wall*=mix(1.,lum(fine)/.115,.55)*mix(1.,lum(fine2)/.38,.35*smoothstep(60.,8.,dist));
-      wall=mix(vec3(lum(wall)),wall,.72)*vec3(1.08,1.,.93);wall=mix(wall,wall*.35+vec3(.50,.36,.27)*(.35+.65*lum(fine2)/.38)*.62,1.-smoothstep(22.,30.,vW.z+3.*gn(vW.xy*.2)));
-      float steep=1.-smoothstep(.60,.80,nn.z+.10*(gn(vW.xy*.7)-.5));
+      // steep rock, from rock.js
+      float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));${kind === "far" ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
       // the wash floor and the slopes of loose stone
       vec2 gp=vW.xy;float big=gn(gp*.13)*.6+gn(gp*.41+4.)*.4;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);
       float stony=smoothstep(.40,.62,big+.12*smoothstep(.2,1.2,vW.z-20.));float g1=lum(t1)/.16,g2=lum(t2)/.20,g3=lum(t3)/.20;
       vec3 floor_=mix(vec3(.60,.405,.315)*g2,vec3(.60,.45,.36)*g1,stony*.8)*mix(1.,g3,.6)*(.80+.4*big);
-      ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35)*1.12;steep=1.-smoothstep(.55,.85,nn.z);` : ""}
+      ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35);` : ""}
       vec3 col=mix(floor_,wall,steep);
       vec4 b=fromPhoto(ph1,dp1,pos1,ang1,vec2(${PH[1].w}.,${PH[1].h}.),vW),a=fromPhoto(ph0,dp0,pos0,ang0,vec2(${PH[0].w}.,${PH[0].h}.),vW);
-      float okb=b.a*smoothstep(-.02,.12,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(-.02,.12,dot(normalize(pos0-vW),nn));
-      float grain=mix(1.,lum(fine2)/.38,.30*smoothstep(70.,10.,dist));
+      float okb=b.a*smoothstep(.34,.60,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(.08,.26,dot(normalize(pos0-vW),nn));
+      float grain=mix(1.,rkL,.45*steep*smoothstep(90.,15.,dist));
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
       float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.70,.66,.64),vec3(.80,.77,.76),steep),damp);
       diffuseColor.rgb=col;
-      {vec3 rn=tri(1.,vW/3.1,aw)*2.-1.,wn_=tri(3.,vW/.83,aw)*2.-1.;vec3 tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nearK=smoothstep(140.,10.,dist);
-       vec2 r2=(rn.xy*.8+wn_.xy*.5*nearK)*steep*(1.-.5*claim),f2=mix(sn.xy*.8,tn.xy*1.1,stony)*(1.-steep)*nearK;vec3 e1=normalize(vec3(nn.y,-nn.x,.0001)),e2=cross(nn,e1);bend=e1*r2.x+e2*r2.y+vec3(f2,0.);}`,
+      {vec3 tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nearK=smoothstep(140.,10.,dist);
+       vec2 f2=mix(sn.xy*.8,tn.xy*1.1,stony)*(1.-steep)*nearK;bend=rkN*steep*(1.-.5*claim)+vec3(f2,0.);}`,
         )
         .replace(
           "#include <normal_fragment_maps>",
           "normal=normalize(normal+mat3(viewMatrix)*vec3(bend.x,bend.z,-bend.y));",
         )
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.46,damp);")
+        .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.46,damp)-.2*rkWet*steep;")
         .replace(
           "#include <aomap_fragment>",
-          "{float o=mix(clamp(pow(vAo*1.12,1.15),0.,1.),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);}",
+          "{float o=mix(mix(clamp(pow(vAo*1.12,1.15),0.,1.),1.,.30*steep)*mix(1.,rkO,steep),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);}",
         );
   };
   m.customProgramCacheKey = () => "ground" + kind;
   return m;
 }
+// how far each part of a photo reached, and how much to trust it: nothing near an outline, where one step across the photo jumps meters in depth
 const DP = [d0, d1].map((a, i) => {
-  const t = new THREE.DataTexture(a, PH[i].w, PH[i].h, THREE.RedFormat, THREE.FloatType);
+  const { w, h } = PH[i],
+    q = new Float32Array(w * h).fill(9),
+    o = new Float32Array(w * h * 2);
+  for (let y = 0, k = 0; y < h; y++)
+    for (let x = 0; x < w; x++, k++) {
+      const j = a[k],
+        r = x < w - 1 ? a[k + 1] : j,
+        b = y < h - 1 ? a[k + w] : j;
+      if (max(j, r, b) - min(j, r, b) > 2.5 + 0.03 * j) q[k] = 0;
+    }
+  for (let y = 1, k = w; y < h; y++) for (let x = 0; x < w; x++, k++) q[k] = min(q[k], q[k - 1] + 1, q[k - w] + 1);
+  for (let k = w * h - w - 1; k > 0; k--) q[k] = min(q[k], q[k + 1] + 1, q[k + w] + 1);
+  for (let k = 0; k < w * h; k++) {
+    o[2 * k] = a[k];
+    o[2 * k + 1] = sm(2, 9, q[k]);
+  }
+  const t = new THREE.DataTexture(o, w, h, THREE.RGFormat, THREE.FloatType);
+  t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;
   return t;
 });
@@ -209,6 +223,34 @@ const hN = (x, y) => {
     k = j * N.nx + i;
   return ((nz[k] * (1 - a) + nz[k + 1] * a) * (1 - b) + (nz[k + N.nx] * (1 - a) + nz[k + N.nx + 1] * a) * b) / 100;
 };
+// the near ground in square tiles, so what is out of view is not drawn
+function wallTiles(m, mat) {
+  const at = new Map(),
+    p = m.position,
+    v = new THREE.Vector3();
+  for (let t = 0; t < m.index.length; t += 3) {
+    const a = m.index[t],
+      k = floor(p[3 * a] / 38) * 1000 + floor(p[3 * a + 2] / 38);
+    (at.get(k) || at.set(k, []).get(k)).push(a, m.index[t + 1], m.index[t + 2]);
+  }
+  const pos = new THREE.BufferAttribute(p, 3),
+    nor = new THREE.BufferAttribute(m.normal, 3),
+    ao = new THREE.BufferAttribute(m.ao, 1);
+  for (const l of at.values()) {
+    const q = new THREE.BufferGeometry(),
+      box = new THREE.Box3();
+    q.setAttribute("position", pos);
+    q.setAttribute("normal", nor);
+    q.setAttribute("ao", ao);
+    q.setIndex(new THREE.BufferAttribute(Uint32Array.from(l), 1));
+    for (const i of l) box.expandByPoint(v.fromArray(p, 3 * i));
+    q.boundingBox = box;
+    q.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    const o = new THREE.Mesh(q, mat);
+    o.castShadow = o.receiveShadow = true;
+    S.add(o);
+  }
+}
 function sheetMesh(nx, ny, X, Y, Z, A, kind) {
   const n = nx * ny,
     P = new Float32Array(n * 3),
@@ -231,14 +273,21 @@ function sheetMesh(nx, ny, X, Y, Z, A, kind) {
         q = up ? [k, k + 1, k + nx, k + 1, k + nx + 1, k + nx] : [k, k + nx, k + 1, k + 1, k + nx, k + nx + 1];
       for (const v of q) I[t++] = v;
     }
-  const g = new THREE.BufferGeometry();
+  const g = new THREE.BufferGeometry(),
+    mat = skin(kind);
+  if (kind === "near") {
+    const [ex, ey] = PH[0].cam;
+    return wallTiles(
+      carve(P, a, I, HERE, (x, y) => 1.3 + 0.02 * hypot(x - ex, y - ey)),
+      mat,
+    );
+  }
   g.setAttribute("position", new THREE.BufferAttribute(P, 3));
   g.setAttribute("ao", new THREE.BufferAttribute(a, 1));
   g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
   g.setIndex(new THREE.BufferAttribute(I, 1));
   g.computeVertexNormals();
-  const mat = skin(kind),
-    tn = 12,
+  const tn = 12,
     v = new THREE.Vector3();
   for (let b = 0; b < tn; b++)
     for (let a_ = 0; a_ < tn; a_++) {
@@ -951,6 +1000,7 @@ async function load_(v) {
       U,
       STACK,
       ROCK,
+      ROCKS,
       NOISE,
       stone,
       sheet,

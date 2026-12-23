@@ -1,6 +1,6 @@
 // The Grand Wash trailhead during the flood: the lot on its bank, the road in the wash with three parked trucks, and Bear
 // Canyon pouring off the cliff. Meters: x east, y up, z south, from 481000 E 4235000 N 1600 m. The ground and the plants are USGS lidar,
-// the water is the 1 m flood model. Rock color comes from photos by bobistraveling (CC BY 2.0). Cars, ripples, spray and
+// the water is the 1 m flood model. The rock is drawn by rock.js in the order and colors the USGS describes. Cars, ripples, spray and
 // the finest ledges are drawn in.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -8,6 +8,7 @@ import { shrub, bunch, juniper, plantMaterial, portraits, portraitMesh } from ".
 import { rnd } from "./twigs.js";
 import { makeCar } from "./cars.js";
 import { DATA as D, buffer, unzip } from "./data.js";
+import { rockShader } from "./rock.js";
 const { min, max, hypot, floor, sin, cos, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   sm = (a, b, v) => {
@@ -16,16 +17,15 @@ const { min, max, hypot, floor, sin, cos, PI } = Math,
   },
   lerp = (a, b, t) => a + (b - a) * t;
 export async function makeTrailhead(K) {
-  const { R, Q, U: U0, STACK, ROCK, NOISE, stone, sheet, weather, meta, wind, AN } = K,
+  const { R, Q, U: U0, STACK, ROCK, ROCKS, NOISE, stone, sheet, weather, meta, wind, AN } = K,
     G = meta.lot;
   const img = (f) => new THREE.TextureLoader().loadAsync(D + f);
-  const [mb, wb, zb, fz, fa, walls, plan, aerial] = await Promise.all([
+  const [mb, wb, zb, fz, fa, plan, aerial] = await Promise.all([
     unzip("lot_mesh.bin.gz"),
     unzip("lot_water.bin.gz"),
     unzip("lot_z.bin.gz"),
     buffer("lotfar_z.bin").then((b) => new Float32Array(b)),
     buffer("lotfar_ao.bin").then((b) => new Uint8Array(b)),
-    img("lot_walls.webp"),
     img("lot_plan.png"),
     img("lotfar.webp"),
   ]);
@@ -122,29 +122,6 @@ export async function makeTrailhead(K) {
     W.ny +
     ".);if(min(min(u.x,u.y),min(1.-u.x,1.-u.y))<.002)return vec4(-99.,0.,0.,0.);return mix(texture2D(wA,u),texture2D(wB,u),wK);}float ground(vec2 p){return texture2D(hT,uvG(p)).r;}\n";
   const lv = { wA: U.A, wB: U.B, wK: U.k, hT: U.hT };
-  // rock walls: five pieces in one stack
-  const RW = (() => {
-    const c = document.createElement("canvas");
-    c.width = 1024;
-    c.height = 2560;
-    const x = c.getContext("2d", { willReadFrequently: true });
-    x.translate(0, 2560);
-    x.scale(1, -1);
-    x.drawImage(walls.image, 0, 0);
-    const a = x.getImageData(0, 0, 1024, 2560).data,
-      d = new Uint8Array(a.length),
-      n = 1024 * 512 * 4;
-    for (let i = 0; i < 5; i++) d.set(a.subarray((4 - i) * n, (5 - i) * n), i * n);
-    const t = new THREE.DataArrayTexture(d, 1024, 512, 5);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.MirroredRepeatWrapping;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = AN;
-    t.needsUpdate = true;
-    return { value: t };
-  })();
   aerial.colorSpace = THREE.SRGBColorSpace;
   for (const t of [aerial, plan]) t.anisotropy = AN;
   const UNDER = { value: null },
@@ -153,14 +130,8 @@ export async function makeTrailhead(K) {
       NOISE +
       LEVEL +
       ROCK +
-      `uniform highp sampler2DArray rw;uniform sampler2D plan,under;uniform float uWet,tele;varying vec3 vW,vNo;varying float vAo;float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
-    // g holds the screen steps of u, so a piece of rock that adds nothing here can be skipped
-    vec3 wl(float i,vec2 u,vec4 g){u+=(vec2(gn(u*2.7+i*3.),gn(u*3.1+9.+i))-.5)*vec2(.07,.03);float k=smoothstep(.40,.60,gn(u*2.3+i*7.)*.75+gn(u*9.+i)*.25);vec2 s=vec2(.79,.87);vec3 c=vec3(0.);if(k<.99)c+=(1.-k)*textureGrad(rw,vec3(u,i),g.xy,g.zw).rgb;if(k>.01)c+=k*textureGrad(rw,vec3(u*s+vec2(.41,.27),i),g.xy*s,g.zw*s).rgb;return c;}
-    // a cliff face: a along the wall, z up, b into it
-    vec3 face(float a,float z,float b,vec4 g){float w=gn(vec2(a*.017,b*.017+3.))*9.+gn(vec2(a*.06,z*.05))*1.6;vec2 p=vec2(a+gn(vec2(z*.05,1.))*2.,z+w);
-      float n1=gn(vec2(a*.021+5.,z*.034)),n2=gn(vec2(a*.05+1.,z*.018+8.)),ks=smoothstep(.46,.66,n2)*.85,kd=smoothstep(.55,.72,n1)*.75,kp=smoothstep(.66,.80,gn(vec2(a*.03+17.,z*.06)))*.7,hi=smoothstep(88.,104.,z+w*.6),kl=hi*.9+.55*smoothstep(.60,.74,gn(vec2(a*.012+2.,z*.055+b*.01)))*(1.-hi),top=smoothstep(150.,205.,z)*.8;
-      vec3 c=wl(3.,p/vec2(56.,20.),g/vec4(56.,20.,56.,20.));if(ks>.01)c=mix(c,wl(0.,p/vec2(12.,-7.),g/vec4(12.,-7.,12.,-7.))*1.06,ks);if(kd>.01)c=mix(c,wl(2.,p/vec2(21.,14.),g/vec4(21.,14.,21.,14.)),kd);if(kp>.01)c=mix(c,wl(4.,p/vec2(12.,13.),g/vec4(12.,13.,12.,13.)),kp);
-      if(max(kl,top)>.01){vec3 led=wl(1.,p/vec2(41.,20.)+.3,g/vec4(41.,20.,41.,20.));c=mix(c,led,kl);c=mix(c,led*vec3(1.16,1.14,1.08)+.02,top);}return c;}
+      rockShader() +
+      `uniform sampler2D plan,under;uniform float uWet,tele;varying vec3 vW,vNo;varying float vAo;float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
     vec3 bend=vec3(0.);
 `;
   const skin = (far) => {
@@ -168,7 +139,7 @@ export async function makeTrailhead(K) {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, lv, {
         stack: STACK,
-        rw: RW,
+        rocks: ROCKS,
         plan: { value: plan },
         under: UNDER,
         aerial: { value: aerial },
@@ -189,9 +160,8 @@ export async function makeTrailhead(K) {
             "#include <map_fragment>",
             `
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);vec2 gp=vW.xy;${far ? `if(gp.x>${rx0 + 3}.&&gp.x<${rx1 - 3}.&&gp.y>${ry0 + 3}.&&gp.y<${ry1 - 3}.)discard;` : ""}
-      vec3 aw=pow(abs(nn),vec3(4.));aw/=aw.x+aw.y+aw.z;vec2 pw=pow(abs(nn.yx)+.001,vec2(6.));pw/=pw.x+pw.y;vec3 wx=dFdx(vW),wy=dFdy(vW),wall=vec3(0.);if(nn.z<.93){if(pw.x>.02)wall+=face(vW.x,vW.z,vW.y,vec4(wx.xz,wy.xz))*pw.x;if(pw.y>.02)wall+=face(vW.y+31.,vW.z,vW.x,vec4(wx.yz,wy.yz))*pw.y;}
-      vec3 fine=tri(0.,vW/3.1,aw),fine2=tri(2.,vW/.83,aw);wall*=mix(1.,lum(fine)/.115,.38)*mix(1.,lum(fine2)/.38,.35*smoothstep(80.,10.,dist));
-      float steep=1.-smoothstep(.52,.76,nn.z+.12*(gn(gp*.7)-.5));
+      // steep rock, from rock.js
+      float steep=1.-smoothstep(.62,.80,nn.z+.10*(gn(gp*.7)-.5));${far ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
       vec4 pl=${far ? "vec4(0.,1.,0.,0.)" : "texture2D(plan,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".))"};float up=pl.g*8.,road=smoothstep(.25,.75,pl.r+.25*(gn(gp*1.1)-.5)),path=pl.b;
       float big=gn(gp*.09)*.55+gn(gp*.31+4.)*.45;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);float stony=smoothstep(.45,.7,big+.25*smoothstep(.25,.6,1.-nn.z));
       vec3 red=vec3(.50,.245,.150),pink=vec3(.56,.335,.235),soil=mix(red,pink,smoothstep(.3,.7,gn(gp*.045+9.)*.7+big*.3));
@@ -201,18 +171,18 @@ export async function makeTrailhead(K) {
       flo=mix(flo,mix(flo,vec3(.255,.215,.125),.42),full*.55*(.5+gn(gp*2.7)));
       vec3 rd=mix(vec3(.70,.455,.335),vec3(.64,.36,.245),smoothstep(.4,.7,gn(gp*.13+2.)))*mix(1.,lum(t1)/.16,.55)*(.93+.14*gn(gp*vec2(.6,.6)));flo=mix(flo,rd,max(road,path*.7));
       vec3 bar=mix(vec3(.60,.375,.27),vec3(.55,.31,.215),big)*mix(1.,lum(t1)/.16,.5);flo=mix(flo,bar,(1.-smoothstep(.25,.9,up))*(1.-road)*.8);
-      ${far ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s}.,1.-(${F.y1}.-gp.y)/${F.ny * F.s}.)).rgb;flo=aer*vec3(1.10,.90,.77)*1.15*mix(1.,lum(t3)/.20,.7)*(.7+.6*gn(gp*.21));flo=mix(flo,vec3(.13,.135,.07),smoothstep(.60,.68,gn(gp*.17)*.55+gn(gp*.43)*.45)*.7);wall=mix(wall,aer*vec3(1.2,.98,.84)*1.2,.35);steep=1.-smoothstep(.62,.88,nn.z);` : ""}
+      ${far ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s}.,1.-(${F.y1}.-gp.y)/${F.ny * F.s}.)).rgb;flo=aer*vec3(1.10,.90,.77)*1.15*mix(1.,lum(t3)/.20,.7)*(.7+.6*gn(gp*.21));flo=mix(flo,vec3(.13,.135,.07),smoothstep(.60,.68,gn(gp*.17)*.55+gn(gp*.43)*.45)*.7);wall=mix(wall,aer*vec3(1.2,.98,.84)*1.2,.35);` : ""}
       vec3 col=mix(flo,wall,steep);float over=vW.z-flow(gp).x-.3*gn(gp*1.3)-.12;float damp=max(uWet*mix(.7,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.4,over));col*=mix(vec3(1.),mix(vec3(.72,.67,.65),vec3(.80,.76,.75),steep),damp);${far ? "" : "col*=1.-.62*texture2D(under,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".)).r*(1.-steep);"}diffuseColor.rgb=col;
-      {vec3 rn=tri(1.,vW/3.1,aw)*2.-1.,w2=tri(3.,vW/.83,aw)*2.-1.,tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nk=smoothstep(200.,15.,dist);vec2 r2=(rn.xy*.8+w2.xy*.5*nk)*steep,f2=mix(sn.xy*.7,tn.xy*1.1,stony)*(1.-steep)*nk*(1.-road*.5);vec3 e1=normalize(vec3(nn.y,-nn.x,.0001)),e2=cross(nn,e1);bend=e1*r2.x+e2*r2.y+vec3(f2,0.);}`,
+      {vec3 tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nk=smoothstep(200.,15.,dist);vec2 f2=mix(sn.xy*.7,tn.xy*1.1,stony)*(1.-steep)*nk*(1.-road*.5);bend=rkN*steep+vec3(f2,0.);}`,
           )
           .replace(
             "#include <normal_fragment_maps>",
             "normal=normalize(normal+mat3(viewMatrix)*vec3(bend.x,bend.z,-bend.y));",
           )
-          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.50,damp);")
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.50,damp)-.2*rkWet*steep;")
           .replace(
             "#include <aomap_fragment>",
-            "{float o=clamp(pow(vAo*1.15,1.2),0.,1.);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.48)*.26*(1.-o)*(1.-uWet*.3);}",
+            "{float o=clamp(pow(vAo*1.15,1.2),0.,1.)*mix(1.,rkO,steep);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.48)*.26*(1.-o)*(1.-uWet*.3);}",
           );
     };
     m.customProgramCacheKey = () => "lot" + far;
