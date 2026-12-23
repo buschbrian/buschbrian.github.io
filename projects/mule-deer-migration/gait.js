@@ -7,6 +7,8 @@ const { sin, cos, hypot, atan2, PI, exp } = Math;
 export const STRIDE = 0.94,
   REST = 0.15, // strides a second that close.js still counts while the tracked deer stands
   HALT = 8 / 48; // a point in the walk with every hoof near the ground, where a deer can stop and start
+const SWING = 0.8, // how far the shoulder blade turns, in radians, and slides, for each meter the hoof is ahead
+  SLIDE = 0.12;
 const DUTY = 0.64,
   REACH = (STRIDE * DUTY) / 2,
   rot = ([x, y], a) => [x * cos(a) - y * sin(a), x * sin(a) + y * cos(a)],
@@ -221,7 +223,7 @@ export function herdRig(n) {
     hooves = Array.from({ length: n }, () => LEGS.map(() => [0, 0, 0]));
   // look = [yaw, pitch] of the head against the body, ears = [left, right] and tail are turns, bend is the curve of
   // the path under the deer in radians a meter, ground(x, z) is how far the land is above the plane of the deer's feet
-  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, bend = 0, breath = 0, ground, clock, idle }) => {
+  const pose = (row, { phase, a = 0, b = a, mix: k = 0, look = [0, 0], ears = [0, 0], tail = 0, chew = 0, bend = 0, breath = 0, ground, clock, idle }) => {
     const t = ((phase % 1) + 1) % 1,
       p = k < 0.002 ? side(a, t) : k > 0.998 ? side(b, t) : blend(side(a, t), side(b, t), k),
       put = (bone, extra, rest, now, turn) => {
@@ -248,12 +250,15 @@ export function herdRig(n) {
       hipRest = [-0.1, 0.8],
       hipNow = ap(hipRest, rest, now, p.pitch),
       chest = new THREE.Matrix4(),
-      pelvis = new THREE.Matrix4();
+      pelvis = new THREE.Matrix4(),
+      loin = new THREE.Matrix4();
     about(chest, 0, 0.78, 0, p.yawChest + bend * 0.22, p.rollChest + tilt);
     about(pelvis, 0, 0.78, 0, p.yawHip - bend * 0.3, p.rollHip + tilt);
-    for (const q of [chest, pelvis]) q.elements[14] += p.sway;
+    about(loin, 0, 0.78, 0, (p.yawHip + p.yawChest) / 2 - bend * 0.04, (p.rollHip + p.rollChest) / 2 + tilt);
+    for (const q of [chest, loin, pelvis]) q.elements[14] += p.sway;
     put(B.chest, chest, rest, now, p.pitch);
     put(B.pelvis, pelvis, hipRest, hipNow, p.pitch + p.hip);
+    put(B.loin, loin, hipRest, hipNow, p.pitch + p.hip / 2);
 
     let turn = p.pitch,
       up = [rest, now, turn];
@@ -269,6 +274,7 @@ export function herdRig(n) {
       put(B[name], reach, J[name], at, turn);
       up = [J[name], at, turn];
     });
+    put(B.jaw, reach, J.jaw, ap(J.jaw, ...up), turn - chew);
     const earAt = ap(J.ear, ...up);
     [
       ["earL", 1],
@@ -280,17 +286,25 @@ export function herdRig(n) {
     });
     const tailAt = ap(J.tail, hipRest, hipNow, p.pitch + p.hip);
     about(M, tailAt[0], tailAt[1], 0, 0, tail);
-    put(B.tail, M.premultiply(pelvis), J.tail, tailAt, p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35);
+    const tailTurn = p.pitch + p.hip + p.tail * rad - Math.abs(tail) * 0.35;
+    put(B.tail, M.premultiply(pelvis), J.tail, tailAt, tailTurn);
+    put(B.tail2, M, J.tail2, plus(rot(sub(J.tail2, J.tail), tailTurn), tailAt), tailTurn);
 
     LEGS.forEach(([n, s], i) => {
       const fr = n[0] === "F",
         R = fr ? J.F : J.H,
         l = p.legs[i],
         z = s * 0.077,
-        root = fr ? ap(R[0], rest, now, p.pitch) : ap(R[0], hipRest, hipNow, p.pitch + p.hip);
-      // the shoulder blade slides on the ribs: forward with the leg, and up when the leg carries weight
-      root[0] += l.dx * (fr ? 0.32 : 0.07);
-      root[1] += fr ? 0.013 * (l.load - 0.45) : 0;
+        root = fr ? ap(J.blade, rest, now, p.pitch) : ap(R[0], hipRest, hipNow, p.pitch + p.hip);
+      if (fr) {
+        // the shoulder blade slides and turns on the ribs: forward with the leg, and up when the leg carries weight
+        const swung = p.pitch + l.dx * SWING;
+        root[0] += l.dx * SLIDE;
+        root[1] += 0.013 * (l.load - 0.45);
+        put(B[s > 0 ? "bladeL" : "bladeR"], chest, J.blade, root, swung);
+        const point = plus(root, rot(sub(R[0], J.blade), swung));
+        [root[0], root[1]] = point;
+      } else root[0] += l.dx * 0.07;
       P.set(root[0], root[1], z).applyMatrix4(fr ? chest : pelvis);
       const top = [P.x, P.y],
         toe = [R[4][0] + l.x, l.y + land[i]],
