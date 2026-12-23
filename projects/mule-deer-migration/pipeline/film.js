@@ -18,7 +18,7 @@ document.body.inert = true; for (const e of ["pointerdown", "pointermove", "whee
 D.freeze();
 // captions: [from, to, html, class]
 const cap = (list, t) => { let o = 0, c = null; for (const q of list) if (t >= q[0] && t < q[1]) { c = q; o = Math.min(q[0] <= 0 ? 1 : clamp((t - q[0]) / .3), clamp((q[1] - t) / .25)); } const el = $("#cap"); if (c && el.dataset.h !== c[2]) { el.innerHTML = c[2]; el.dataset.h = c[2]; } el.className = c?.[3] || ""; el.style.opacity = c ? ease(o) : 0; $("#film .g").style.opacity = c && c[3] === "side" ? 0 : c ? 1 : .5; };
-const date = (o) => { const e = $("#dt"); e.style.opacity = o; e.className = document.body.classList.contains("spring") ? "sp" : ""; e.innerHTML = $("#day").textContent + "<small>" + $("#n").textContent + "</small>"; };
+const date = (o) => { const e = $("#dt"); e.style.opacity = o; e.className = document.body.classList.contains("spring") ? "sp" : ""; const s = document.createElement("small"); s.textContent = $("#n").textContent; e.replaceChildren($("#day").textContent, s); };
 const mode = (m) => { vh.style.visibility = m === "view" || m === "end" ? "visible" : "hidden"; $("#pic").hidden = m !== "pic"; $("#end").hidden = m !== "end"; date(0); };
 const S = {};
 S.old = { n: 354, init() { mode("map"); D.go("old", true); Object.assign(D.om, { u: 0, dir: 1, wait: 0 }); D.setPlay(true); }, at(i) { const t = i * dt; if (t < 3.1) { D.om.u = 0; D.step(.00001); } else D.step(dt);
