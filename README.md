@@ -1,6 +1,6 @@
 # Brian Busch Portfolio
 
-A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/`, `projects/zion-subway/` and `projects/grand-wash-flood/` load from the owner's Cloudflare R2 bucket.
+A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The site serves its own copy of the Inter font from `assets/fonts/`. The videos and the two Subway note models load from the owner's Cloudflare R2 bucket at `assets.dustandstarlight.com`. Large 3D binary assets for `projects/grosvenor-arch/`, `projects/zion-subway/` and `projects/grand-wash-flood/` load from the owner's Cloudflare R2 bucket.
 
 The live site is at <https://buschbrian.github.io/>.
 
@@ -44,7 +44,7 @@ Each page is an `index.html` file in its own folder.
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
 - The Lines Moved Too: `notes/the-lines-moved-too/`. Its maps load Three.js from the explorer folder. See [Population history pages](#population-history-pages).
-- Map animations: `assets/video/`
+- Map animations: in Cloudflare R2. `scripts/media/files.json` lists them, and `scripts/media/bucket.py` checks, downloads and adds them. Captions stay in `assets/video/`.
 - Fixed figure data: `assets/data/map-challenge-2026.json`
 
 Responsive WebP images are in `assets/images/r/`. The original JPG files in `assets/images/` are the fallback images.
