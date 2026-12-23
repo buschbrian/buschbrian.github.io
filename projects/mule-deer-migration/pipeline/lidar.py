@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.14"
 # dependencies = ["laspy[lazrs]","numpy","scipy"]
 # ///
-"""Ground every metre and trees with heights at each stop, from USGS lidar flown for Kane County in 2019. EPSG:26912.
+"""Ground every meter and trees with heights at each stop, from USGS lidar flown for Kane County in 2019. EPSG:26912.
 
 lidar.py fetch NAME     reads one stop from the public cloud copy with PDAL and writes $MULE_DEER/lidar/NAME.laz
 lidar.py ground NAME    writes data/fine-NAME.bin and $MULE_DEER/lidar/NAME.json
@@ -38,7 +38,7 @@ def fetch(name):
 def ground(name):
     import laspy
     s = STOPS[name]; L = laspy.read(RAW / f"{name}.laz"); x, y, z, c = (np.asarray(v) for v in (L.x, L.y, L.z, L.classification)); e, n = utm(s["x"], s["z"]); N = s["size"]; print(name, len(x), "points", round(len(x) / N**2, 1), "a square metre")
-    # one cell a metre, row 0 in the north. Ground is the mean of the ground returns in a cell
+    # one cell a meter, row 0 in the north. Ground is the mean of the ground returns in a cell
     i, j = ((x - e + N / 2)).astype(int).clip(0, N - 1), ((n + N / 2 - y)).astype(int).clip(0, N - 1); g = c == 2; k = j[g] * N + i[g]
     w = np.bincount(k, minlength=N * N).reshape(N, N); G = np.bincount(k, z[g], N * N).reshape(N, N) / np.maximum(w, 1); near = distance_transform_edt(w == 0, return_distances=False, return_indices=True); G = gaussian_filter(G[tuple(near)], .7)
     np.save(RAW / f"{name}-ground.npy", G.astype("float32"))

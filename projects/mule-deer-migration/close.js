@@ -311,7 +311,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         grp.add(bank);
       }
 
-      // the walk: the deer's track from this moment on, in meters from the patch centre
+      // the walk: the deer's track from this moment on, in meters from the patch center
       const bed = s.bed && trail(s.bed),
         loc = (t) => {
           if (bed) return bed.at(START + (t - s.t) * 1000);
@@ -600,18 +600,23 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         },
         log = (q) => stick(q, 0.54, 0.1),
         branch = (q) => stick(q, 0.5, 0.15),
+        clump = (q) => disc(q, 0.42 * q.s),
+        stone = (q) => disc(q, q.s > 0.35 ? 0.5 * q.s : 0),
         solid = [
           ...near.map((q) => disc(q, (pine ? 0.25 : 0.5) * q.s)),
-          ...[...bush.sage, ...bush.rabbit].map((q) => disc(q, 0.42 * q.s)),
-          ...rk.filter((q) => q.s > 0.35).map((q) => disc(q, 0.5 * q.s)),
+          ...[...bush.sage, ...bush.rabbit].map(clump),
+          ...rk.filter((q) => q.s > 0.35).map(stone),
           ...logs.map(log),
           ...wood.map(branch),
         ];
       const company = bed ? file(bed, gy, s.t) : companions({ loc, t0: s.t, gy, lit, behind: s.name === "highway", solid, grass: gr });
-      // logs and branches lie where they fall, but not across a path one of the deer has to take
+      // logs, branches, shrubs and stones are decoration, so any in a path one of the deer has to take is left out
       for (const [list, line] of [
         [logs, log],
         [wood, branch],
+        [bush.sage, clump],
+        [bush.rabbit, clump],
+        [rk, stone],
       ])
         for (let i = list.length - 1; i >= 0; i--) if (company.meets(line(list[i]))) list.splice(i, 1);
       const split = (l, d) => [l.filter((q) => q.d < d), l.filter((q) => q.d >= d)],

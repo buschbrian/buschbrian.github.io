@@ -507,7 +507,7 @@ export async function start(say = () => {}, show = () => {}) {
     if (view === "old" && v !== "old") land();
     if (view === "deer" && v !== "deer" && sq.c > 0.02 && !cut && !calm) {
       // halfway to the crossing, ease out from where the camera is
-      if (sq.ph === "hop") Object.assign(sq, { u: 0, p0: cam.position.clone(), q0: ctl.target.clone() });
+      if (sq.ph === "hop") Object.assign(sq, { u: 0, turn: 0, p0: cam.position.clone(), q0: ctl.target.clone() });
       sq.next = v;
       sq.ph = "leave";
       document.querySelectorAll("[data-v]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.v === v));
@@ -923,9 +923,16 @@ export async function start(say = () => {}, show = () => {}) {
       ctl.target.lerpVectors(sq.q0, s.look, sm(0, 0.75, u));
     }
     if (sq.u < 1) {
-      const u = ease(sq.u);
-      cam.position.lerpVectors(sq.p0, cam.position.clone(), u);
-      ctl.target.lerpVectors(sq.q0, ctl.target.clone(), u);
+      const u = ease(sq.u),
+        look = ctl.target.clone();
+      ctl.target.lerpVectors(sq.q0, look, u);
+      if (sq.next) {
+        // leaving halfway to the crossing: swing round the deer, as a straight line would pass over it and whip the view
+        const [a, b] = [sq.p0.clone().sub(sq.q0), cam.position.clone().sub(look)].map((v) => new THREE.Spherical().setFromVector3(v));
+        sq.turn = mixA(sq.turn, b.theta - a.theta, 1); // keeps turning the way it started
+        a.set(a.radius * (b.radius / a.radius) ** u, a.phi + (b.phi - a.phi) * u, a.theta + sq.turn * u);
+        cam.position.setFromSpherical(a).add(ctl.target);
+      } else cam.position.lerpVectors(sq.p0, cam.position.clone(), u);
     }
     scene.fog.density = 0.0042 + 0.026 * c;
     cam.near = Math.max(0.02, Math.min(0.08, r * 0.5));
