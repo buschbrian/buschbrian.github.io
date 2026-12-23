@@ -374,9 +374,10 @@ export async function start(say = () => {}, show = () => {}) {
   {
     const e = S.under.find((u) => u.box);
     lab("Elk crossing and fence, 2019", ...e.xz, 0.55, "", () => view !== "north");
-    for (const [n, p] of Object.entries(S.places)) lab(n, ...p, 0.45, /Peak/.test(n) ? "big" : "");
+    // where two names would touch, the first one here stays
     const mid = S.wanted[S.wanted.length >> 1];
     lab("Crossings and fence wanted, miles 72 to 89", ...mid, 0.6, "gap", () => view === "north");
+    for (const [n, p] of Object.entries(S.places)) lab(n, ...p, 0.45, /Peak/.test(n) ? "big" : "");
   }
 
   // views
@@ -453,8 +454,8 @@ export async function start(say = () => {}, show = () => {}) {
         k = 0.5 * q,
         [lx, lz] = [mix(ax, mx, k), mix(az, mz, k)],
         [ex, ez] = on(mix(-39, -29.6, q), mix(-5.5, 0.7, q)),
-        // a drag stops before the camera reaches the road fill
-        turn = (orb[0] = cl(orb[0], -1.2, 1.2)),
+        // a drag stops before the camera reaches the road fill or the wing fence
+        turn = (orb[0] = cl(orb[0], -1, 1.2)),
         [dx, dz] = [ex - lx, ez - lz];
       let x = lx + (dx * cos(turn) - dz * sin(turn)) * orb[2],
         z = lz + (dx * sin(turn) + dz * cos(turn)) * orb[2];
@@ -475,10 +476,19 @@ export async function start(say = () => {}, show = () => {}) {
       z = mix(hz + sin(turn) * r, bz, back);
     const [u, v] = g.inArch(x, z),
       room = a.span / 2 - 0.85;
-    if (Math.abs(u) < a.length / 2 + 3 && Math.abs(v) > room && back > 0.3) {
-      const k = v - Math.sign(v) * room;
-      x += k * a.az;
-      z -= k * a.ax;
+    if (Math.abs(u) < a.length / 2 + 3 && Math.abs(v) > room) {
+      if (back > 0.3) {
+        const k = v - Math.sign(v) * room;
+        x += k * a.az;
+        z -= k * a.ax;
+      } else {
+        // a drag brings the camera nearer before it reaches the road fill
+        const [u0, v0] = g.inArch(hx, hz),
+          edge = Math.sign(u0) * (a.length / 2 + 3),
+          k = max((Math.sign(v) * room - v0) / (v - v0), Math.abs(u0) > Math.abs(edge) ? (edge - u0) / (u - u0) : 0);
+        x = mix(hx, x, k);
+        z = mix(hz, z, k);
+      }
     }
     const y = g.gy(x, z) + (1.35 - 0.1 * back) * mix(1, big, 0.6) + cl(orb[1], 0, 2) * (1 - back);
     return { eye: km(x, y, z), look: km(hx, g.gy(hx, hz) + 0.85 * big, hz) };
@@ -677,7 +687,7 @@ export async function start(say = () => {}, show = () => {}) {
       P3.copy(l.p);
       P3.y = (P3.y + l.up) * ys;
       P3.project(cam);
-      const px = ((P3.x + 1) / 2) * innerWidth,
+      const px = max(l.half + 6, min(innerWidth - l.half - 6, ((P3.x + 1) / 2) * innerWidth)),
         py = ((1 - P3.y) / 2) * innerHeight,
         off =
           !l.when() ||
