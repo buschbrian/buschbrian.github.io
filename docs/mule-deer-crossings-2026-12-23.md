@@ -1,6 +1,6 @@
 # Where new crossings would serve the most tracked deer on US 89, December 23, 2026
 
-This record covers a model of US 89 between miles 30 and 63, from east of the deer fence to the edge of Kanab. It ranks places to study first. It does not choose sites, and nothing on the website uses it yet. Crash records are not used, so it shows where collared deer cross and says nothing about where drivers hit them.
+This record covers a model of US 89 between miles 30 and 63, from east of the deer fence to the edge of Kanab. It ranks places to study first. It does not choose sites. The three places appear in the 3D scene under "More crossings" and in the note. Crash records are not used, so it shows where collared deer cross and says nothing about where drivers hit them.
 
 ![Two charts along US 89: collared deer, and the crossings that open structures do not serve. Both have a sharp peak near mile 54](screenshots/mule-deer-crossings.png)
 

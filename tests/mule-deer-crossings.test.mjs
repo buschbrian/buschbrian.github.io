@@ -6,6 +6,7 @@ const read = path => readFileSync(new URL("../" + path, import.meta.url), "utf8"
 const model = JSON.parse(read("projects/mule-deer-migration/data/crossings.json"));
 const scene = JSON.parse(read("projects/mule-deer-migration/data/scene.json"));
 const record = read("docs/mule-deer-crossings-2026-12-23.md");
+const note = read("notes/south-for-the-winter/index.html");
 const percent = value => `${Math.round(value * 100)}%`;
 
 test("The crossing model uses every tracked crossing in the scene", () => {
@@ -22,6 +23,24 @@ test("The crossings and deer near each site match the scene", () => {
     assert.equal(site.crossings.reduce((sum, value) => sum + value, 0), near.length);
     assert.equal(site.deer, new Set(near.map(hit => scene.routes[hit[3]].d)).size);
   }
+});
+
+test("The scene draws each site on the road at its mile", () => {
+  for (const { mile, xz } of model.sites) {
+    const at = scene.miles[Math.floor(mile)];
+    assert.ok(Math.hypot(xz[0] - at[0], xz[1] - at[1]) < 1.2, `mile ${mile}`);
+    assert.ok(Math.min(...scene.roads.flat().map(([x, z]) => Math.hypot(x - xz[0], z - xz[1]))) < 0.2, `mile ${mile} is off the road`);
+  }
+});
+
+test("The note gives the same results as the model", () => {
+  const [first, ...rest] = model.sites, near = rest.map(site => Math.round(site.mile));
+  assert.ok(note.includes(`one near mile ${Math.round(first.mile)}, and two near the east end of the fence at miles ${near.join(" and ")}`));
+  assert.ok(note.includes(`came first in ${Math.round(first.first * 100)} of every 100 test runs`));
+  assert.equal(first.deer, 10);
+  assert.ok(note.includes("Ten tracked deer crossed near it"));
+  assert.ok(note.includes(`only ${model.deer} collared deer`));
+  assert.equal(Object.keys(model.open).length, 7);
 });
 
 test("The record gives the same results as the model", () => {

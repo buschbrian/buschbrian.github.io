@@ -26,10 +26,11 @@ export async function start(say = () => {}, show = () => {}) {
         throw new Error("The map data did not load.");
       }),
     parts = growParts(load, url),
-    [S, CL, PA, hb, tex, paperT, bandT] = await Promise.all([
+    [S, CL, PA, MORE, hb, tex, paperT, bandT] = await Promise.all([
       get("scene.json", "json"),
       get("close.json", "json"),
       get("paper.json", "json"),
+      get("crossings.json", "json"),
       get("heights.bin", "arrayBuffer"),
       load(url(small ? "ground-lite.webp" : "ground.webp")),
       load(url("paper.webp")),
@@ -302,6 +303,21 @@ export async function start(say = () => {}, show = () => {}) {
       return b;
     });
 
+  // the places a model picks for more crossings: the taller the marker, the more tracked deer it would serve
+  let shownPicks = 0;
+  const TALL = 19,
+    picks = MORE.sites.map(({ xz: [x, z], adds }) => {
+      const m = new THREE.Mesh(
+        new THREE.ConeGeometry(0.5, 1, 32).rotateX(Math.PI).translate(0, 0.5, 0),
+        new THREE.MeshLambertMaterial({ color: "#5fe0dc", emissive: "#1c5f66" }),
+      );
+      m.position.set(x, surf(x, z) + 0.05, z);
+      m.userData = { h: adds * TALL };
+      m.visible = false;
+      scene.add(m);
+      return m;
+    });
+
   // from above, every deer is a point of light at its place on the trail
   const N = 160,
     LP = new Float32Array(N * 3),
@@ -417,13 +433,20 @@ export async function start(say = () => {}, show = () => {}) {
 
   // place names
   const LB = [];
-  const lab = (s, x, z, up, cls = "") => {
+  const lab = (s, x, z, up, cls = "", pick = false) => {
     const e = document.createElement("div");
     e.className = "lab " + cls;
     e.textContent = s;
     $("#labels").append(e);
-    LB.push({ e, p: new THREE.Vector3(x, surf(x, z) + up, z) });
+    LB.push({ e, pick, p: new THREE.Vector3(x, surf(x, z) + up, z) });
   };
+  {
+    // the second and third places are too close together for a name each
+    const [a, ...b] = MORE.sites,
+      name = (q) => Math.round(q.mile);
+    lab("Mile " + name(a), ...a.xz, a.adds * TALL + 0.35, "more", true);
+    lab("Miles " + b.map(name).join(" and "), ...b[0].xz, b[0].adds * TALL + 0.35, "more", true);
+  }
   for (const [n, [x, z]] of Object.entries(S.places))
     if (n !== "Johnson Canyon") lab(n, x, z, 0.7, /Plateau|Mountain/.test(n) ? "big" : "");
   const mid = (p) => p[p.length >> 1];
@@ -451,6 +474,18 @@ export async function start(say = () => {}, show = () => {}) {
         [G[0] - 7, 9.5, G[1] + 19],
         [G[0] + 1.5, 5, G[1] - 4],
       ],
+      // a tall screen looks along the road, so all three places fit
+      get more() {
+        return innerWidth < innerHeight
+          ? [
+              [8, 16, 48],
+              [34, 4, 23],
+            ]
+          : [
+              [31.5, 16.5, 54],
+              [37, 4, 22],
+            ];
+      },
       deer: null,
     };
   const STOP = [
@@ -478,6 +513,9 @@ export async function start(say = () => {}, show = () => {}) {
       "West of the fence, tracked deer crossed open highway. As of April 2026, 7.2 more miles of fence were planned here.",
     ],
   };
+  SAY.more = Array(2).fill(
+    "A simple model of these trips picks three places to study for more crossings. Mile 54 comes first, unless deer already use the bridge there.",
+  );
   const sq = {
     i: 0,
     c: 0,
@@ -519,6 +557,7 @@ export async function start(say = () => {}, show = () => {}) {
       fly = null;
     }
     view = v;
+    if (cut || calm) shownPicks = v === "more" ? 1 : 0;
     orb = [0, 0, 1];
     held = false;
     if (v === "deer") {
@@ -662,8 +701,13 @@ export async function start(say = () => {}, show = () => {}) {
     for (const b of bars) {
       let c = 0;
       for (const h of b.userData.h) if (f ? h[2] === 1 && h[0] <= t : h[2] === 1 || h[0] <= t) c++;
-      b.visible = c > 0;
+      b.visible = c > 0 && view !== "more";
       b.scale.y = Math.max(0.001, c * PER);
+    }
+    shownPicks = clamp(shownPicks + (view === "more" ? dt : -dt) / 0.9);
+    for (const m of picks) {
+      m.visible = shownPicks > 0;
+      m.scale.y = Math.max(0.001, m.userData.h * ease(shownPicks));
     }
     const d0 = Math.floor(D_);
     if (d0 !== cd) {
@@ -691,6 +735,8 @@ export async function start(say = () => {}, show = () => {}) {
       const d = cam.position.distanceTo(P3);
       P3.project(cam);
       const off =
+        (l.pick && shownPicks < 0.7) ||
+        (view === "more" && l.e.classList.contains("road")) ||
         P3.z > 1 ||
         Math.abs(P3.x) > 1.05 ||
         P3.y < -0.62 ||
@@ -715,7 +761,7 @@ export async function start(say = () => {}, show = () => {}) {
     for (const c of world.children)
       if (c.material?.map !== tex) {
         if ((low && sq.c > 0.62) || (view === "old" && shown <= 0 && EVERY.value <= 0)) c.visible = false;
-        else if (!bars.includes(c)) c.visible = true;
+        else if (!bars.includes(c) && !picks.includes(c)) c.visible = true;
       }
     FADE.value = low ? 1 - sm(0.24, 0.6, sq.c) : 1;
     for (const [m, o] of soft_) m.opacity = o * FADE.value * shown;
