@@ -267,6 +267,8 @@ const K = {
   brisket: C(72, 65, 57),
   tan: C(128, 114, 102),
   bridge: C(158, 148, 138),
+  under: C(164, 152, 138),
+  dust: C(170, 149, 124),
 };
 function coat(x, y, z, nx, ny, nz) {
   const s = abs(z),
@@ -323,6 +325,9 @@ function coat(x, y, z, nx, ny, nz) {
     fur = mix(fur, 0.0028, hd);
     fur *= 1 - nose(x, y, s); // deer.js paints the pad itself, pixel by pixel
   }
+  // dust on the lower legs, and dried mud in patches there and on the belly
+  const mud = max(ss(0.4, 0.1, y), ss(0.63, 0.57, y) * ss(-0.1, -0.6, ny) * 0.6);
+  if (mud) c = cm(c, K.dust, mud * mix(0.1, 1, ss(0.42, 0.62, cloud(x * 34, y * 22, z * 34))));
   const hf = ss(0.04, 0.032, y);
   c = cm(c, K.hoof, hf);
   fur *= 1 - hf;
@@ -613,8 +618,9 @@ export function build(cell = 0.008) {
     const pt = (u, v, o) => {
       const w = 0.0525 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.58) * (1 - 0.12 * u) + 0.004,
         cu = mix(2.15, 0.85, ss(0, 0.6, u)),
+        nick = s > 0 ? 1 - 0.13 * exp(-(((u - 0.66) / 0.028) ** 2)) * ss(0.5, 1, v) : 1, // torn long ago
         a = v * cu,
-        R = w / sin(min(cu, PI / 2)),
+        R = (w * nick) / sin(min(cu, PI / 2)),
         r = R + o;
       return base
         .clone()
@@ -712,6 +718,41 @@ const speck = (i, j, k) => {
   };
 // how near a point is to the line of the mouth, which deer.js paints
 const lip = (x, y, a, b) => ss(b, a, abs(y - 0.9835 + (x - 0.79) * 0.42)) * ss(0.728, 0.745, x);
+// ---- a season of weather. Where the coat stands up in rough locks, 0 to 1
+const shag = (x, y, z) => {
+  const s = abs(z),
+    hind = ss(-0.3, -0.42, x),
+    where = max(
+      ss(0.27, 0.36, x) * ss(0.72, 0.8, y), // neck
+      ss(0.2, 0.28, x) * ss(0.84, 0.74, y), // brisket
+      ss(0.835, 0.875, y) * ss(0.05, 0.02, s) * mix(0.35, 0.7, ss(-0.1, 0.05, x)), // withers and spine
+      ss(0.1, 0.03, hypot(x + 0.15, (y - 0.66) * 0.8)) * 0.9, // fold of the flank
+      hind * ss(0.5, 0.62, y) * 0.9, // back of the thigh
+    );
+  return mix(0.35, 1, where) * ss(0.44, 0.68, cloud(x * 15 + 3, y * 15, z * 15)) * ss(0.42, 0.56, y) * (1 - headed(x, y));
+};
+// places that rub: x, y, size, and how worn on the left and on the right
+const WORN = [
+  [0.298, 0.705, 0.05, 0.7, 0.95], // point of the shoulder
+  [-0.245, 0.862, 0.042, 0.9, 0.6], // hip
+  [0.16, 0.6, 0.036, 0.6, 0.85], // elbow
+  [-0.425, 0.715, 0.042, 0.8, 0.5], // edge of the rump
+];
+const worn = (x, y, z) => {
+  let w = 0;
+  if (abs(z) > 0.03)
+    for (const [a, b, r, l, q] of WORN) {
+      const d = hypot(x - a, y - b) / r;
+      if (d < 1.4) w = max(w, (z > 0 ? l : q) * ss(1, 0.25, d + (cloud(x * 60, y * 60, z * 30) - 0.5) * 0.9));
+    }
+  return w;
+};
+// three burrs: on the left of the brisket, the right of the neck and the right thigh
+const BURRS = [
+  [0.345, 0.742, 1],
+  [0.402, 0.868, -1],
+  [-0.372, 0.655, -1],
+];
 // how much of the photo shows in the coat on the side of the body
 export const PHOTO = 0.6;
 export function hairs(geo, photo, count, seed = 7) {
@@ -808,12 +849,14 @@ export function hairs(geo, photo, count, seed = 7) {
     grid = new Map(),
     key = (a, b, c) => (floor(a / cell) + 64) * 65536 + (floor(b / cell) + 8) * 256 + floor(c / cell) + 64,
     leaders = floor(count / 18),
-    lean = new Float32Array(leaders * 4);
+    lean = new Float32Array(leaders * 4),
+    rough = new Float32Array(leaders);
   for (let i = 0; i < leaders; i++) {
     const q = key(root[3 * i], root[3 * i + 1], root[3 * i + 2]);
     if (!grid.has(q)) grid.set(q, []);
     grid.get(q).push(i);
     lean.set([bell(), bell(), bell(), rnd()], 4 * i);
+    rough[i] = shag(root[3 * i], root[3 * i + 1], root[3 * i + 2]) * mix(0.5, 1.2, rnd());
   }
   const data = new Uint8Array(count * 4),
     bi = new Uint8Array(count * 4),
@@ -855,24 +898,34 @@ export function hairs(geo, photo, count, seed = 7) {
     [dx, dy, dz] = [dx - m * nx, dy - m * ny, dz - m * nz];
     const dl = hypot(dx, dy, dz),
       dk = dl > 0.05 ? 1 / dl : 0,
-      len = K_[0] * mix(0.6, 1.15, rnd()) * (guard ? 1.15 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
-      lift = K_[1] * mix(0.7, 1.3, rnd()) * (guard ? 1.2 : 1),
-      lk = 4 * max(best, 0);
-    let wx = lean[lk] * 0.09 + bell() * 0.07,
-      wy = lean[lk + 1] * 0.09 + bell() * 0.07,
-      wz = lean[lk + 2] * 0.09 + bell() * 0.07;
+      ear = bone === B.earL || bone === B.earR,
+      tail = bone === B.tail || bone === B.tail2,
+      // a rough lock is longer, stands up and draws together
+      wild = best < 0 || ear || tail ? 0 : rough[best],
+      free = ear || tail ? 0 : mix(0.3, 1, ss(0.36, 0.52, y)) * (1 - headed(x, y)),
+      part = free * ss(0.0035, 0.0095, sqrt(bd)), // the dark line where two locks part
+      thin = ear ? 0 : worn(x, y, z),
+      burr = BURRS.some(([a, b, q]) => z * q > 0 && hypot(x - a, y - b) < 0.006),
+      len = burr ? 0.007 : (1 + 0.4 * wild) * (1 - 0.5 * thin) * mix(1, mix(0.86, 1.16, lean[4 * max(best, 0) + 1] / 3 + 0.5), free) * K_[0] * mix(0.6, 1.15, rnd()) * (guard ? 1.15 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
+      lift = burr ? 1.6 * rnd() : (K_[1] + 0.13 * wild) * mix(0.7, 1.3, rnd()) * (guard ? 1.2 : 1),
+      lk = 4 * max(best, 0),
+      sway = burr ? 0.8 : 0.09 + 0.05 * free + 0.16 * wild;
+    let wx = lean[lk] * sway + bell() * 0.07,
+      wy = lean[lk + 1] * sway + bell() * 0.07,
+      wz = lean[lk + 2] * sway + bell() * 0.07;
     m = wx * nx + wy * ny + wz * nz;
     [wx, wy, wz] = [wx - m * nx, wy - m * ny, wz - m * nz];
     let [qx, qy, qz] = best < 0 || guard ? [0, 0, 0] : [root[3 * best] - x, root[3 * best + 1] - y, root[3 * best + 2] - z];
     m = qx * nx + qy * ny + qz * nz;
     [qx, qy, qz] = [qx - m * nx, qy - m * ny, qz - m * nz];
-    const pm = min(1, (len * 0.5) / (hypot(qx, qy, qz) + 1e-9)) * K_[3];
+    const pm = min(1, (len * 0.5) / (hypot(qx, qy, qz) + 1e-9)) * (burr ? 0 : min(0.75, K_[3] + 0.16 * free + 0.25 * wild));
     tip[3 * i] = (dx * dk + wx + nx * lift) * len + qx * pm;
     tip[3 * i + 1] = (dy * dk + wy + ny * lift) * len + qy * pm;
     tip[3 * i + 2] = (dz * dk + wz + nz * lift) * len + qz * pm;
     // hairs on the line of the mouth sink under the skin, so the line stays whole from far off
     const sunk = 0.004 * lip(x, y, 0.0026, 0.0036) * headed(x, y);
     if (sunk) for (let q = 0; q < 3; q++) root[3 * i + q] -= nrm[3 * i + q] * sunk;
+    if (burr) for (let q = 0; q < 3; q++) root[3 * i + q] += nrm[3 * i + q] * 0.012; // caught in the tips of the coat
     // color: the skin's own, or the photo where the side of the body faces it
     const pw =
         PHOTO *
@@ -893,19 +946,25 @@ export function hairs(geo, photo, count, seed = 7) {
         bone === B.earL || bone === B.earR
           ? [0, 1, 2].map((i) => at(A.color, 3, i, u, v, t))
           : coat(x + bell() * jit, y + bell() * jit, z + bell() * jit, nx + bell() * 0.14, ny + bell() * 0.14, nz)[0],
-      [r, gr, bl] = [1.07, 0.99, 0.96].map((q, i) => mix(own[i] * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
+      pale = burr ? 0 : thin * 0.55,
+      [r, gr, bl] = [1.07, 0.99, 0.96].map((q, i) => mix(own[i] * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)).map((q, i) => (burr ? K.tan[i] * 0.7 : mix(q, K.under[i] * ao, pale))),
       grey = r * 0.3 + gr * 0.59 + bl * 0.11,
       // tone runs in streaks along the lie of the coat; one hair hardly differs from the next
       lie = dx * dk * x + dy * dk * y + dz * dk * z,
       across = dy * dk * x - dx * dk * y,
-      long = 1 - 0.7 * max(1 - ss(0.4, 0.58, y), headed(x, y)),
+      long = 1 - max(0.45 * (1 - ss(0.4, 0.58, y)), 0.7 * headed(x, y)),
       streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.2 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.16,
-      tone = 1 + long * (streak + mix(-0.05, 0.05, lean[lk + 3])) + mix(-0.12, 0.12, rnd()) - (guard ? 0.1 * long : 0);
+      tone = 1 + long * (streak + mix(-0.13, 0.13, lean[lk + 3]) - 0.04 * wild - 0.22 * part) + mix(-1, 1, rnd()) * mix(0.12, 0.07, free) - (guard ? 0.05 * long : 0);
+    // each lock catches the light its own way, so the coat reads as hair from a few meters off
+    const tilt = 0.27 * free;
+    let [ax, ay, az] = [nx + lean[lk] * tilt, ny + lean[lk + 1] * tilt, nz + lean[lk + 2] * tilt];
+    const al = hypot(ax, ay, az);
+    nrm.set([ax / al, ay / al, az / al], 3 * i);
     data[4 * i] = sqrt(cl(mix(grey, r, 0.95))) * 255;
     data[4 * i + 1] = sqrt(cl(mix(grey, gr, 0.95))) * 255;
     data[4 * i + 2] = sqrt(cl(mix(grey, bl, 0.95))) * 255;
     data[4 * i + 3] = cl(tone - 0.5) * 255;
-    size[2 * i] = K_[2] * 0.001 * mix(0.8, 1.2, rnd());
+    size[2 * i] = (burr ? 2.2 : K_[2]) * 0.001 * mix(0.8, 1.2, rnd());
     size[2 * i + 1] = len;
     const w = I[3 * t + (u > 0.5 ? 1 : v > 0.5 ? 2 : 0)];
     for (let q = 0; q < 4; q++) {

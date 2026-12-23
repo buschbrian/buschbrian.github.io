@@ -150,6 +150,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
       wide: { value: 1 },
       px: { value: 1 / 900 },
       calm: { value: 1 },
+      self: { value: new THREE.Vector2(0, 1) }, // which deer, and how weathered
       gloom: { value: 1 }, // the share of the sky that reaches the deer
     };
   const mat = new THREE.ShaderMaterial({
@@ -159,7 +160,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
     uniforms: Object.assign(THREE.UniformsUtils.merge([THREE.UniformsLib.lights, THREE.UniformsLib.fog]), U),
     vertexShader: `
       attribute vec3 hr, ht, hn; attribute vec4 hc, hb, hw, hm; attribute vec2 hs;
-      uniform vec4 pal[${rig.width}]; uniform float wide, px, calm;
+      uniform vec4 pal[${rig.width}]; uniform float wide, px, calm; uniform vec2 self;
       varying vec3 vCol, vSun; varying float vTurn, vCover;
       struct Hemi { vec3 direction, skyColor, groundColor; };
       struct Sun { vec3 direction, color; };
@@ -198,8 +199,8 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
         gl_Position = projectionMatrix * mvPosition;
 
         vec3 base = hc.rgb * hc.rgb;
-        float tone = hc.a + .5, ring = calm * smoothstep(.011, .022, hs.y) * (1. - smoothstep(.26, .52, dot(base, vec3(.3, .59, .11))));
-        base *= tone * mix(mix(1.02, .62, calm), 1.08, smoothstep(0., .7, s)) * (1. + ring * (s > .7 && s < .8 ? .16 : s > .9 ? -.3 : 0.));
+        float tone = 1. + (hc.a - .5) * self.y + .07 * self.y * sin(hr.x * 27. + self.x * 2.3) * sin(hr.y * 33. + self.x * 4.1), fair = step(.62, hc.a), ring = calm * smoothstep(.011, .022, hs.y) * (1. - smoothstep(.26, .52, dot(base, vec3(.3, .59, .11))));
+        base *= tone * mix(mix(1.02, .62, calm), 1.08, smoothstep(0., .7, s)) * (1. + ring * (s > .7 && s < .8 ? .16 : s > .9 ? mix(-.2, .16 * self.y, fair) : 0.));
         // the sun is behind the camera, so the shape shows by its darker underside
         float deep = mix(.5, 1., smoothstep(-.75, .45, (vec4(N, 0.) * viewMatrix).y));
         vec3 col = vec3(0.); vSun = vec3(0.); vTurn = 0.;
@@ -267,6 +268,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw, mus }, rig, from) 
     g.instanceCount = floor(count * part);
     U.wide.value = scale * Math.min(2.4, 1 / sqrt(part));
     U.px.value = view;
+    U.self.value.set(row, ss(0.6, 0.95, scale) * 0.6 + 0.4); // the young one is the neatest
     U.calm.value = mix(0.35, 1, ss(250, 1100, pixels));
   };
   return m;
