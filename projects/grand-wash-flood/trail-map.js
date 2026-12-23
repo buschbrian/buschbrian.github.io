@@ -186,6 +186,9 @@ export function makeTrailMap({ T, walk, getTime }) {
       now = getTime(),
       from = (o) => hypot(o.xy[0] - x, o.xy[1] - y),
       q = walk.stops.reduce((a, b) => (from(b) < from(a) ? b : a)),
+      // the list shows the nearest stop along the trail, and of two as near, the one nearer on the ground
+      along = (o) => Math.abs(o.s - s) + from(o) / 1e3,
+      listed = walk.stops.reduce((a, b) => (along(b) < along(a) ? b : a)),
       miles = (min(s, T.line.length) / 1609).toFixed(1);
     // where you stand: at a stop, on the road, in the parking or at the river, or else along the way
     const stopAt = (id) => walk.stops.find((o) => o.id === id).s,
@@ -230,7 +233,7 @@ export function makeTrailMap({ T, walk, getTime }) {
     else text = "Dry here. The model puts no water on this spot";
     if (here.textContent !== text) here.textContent = text;
     // keep the list on the stop you are standing at
-    if (document.activeElement !== pick) pick.value = q.id;
+    if (document.activeElement !== pick) pick.value = listed.id;
     $("follow").textContent = walk.following() ? "Stop following" : "Follow the flood";
     $("follow").setAttribute("aria-pressed", walk.following());
     $("rise").textContent = walk.above() ? "Come down" : "From above";
