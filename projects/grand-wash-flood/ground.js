@@ -231,8 +231,9 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
   return shade;
 }
 
-// inside the wash. eye is where the photo was taken, floorAt the lowest line of the wash near x
-export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt }) {
+// inside the wash. eye is where the photo was taken, floorAt the lowest line of the wash near x, highest the peak of the flood.
+// The loose grass keeps out of the flood's path, because grass here does not bend with the water
+export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt, highest }) {
   const [bark, leaf, blade] = skins(sheet, wind, leaves),
     upAt = (x, y) => hN(x, y) - floorAt(x)[2],
     trees = [[], [], []],
@@ -251,7 +252,7 @@ export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floo
       th = eye[3] + (rnd(k, 2, 61) - 0.5) * 2.7,
       x = eye[0] + sin(th) * rr,
       y = eye[1] + cos(th) * rr;
-    if (upAt(x, y) < 0.6 || slope(x, y) > 0.8 || hills(x * 0.19 + 9, y * 0.19) < 0.58 + 0.12 * rnd(k, 6, 61)) continue;
+    if (upAt(x, y) < 0.6 || highest(x, y) > hN(x, y) + 0.1 || slope(x, y) > 0.8 || hills(x * 0.19 + 9, y * 0.19) < 0.58 + 0.12 * rnd(k, 6, 61)) continue;
     grass[rr < 11 ? 0 : 1].push(blades(k, x, y, 0.6, 1));
   }
   for (const l of [0, 1, 2]) {

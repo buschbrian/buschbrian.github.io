@@ -40,7 +40,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/grand
 | Rock layers and dip | USGS Professional Paper 363, plate 1, and the National Park Service geology report of 2006. The heights of the contacts are estimates from the lidar |
 | Road surface | [National Park Service](https://web.archive.org/web/20220607172926/https://www.nps.gov/care/planyourvisit/scenicdrive.htm), archived June 7, 2022, which calls it a dirt spur road |
 | Road and trail lines | OpenStreetMap contributors, ODbL |
-| Close-up rock and ground textures | Poly Haven, CC0 |
+| Close-up rock and ground textures | Poly Haven, CC0. The scans are named in `pack_rock_scans.py` and `pack_ground_scans.py` |
 | Pickup, SUV, wagon and hatchback | [Generic passenger car pack](https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5) by Comrade1280, CC BY 4.0. Rescaled, simplified and repainted |
 | Small SUV | [MMC Generic Small SUV Car](https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a) by MMC Works, CC BY 4.0. Interior and hidden parts removed, repainted |
 | Van | [Shvan '92 - Low poly model](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f) by Daniel Zhabotinsky, CC BY 4.0. Badges, plates and interior removed, repainted |

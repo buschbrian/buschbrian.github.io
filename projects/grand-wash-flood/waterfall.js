@@ -447,12 +447,14 @@ export async function makeRunoff({ S, U, NOISE, file, rain, off }) {
       float w=(half_*.52+fw*.9)*pow(min(f,1.2),.3),big=clamp(half_*.8,.32,1.7),air=smoothstep(0.,1.1,vr.y),near_=1.-smoothstep(.05,.22,fw),flat_=1.-smoothstep(1.8,3.8,vq.z);
       // long threads that follow the fall, and lumps that show once the water has left the rock
       vec3 t1=nd(vec2(a*3.4/max(big,.7),b*.95)),t2=nd(vec2(a*7.1+4.,b*2.4))*near_,t3=nd(vec2(a*1.1,b*3.1+id));vec3 lump=lobes(a,b,v,big)*air;
+      // from far off the beads would blink on and off, so the line evens out
+      float far_=smoothstep(.04,.16,fw);t3.x*=1.-.75*far_;lump.x=mix(lump.x,.4*air,.6*far_);
       float fine=t1.x*1.1+t2.x*.8,h=.42+fine*mix(.75,.4,flat_)+t3.x*.28+(lump.x-.35)*.55*air,wander=nd(vec2(id*3.1,b*.7+vq.y*.5)).x*half_*.22*air,e=abs(vq.x-wander)/max(w*(1.+.45*air+.12*burst),.05);
       // on rock it is a thin sheet with ripples, in the air it breaks into threads and clumps
-      float body=1.-smoothstep(.35,1.15,e+(h-.42)*-.8),al=body*smoothstep(.0,.62,.78*pow(min(f,1.),.3)+(h-.42)*mix(.9,1.5,air)-.26*air*(1.-min(half_*.3,.8))+.06+.30*flat_+.25*burst)*mix(.94,.84,on*(1.-min(half_*.4,1.)));al*=smoothstep(.0,.06,f)*clamp(end,0.,1.);
+      float body=1.-smoothstep(.35,1.15,e+(h-.42)*-.8),al=body*smoothstep(.0,.62,.78*pow(min(f,1.),.3)+(h-.42)*mix(.9,1.5,air)-.26*air*(1.-min(half_*.3,.8))+.06+.22*far_+.30*flat_+.25*burst)*mix(.94,.84,on*(1.-min(half_*.4,1.)));al*=smoothstep(.0,.06,f)*clamp(end,0.,1.);
       float up=clamp(.66+t3.x*.35-t1.y*.05-lump.z*big*.13,0.,1.);vec3 c=mix(SHADE*1.7,BODY*1.12,smoothstep(.05,.50,h));c=mix(c,CREST,smoothstep(.45,1.05,h*.6+up*.35+.12*air+.15*burst)*.62)*light(up);
       // little water is clear: black rock shows through it and only its threads catch the sky. Much water, or water on soil, is mud
-      float mud=max(max(smoothstep(1500.,7000.,vr.x*min(f,1.)),smoothstep(8000.,11500.,vr.x)*.75),flat_),shine=smoothstep(.12,1.15,h+.35*t3.x+.2*burst+.12*air),glint=smoothstep(.62,.95,h+t2.x*.5);c=mix(mix(MID*.5*skyC,skyC*vec3(.70,.63,.59),shine)+skyC*.30*glint,c,.12+.88*mud);al*=mix(.30+.55*shine,1.,mud);
+      float mud=max(max(smoothstep(1500.,7000.,vr.x*min(f,1.)),smoothstep(8000.,11500.,vr.x)*.75),flat_),shine=smoothstep(.12,1.15,h+.35*t3.x+.2*burst+.12*air),glint=smoothstep(.62,.95,h+t2.x*.5);c=mix(mix(MID*.5*skyC,skyC*mix(vec3(.66,.55,.49),vec3(.70,.52,.43),far_),shine)+skyC*.30*glint*(1.-far_),c,.12+.88*mud);al*=mix(.30+.55*shine,1.,mud);
       float wet=(1.-smoothstep(half_*.30,half_*1.0,abs(vq.x)+(nd(vec2(vP.x+vP.z,vP.y*.35)*1.3).x)*half_*.8))*mix(.45,.78,vq.w)*smoothstep(3.2,5.2,vq.z)*smoothstep(0.,.05,f)*clamp(end,0.,1.);
       float a_=al+wet*(1.-al);gl_FragColor=vec4(haze(mix(BLACK,c,al/max(a_,.001)),vP),a_);\n#include <colorspace_fragment>\ngl_FragColor.rgb*=a_;}`,
       {

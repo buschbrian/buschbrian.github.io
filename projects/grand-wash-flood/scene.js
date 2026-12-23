@@ -528,7 +528,6 @@ WASH.value = washSheet(nz, N, about);
 // plants stand where the lidar hit something above the ground; west of the tile edge they are placed by chance
 const leaves = [],
   wind = { value: 0 };
-plantWash({ S, points: meta.plants, sheet, leaves, wind, eye: eye0, hN, slope, floorAt });
 S.add(seal());
 
 // sky
@@ -598,6 +597,7 @@ const wide_ = (x, y) => {
   }),
   highest = (x, y) =>
     top_[cl(floor((W.y1 - y) / W.s), 0, W.ny - 1) * W.nx + cl(floor((x - W.x0) / W.s), 0, W.nx - 1)];
+plantWash({ S, points: meta.plants, sheet, leaves, wind, eye: eye0, hN, slope, floorAt, highest });
 // how fast the canyon water runs, by Manning's formula from the model's own depth, surface slope and roughness (0.035)
 const pace_ = (d, drop) => min(6, (d ** 0.667 * Math.sqrt(cl(drop / 20, 0.002, 0.035))) / 0.035);
 const water = (() => {

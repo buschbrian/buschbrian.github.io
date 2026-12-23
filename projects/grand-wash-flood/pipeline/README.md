@@ -53,6 +53,7 @@ These work in the address, joined with `&`:
 | Trailhead layout, light, viewpoints | `trailhead.js` | Nothing |
 | Cliffs: rock layers, stains, how the walls go dark in rain | `rock.js` | Nothing |
 | Soil, stones, ledges, the road, the parking area | `slope.js` | Nothing |
+| Close-up scans of rock and ground | `pack_rock_scans.py`, `pack_ground_scans.py` | The one you changed |
 | Flood surface, foam, driftwood | `water.js` | Nothing |
 | Waterfall and streams off the cliffs | `waterfall.js` | Nothing |
 | Where the streams off the cliffs run | `pack_runoff.py` | `pack_runoff.py` |
@@ -96,6 +97,8 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 The files in `work/` come from these, which need the internet: `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `osm_lines.py`, `wide_fetch.py`, `storm_fetch.py` and `radar3d.py`. `camfit_search.py` and `camfit_second.py` found where the two canyon photos were taken. `find_camera.py` and `find_trucks.py` did the same for the trailhead video and the parked trucks.
 
 `pack_vehicles.py` makes `cars.bin.gz` and `cars.webp` and runs inside Blender 5, not the Python environment: `blender -b --factory-startup -P pack_vehicles.py`. It reads three models from `source/vehicles/`; their addresses and licenses are at the top of the script.
+
+`pack_rock_scans.py` and `pack_ground_scans.py` download nine CC0 scans from Poly Haven and pack them for the shaders. The scans are named in the scripts.
 
 No script downloads the lidar tiles, the radar volumes, the hourly rain or most of the 2-minute rain. They are in `source/`. The distant canyon ground in `work/far/` came from an earlier version of the scene and has no script here.
 
