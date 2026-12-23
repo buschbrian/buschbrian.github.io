@@ -14,6 +14,7 @@ import {
   plantMaterial,
   portraitMesh,
   portraits,
+  seal,
   shrub,
   twigSheet,
 } from "./plants.js";
@@ -88,7 +89,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 150 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.014;
-  S.add(sun, sun.target);
+  S.add(sun, sun.target, seal());
   const rig = herdRig(1 + MATES.length),
     { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
