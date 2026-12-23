@@ -155,6 +155,11 @@ void main(){
   float n=position.z,reach=n>40.?${REACH[0]}.:n>20.?${REACH[1]}.:n>10.?${REACH[2]}.:1e8;vec2 g=position.xy;float far=distance(at.xy+g/n*${P}.,vec2(cameraPosition.x,-cameraPosition.z));
   g-=mod(g,2.)*smoothstep(reach*.72,reach*.98,far);vec2 p=at.xy+g/n*${P}.;
   Flood w=flood(p);vS=w.st;vM=vec4(0.,0.,0.,w.V);vK=vec4(0.);float y=w.L;
+  // a corner of the mesh that stands on a wall takes the lowest level around it, or the water beside it would be drawn up the rock
+  // Not near Highway 24, where a thin sheet really does stand above the pools on both sides of the road
+  bool rock=distance(p,vec2(1160.,922.))>80.;if(rock&&w.d<-.05)for(int i=0;i<8;i++){vec2 o=vec2(cos(float(i)*.7854),sin(float(i)*.7854))*(n>10.?1.5:2.8);float l=trWater(p+o).x;if(l>-90.)y=min(y,l);}
+  // on steep rock only: thin water the model leaves high on a wall does not pull the surface up after it: across the current it climbs no more than about 1 in 7
+  if(rock&&y>-90.)for(int i=0;i<4;i++){float o=(i<2?1.6:3.3)*(i%2==0?1.:-1.);vec2 e=vec2(-w.st.w,w.st.z)*o;float l=trWater(p+e).x,b=trGround(p+e);if(l-b>.3&&max(w.bed,trGround(p-e*.6))-b>1.1*abs(o))y=min(y,l+.04+.15*abs(o));}
   if(w.d>-.35){float d=max(w.d,0.),V=w.V,b0,b1,h=waves(w.st.xy,d,V,b0),e=.4,fade=smoothstep(130.,50.,far);vec2 vel=vec2(V,w.Vc);vec2 s=vec2(-w.st.w,w.st.z);
     vec2 q=vec2(waves(w.st.xy+vec2(e,0.),d,V,b1)-h,waves(w.st.xy+vec2(0.,e),d,V,b1)-h)/e;
     float c0=chop(w.st.xy,vel,d);q+=vec2(chop(w.st.xy+vec2(e,0.),vel,d)-c0,chop(w.st.xy+vec2(0.,e),vel,d)-c0)/e;h+=c0;
@@ -204,9 +209,10 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));float bub=mix(.76,.70,tip)+mix(.24,.42,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*(.7-.5*tip))*vec3(1.08,.93,.88)*bub*light*1.06,foam*mix(.82,.94,tip));
   // the sky lies on the water in soft patches, never as hard glints: rough water blurs what it mirrors
-  float nv=max(dot(n,v),.02),fr=(.035+.40*pow(1.-nv,3.2))*(1.-foam*.75);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.12+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
+  float nv=max(dot(n,v),.02),fr=(.03+.30*pow(1.-nv,3.2))*(1.-foam*.75);vec3 r=reflect(-v,normalize(mix(n,vec3(0.,1.,0.),.40)));r.y=max(r.y,.02+.15*r.y*r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.20+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
   // wet walls in the water: near black with pale upright strips, which the waves break into short streaks
-  float strip=texture2D(smT,vec2(dot(p+to*16.,f)/19.,r.y*.10+.2)).b*2.-1.+.5*(texture2D(smT,vec2(dot(p+to*16.,f)/7.3,r.y*.14+.7)).b*2.-1.);
+  // set by the bearing, not by the current: where the current turns, that drew rings on slow water
+  float az=atan(to.y,to.x),pw=dot(p,vec2(.7)),strip=textureLod(smT,vec2(az*.7958+pw/19.,r.y*.10+.2),1.).b*2.-1.+.5*(textureLod(smT,vec2(az*2.069+pw/7.3,r.y*.14+.7),1.).b*2.-1.);
   vec3 rock=mix(vec3(.060,.040,.034),vec3(.50,.31,.215),smoothstep(-.15,.75,strip))*(.5+1.1*r.y)*(.35+.65*open);c=mix(c,mix(rock*skyC,skyC*vec3(.97,.90,.86),up),fr);
   c+=sunC*pow(max(dot(reflect(-v,n),sunD),0.),60.)*.8*(1.-foam)*smoothstep(-.03,.05,sunD.y-skyl(vec2(sunD.x,-sunD.z)+1e-4));
   // wet ground shows through the thinnest water, and through the river until it turns brown
