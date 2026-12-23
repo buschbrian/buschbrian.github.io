@@ -47,8 +47,8 @@ export async function makeTrailGround(C) {
     },
     vertexShader =
       T.GLSL +
-      `attribute vec4 lit,lay;varying vec3 vW,vNo,vS;varying vec4 vLay;varying float vE,vOver;
-void main(){vec4 w=modelMatrix*vec4(position,1.);vW=vec3(w.x,-w.z,w.y);vNo=vec3(normal.x,-normal.z,normal.y);vS=vec3(lit.x,-lit.z,lit.y);vE=max(lit.w,0.);vLay=lay;
+      `attribute vec4 lit,lay;attribute vec2 mark;varying vec3 vW,vNo,vS;varying vec4 vLay;varying float vE,vOver;varying vec2 vMark;
+void main(){vec4 w=modelMatrix*vec4(position,1.);vW=vec3(w.x,-w.z,w.y);vNo=vec3(normal.x,-normal.z,normal.y);vS=vec3(lit.x,-lit.z,lit.y);vE=max(lit.w,0.);vLay=lay;vMark=vec2(mark.x*5.-2.,trM-700.-mark.y*200.);
 float l=trWater(vW.xy).x;vOver=l<-90.?30.:min(vW.z-l,30.);gl_Position=projectionMatrix*viewMatrix*w;}`,
     skin = (far) =>
       new THREE.ShaderMaterial({
@@ -59,7 +59,7 @@ float l=trWater(vW.xy).x;vOver=l<-90.?30.:min(vW.z-l,30.);gl_Position=projection
           ROCK +
           rockShader(HERE, { loose: [211, 221], trail: 1 }) +
           DIRT +
-          `uniform sampler2D aerial;uniform float uWet,fogD;uniform vec3 skyL,sunL,sunD,fogC;varying vec3 vW,vNo,vS;varying vec4 vLay;varying float vE,vOver;
+          `uniform sampler2D aerial;uniform float uWet,fogD;uniform vec3 skyL,sunL,sunD,fogC;varying vec3 vW,vNo,vS;varying vec4 vLay;varying float vE,vOver;varying vec2 vMark;
 void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);float dist=length(eye);vec2 gp=vW.xy;float up=vLay.a*12.75,rill=vLay.r;
   float nav=smoothstep(212.,226.,bedOf(vW)),steep=1.-smoothstep(mix(.66,.76,nav),mix(.82,.90,nav),nn.z+.10*(gn(gp*.7)-.5));steep=max(steep,slick(vW,nn)*${far ? "1." : "smoothstep(1.5,4.,up)"});
   vec3 wx=dFdx(vW),wy=dFdy(vW),wall=vec3(0.),flo=vec3(.5,.33,.25);vec2 f2=vec2(0.);vec4 gg=vec4(wx.xy,wy.xy);
@@ -71,19 +71,24 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
   vec3 bare=mix(vec3(.52,.37,.27),vec3(.42,.22,.15),smoothstep(.35,.65,gn(gp*.004)*.6+gn(gp*.017)*.4));aer=mix(bare,aer,in_);
   flo=aer;wall=mix(wall,aer*1.15,.35);`
       : `if(steep<.99){vec2 fa=vec2(0.),fb=fa;float out_=smoothstep(.30,.85,up+.35*(gn(gp*.5)-.5)+.25*(gn(gp*.13+4.)-.5));
-    if(out_<.99)flo=washBed(gp,.22+.78*vLay.g,vLay.b*.45,gg,fa)*mix(vec3(1.04,.94,.84),vec3(1.10,1.02,.90),nav)*(1.-.22*rill);
-    if(out_>.01)flo=mix(flo,slopeSoil(vW,nn,rill,.9-.35*nav,gg,fb)*mix(vec3(1.08,1.14,1.08),vec3(1.24,1.60,1.52),nav),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.1;}`
+    if(out_<.99){flo=washBed(gp,.22+.78*vLay.g,vLay.b*.28,gg,fa)*mix(vec3(.96,.87,.78),vec3(.95,.90,.82),nav)*(1.-.22*rill)*mix(1.,.56+.84*dtH,.75*smoothstep(40.,8.,dist));}
+    if(out_>.01)flo=mix(flo,slopeSoil(vW,nn,rill,.9-.35*nav,gg,fb)*mix(vec3(1.08,1.14,1.08),vec3(1.24,1.60,1.52),nav),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.35;
+    // banks cut by earlier floods show their layers of sand and gravel
+    float bank=smoothstep(.05,.20,1.-nn.z)*smoothstep(.12,.4,up)*smoothstep(3.4,2.,up);if(bank>.01){float k=vW.z*6.5+gn(gp*.35)*2.2;flo*=mix(vec3(1.),mix(vec3(.60,.54,.50),vec3(1.16,1.10,1.04),smoothstep(.25,.7,gn(vec2(k,gn(gp*.12)*4.))*.7+gn(vec2(k*3.3,gn(gp*.9)*2.))*.3)),bank);}}`
   }
   vec3 col=mix(flo,wall,steep);
+  // once the water has been at its highest and drops, it leaves the ground and the foot of the walls wet and coated with silt
+  float was=smoothstep(-.06,.10,vMark.x+.22*(gn(gp*1.7)-.5))*smoothstep(0.,3.,vMark.y);
+  col=mix(col,mix(vec3(.40,.245,.175),vec3(.50,.325,.235),gn(gp*.8))*(.75+.5*dtH),was*mix(.25+.55*smoothstep(.25,.6,gn(gp*.45)*.6+gn(gp*2.3)*.4),.38,steep));
   // damp ground: everything under rain, and a dark band just above the water
-  float over=vOver-.3*gn(gp*1.3)-.12,damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.4,over));
+  float over=vOver-.3*gn(gp*1.3)-.12,damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),max(1.-smoothstep(0.,.4,over),was*.85));
   col*=mix(vec3(1.),mix(vec3(.76,.69,.66),vec3(.80,.77,.76),steep),damp);col=mix(col,rockSoak(col),steep);
   // light: the open sky this place sees, the glow between the walls, and what little sun comes through
   vec3 bend=rkN*steep+vec3(f2,0.),n2=normalize(nn+bend);float o=mix(1.,rkO,steep),E=vE*clamp(1.+(dot(n2,vS)-dot(nn,vS))/max(dot(nn,vS),.40),.35,1.6)*o;
   vec3 sky=skyL+sunL*max(dot(n2,sunD),0.)*smoothstep(.1,.5,vE);
   vec3 light=sky*E*vec3(1.42,1.36,1.27)+skyL*vec3(.62,.41,.27)*(.24*(1.-vE)+.03)*(.35+.65*o)*(1.-.35*uWet);
   vec3 c=col*light*.31831;
-  vec3 V=normalize(vec3(eye.x,-eye.z,eye.y));rkGlint*=smoothstep(.34,.10,nn.z)*.8;c+=rockSheen(n2,V,vec3(0.,0.,1.),skyL*.31831*min(1.,vE*1.6))*steep;
+  vec3 V=normalize(vec3(eye.x,-eye.z,eye.y));rkGlint*=smoothstep(.34,.10,nn.z)*.5;c+=rockSheen(n2,V,vec3(0.,0.,1.),skyL*.31831*min(1.,vE*1.6))*steep;
   float fl=damp*(1.-steep);c+=skyL*.31831*fl*.10*pow(1.-clamp(dot(n2,V),0.,1.),4.)*vE;
   float d=dist*fogD;gl_FragColor=vec4(mix(fogC,c,exp(-d*d)),1.);
   #include <tonemapping_fragment>
@@ -149,12 +154,26 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
         w.busy++;
         w.postMessage({ key, ask });
       }),
+    // how far each point is under the highest water, and the minute that comes, from the flood model
+    marks = ({ P, A }) => {
+      const m = new Uint8Array((P.length / 3) * 2);
+      if (T.peakAt)
+        for (let i = 0; i < m.length / 2; i++) {
+          if (A[4 * i + 3] > 190) continue;
+          const w = T.peakAt(P[3 * i], -P[3 * i + 2]);
+          if (!w || w.depth < 0.03) continue;
+          m[2 * i] = 255 * cl((w.level - P[3 * i + 1] + 2) / 5);
+          m[2 * i + 1] = 255 * cl((w.time - 700) / 200);
+        }
+      return m;
+    },
     mesh = (o, mat) => {
       const g = new THREE.BufferGeometry();
       g.setAttribute("position", new THREE.BufferAttribute(o.P, 3));
       g.setAttribute("normal", new THREE.BufferAttribute(o.Q, 4, true));
       g.setAttribute("lit", new THREE.BufferAttribute(o.S, 4, true));
       g.setAttribute("lay", new THREE.BufferAttribute(o.A, 4, true));
+      g.setAttribute("mark", new THREE.BufferAttribute(marks(o), 2, true));
       g.setIndex(new THREE.BufferAttribute(o.I, 1));
       const b = (g.boundingBox = new THREE.Box3(new THREE.Vector3(...o.box.slice(0, 3)), new THREE.Vector3(...o.box.slice(3)))).expandByScalar(2);
       g.boundingSphere = b.getBoundingSphere(new THREE.Sphere());
@@ -224,7 +243,8 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
   }
 
   // ---- loose rock. Its places are drawn in: cobbles on the bars, blocks at the feet of the walls
-  const dim = (x, y) => 0.36 + 1.15 * L.skyAt(x, y) ** 0.8,
+  const gray = new THREE.Color(),
+    dim = (x, y) => 0.36 + 1.15 * L.skyAt(x, y) ** 0.8,
     stoneMat = (wood) =>
       rockSkin({
         NOISE,
@@ -232,7 +252,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
         ROCK,
         uniforms: { ...T.U, stack: STACK, uWet: U0.wet },
         over: "vW.z-trWater(vW.xy).x",
-        soil: "vec3(.44,.27,.19)",
+        soil: "vec3(.60,.435,.325)*dot(vColor.rgb,vec3(.92))",
         wood,
       }),
     stone = stoneMat(0),
@@ -242,9 +262,12 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     E = new THREE.Euler(),
     P = new V3(),
     Z = new V3(),
-    spot = (v) => M.compose(P.set(v.x, (v.h ?? T.hAt(v.x, v.y)) - v.s * (v.dip ?? 0.05), -v.y), qt.setFromEuler(E.set(v.tx || 0, v.r, v.tz || 0)), Z.set(v.s, v.sy ?? v.s, v.s)),
+    spot = (v) => M.compose(P.set(v.x, (v.h ?? T.hAt(v.x, v.y)) - v.s * (v.dip ?? (v.s > 0.9 ? 0.13 : 0.05)), -v.y), qt.setFromEuler(E.set(v.tx || 0, v.r, v.tz || 0)), Z.set(v.s, v.sy ?? v.s, v.s)),
     // pale stone from the Navajo, redder where only the older beds stand over the wash
-    hue = (k, s, x, y) => tint(k, s, 0.35 + 0.5 * sm(-700, -100, x)).multiplyScalar(dim(x, y)),
+    hue = (k, s, x, y) => {
+      const c = tint(k, s, 0.45 + 0.5 * sm(-700, -100, x)).multiplyScalar(dim(x, y));
+      return c.lerp(gray.setRGB(c.g * 1.32, c.g, c.g * 0.74), 0.6 * sm(-400, 100, x));
+    },
     bar = (x, y) => gnj(x * 0.11 + 3, y * 0.13) * 0.6 + gnj(x * 0.4, y * 0.4 + 7) * 0.4,
     groups = [];
   const strewn = []; // the big ones, so the water can part around them
@@ -289,7 +312,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     ]) {
       const cells = new Map();
       list.forEach((v, i) => {
-        const k = [i % forms.length, floor((v.x - X0) / 128), floor((Y1 - v.y) / 128)].join();
+        const k = [i % forms.length, floor((v.x - X0) / 192), floor((Y1 - v.y) / 192)].join();
         (cells.get(k) || cells.set(k, []).get(k)).push(v);
       });
       cells.forEach((l, k) => {
@@ -312,7 +335,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
       [cobble(7, 2), 260],
       [cobble(2, 1), 2200],
       [cobble(8, 1), 2200],
-      [cobble(13, 0), 5200],
+      [cobble(13, 0), 7600],
     ].map(([g, n]) => {
       const o = new THREE.InstancedMesh(g, stone, n);
       o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
@@ -330,14 +353,14 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
       const x0 = X0 + i * 4,
         y0 = Y1 - j * 4;
       if (outside(x0 + 2, y0 - 2) === 1 && T.slopeAt(x0 + 2, y0 - 2, 2) < 1.1)
-        for (let k = 0; k < 40; k++) {
-          const n = id * 41 + k,
+        for (let k = 0; k < 64; k++) {
+          const n = id * 67 + k,
             x = x0 + 4 * rnd(n % 9973, k, 61 + (id % 7)),
-            y = y0 - 4 * rnd(n % 9967, k + 40, 62 + (id % 5)),
+            y = y0 - 4 * rnd(n % 9967, k + 70, 62 + (id % 5)),
             up = L.upAt(x, y),
             coarse = 0.1 + 0.9 * sm(0.4, 0.66, bar(x, y)) * sm(0.02, 0.4, up) * (0.5 + 0.7 * gnj(x * 0.05 + 11, y * 0.06 + 2)),
             many = up < 2 ? 0.2 + 0.8 * coarse : 0.16 + 0.3 * sm(0.5, 0.7, gnj(x * 0.3, y * 0.3));
-          if (up > 14 || rnd(n % 9941, k + 80, 63) > many || T.slopeAt(x, y, 0.7) > 0.9) continue;
+          if (up > 14 || rnd(n % 9941, k + 140, 63) > many || T.slopeAt(x, y, 0.7) > 0.9) continue;
           const u = rnd(n % 9929, k, 64),
             s = (0.055 + 0.17 * coarse ** 1.3) * (0.6 + 0.9 * u ** 3) + 0.4 * u ** 16;
           l.push({ s, x, y, h: T.hAt(x, y), k: k & 1, m: spot({ x, y, s, r: 6.28 * rnd(n % 9923, k, 65), tx: 0.5 * (rnd(k, id % 97, 66) - 0.5), tz: 0.5 * (rnd(k, id % 89, 67) - 0.5) }).toArray(), c: hue(n % 9907, 68, x, y).toArray() });
@@ -394,7 +417,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
       look();
       pebbles();
       plants.step(cam, shows);
-      for (const o of groups) o.visible = hypot(o.at.x - cam.position.x, o.at.y + cam.position.z) < 700 && o.tiles.some(shows);
+      for (const o of groups) o.visible = hypot(o.at.x - cam.position.x, o.at.y + cam.position.z) < 480 && o.tiles.some(shows);
       // the storm view of the light: brighter for a moment in lightning
       U.skyL.value.copy(hemi.color).multiplyScalar(hemi.intensity);
       U.sunL.value.copy(sun.color).multiplyScalar(sun.intensity);

@@ -64,7 +64,7 @@ export async function groundSheets(load) {
 }
 
 // needs NOISE first. g holds the screen steps of p, so the scans can be read inside a branch
-export const DIRT = `uniform highp sampler2DArray dirtT;
+export const DIRT = `uniform highp sampler2DArray dirtT;float dtH=.5; // how high the last bed of gravel stands here, for shade between the stones
 vec4 one(float i,vec2 p,float size,vec4 g){g/=size;vec4 a=textureGrad(dirtT,vec3(p/size,i),g.xy,g.zw);a.xy=a.xy*2.-1.;return a;}
 // the same scan twice, turned, so its repeat does not show
 vec4 bed(float i,vec2 p,float size,vec4 g){mat2 m=mat2(.8,.6,-.6,.8);vec4 a=one(i,p,size,g),b=one(i,m*p*.83+size*.37,size,vec4(m*g.xy,m*g.zw)*.83);b.xy=b.xy*m;return mix(a,b,smoothstep(.3,.7,gn(p*1.3/size+i*7.)+(b.w-a.w)*.5));}
@@ -88,7 +88,7 @@ vec3 slopeSoil(vec3 w,vec3 n,float rill,float bare,vec4 g,out vec2 f){vec2 p=w.x
 vec3 washBed(vec2 p,float coarse,float mud,vec4 g,out vec2 f){float b=gn(p*.33+4.),c=gn(p*1.7+2.);vec4 s=bed(0.,p,1.5,g),q=bed(1.,p,1.9,g);
   vec3 col=mix(vec3(.57,.365,.270),vec3(.66,.475,.375),b)*(.45+1.6*s.z);f=s.xy*.7;
   float k=smoothstep(.95-.95*coarse,1.10-.90*coarse,q.w+.25*(c-.5)+.12);vec3 stone=mix(vec3(.50,.33,.255),mix(vec3(.68,.57,.48),vec3(.57,.50,.45),c),smoothstep(.18,.5,q.z+.3*(gn(p*7.)-.5)));
-  col=mix(col,stone*(.30+1.35*q.z),k);f=mix(f,q.xy*1.4,k);
+  col=mix(col,stone*(.30+1.35*q.z),k);f=mix(f,q.xy*1.4,k);dtH=mix(s.w,q.w,k);
   if(coarse>.35){vec4 r=one(1.,p.yx*vec2(1.,-1.),3.7,vec4(g.yx,g.wz)*vec4(1.,-1.,1.,-1.));float k2=smoothstep(1.02-.55*coarse,1.08-.52*coarse,r.w+.2*(b-.5));col=mix(col,mix(vec3(.54,.37,.29),vec3(.70,.585,.50),smoothstep(.2,.5,r.z))*(.30+1.15*r.z)*(.75+.5*s.z),k2);f=mix(f,vec2(-r.y,r.x)*1.2,k2);}
   if(mud>.01){vec4 m=bed(2.,p,1.8,g);float o=mud*(1.-k*.8);col=mix(col,mix(vec3(.52,.33,.245),vec3(.62,.42,.325),b)*(.25+1.0*smoothstep(.15,.8,m.w)*(.6+1.1*m.z)),o);f=mix(f,m.xy*.9,o);}return col;}
 // a dirt road, graded and driven on: loose gravel, two packed wheel paths, and puddles while it is wet

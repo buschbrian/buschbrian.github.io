@@ -361,6 +361,7 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
   // the lowest ground nearby on the trail, so the walls stay clear where people walk and water runs
   const near = [];
   for (const q of line) if (q[0] > px[0] - 90 && q[0] < px[nn - 1] + 90 && q[1] < py[0] + 90 && q[1] > py[nn - 1] - 90) near.push(q);
+  let away = 1e9; // how far floorAt()'s place is from the trail's line
   const floorAt = (a, b) => {
     let d = 1e9,
       f = -99;
@@ -371,6 +372,7 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
         f = q[2];
       }
     }
+    away = Math.sqrt(d);
     return d < 8100 ? f : -99;
   };
   if (!mode) {
@@ -391,7 +393,8 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
         const a = px[v] - X0,
           b = Y1 - py[v];
         while (clear < 13 && h1(round(a + nx * clear), round(b - ny * clear)) < z[v] - 0.2) clear += 0.5;
-        out = min(out, max(0, (clear - 3.6) / 2));
+        // and the camera, which stays 1.5 m from the lidar's walls, out of the rock
+        out = min(out, max(0, (clear - 3.6) / 2), max(0, away - 1.7), 0.9 + 1.2 * max(0, up - 5.5));
       }
       push[v] = out * sheer[v];
     }

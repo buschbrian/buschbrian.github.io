@@ -136,7 +136,8 @@ const TREES = [
 
 // the trailhead. eyes are the viewpoints, reach how near a place looks from the closest of them. Gives back the shade that
 // belongs on the ground under each plant: x, y, radius, depth
-export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, reach, hAt, hFar, slope }) {
+// flood is for plantMaterial, so that plants in the water lean with it
+export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, reach, hAt, hFar, slope, flood = null }) {
   const [rx0, rx1, ry0, ry1] = box,
     gx = rx1 - rx0,
     gy = ry1 - ry0,
@@ -153,7 +154,7 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
     upAt = (x, y) => (x < rx0 ? 8 : at(x, y, 1) / 32),
     worn = (x, y) => (x < rx0 ? 0 : max(at(x, y, 0), at(x, y, 2)) / 255),
     height = (x, y) => (x < rx0 + 3 ? hFar(x, y) : hAt(x, y)),
-    [bark, leaf, blade] = skins(sheet, wind, leaves),
+    [bark, leaf, blade] = skins(sheet, wind, leaves, { flood }),
     trees = [[], [], []],
     low = [[], [], []],
     grass = [[], []],
@@ -223,6 +224,7 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
         list.map((v) => ({ ...v, z: -v.y })),
         (x, z) => height(x, -z),
         { value: 1 },
+        { flood, wind },
       );
     o.receiveShadow = false;
     o.renderOrder = 1;
@@ -233,8 +235,8 @@ export function plantLot({ S, R, points, plan, box, sheet, leaves, wind, eyes, r
 
 // inside the wash. eye is where the photo was taken, floorAt the lowest line of the wash near x, highest the peak of the flood.
 // The loose grass keeps out of the flood's path, because grass here does not bend with the water
-export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt, highest }) {
-  const [bark, leaf, blade] = skins(sheet, wind, leaves),
+export function plantWash({ S, points, sheet, leaves, wind, eye, hN, slope, floorAt, highest, flood = null }) {
+  const [bark, leaf, blade] = skins(sheet, wind, leaves, { flood }),
     upAt = (x, y) => hN(x, y) - floorAt(x)[2],
     trees = [[], [], []],
     low = [[], [], []],
@@ -275,8 +277,8 @@ export function plantTrail({ S, R, T, land, sheet, leaves, wind, flood, outside 
       const s = land.skyAt(v.x, v.y);
       v.c.multiplyScalar(0.42 + 0.95 * s ** 0.8);
       // June growth is dull and dusty
-      v.c.r *= 1.12;
-      v.c.b *= 0.98;
+      v.c.r *= 1.2;
+      v.c.b *= 1.14;
       v.k = tree ? v.f : TREES.length + v.f;
       v.h0 = T.hAt(v.x, v.y);
       const i = floor((v.x - T.X0) / size),

@@ -83,7 +83,7 @@ vec4 rkScan(float i,vec3 q,vec3 dx,vec3 dy,vec3 w,float size,vec2 slide){vec4 o=
   if(w.y>0.){vec3 t=rkCopy(i,q.xz*s+.37,dx.xz*s,dy.xz*s,slide);o+=w.y*vec4(t.x*2.-1.,0.,t.y*2.-1.,t.z*t.z*2.4);}
   if(w.z>0.){vec3 t=rkCopy(i,q.xy*s+.71,dx.xy*s,dy.xy*s,vec2(1.));o+=w.z*vec4(t.xy*2.-1.,0.,t.z*t.z*2.4);}return o;}
 // upright joints: x is the nearness of a crack, y how far this block stands out
-vec2 rkJoint(vec3 p,vec3 n,vec2 dir,float gap,float seed,float px){float t=dot(p.xy,dir)/gap+(gn(p.xy*.021+seed)-.5)*.9+(gn(vec2(p.z*.09+seed,seed))-.5)*.10,i=floor(t),f=t-i,j=.5+.6*(gh(vec2(i,seed))-.5),d=(f-j)*gap+(gn(vec2(p.z*.75,i+seed))-.5)*.55+(gn(vec2(p.z*3.1,i))-.5)*.14,w=.03+.11*gn(vec2(p.z*.4+9.,i))+px*.8;
+vec2 rkJoint(vec3 p,vec3 n,vec2 dir,float gap,float seed,float px){float t=dot(p.xy,dir)/gap+(gn(p.xy*.021+seed)-.5)*.9+(gn(vec2(p.z*.09+seed,seed))-.5)*.10,i=floor(t),f=t-i,j=.5+.6*(gh(vec2(i,seed))-.5),d=(f-j)*gap+(gn(vec2(p.z*.75,i+seed))-.5)*.55+(gn(vec2(p.z*3.1,i))-.5)*.14${trail ? "*smoothstep(.05,.015,px)*smoothstep(.6,.2,n.z)" : ""},w=.03+.11*gn(vec2(p.z*.4+9.,i))+px*.8;
   float see=1.-smoothstep(.70,.93,abs(dot(n.xy,dir))/max(length(n.xy),.05));float b0=gh(vec2(i,seed+5.)),b1=gh(vec2(i+1.,seed+5.)),there=smoothstep(.34,.56,gn(vec2(i*7.3+seed,p.z*.05))*.72+gn(vec2(i*3.1,p.z*.42))*.28);
   return vec2((1.-smoothstep(0.,w,abs(d)))*min(1.,.10/w+.15)*see*there,(mix(b0,b1,smoothstep(-.12-px*2.,.12+px*2.,d))-.5)*see);}
 // wind-laid crossbeds: sets t meters thick between tilted planes, each with layers that sweep down toward the southeast and flatten at the base
@@ -120,7 +120,7 @@ vec3 rockSoak(vec3 c){return mix(c*mix(vec3(1.),vec3(.50,.45,.43),rkDamp),mix(c*
 // N and V in view space, up the sky's direction there, sky how bright it is
 vec3 rockSheen(vec3 N,vec3 V,vec3 up,vec3 sky){if(rkWet<.01)return vec3(0.);float f=.04+.96*pow(1.-clamp(dot(N,V),0.,1.),5.);return sky*rkWet*(f*smoothstep(0.,.6,dot(reflect(-V,N),up))*.20+rkGlint*.065)*vec3(1.,.95,.90);}
 vec3 rockFace(vec3 p,vec3 n,float dist){
-  vec3 sx=dFdx(p),sy=dFdy(p);float px=max(length(sx),length(sy))*.7,b=bedOf(p)+(gn(p.xy*.012)-.5)*3.;
+  vec3 sx=dFdx(p),sy=dFdy(p);float px=max(length(sx),length(sy))*.7,b=bedOf(p)+(gn(p.xy*.012)-.5)*3.;vec3 r1=cross(sy,n),r2=cross(n,sx);float det=dot(sx,r1);
   float wg=1.-smoothstep(-1.5,1.5,b-${f1(TOPS.wingate)}+(gn(p.xy*.035)-.5)*4.),nv=smoothstep(-2.,2.,b-${f1(TOPS.kayenta)}+(gn(p.xy*.03+9.)-.5)*5.),ka=1.-wg-nv;
   vec3 w=pow(abs(n),vec3(12.));w/=w.x+w.y+w.z;w=max(w-.08,0.);w/=w.x+w.y+w.z;
   vec3 q=vec3(p.xy,b),dx=vec3(sx.xy,bedOf(sx)-bedOf(vec3(0.))),dy=vec3(sy.xy,bedOf(sy)-bedOf(vec3(0.)));
@@ -129,7 +129,13 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
   vec2 s=p.xy;float fall=1.-smoothstep(.30,.62,n.z);
   float s3=mix(.5,gn3(vec3(s*2.3+13.,p.z*.085)),smoothstep(.45,.12,px));vec2 vn=rkVarnish(p,b,px)*fall;float st=.40+.12*max(vn.x,vn.y),big=gn3(vec3(p.xy*.035,b*.028)),mid=gn3(vec3(p.xy*.11+5.,b*.085));
   vec3 c=vec3(0.),bump=vec3(0.);float lit=0.;
-  vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,px),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,px);float crack=max(j1.x,j2.x);
+  ${
+    trail
+      ? // seen edge-on, joints and grain are finer than a pixel. They are drawn wider and softer there, or they break up into dots
+        `float face=abs(det)/max(length(sx)*length(sy),1e-9),pj=px/clamp(face*1.6,.12,1.);{float k=mix(2.1,1.15,smoothstep(.2,.75,face));dx*=k;dy*=k;}`
+      : "float pj=px;"
+  }
+  vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,pj),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,pj);float crack=max(j1.x,j2.x);
   if(wg>.01){ // Wingate: sheer, smooth and red, with dark varnish and pale mineral streaks
     vec4 a=rkScan(0.,q,dx,dy,w,19.,vec2(1.)),d=vec4(0.);float m=smoothstep(.45,.62,big);if(m>.01)d=rkScan(1.,q,dx,dy,w,15.,vec2(1.,.6));a=mix(a,d,m*.8);vec3 x=rkSweep(p,b,9.,4.,px);
     vec3 r=mix(vec3(.315,.112,.074),vec3(.395,.165,.108),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
@@ -145,7 +151,7 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
     lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.80);bump+=ka*a.xyz*1.1;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
   if(nv>.01){ // Navajo: pale buff, great sweeping crossbeds, brown varnish on the sheer faces
     vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px${trail ? "*2.2" : ""});
-    ${trail?`x.x*=.62;x.y*=smoothstep(.40,.72,gn3(vec3(p.xy*.045+3.,b*.05)));crack*=smoothstep(.45,.75,gn(p.xy*.03+17.));`:``}vec3 r=mix(${trail?`vec3(.565,.372,.250),vec3(.655,.485,.345)`:`vec3(.535,.350,.245),vec3(.60,.445,.330)`},x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
+    ${trail?`x.x*=mix(.62,.34,smoothstep(.25,.6,n.z));x.y*=smoothstep(.40,.72,gn3(vec3(p.xy*.045+3.,b*.05)));crack*=smoothstep(.45,.75,gn(p.xy*.03+17.));`:``}vec3 r=mix(${trail?`vec3(.565,.372,.250),vec3(.655,.485,.345)`:`vec3(.535,.350,.245),vec3(.60,.445,.330)`},x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
     float sheer=1.-smoothstep(.25,.55,n.z),patch_=max(vn.x,smoothstep(.60,.65,big*.55+mid*.45));r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);${trail?`vec2 e=p.xy*.9;float v2=smoothstep(.56,.74,gn3(vec3(e+4.,p.z*.022))*.6+s3*.4)*smoothstep(.42,.62,gn3(vec3(p.xy*.05+41.,p.z*.021)))*fall;r=mix(r,vec3(.105,.062,.048),v2*.72*sheer);`:``}
     r=mix(r,vec3(.165,.100,.075),vn.y*.62);
     lit+=nv*a.w;c+=nv*r*mix(1.,a.w,.85);bump+=nv*a.xyz*1.1;h+=nv*(x.x*mix(.16,.26,up)-x.y*.20+(j1.y+j2.y)*.7-patch_*sheer*.05);o*=1.-nv*max(crack*.70,x.y*.34)*mix(.25,1.,smoothstep(1.,.2,px));}
@@ -160,7 +166,7 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
   // waterfall.js draws the water that runs
   rkPx=px;st+=crack*.10*smoothstep(.16,.05,px)-clamp(h,-1.,1.)*.09-.34*smoothstep(.35,.62,n.z);rkWet=rockRunoff(p,st)*(1.-rub*.8);rkDamp*=1.-rub*.8;
   // relief to normal, from the change across the screen
-  {vec3 r1=cross(sy,n),r2=cross(n,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)/max(abs(det),1e-7);float l=length(g);g*=min(1.,1.6/max(l,1e-4));rkN=bump*smoothstep(0.,.2,1.-px*.25)-g;}
+  {vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)/max(abs(det),1e-7);float l=length(g);g*=min(1.,1.6/max(l,1e-4))${trail ? "*smoothstep(.03,.30,face)" : ""};rkN=bump*smoothstep(0.,.2,1.-px*.25)-g;}
   rkN*=1.-rkWet*mix(.55,.85,smoothstep(.04,.14,px));rkL=lit;rkO=o;return c*mix(1.,o,.45);
 }
 `;
