@@ -9,7 +9,7 @@ import { seal } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { makeCar } from "./cars.js";
 import { DATA as D, buffer, unzip } from "./data.js";
-import { rockShader } from "./rock.js";
+import { rockShader, SOAK } from "./rock.js";
 import { makeWater } from "./water.js";
 import { DIRT, STAND, boulder, fallenLog, ledge, rockSkin, slab, standGround, strew, tint, wear } from "./slope.js";
 const { min, max, hypot, floor, sin, cos, PI } = Math,
@@ -150,6 +150,7 @@ export async function makeTrailhead(K) {
         under: UNDER,
         aerial: { value: aerial },
         uWet: U.wet,
+        soak: SOAK,
         tele: U.tele,
       });
       s.vertexShader =
@@ -167,7 +168,7 @@ export async function makeTrailhead(K) {
             `
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);vec2 gp=vW.xy;${far ? `if(gp.x>${rx0 + 3}.&&gp.x<${rx1 - 3}.&&gp.y>${ry0 + 3}.&&gp.y<${ry1 - 3}.)discard;` : ""}${far && !stand ? `if(gp.x>${STAND.x0}.&&gp.x<${STAND.x1}.&&gp.y>${STAND.y0}.&&gp.y<${STAND.y1}.)discard;` : ""}
       // steep rock, from rock.js
-      float steep=1.-smoothstep(.62,.80,nn.z+.10*(gn(gp*.7)-.5));${far ? "steep=max(steep,slick(vW,nn));" : ""}${stand ? "steep=0.;" : ""}vec3 wx=dFdx(vW),wy=dFdy(vW),wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
+      float steep=1.-smoothstep(.62,.80,nn.z+.10*(gn(gp*.7)-.5));${far ? "steep=max(steep,slick(vW,nn));" : ""}${stand ? "steep=0.;" : ""}vec3 wx=dFdx(vW),wy=dFdy(vW),wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist);
       vec4 pl=${far ? "vec4(0.,1.,0.,0.)" : "texture2D(plan,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".))"};float up=pl.g*8.,path=pl.b;
 ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s}.,1.-(${F.y1}.-gp.y)/${F.ny * F.s}.)).rgb*vec3(1.10,.90,.77)*1.15;wall=mix(wall,aer*1.14,.35);` : ""}
       vec4 gg=vec4(wx.xy,wy.xy),un=${far ? "vec4(0.)" : "texture2D(under,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".))"};vec2 f2=vec2(0.);vec3 flo=vec3(0.);
@@ -178,17 +179,17 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
         float worn_=pl.r+.42*(gn(gp*.33+1.)-.5)+.34*(gn(gp*1.7)-.5),road=smoothstep(.44,.60,worn_);road=max(road,smoothstep(.30,.75,path)*.75);
         if(road>.01){vec3 rd=graded(gp,un.g,un.b*step(.35,pl.r),1.-smoothstep(.55,.85,worn_),uWet,gg,fb,pud);flo=mix(flo,rd,road);f2=mix(f2,fb,road);pud*=road;}
         ${far && !stand ? `float away=smoothstep(60.,260.,dist);flo=mix(flo,aer*mix(1.,lum(flo)/.24,.6),away*.85);flo=mix(flo,vec3(.13,.135,.07),smoothstep(.60,.68,gn(gp*.17)*.55+gn(gp*.43)*.45)*.7*smoothstep(260.,420.,dist));` : ""}}
-      vec3 col=mix(flo,wall,steep);float over=vW.z-flow(gp).x-.3*gn(gp*1.3)-.12;float damp=max(uWet*mix(.7,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.4,over));col*=mix(vec3(1.),mix(vec3(.72,.64,.61),vec3(.80,.76,.75),steep),damp);if(pud>.01){float fr=pow(1.-abs(dot(normalize(vViewPosition),normalize(mat3(viewMatrix)*vec3(0.,1.,0.)))),3.);col=mix(col,mix(vec3(.42,.255,.190),vec3(.52,.50,.50),.10+.70*fr),pud);}col*=1.-.62*un.r*(1.-steep);diffuseColor.rgb=col;
+      vec3 col=mix(flo,wall,steep);float over=vW.z-flow(gp).x-.3*gn(gp*1.3)-.12;float damp=max(uWet*mix(.7,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.4,over));col*=mix(vec3(1.),mix(vec3(.72,.64,.61),vec3(.80,.76,.75),steep),damp);if(pud>.01){float fr=pow(1.-abs(dot(normalize(vViewPosition),normalize(mat3(viewMatrix)*vec3(0.,1.,0.)))),3.);col=mix(col,mix(vec3(.42,.255,.190),vec3(.52,.50,.50),.10+.70*fr),pud);}col*=1.-.62*un.r*(1.-steep);diffuseColor.rgb=mix(col,rockSoak(col),steep);
       f2*=(1.-steep)*1.15;bend=rkN*steep+vec3(f2,0.);`,
           )
           .replace(
             "#include <normal_fragment_maps>",
             "normal=normalize(normal+mat3(viewMatrix)*vec3(bend.x,bend.z,-bend.y));",
           )
-          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(.96,.50,damp)-.2*rkWet*steep,.12,pud);")
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(mix(mix(.96,.50,damp),.40,rkWet*steep),.12,pud);")
           .replace(
             "#include <aomap_fragment>",
-            "{float o=clamp(pow(vAo*1.15,1.2),0.,1.)*mix(1.,rkO,steep);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.48)*.26*(1.-o)*(1.-uWet*.3);}",
+            "{float o=clamp(pow(vAo*1.15,1.2),0.,1.)*mix(1.,rkO,steep);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.48)*.26*(1.-o)*(1.-uWet*.3);reflectedLight.indirectSpecular+=rockSheen(normal,geometryViewDir,(viewMatrix*vec4(0.,1.,0.,0.)).xyz,hemisphereLights[0].skyColor*RECIPROCAL_PI)*steep;}",
           );
     };
     m.customProgramCacheKey = () => "lot" + far + stand;
