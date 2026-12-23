@@ -34,11 +34,12 @@
   <div id="intro-copy">
     <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
     <h1>The Grand Wash flood</h1>
-    <p>On June 23, 2022, a thunderstorm over Capitol Reef National Park sent a flash flood down Grand Wash, past the cars at the trailhead. This scene rebuilds that afternoon from weather satellite and radar records, lidar and a flood model. See the storm from the air, look down on the trailhead, or stand in the canyon as the water arrives.</p>
+    <p>On June 23, 2022, a thunderstorm over Capitol Reef National Park sent a flash flood down Grand Wash, past the cars at the trailhead. This scene rebuilds that afternoon from weather satellite and radar records, lidar and a flood model. See the storm from the air, look down on the trailhead, stand in the canyon as the water arrives, or walk the whole trail down to Highway 24 and the Fremont River while it floods.</p>
     <div id="intro-actions">
+      <button id="launchTrail" type="button" hidden>Walk the flooded trail</button>
       <button id="launch" type="button" hidden>Open the 3D scene</button>
     </div>
-    <p class="hint">The scene opens with about 29 MB. The storm adds 22 MB and the trailhead 15 MB when you select them. It works best on a computer with a graphics card.</p>
+    <p class="hint">The scene opens with about 29 MB. Walking the trail adds about 10 MB, the storm 22 MB and the trailhead 15 MB. It works best on a computer with a graphics card.</p>
     <p id="status" role="status"></p>
   </div>
 </main>
@@ -50,12 +51,18 @@
       <a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a>
       <p id="clock"></p>
       <p id="sub"></p>
+      <div id="trailtext" hidden>
+        <p id="trailwhere"></p>
+        <p id="trailhere"></p>
+        <p id="norain" hidden>Rain estimate unavailable after 1:58 p.m. (last scan 1:56). The modeled water goes on.</p>
+      </div>
     </div>
     <div id="side">
       <div id="nav" role="group" aria-label="View">
         <button type="button" data-v="storm" aria-pressed="false">The storm</button>
         <button type="button" data-v="lot" aria-pressed="false">The trailhead</button>
         <button type="button" data-v="wash" aria-pressed="true">In the wash</button>
+        <button type="button" data-v="trail" aria-pressed="false">Walk the trail</button>
       </div>
       <p id="noteLot" class="aside" hidden>The ground is lidar and the water is a flood model. The cars are placed by eye from hikers' videos, and they stay put here.</p>
       <div id="note" class="aside" hidden>
@@ -64,6 +71,7 @@
       </div>
     </div>
   </div>
+  <div id="fade" aria-hidden="true"></div>
   <p id="loading" role="status" hidden></p>
   <div id="bar" class="hud">
     <div id="spots" role="group" aria-label="Viewpoint" hidden>
@@ -72,6 +80,24 @@
       <button type="button" data-s="fall" aria-pressed="false">At the waterfall</button>
     </div>
     <button type="button" id="xray" aria-pressed="false" hidden>Radar inside</button>
+    <div id="trail" hidden>
+      <div id="walkpad" role="group" aria-label="Walk">
+        <button type="button" id="fwd">Forward</button>
+        <button type="button" id="rev">Back</button>
+      </div>
+      <canvas id="map" role="img" aria-label="Plan of the trail"></canvas>
+      <p class="how">Drag to look. Arrow keys or W A S D walk and turn. Click to go there; scroll to move along the trail.</p>
+      <div class="acts">
+        <select id="stop" aria-label="Go to a stop on the trail"></select>
+        <button type="button" id="next">Next stop</button>
+      </div>
+      <div class="acts">
+        <button type="button" id="follow" aria-pressed="false">Follow the flood</button>
+        <button type="button" id="rise" aria-pressed="false">From above</button>
+        <button type="button" id="mapshow" aria-pressed="false">Map</button>
+      </div>
+      <p id="said" role="status"></p>
+    </div>
     <div id="row">
       <button type="button" id="play">Play</button>
       <input id="s" type="range" min="715" max="859" step="0.1" value="715" aria-label="Time of day">
@@ -79,16 +105,21 @@
         <summary>About this scene</summary>
         <div>
           <ul>
-            <li>The flood is a scenario, not a measurement. The model uses half the rain that radar estimated, because that keeps the parking area dry and floods the road and the highway, as hikers' videos and reports describe. Slightly more rain would fit about as well.</li>
+            <li>The flood is a scenario, not a measurement. The model uses half the rain that radar estimated. With that much, the road floods while the upper parking area is still dry, as hikers' videos show, and the highway floods too, as reports describe. Near the peak, from about 12:47 to 1:16 p.m., a thin sheet of water also crosses part of the parking area in the model.</li>
             <li>The videos have no clock times, so the scene can't be matched to an exact minute.</li>
             <li>Cloud tops come from a weather satellite, the rain and hail aloft from the Cedar City radar, and the lightning from the satellite's lightning mapper.</li>
             <li>The shape of the canyon and the places of the larger plants come from USGS lidar. In the canyon, part of the rock color comes from two photos of these walls. The rest is drawn from the rock layers the USGS mapped here.</li>
             <li>Stones, ledges, tire tracks, puddles, plant kinds and shapes, low grass, waves, foam, spray and driftwood are drawn in. The model's depth and current decide where the waves break.</li>
             <li>Wet sandstone here turns nearly black. How fast the walls darken and dry is judged by eye, from the rain record. The smaller streams coming off the cliffs are drawn in too: their paths are traced from the lidar, but nobody measured them.</li>
             <li>The sky above the canyon is traced from the same satellite and radar data. Its texture, the raindrops and the haze are drawn in.</li>
-            <li>The National Park Service reported that one vehicle washed down the wash. Here the vehicles all stay where they are.</li>
+            <li>The flood carried vehicles down Grand Wash. The vehicles stay in place in this scene.</li>
+            <li>The rain record ends at 1:58 p.m. and the last storm scan is 1:56 p.m. The modeled water goes on to 2:19; the missing record does not mean the rain stopped.</li>
+            <li>Along the trail, the shape of the ground and the walls comes from USGS lidar flown in 2020. The water's depth, speed and arrival come from a flood model. None of them was observed. "Follow the flood" keeps up with the place where the modeled water first gets about 20 inches deep.</li>
+            <li>Rock color, stains, small ledges, stones, grass, waves, foam and driftwood along the trail are drawn in. So is the river turning brown below the wash. Wet marks on the ground follow the model's highest water.</li>
+            <li>Under Highway 24, the state's 2010 inventory records two box culverts, each 70 by 70, read here as inches. The model lets them run clear. We found no record of how clogged they were during the flood; a test with them mostly blocked, a guess, left water on the highway longer and a little deeper. The river's own flow is an estimate, from a gauge far upstream.</li>
+            <li>The highway, its culverts and its signs follow state records and lidar. The mud, gravel and wood left there are drawn in, only where the flood model put water. We found no record of cars or people at the lower parking area that day, so none are shown.</li>
           </ul>
-          <p class="credit">Satellite: NOAA GOES-17. Radar: NOAA NEXRAD and MRMS. Elevation, lidar and aerial photos: USGS. Canyon photos: Nikater, public domain. Rock layers: USGS Professional Paper 363 and the National Park Service. Road and trail lines: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Close-up rock and ground textures: Poly Haven. Vehicles: <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> by Comrade1280, <a href="https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a">MMC Generic Small SUV Car</a> by MMC Works and <a href="https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f">Shvan '92</a> by Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and repainted.</p>
+          <p class="credit">Satellite: NOAA GOES-17. Radar: NOAA NEXRAD and MRMS. Elevation, lidar and aerial photos: USGS. Highway, culvert and sign records: Utah Department of Transportation. Canyon photos: Nikater, public domain. Rock layers: USGS Professional Paper 363 and the National Park Service. Road and trail lines: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors. Close-up rock and ground textures: Poly Haven. Vehicles: <a href="https://sketchfab.com/3d-models/generic-passenger-car-pack-20f9af9b8a404d5cb022ac6fe87f21f5">Generic passenger car pack</a> by Comrade1280, <a href="https://sketchfab.com/3d-models/mmc-generic-small-suv-car-5db696c6ed5d4bdc87905c1040fa072a">MMC Generic Small SUV Car</a> by MMC Works and <a href="https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f">Shvan '92</a> by Daniel Zhabotinsky, <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, simplified and repainted.</p>
         </div>
       </details>
     </div>
