@@ -6,6 +6,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { plantWash } from "./ground.js";
 import { seal, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
+import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "./slope.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
@@ -26,7 +27,7 @@ const bin = (f, T) => buffer(f).then((b) => new T(b)),
   loader = new THREE.TextureLoader(),
   load = (u) => loader.loadAsync(u);
 const meta = await get("meta.json").then((r) => r.json());
-const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, ...scans] = await Promise.all([
+const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, DIRT_T, ...scans] = await Promise.all([
   bin("near_z.bin", Uint16Array),
   bin("near_ao.bin", Uint8Array),
   bin("far_z.bin", Float32Array),
@@ -39,6 +40,7 @@ const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, ...scans] = await
   load(D + "photo_NP11.webp"),
   load(D + "naip.jpg"),
   twigSheet(),
+  groundSheets((f) => load(BASE + "tex/" + f)),
   ...["rock_face_03", "worn_rock_natural_01", "rocky_trail", "gravelly_sand"].flatMap((n) => [
     load(BASE + "tex/" + n + "_diff.jpg"),
     load(BASE + "tex/" + n + "_nor_gl.jpg"),
@@ -118,8 +120,9 @@ const GROUND =
   LEVEL +
   ROCK +
   rockShader(HERE) +
+  DIRT +
   `
-uniform sampler2D ph0,ph1,dp0,dp1;uniform vec3 pos0,pos1;uniform vec4 ang0,ang1;uniform float uWet;varying vec3 vW,vNo;varying float vAo;
+uniform sampler2D ph0,ph1,dp0,dp1;uniform vec3 pos0,pos1;uniform vec4 ang0,ang1;uniform float uWet;uniform sampler2D washT;varying vec3 vW,vNo;varying float vAo;
 vec4 fromPhoto(sampler2D ph,sampler2D dp,vec3 c,vec4 g,vec2 size,vec3 p){vec3 q=p-c;float cw=cos(g.x),sw=sin(g.x),cp=cos(g.y),sp=sin(g.y),cr=cos(g.z),sr=sin(g.z);
   float fw=q.x*sw+q.y*cw,rt=q.x*cw-q.y*sw,dd=fw*cp+q.z*sp,up=-fw*sp+q.z*cp;if(dd<3.)return vec4(0.);float u=rt/dd,v=up/dd;vec2 k=vec2(.5+(u*cr-v*sr)*g.w*size.y/size.x,.5+(u*sr+v*cr)*g.w);
   vec2 e=min(k,1.-k);if(min(e.x,e.y)<0.)return vec4(0.);vec2 d=texture2D(dp,vec2(k.x,1.-k.y)).rg;float l=length(q);if(d.g<.01)return vec4(0.);vec4 o=texture2D(ph,k);o.a*=d.g*smoothstep(0.,.12,min(e.x,e.y))*(1.-smoothstep(2.,5.,abs(l-d.r)-l*.03));
@@ -128,6 +131,7 @@ vec4 fromPhoto(sampler2D ph,sampler2D dp,vec3 c,vec4 g,vec2 size,vec3 p){vec3 q=
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec3 bend=vec3(0.);float claim=0.;
 `;
+const WASH = { value: null }; // what lies where on the canyon floor, filled in below
 function skin(kind) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.95, map: kind === "far" ? naip : null });
   m.onBeforeCompile = (s) => {
@@ -138,6 +142,8 @@ function skin(kind) {
       dp1: { value: DP[1] },
       rocks: ROCKS,
       stack: STACK,
+      dirtT: DIRT_T,
+      washT: WASH,
       pos0: C0.pos,
       ang0: C0.ang,
       pos1: C1.pos,
@@ -164,9 +170,9 @@ function skin(kind) {
       // steep rock, from rock.js
       float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));${kind === "far" ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
       // the wash floor and the slopes of loose stone
-      vec2 gp=vW.xy;float big=gn(gp*.13)*.6+gn(gp*.41+4.)*.4;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);
-      float stony=smoothstep(.40,.62,big+.12*smoothstep(.2,1.2,vW.z-20.));float g1=lum(t1)/.16,g2=lum(t2)/.20,g3=lum(t3)/.20;
-      vec3 floor_=mix(vec3(.60,.405,.315)*g2,vec3(.60,.45,.36)*g1,stony*.8)*mix(1.,g3,.6)*(.80+.4*big);
+      vec2 gp=vW.xy,f2=vec2(0.);vec3 floor_=vec3(.5,.33,.25);vec4 gg=vec4(dFdx(gp),dFdy(gp));
+      if(steep<.99){vec2 fa=vec2(0.),fb=fa;${kind === "far" ? "vec4 lay=vec4(0.,.3,0.,1.);" : `vec4 lay=texture2D(washT,((gp-vec2(${N.x0}.,${N.y0}.))/${(2 * N.s).toFixed(1)}+.5)/vec2(${(N.nx + 1) >> 1}.,${(N.ny + 1) >> 1}.));`}float out_=smoothstep(.22,.55,lay.a+.12*(gn(gp*.5)-.5));
+        if(out_<.99)floor_=washBed(gp,lay.g,lay.b,gg,fa)*(1.-.22*lay.r);if(out_>.01)floor_=mix(floor_,slopeSoil(vW,nn,lay.r,.9,gg,fb)*vec3(1.20,1.52,1.68),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.1;}
       ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35);` : ""}
       vec3 col=mix(floor_,wall,steep);
       vec4 b=fromPhoto(ph1,dp1,pos1,ang1,vec2(${PH[1].w}.,${PH[1].h}.),vW),a=fromPhoto(ph0,dp0,pos0,ang0,vec2(${PH[0].w}.,${PH[0].h}.),vW);
@@ -174,10 +180,9 @@ function skin(kind) {
       float grain=mix(1.,rkL,.45*steep*smoothstep(90.,15.,dist));
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
-      float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.70,.66,.64),vec3(.80,.77,.76),steep),damp);
+      float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.78,.72,.69),vec3(.80,.77,.76),steep),damp);
       diffuseColor.rgb=col;
-      {vec3 tn=scan(5.,gp/2.3)*2.-1.,sn=scan(7.,mat2(.8,.6,-.6,.8)*gp/1.7)*2.-1.;float nearK=smoothstep(140.,10.,dist);
-       vec2 f2=mix(sn.xy*.8,tn.xy*1.1,stony)*(1.-steep)*nearK;bend=rkN*steep*(1.-.5*claim)+vec3(f2,0.);}`,
+      bend=rkN*steep*(1.-.5*claim)+vec3(f2,0.);`,
         )
         .replace(
           "#include <normal_fragment_maps>",
@@ -359,70 +364,15 @@ function sunAt(m) {
   return new THREE.Vector3(sin(az) * cos(s), sin(s), -cos(az) * cos(s));
 }
 
-// stones: worn blocks of the pale and red sandstone upstream
-function stone(seed, detail) {
-  const g = new THREE.IcosahedronGeometry(1, detail),
-    p = g.attributes.position,
-    v = new THREE.Vector3(),
-    cut = Array.from({ length: 13 }, (_, i) => [
-      new THREE.Vector3(rnd(i, seed, 1) - 0.5, rnd(i, seed, 2) - 0.5, rnd(i, seed, 3) - 0.5).normalize(),
-      0.52 + 0.34 * rnd(i, seed, 4),
-    ]);
-  const sx = 0.8 + 0.5 * rnd(1, seed, 9),
-    sy = 0.42 + 0.3 * rnd(2, seed, 9),
-    sz = 0.6 + 0.35 * rnd(3, seed, 9);
-  for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i);
-    for (const [n, d] of cut) {
-      const e = v.dot(n) - d;
-      if (e > 0) v.addScaledVector(n, -e * 0.93);
-    }
-    const b = 1 + 0.05 * sin(v.x * 7 + seed) * sin(v.y * 9 + seed * 2) * sin(v.z * 8);
-    p.setXYZ(i, v.x * sx * b * 0.62, v.y * sy * b * 0.62, v.z * sz * b * 0.62);
-  }
-  // smooth the normals, then mix some of the hard faces back
-  const soft = new Map(),
-    key = (i) => p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3);
-  g.computeVertexNormals();
-  const n = g.attributes.normal;
-  for (let i = 0; i < p.count; i++) {
-    const k = key(i),
-      q = soft.get(k) || soft.set(k, new THREE.Vector3()).get(k);
-    q.x += n.getX(i);
-    q.y += n.getY(i);
-    q.z += n.getZ(i);
-  }
-  for (let i = 0; i < p.count; i++) {
-    const q = soft.get(key(i)).clone().normalize();
-    v.fromBufferAttribute(n, i).lerp(q, 0.72).normalize();
-    n.setXYZ(i, v.x, v.y, v.z);
-  }
-  return g;
-}
-const stoneSkin = new THREE.MeshStandardMaterial({ roughness: 0.93 });
-stoneSkin.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, { stack: STACK, uWet: U.wet, lvA: U.A, lvB: U.B, lvK: U.mixT });
-  s.vertexShader =
-    "varying vec3 vL,vM,vW;\n" +
-    s.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvec3 big=vec3(length(instanceMatrix[0].xyz));vL=position*big+instanceMatrix[3].xyz*.37;vM=normal;vec4 wp=instanceMatrix*vec4(position,1.);vW=vec3(wp.x,-wp.z,wp.y);",
-    );
-  s.fragmentShader =
-    LEVEL +
-    ROCK +
-    "uniform float uWet;varying vec3 vL,vM,vW;vec3 bend=vec3(0.);\n" +
-    s.fragmentShader
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-    vec3 aw=pow(abs(normalize(vM)),vec3(4.));aw/=aw.x+aw.y+aw.z;vec3 r=tri(0.,vL/1.3,aw),w=tri(2.,vL/.5,aw);
-    diffuseColor.rgb*=mix(1.,dot(r,vec3(.33))/.115,.6)*mix(1.,dot(w,vec3(.33))/.38,.6);vec3 rn=tri(1.,vL/1.3,aw);bend=(rn*2.-1.)*vec3(1.,1.,0.);
-    float damp=max(uWet,1.-smoothstep(.05,.3,vW.z-level(vW.xy)));diffuseColor.rgb*=mix(vec3(1.),vec3(.66,.62,.61),damp);`,
-      )
-      .replace("#include <normal_fragment_maps>", "normal=normalize(normal+bend*.6);")
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.95,.40,damp);");
-};
+// stones, drawn in
+const stoneSkin = rockSkin({
+  NOISE,
+  LEVEL,
+  ROCK,
+  uniforms: { stack: STACK, uWet: U.wet, lvA: U.A, lvB: U.B, lvK: U.mixT },
+  over: "vW.z-level(vW.xy)",
+  soil: "vec3(.46,.29,.215)",
+});
 const M = new THREE.Matrix4(),
   qt = new THREE.Quaternion(),
   E = new THREE.Euler(),
@@ -491,15 +441,22 @@ const low = (() => {
   return o;
 })();
 const floorAt = (x) => low[cl(Math.round((x - N.x0) / 2), 0, low.length - 1)];
-const PALE = ["#efe6d8", "#e4d3bf", "#f4eee4", "#d9b79c", "#d2a189", "#c08b74", "#dfc3a8", "#b87a63"].map(
-  (c) => new THREE.Color(c),
-);
+// a flood sorts what it carries: cobbles at the head of a bar, gravel along it, sand in the channel and mud where water stood
+const about = (x, y, z = hN(x, y)) => {
+  const up = z - floorAt(x)[2],
+    bar = gn(x * 0.11 + 3, y * 0.16) * 0.6 + gn(x * 0.4, y * 0.4 + 7) * 0.4,
+    coarse = 0.08 + 0.92 * sm(0.4, 0.66, bar) * sm(0.02, 0.45, up) * (0.45 + 0.75 * gn(x * 0.06 + 11, y * 0.1 + 2));
+  return { up, coarse, mud: sm(0.45, 0.6, gn(x * 0.09 + 30, y * 0.22 + 9)) * (1 - sm(0.2, 0.6, up)) * (1 - coarse) };
+};
+WASH.value = washSheet(nz, N, about);
 {
   const big = [],
     mid = [],
-    small = [];
-  let i = 0;
-  for (let k = 0; k < 90000; k++) {
+    small = [],
+    fallen = [],
+    // most of the stone here is buff and pink, with some red
+    hue = (k, s) => tint(k, s, 0.74);
+  for (let k = 0; k < 110000; k++) {
     const a = rnd(k, 1, 21),
       b = rnd(k, 2, 21),
       rr = 1.2 + 74 * a ** 1.55,
@@ -507,27 +464,21 @@ const PALE = ["#efe6d8", "#e4d3bf", "#f4eee4", "#d9b79c", "#d2a189", "#c08b74", 
       x = eye0[0] + sin(th) * rr,
       y = eye0[1] + cos(th) * rr;
     if (x < N.x0 + 2 || x > 160 || y < 60 || y > 320) continue;
-    const sl = slope(x, y);
-    if (sl > 0.85) continue;
-    const lw = floorAt(x),
-      up = hN(x, y) - lw[2],
-      bar = gn(x * 0.11 + 3, y * 0.16) * 0.6 + gn(x * 0.4, y * 0.4 + 7) * 0.4,
-      want = 0.1 + 0.95 * sm(0.42, 0.66, bar) * sm(0.02, 0.5, up) + 0.5 * sm(1.2, 3, up);
-    if (rnd(k, 3, 21) > want) continue;
+    if (slope(x, y) > 0.85) continue;
+    const { up, coarse } = about(x, y);
+    if (rnd(k, 3, 21) > 0.06 + 1.0 * coarse + 0.4 * sm(1.2, 3, up)) continue;
     const u = rnd(k, 4, 21),
-      s = 0.045 + 0.11 * u ** 2 + 0.42 * u ** 16 + (up > 1.4 ? 0.5 * u ** 10 : 0) + 0.002 * rr,
-      c = PALE[floor(rnd(k, 5, 21) ** 1.15 * 8)].clone().multiplyScalar(0.62 + 0.32 * rnd(k, 6, 21));
-    const o = {
+      s = (0.04 + 0.14 * coarse ** 1.5) * (0.6 + 1.0 * u ** 3) + 0.4 * u ** 18 + (up > 1.4 ? 0.5 * u ** 10 : 0) + 0.002 * rr;
+    (s > 0.42 ? big : s > 0.17 ? mid : small).push({
       x,
       y,
       r: 6.28 * rnd(k, 7, 21),
       tx: 0.5 * (rnd(k, 8, 21) - 0.5),
       tz: 0.5 * (rnd(k, 9, 21) - 0.5),
       s,
-      dip: s * 0.1,
-      c,
-    };
-    (s > 0.42 ? big : s > 0.17 ? mid : small).push(o);
+      dip: s * 0.06,
+      c: hue(k, 22),
+    });
   }
   // fallen blocks at the foot of the slopes
   for (let k = 0; k < 900; k++) {
@@ -538,15 +489,15 @@ const PALE = ["#efe6d8", "#e4d3bf", "#f4eee4", "#d9b79c", "#d2a189", "#c08b74", 
     if (up < 1 || up > 16 || sl > 1 || sl < 0.12 || hypot(x - eye0[0], y - eye0[1]) < 7) continue;
     const u = rnd(k, 3, 31),
       s = 0.7 + 2.6 * u ** 4;
-    big.push({
+    fallen.push({
       x,
       y,
       r: 6.28 * rnd(k, 4, 31),
       tx: 0.7 * (rnd(k, 5, 31) - 0.5),
       tz: 0.7 * (rnd(k, 6, 31) - 0.5),
       s,
-      dip: s * 0.12,
-      c: PALE[3 + floor(5 * rnd(k, 7, 31))].clone().multiplyScalar(0.6 + 0.3 * rnd(k, 8, 31)),
+      dip: s * 0.04,
+      c: hue(k, 32),
     });
   }
   const split = (l, k, cap = 1e9) => {
@@ -555,18 +506,22 @@ const PALE = ["#efe6d8", "#e4d3bf", "#f4eee4", "#d9b79c", "#d2a189", "#c08b74", 
     },
     [b0, b1] = split(big, 15),
     [m0, m1] = split(mid, 26),
+    [m2, m3] = split(m1, 90),
     [k0, k1] = split(small, 60),
-    forms = (ids, d) => ids.map((i) => stone(i, d));
-  const [b2, b3] = split(b1, 60),
-    [m2, m3] = split(m1, 90);
-  scatter(forms([1, 2, 3, 5], 5), stoneSkin, b0, true);
-  scatter(forms([1, 2, 3, 5], 2), stoneSkin, b2, true);
-  scatter(forms([1, 2, 3, 5], 1), stoneSkin, b3, true);
-  scatter(forms([7, 8, 11], 2), stoneSkin, m0, true);
-  scatter(forms([7, 8, 11], 1), stoneSkin, m2, false);
-  scatter(forms([7, 8, 11], 0), stoneSkin, m3, false);
-  scatter(forms([13, 14], 1), stoneSkin, k0, false);
-  scatter(forms([13, 14], 0), stoneSkin, k1, false);
+    [b2, b3] = split(b1, 60),
+    [f0, f1] = split(fallen, 24),
+    worn = (ids, d) => ids.map((i) => cobble(i, d)),
+    sharp = (ids, l) => ids.map((i) => boulder(i, l));
+  scatter(worn([1, 2, 3, 5], 5), stoneSkin, b0, true);
+  scatter(worn([1, 2, 3, 5], 2), stoneSkin, b2, true);
+  scatter(worn([1, 2, 3], 1), stoneSkin, b3, true);
+  scatter(worn([7, 8, 11], 2), stoneSkin, m0, true);
+  scatter(worn([7, 8, 11], 1), stoneSkin, m2, false);
+  scatter(worn([7, 8, 11], 0), stoneSkin, m3, false);
+  scatter(worn([13, 14, 15], 1), stoneSkin, k0, false);
+  scatter(worn([13, 14], 0), stoneSkin, k1, false);
+  scatter(sharp([1, 2, 3, 5], 2), stoneSkin, f0, true);
+  scatter(sharp([1, 4, 7, 9], 1), stoneSkin, f1, true);
 }
 // plants stand where the lidar hit something above the ground; west of the tile edge they are placed by chance
 const leaves = [],
@@ -867,7 +822,7 @@ async function load_(v) {
       ROCK,
       ROCKS,
       NOISE,
-      stone,
+      DIRT_T,
       sheet,
       weather,
       meta,
