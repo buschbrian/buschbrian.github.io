@@ -39,11 +39,37 @@ export function rockScans(base, aniso) {
   })());
 }
 
+// How soaked the walls are, from the rain record. x: how far down the streaks have come, y: how wet the rock is now, both 0 to 1.
+// Rain fills both, a little late, as water takes time to gather and run down. The rock dries over the next hour and the streaks keep their length longer. The rates are chosen by eye.
+export const SOAK = { value: new THREE.Vector2() };
+export function soakFrom(rainAt, from = 540, to = 860) {
+  const w = [];
+  let x = 0,
+    y = 0,
+    far = 0,
+    wet = 0;
+  for (let m = from; m <= to; m++) {
+    const mm = rainAt(m) / 60;
+    x = x * Math.exp(-1 / 110) + mm;
+    y = y * Math.exp(-1 / 42) + mm;
+    far += (1 - Math.exp(-x / 1.3) - far) / 12;
+    wet += (1 - Math.exp(-y / 0.95) - wet) / 5;
+    w.push([far, wet]);
+  }
+  return (m) => {
+    const t = min(to - from, max(0, m - from)),
+      i = min(w.length - 2, floor(t)),
+      f = t - i;
+    SOAK.value.set(w[i][0] + (w[i + 1][0] - w[i][0]) * f, w[i][1] + (w[i + 1][1] - w[i][1]) * f);
+  };
+}
+
 // The shader. It needs gh() and gn() from NOISE. off moves local x, y to the trailhead's frame.
 // rockFace() gives the color and fills rkN (what to add to the normal), rkO (shade in cracks and under ledges) and rkWet (how soaked the rock is).
+// rockSoak() then darkens the finished color, photos too, and rockSheen() is the sky seen in the wet rock.
 export const rockShader = (off = [0, 0]) =>
-  `uniform highp sampler2DArray rocks;
-vec3 rkN=vec3(0.);float rkO=1.,rkWet=0.,rkL=1.;
+  `uniform highp sampler2DArray rocks;uniform vec2 soak;
+vec3 rkN=vec3(0.);float rkO=1.,rkWet=0.,rkDamp=0.,rkGlint=0.,rkPx=0.,rkL=1.;
 float bedOf(vec3 p){return p.z+${f1(TILT[0])}*(p.x+${f1(off[0])})+${f1(TILT[1])}*(p.y+${f1(off[1])});}
 float gn3(vec3 p){float i=floor(p.z),f=p.z-i;f=f*f*(3.-2.*f);return mix(gn(p.xy+i*vec2(37.,17.)),gn(p.xy+(i+1.)*vec2(37.,17.)),f);}
 // one scan with its repeats broken up: two shifted copies, chosen by a slow noise. slide.y is 0 where beds must stay level
@@ -62,11 +88,31 @@ vec2 rkJoint(vec3 p,vec3 n,vec2 dir,float gap,float seed,float px){float t=dot(p
 vec3 rkSweep(vec3 p,float b,float t,float seed,float px){float k=b/t+(gn(p.xy*.009+seed)-.5)*1.1,i=floor(k),f=k-i,a=-.8+(gh(vec2(i,seed))-.5)*1.5;float q=dot(p.xy,vec2(cos(a),sin(a)))+t*2.1*log(f+.08),fp=px*(1.+2.8/(f+.05));
   float l=(gn(vec2(q*.33,i*3.+seed))-.5)*.9*smoothstep(1.6,.5,fp)+(gn(vec2(q*1.15,i*5.))-.5)*.8*smoothstep(.55,.15,fp)+(gn(vec2(q*4.1,i*7.))-.5)*.5*smoothstep(.16,.05,fp);
   return vec3(l,smoothstep(.05+px/t,0.,f)*min(1.,.25*t/max(px*4.,.25*t)),gh(vec2(i,seed+2.)));}
+// desert varnish: x a few broad patches, y narrow streaks. Each starts at a ledge that follows the beds, hangs down and tapers out.
+// They gather in groups with clean rock between; pulling the place along the wall out of shape makes the widths and gaps uneven
+vec2 rkVarnish(vec3 p,float b,float px){vec2 q=p.xy+(vec2(gn(p.xy*.047+2.),gn(p.xy*.047+11.))-.5)*24.,o;
+  float k=b/55.+(gn(p.xy*.013+4.)-.5)*1.3+(gn(q*.21+5.)-.5)*.34+(gn(q*.9)-.5)*.10,i=floor(k),d=1.-k+i,v=gn(q*.075+i*7.)*.62+gn(q*.31+i*3.)*.26+gn(q*1.3)*.12,l=.22+.95*gn(q*.13+i*13.);
+  o.x=smoothstep(0.,.20,v-.40-.42*d/l)*smoothstep(0.,.09,d)*mix(.35,1.,smoothstep(.30,.62,gn(q*.55+3.)*.55+gn3(vec3(q*1.7,p.z*.09))*.45))*smoothstep(.50,.60,gn(p.xy*.021+i*19.+3.));
+  k=b/37.+(gn(p.xy*.031+8.)-.5)*1.4+(gn(q*.7+9.)-.5)*.5;i=floor(k);d=1.-k+i;v=gn(q*.36+i*5.)*.5+gn(q*1.25+i*9.)*.5;l=gn(q*.8+i*11.);l=.06+1.25*l*l;
+  o.y=smoothstep(0.,.10+px*.3,v-.47-.36*d/l)*smoothstep(0.,.03,d)*smoothstep(.42,.60,gn(p.xy*.036+i*23.+7.));return o;}
 // the Navajo is bare rock on gentle ground too: 1 where the far ground should be drawn as rock
 float slick(vec3 p,vec3 n){return smoothstep(${f1(TOPS.kayenta)}+4.,${f1(TOPS.kayenta)}+22.,bedOf(p))*(1.-smoothstep(.90,.975,n.z+.05*(gn(p.xy*.06)-.5)));}
-// where water soaks the wall, 0 to 1: along the stained lines (stain runs from 0 to 1). The only place that decides this
-float rockRunoff(vec3 p,float stain){return smoothstep(.46,.62,stain);}
-vec3 rockFace(vec3 p,vec3 n,float dist,float wet){
+// where water soaks the wall, 0 to 1. The only place that decides this; it also fills rkDamp, the wider damp edge, and rkGlint, threads of shine.
+// Streaks start at a rim or ledge and come down as soak.x grows. A drawn-out noise makes them wander, join and split;
+// soak.y sets how much of it is wet, so they widen in the rain and dry in from their edges. stain (about .4) is higher in cracks and old stains, lower on blocks that stand out
+float rockRunoff(vec3 p,float stain){if(soak.y<.01)return 0.;float b=bedOf(p),wg=1.-smoothstep(-2.,2.,b-${f1(TOPS.wingate)}),px=rkPx,z=p.z;
+  vec2 q=p.xy+(vec2(gn(p.xy*.05+3.),gn(p.xy*.05+17.))-.5)*16.+(vec2(gn(vec2(z*.10,p.x*.03)),gn(vec2(z*.10+9.,p.y*.03)))-.5)*2.4;
+  float v=.28*gn3(vec3(q*.10,z*.012))+.34*gn3(vec3(q*.42+7.,z*.030))+.25*mix(.5,gn3(vec3(q*1.5+3.,z*.055)),smoothstep(.7,.2,px))+.13*mix(.5,gn3(vec3(q*5.2,z*.10)),smoothstep(.2,.06,px));
+  float jag=(gn(q*.12+2.)-.5)*14.+(gn(q*.7+9.)-.5)*5.,k=(b+jag)/46.,i=floor(k),d=mix((1.-k+i)*46.,max(${f1(TOPS.wingate)}-b+jag*.35,0.),wg),l=gn(q*.55+i*7.*(1.-wg));
+  float F=v-.30*min(d/(mix(mix(26.,10.,wg),170.,l*l)*soak.x+.5),3.)-.3*smoothstep(.8,0.,d);
+  k=(b+jag*.5)/17.;i=floor(k);d=(1.-k+i)*17.;l=gn(q*.9+i*11.);F=max(F,v+.10*(gn(q*.33+i*5.)-.5)-.03-.30*min(d/(mix(mix(5.,1.5,wg),40.,l*l)*soak.x+.3),3.)-.3*smoothstep(.5,0.,d));
+  F+=(stain-.4)*.4-mix(.78,mix(.29,.42,wg),soak.y);
+  rkDamp=smoothstep(-.085,.02,F);rkGlint=smoothstep(.60,.80,gn3(vec3(q*3.4+5.,z*.05)))*smoothstep(.45,.70,gn3(vec3(q*.9,z*.30)))*smoothstep(.45,.10,px);return smoothstep(-.012,.05,F);}
+// wet sandstone goes nearly black, with a little of its red left
+vec3 rockSoak(vec3 c){return mix(c*mix(1.,.52,rkDamp),c*.10+vec3(.0065,.0030,.0024),rkWet);}
+// N and V in view space, up the sky's direction there, sky how bright it is
+vec3 rockSheen(vec3 N,vec3 V,vec3 up,vec3 sky){if(rkWet<.01)return vec3(0.);float f=.04+.96*pow(1.-clamp(dot(N,V),0.,1.),5.);return sky*rkWet*(f*smoothstep(0.,.6,dot(reflect(-V,N),up))*.20+rkGlint*.085)*vec3(1.,.95,.90);}
+vec3 rockFace(vec3 p,vec3 n,float dist){
   vec3 sx=dFdx(p),sy=dFdy(p);float px=max(length(sx),length(sy))*.7,b=bedOf(p)+(gn(p.xy*.012)-.5)*3.;
   float wg=1.-smoothstep(-1.5,1.5,b-${f1(TOPS.wingate)}+(gn(p.xy*.035)-.5)*4.),nv=smoothstep(-2.,2.,b-${f1(TOPS.kayenta)}+(gn(p.xy*.03+9.)-.5)*5.),ka=1.-wg-nv;
   vec3 w=pow(abs(n),vec3(12.));w/=w.x+w.y+w.z;w=max(w-.08,0.);w/=w.x+w.y+w.z;
@@ -74,27 +120,27 @@ vec3 rockFace(vec3 p,vec3 n,float dist,float wet){
   float up=smoothstep(.45,.75,n.z),h=0.,o=1.,rub=smoothstep(.40,.62,n.z+.22*(gn(p.xy*.5)-.5)+.12*(gn(p.xy*2.1)-.5))*(1.-smoothstep(236.,250.,b));
   // stains run straight down: they change quickly along the wall and slowly with height, and each one starts and ends somewhere
   vec2 s=p.xy;float fall=1.-smoothstep(.30,.62,n.z);
-  float s1=gn3(vec3(s*.17,p.z*.018)),s2=gn3(vec3(s*.62+7.,p.z*.040)),s3=mix(.5,gn3(vec3(s*2.3+13.,p.z*.085)),smoothstep(.45,.12,px)),st=mix(.40,s1*.50+s2*.32+s3*.18,fall),big=gn3(vec3(p.xy*.035,b*.028)),mid=gn3(vec3(p.xy*.11+5.,b*.085));
+  float s3=mix(.5,gn3(vec3(s*2.3+13.,p.z*.085)),smoothstep(.45,.12,px));vec2 vn=rkVarnish(p,b,px)*fall;float st=.40+.12*max(vn.x,vn.y),big=gn3(vec3(p.xy*.035,b*.028)),mid=gn3(vec3(p.xy*.11+5.,b*.085));
   vec3 c=vec3(0.),bump=vec3(0.);float lit=0.;
   vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,px),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,px);float crack=max(j1.x,j2.x);
   if(wg>.01){ // Wingate: sheer, smooth and red, with dark varnish and pale mineral streaks
     vec4 a=rkScan(0.,q,dx,dy,w,19.,vec2(1.)),d=vec4(0.);float m=smoothstep(.45,.62,big);if(m>.01)d=rkScan(1.,q,dx,dy,w,15.,vec2(1.,.6));a=mix(a,d,m*.8);vec3 x=rkSweep(p,b,9.,4.,px);
-    vec3 r=mix(vec3(.350,.130,.086),vec3(.425,.185,.122),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
+    vec3 r=mix(vec3(.315,.112,.074),vec3(.395,.165,.108),smoothstep(.3,.7,mid));r*=1.+x.x*.16;
     float scar=smoothstep(.60,.615+px*.02,big*.6+mid*.4);r=mix(r,vec3(.49,.235,.155),scar*.6);
-    float dark=smoothstep(.40,.70,st*.75+big*.28)*(1.-scar*.75);r=mix(r,vec3(.205,.078,.060),dark*.60);
+    float dark=max(vn.x*.80,vn.y)*(1.-scar*.6);r=mix(r,vec3(.205,.078,.060),dark*.62);
     float pale=smoothstep(.50,.78,gn3(vec3(s*.8+31.,p.z*.020))*.62+s3*.38)*smoothstep(.34,.58,gn3(vec3(p.xy*.055+21.,p.z*.03)))*fall;r=mix(r,vec3(.64,.45,.36),pale*.66);
     lit+=wg*a.w;c+=wg*r*mix(1.,a.w,.50);bump+=wg*a.xyz*.65;h+=wg*(j1.y*.8+j2.y*.7+x.x*.05-scar*.12);o*=1.-wg*crack*.60;}
   if(ka>.01){ // Kayenta: ledges of sandstone between thin red beds that wear back, and a white sandstone near the top
     float white=smoothstep(168.,171.,b)*(1.-smoothstep(183.,186.,b)),k=b*.40+(gn(vec2(b*.16,3.))-.5)*2.2+(gn(p.xy*.014+5.)-.5)*1.3,i=floor(k),f=k-i,e=.05+px*.5,h0=gh(vec2(i-1.,31.)),h1=gh(vec2(i,31.)),h2=gh(vec2(i+1.,31.)),tone=gh(vec2(i,57.));
     float out_=mix(h0,h1,smoothstep(0.,e*2.,f)),soft=1.-smoothstep(.22,.42,h1);vec4 a=rkScan(3.,q,dx,dy,w,5.5,vec2(1.,0.)),d=rkScan(2.,q,dx,dy,w,9.,vec2(1.,0.));a=mix(d,a,max(soft,.35));
     float tan_=smoothstep(188.,212.,b);vec3 r=mix(mix(vec3(.44,.225,.142),vec3(.61,.425,.310),smoothstep(.15,.85,tone)),mix(vec3(.315,.122,.080),vec3(.43,.235,.155),tan_),soft*.85);r=mix(r,vec3(.56,.385,.275),tan_*.55*(1.-soft));r=mix(r,vec3(.64,.50,.385),white*.85);
-    float th=gn(vec2(b*3.1,i))*.6+gn(vec2(b*8.3,i+4.))*.4;r*=1.+(th-.5)*.35*smoothstep(.30,.08,px);r=mix(r,vec3(.22,.098,.070),smoothstep(.50,.66,st)*.45*(1.-soft));
+    float th=gn(vec2(b*3.1,i))*.6+gn(vec2(b*8.3,i+4.))*.4;r*=1.+(th-.5)*.35*smoothstep(.30,.08,px);r=mix(r,vec3(.22,.098,.070),max(vn.x*.8,vn.y)*.50*(1.-soft));
     lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.80);bump+=ka*a.xyz*1.1;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
   if(nv>.01){ // Navajo: pale buff, great sweeping crossbeds, brown varnish on the sheer faces
     vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px);
     vec3 r=mix(vec3(.535,.350,.245),vec3(.60,.445,.330),x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
-    float sheer=1.-smoothstep(.25,.55,n.z),patch_=smoothstep(.505,.555,big*.42+mid*.28+st*.36);r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);
-    r=mix(r,vec3(.165,.100,.075),smoothstep(.56,.72,s2*.55+s3*.45+.16*(s1-.5))*.55*fall);
+    float sheer=1.-smoothstep(.25,.55,n.z),patch_=max(vn.x,smoothstep(.60,.65,big*.55+mid*.45));r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);
+    r=mix(r,vec3(.165,.100,.075),vn.y*.62);
     lit+=nv*a.w;c+=nv*r*mix(1.,a.w,.85);bump+=nv*a.xyz*1.1;h+=nv*(x.x*mix(.16,.26,up)-x.y*.20+(j1.y+j2.y)*.7-patch_*sheer*.05);o*=1.-nv*max(crack*.70,x.y*.34)*mix(.25,1.,smoothstep(1.,.2,px));}
   // loose stone lies on the lean at the foot of a wall and between ledges
   if(rub>.01){vec3 a=abs(n);bool top=a.z>.58,ew=a.x>a.y;float k=1./4.1;vec2 u=(top?p.xy:ew?p.yz:p.xz)*k,gx=(top?sx.xy:ew?sx.yz:sx.xz)*k,gy=(top?sy.xy:ew?sy.yz:sy.xz)*k;
@@ -104,11 +150,11 @@ vec3 rockFace(vec3 p,vec3 n,float dist,float wet){
   // cracks a hand wide, then grain, as the camera comes near
   float close=smoothstep(130.,25.,dist)*(1.-rub);if(close>.01){vec4 g=rkScan(2.,q+3.7,dx,dy,w,3.3,vec2(1.));c*=mix(1.,g.w,.42*close);lit*=mix(1.,g.w,.6*close);bump+=g.xyz*.55*close;}
   close=smoothstep(45.,8.,dist)*(1.-rub);if(close>.01){vec4 g=rkScan(4.,q,dx,dy,w,1.3,vec2(1.));c*=mix(1.,g.w,.60*close);lit*=mix(1.,g.w,close);bump+=g.xyz*.5*close;}
-  // soaked lines are darker and shine; waterfall.js draws the water that runs
-  rkWet=rockRunoff(p,st)*wet;c*=1.-.34*rkWet;
+  // waterfall.js draws the water that runs
+  rkPx=px;st+=crack*.10-clamp(h,-1.,1.)*.09-.34*smoothstep(.35,.62,n.z);rkWet=rockRunoff(p,st)*(1.-rub*.8);rkDamp*=1.-rub*.8;
   // relief to normal, from the change across the screen
   {vec3 r1=cross(sy,n),r2=cross(n,sx);float det=dot(sx,r1);vec3 g=sign(det)*(dFdx(h)*r1+dFdy(h)*r2)/max(abs(det),1e-7);float l=length(g);g*=min(1.,1.6/max(l,1e-4));rkN=bump*smoothstep(0.,.2,1.-px*.25)-g;}
-  rkL=lit;rkO=o;return c*mix(1.,o,.45);
+  rkN*=1.-.70*rkWet;rkL=lit;rkO=o;return c*mix(1.,o,.45);
 }
 `;
 
