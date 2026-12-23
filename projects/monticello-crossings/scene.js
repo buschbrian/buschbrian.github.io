@@ -474,23 +474,16 @@ export async function start(say = () => {}, show = () => {}) {
       r = 6.2 * big * orb[2];
     let x = mix(hx + cos(turn) * r, bx, back),
       z = mix(hz + sin(turn) * r, bz, back);
+    // a drag must not put the camera in the road fill: the room narrows to the width of the tunnel as it gets near, and inside it stays under the roof
     const [u, v] = g.inArch(x, z),
-      room = a.span / 2 - 0.85;
-    if (Math.abs(u) < a.length / 2 + 3 && Math.abs(v) > room) {
-      if (back > 0.3) {
-        const k = v - Math.sign(v) * room;
-        x += k * a.az;
-        z -= k * a.ax;
-      } else {
-        // a drag brings the camera nearer before it reaches the road fill
-        const [u0, v0] = g.inArch(hx, hz),
-          edge = Math.sign(u0) * (a.length / 2 + 3),
-          k = max((Math.sign(v) * room - v0) / (v - v0), Math.abs(u0) > Math.abs(edge) ? (edge - u0) / (u - u0) : 0);
-        x = mix(hx, x, k);
-        z = mix(hz, z, k);
-      }
-    }
-    const y = g.gy(x, z) + (1.35 - 0.1 * back) * mix(1, big, 0.6) + cl(orb[1], 0, 2) * (1 - back);
+      edge = a.length / 2 + max(3, (a.bevel || 0) * a.rise),
+      room = a.span / 2 - 0.85 + 2.5 * max(0, Math.abs(u) - edge),
+      k = v - cl(v, -room, room),
+      stand = (1.35 - 0.1 * back) * mix(1, big, 0.6),
+      roof = mix(max(0, 0.78 * a.rise - 0.4 - stand), 2, sm(a.length / 2 - 1, a.length / 2 + 3, Math.abs(u)));
+    x += k * a.az;
+    z -= k * a.ax;
+    const y = g.gy(x, z) + stand + min(roof, cl(orb[1], 0, 2) * (1 - back));
     return { eye: km(x, y, z), look: km(hx, g.gy(hx, hz) + 0.85 * big, hz) };
   }
   function follow(dt) {
