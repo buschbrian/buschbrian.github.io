@@ -4,6 +4,7 @@ import * as glsl from "./shaders.js";
 import { sculpture, shadowMap } from "./solid.js";
 import { terrain } from "./terrain.js";
 import { data2d, halves, heights } from "./grids.js";
+import { floodReach } from "./flood.js";
 
 const { DATUM, RELIEF, ZERO } = glsl;
 const WIDE = 1134; // camera distance in km when dist is 1
@@ -110,6 +111,7 @@ export function map(root, data, inspect, interrupt) {
     uUplift: { value: rise3d },
     uDetail: { value: gray(128) }, uLightBasin: { value: gray(153) }, uLightRing: { value: gray(153) }, uLightWest: { value: gray(153) },
     uRoute: { value: Object.assign(data2d(data.routeGrid, route.cols, route.rows, THREE.RGFormat), { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) },
+    uFlood: { value: Object.assign(data2d(floodReach(route, data.routeGrid, dem, cols), route.cols, route.rows, THREE.RGFormat), { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }) },
     uLevel: { value: 1553.42 }, uStage: { value: 1 }, uPeak: { value: 1553.42 },
     uRise: { value: 0 }, uRaise: { value: 0 }, uCrop: { value: 0 }, uSag: { value: SAG }, uBow: { value: 0 },
     uSpill: { value: -1 }, uTime: { value: 0 }, uLines: { value: 1 }, uToday: { value: .5 },
