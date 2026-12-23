@@ -49,7 +49,9 @@ These work in the address, joined with `&`:
 |---|---|---|
 | Clouds, rain shafts, radar colors | `storm.js` | Nothing |
 | Cloud shape, how radar and satellite are combined | `pack_storm.py` | `pack_storm.py` |
-| Trailhead look, waterfall, viewpoints | `trailhead.js`, `cars.js` | Nothing |
+| Trailhead look, waterfall, viewpoints | `trailhead.js` | Nothing |
+| Vehicle paint, mud, glass, shadows underneath | `vehicles.js` (`cars.js` stands in if the models do not load) | Nothing |
+| Vehicle models | `pack_vehicles.py` | `pack_vehicles.py`, in Blender |
 | Canyon look, water, light, time bar | `scene.js` | Nothing |
 | Plants | `plants.js`, `twigs.js` | Nothing |
 | Rain amount, soaking in, roughness | The arguments of `flood_basin.py` | The flood steps below |
@@ -83,6 +85,8 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 6. `pack_storm.py`
 
 The files in `work/` come from these, which need the internet: `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `osm_lines.py`, `wide_fetch.py`, `storm_fetch.py` and `radar3d.py`. `camfit_search.py` and `camfit_second.py` found where the two canyon photos were taken. `find_camera.py` and `find_trucks.py` did the same for the trailhead video and the parked trucks.
+
+`pack_vehicles.py` makes `cars.bin.gz` and `cars.webp` and runs inside Blender 5, not the Python environment: `blender -b --factory-startup -P pack_vehicles.py`. It reads three models from `source/vehicles/`; their addresses and licenses are at the top of the script.
 
 No script downloads the lidar tiles, the radar volumes, the hourly rain or most of the 2-minute rain. They are in `source/`. The distant canyon ground in `work/far/` came from an earlier version of the scene and has no script here.
 
