@@ -4,7 +4,7 @@ The page's code is in `projects/grand-wash-flood/`. The data is too large for Gi
 
 | What | Where | Size | Sign-in |
 |---|---|---|---|
-| Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v1/`, public | 61 MB | No |
+| Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v2/`, public | 67 MB | No |
 | Source data and model results (`source/`, `work/`) | `grand-wash-flood-work`, private | 1.3 GB | `npx wrangler login` |
 
 `manifest.json` lists every file with its size and checksum, and `bucket.py` moves the files.
@@ -39,7 +39,7 @@ These work in the address, joined with `&`:
 | Part | Effect |
 |---|---|
 | `view=storm`, `view=lot` or `view=wash` | Opens that view at once |
-| `spot=trucks` or `spot=fall` | Picks the viewpoint at the trailhead |
+| `spot=trucks`, `spot=fall` or `spot=slope` | Picks the viewpoint at the trailhead |
 | `t=755` | Sets the time, in minutes after midnight (755 is 12:35 p.m.) |
 | `shot` | Hides the controls and holds full resolution, for still images |
 
@@ -48,10 +48,20 @@ These work in the address, joined with `&`:
 | To change | Edit | Then run |
 |---|---|---|
 | Clouds, rain shafts, radar colors | `storm.js` | Nothing |
-| Cloud shape, how radar and satellite are combined | `pack_storm.py` | `pack_storm.py` |
-| Trailhead look, waterfall, viewpoints | `trailhead.js`, `cars.js` | Nothing |
-| Canyon look, water, light, time bar | `scene.js` | Nothing |
-| Plants | `plants.js`, `twigs.js` | Nothing |
+| Sky, haze and rain seen from the ground | `weather.js` | Nothing |
+| Cloud shape, how radar and satellite are combined | `pack_storm.py` | `pack_storm.py`, then `pack_sky.py` |
+| Trailhead layout, light, viewpoints | `trailhead.js` | Nothing |
+| Cliffs: rock layers, stains, how the walls go dark in rain | `rock.js` | Nothing |
+| Soil, stones, ledges, the road, the parking area | `slope.js` | Nothing |
+| Close-up scans of rock and ground | `pack_rock_scans.py`, `pack_ground_scans.py` | The one you changed |
+| Flood surface, foam, driftwood | `water.js` | Nothing |
+| Waterfall and streams off the cliffs | `waterfall.js` | Nothing |
+| Where the streams off the cliffs run | `pack_runoff.py` | `pack_runoff.py` |
+| Vehicle paint, mud, glass, shadows underneath | `vehicles.js` (`cars.js` stands in if the models do not load) | Nothing |
+| Vehicle models | `pack_vehicles.py` | `pack_vehicles.py`, in Blender |
+| Canyon layout, light, time bar | `scene.js` | Nothing |
+| Plant shapes and colors | `plants.js`, `twigs.js` | Nothing |
+| Which plants grow where | `ground.js` | Nothing |
 | Rain amount, soaking in, roughness | The arguments of `flood_basin.py` | The flood steps below |
 
 ## Run the flood again
@@ -78,11 +88,17 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 1. `pack_canyon_photos.py ../local/source/photos/Capitol_Reef_NP11_1280.jpg`
 2. `pack_canyon.py`
 3. `pack_canyon_water.py a50`
-4. `pack_trailhead_walls.py`, `pack_trailhead.py` and `pack_trailhead_heights.py`
+4. `pack_trailhead_walls.py` (the page no longer loads its picture), `pack_trailhead.py` and `pack_trailhead_heights.py`
 5. `pack_trailhead_water.py a50`
 6. `pack_storm.py`
+7. `pack_sky.py`, which traces the sky over the wash through the storm and writes `sky.bin` beside the page's code, in Git
+8. `pack_runoff.py`, which traces storm water off the slickrock for the trailhead and canyon views. It reads only the page data, so it also runs without the lidar tiles
 
 The files in `work/` come from these, which need the internet: `dem.py`, `basin.py`, `rain_ext.py`, `points.py`, `osm_lines.py`, `wide_fetch.py`, `storm_fetch.py` and `radar3d.py`. `camfit_search.py` and `camfit_second.py` found where the two canyon photos were taken. `find_camera.py` and `find_trucks.py` did the same for the trailhead video and the parked trucks.
+
+`pack_vehicles.py` makes `cars.bin.gz` and `cars.webp` and runs inside Blender 5, not the Python environment: `blender -b --factory-startup -P pack_vehicles.py`. It reads three models from `source/vehicles/`; their addresses and licenses are at the top of the script.
+
+`pack_rock_scans.py` and `pack_ground_scans.py` download nine CC0 scans from Poly Haven and pack them for the shaders. The scans are named in the scripts.
 
 No script downloads the lidar tiles, the radar volumes, the hourly rain or most of the 2-minute rain. They are in `source/`. The distant canyon ground in `work/far/` came from an earlier version of the scene and has no script here.
 

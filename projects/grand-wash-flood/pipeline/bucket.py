@@ -20,6 +20,7 @@ PARTS = {
     "source-radar-2": ["source/kicx/*_1[89]*_V06", "source/kicx/*_2*_V06"],
     "source-rain": ["source/mrms/*.gz", "source/qpe1h/*.gz"],
     "source-other": ["source/*.*", "source/photos/*", "source/trail/*.json", "source/trail/full/*"],
+    "source-vehicles": ["source/vehicles/*.glb"],
     "work-ground": ["work/dem*.npz", "work/points.npy", "work/basin10.npz", "work/far/*", "work/*.json"],
     "work-storm": ["work/abi_*.npz", "work/radar3d.npz", "work/rain*.npz", "work/lightning.npy"],
     "work-model": ["work/crop_*.npz", "work/flood_*.npz", "work/nest_*.npz"],
