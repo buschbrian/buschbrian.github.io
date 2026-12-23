@@ -16,7 +16,7 @@ const { min, max, hypot, floor, sin, cos, PI } = Math,
   },
   lerp = (a, b, t) => a + (b - a) * t;
 export async function makeTrailhead(K) {
-  const { R, Q, U: U0, STACK, ROCK, NOISE, stone, sheet, skyM, rainM, rainG, meta, wind, AN } = K,
+  const { R, Q, U: U0, STACK, ROCK, NOISE, stone, sheet, weather, meta, wind, AN } = K,
     G = meta.lot;
   const img = (f) => new THREE.TextureLoader().loadAsync(D + f);
   const [mb, wb, zb, fz, fa, walls, plan, aerial] = await Promise.all([
@@ -313,7 +313,7 @@ export async function makeTrailhead(K) {
     c.near = 10;
     c.far = 1600;
   }
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), skyM);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), weather.dome);
   dome.frustumCulled = false;
   S.add(dome);
   // places to stand. The first two are where the video was filmed from, solved from its angles (pipeline/find_camera.py).
@@ -840,31 +840,7 @@ export async function makeTrailhead(K) {
     o.renderOrder = 4;
     S.add(o);
   }
-  const rain2 = rainM.clone();
-  rain2.uniforms.time = U.time;
-  rain2.uniforms.much = rainM.uniforms.much;
-  rain2.uniforms.tone = rainM.uniforms.tone;
-  rain2.uniforms.zoom = U.tele;
-  {
-    let v = rain2.vertexShader;
-    for (const [a, b] of [
-      ["uniform float time,much;", "uniform float time,much,zoom;"],
-      ["B=z*2.2;", "B=z*2.2*zoom;"],
-      ["p.y-=time*(9.5/B)", "p.y-=time*(9.5/B)"],
-      ["float d=-m.z;", "float d=-m.z/zoom;"],
-      ["max(.0007*d,.0014)", "max(.0007*d,.0014)"],
-    ]) {
-      if (!v.includes(a)) throw new Error(a);
-      v = v.replace(a, b);
-    }
-    rain2.vertexShader = v;
-  }
-  {
-    const o = new THREE.Mesh(rainG, rain2);
-    o.frustumCulled = false;
-    o.renderOrder = 5;
-    S.add(o);
-  }
+  weather.rain(S, { depth: [40, 150, 360], lean: 0.22, zoom: U.tele });
   // moving between places
   let go = null,
     at = "lot";
@@ -936,6 +912,7 @@ export async function makeTrailhead(K) {
       sun.intensity = e.direct;
       hemi.intensity = api.sky = e.hemi * 1.16;
       fill_.intensity = e.hemi * 0.42;
+      fill_.position.set(-60 + e.from[0] * 260, 110, 80 + e.from[1] * 260);
       for (const c of cars) for (const m of c.userData.mats) m.envMapIntensity = e.hemi * 0.17;
       hemi.color.copy(e.hemiC);
       sun.target.position.set(60, 50, -60);
@@ -944,8 +921,8 @@ export async function makeTrailhead(K) {
       U.sunC.value.set(0xfff1dc).multiplyScalar(e.direct * 0.22);
       U.skyC.value.copy(e.skyC).multiplyScalar(1.38);
       S.fog.color.copy(e.fogC);
-      S.fog.density = e.fogD * 0.36;
-      U.fogD.value = e.fogD * 0.36;
+      S.fog.density = e.fogD;
+      U.fogD.value = e.fogD;
     },
     depth(x, y) {
       const i = floor(x - W.x0),

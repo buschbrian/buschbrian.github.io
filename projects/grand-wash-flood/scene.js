@@ -8,6 +8,7 @@ import { rnd } from "./twigs.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrailhead } from "./trailhead.js";
+import { makeWeather } from "./weather.js";
 const Q = new URLSearchParams(location.search),
   { min, max, hypot, floor, sin, cos, PI } = Math;
 if (Q.has("shot")) document.body.classList.add("shot");
@@ -590,24 +591,12 @@ const leaves = [],
 }
 
 // sky
-const skyM = new THREE.ShaderMaterial({
-  side: THREE.BackSide,
-  depthWrite: false,
-  fog: false,
-  uniforms: {
-    storm: U.storm,
-    time: U.time,
-    sunD: { value: new THREE.Vector3(0, 1, 0) },
-    bolt: { value: 0 },
-    cover: { value: 0 },
-    glow: { value: 1 },
-  },
-  vertexShader:
-    "varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}",
-  fragmentShader:
-    NOISE +
-    "uniform float storm,time,bolt,cover,glow;uniform vec3 sunD;varying vec3 d;float fb(vec2 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*gn(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}void main(){vec3 v=normalize(d);float e=max(v.y,.02);vec3 blue=mix(vec3(.50,.66,.84),vec3(.13,.31,.60),smoothstep(0.,.75,e));vec2 q=v.xz/(e+.18);float c=fb(q*1.3+vec2(time*.003,2.));float cu=smoothstep(.50,.72,c);vec3 a=mix(blue,mix(vec3(.93,.93,.94),vec3(.62,.65,.70),smoothstep(.58,.85,c)),cu*.85);{float h=fb(q*.55+vec2(time*.002,5.)),h2=fb(q*1.9+h*1.7+vec2(0.,time*.003));vec3 pall=mix(vec3(.40,.43,.48),vec3(.80,.82,.84),smoothstep(.25,.72,h*.6+h2*.4))*glow;a=mix(a,pall,cover);}vec2 w=q*.8+.7*vec2(fb(q*.9+3.),fb(q*.9+9.));float k=fb(w+vec2(time*.006,0.)),k2=fb(w*2.7+k*2.);vec3 s=mix(vec3(.115,.135,.165),vec3(.36,.385,.42),smoothstep(.28,.72,k*.7+k2*.3));s=mix(s,vec3(.42,.44,.46),smoothstep(.22,.0,e)*.55);vec3 o=mix(a,s,smoothstep(.0,.8,storm+.5*(k-.5)*(1.-abs(storm*2.-1.))));o+=vec3(.30,.33,.42)*bolt*(.4+k);gl_FragColor=vec4(o,1.);\n#include <colorspace_fragment>\n}",
-});
+const sky_ = await get("storm.json").then((r) => r.json()),
+  weather = await makeWeather(NOISE, U, sky_.times),
+  skyM = weather.dome,
+  // light from the brighter side of the sky, so the walls keep some shape under full cloud
+  gap = new THREE.DirectionalLight(0xe6edf5, 0);
+S.add(gap);
 const dome = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), skyM);
 dome.frustumCulled = false;
 S.add(dome);
@@ -818,37 +807,7 @@ function float_() {
   driftM.instanceMatrix.needsUpdate = true;
 }
 
-let rainG;
-const RN = 22000,
-  rainM = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-    uniforms: { time: U.time, much: { value: 0 }, px: { value: 1 }, tone: { value: new THREE.Color() } },
-    vertexShader:
-      "attribute vec3 at;attribute float k;uniform float time,much;varying float a,u;void main(){float z=pow(fract(at.x*37.7+at.y*11.3),.7)*34.+2.,B=z*2.2;vec3 p=at;p.y-=time*(9.5/B)*(.85+.3*fract(k*91.));p.x+=time*.9/B;p=(fract(p-cameraPosition/B)-.5)*B;vec4 m=viewMatrix*vec4(p+cameraPosition,1.),n=viewMatrix*vec4(p+cameraPosition+vec3(.045,-.62,.0),1.);float d=-m.z;vec2 dir=normalize(n.xy/-n.z-m.xy/-m.z+1e-6);vec2 side=vec2(-dir.y,dir.x)*max(.0007*d,.0014);vec4 q=mix(m,n,position.y);q.xy+=side*position.x;u=position.x;a=smoothstep(.9,2.5,d)*smoothstep(48.,12.,d)*step(k,much)*step(.5,d)*(.35+.65*position.y);gl_Position=projectionMatrix*q;}",
-    fragmentShader:
-      "uniform vec3 tone;varying float a,u;void main(){gl_FragColor=vec4(tone,a*(1.-abs(u))*.50);\n#include <colorspace_fragment>\n}",
-  });
-{
-  const g = new THREE.InstancedBufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -1, 1, 0, 1, 1, 0], 3));
-  g.setIndex([0, 1, 2, 1, 3, 2]);
-  const a = new Float32Array(RN * 3),
-    k = new Float32Array(RN);
-  for (let i = 0; i < RN; i++) {
-    a.set([Math.random(), Math.random(), Math.random()], 3 * i);
-    k[i] = Math.random();
-  }
-  g.setAttribute("at", new THREE.InstancedBufferAttribute(a, 3));
-  g.setAttribute("k", new THREE.InstancedBufferAttribute(k, 1));
-  g.instanceCount = RN;
-  rainG = g;
-  const o = new THREE.Mesh(g, rainM);
-  o.frustumCulled = false;
-  o.renderOrder = 5;
-  S.add(o);
-}
+weather.rain(S, { depth: [13, 42, 120], lean: 0.12 });
 
 const rainAt = (m) => {
   const r = meta.rain;
@@ -862,8 +821,7 @@ const dry = (m) => {
 };
 let now = +(Q.get("t") || 715),
   playing = false;
-const sky_ = await get("storm.json").then((r) => r.json()),
-  strikes = sky_.flashes.filter((f) => hypot(f[1], f[2]) < 12);
+const strikes = sky_.flashes.filter((f) => hypot(f[1], f[2]) < 12);
 let bolt = 0,
   boltAt = 0,
   before = now;
@@ -872,13 +830,14 @@ function lightning(wall, d) {
     for (const f of strikes)
       if (f[0] > before && f[0] <= now) {
         bolt = 0.5 + 0.5 * (1 - hypot(f[1], f[2]) / 12);
+        weather.flash(bolt, f[1], f[2]);
         boltAt = wall;
         break;
       }
   before = now;
   bolt *= Math.exp(-d * 6);
-  hemi.intensity = calmHemi * (1 + bolt * 0.8);
-  skyM.uniforms.bolt.value = bolt;
+  hemi.intensity = calmHemi * (1 + bolt * 0.5);
+  weather.flash(bolt);
 }
 let calmHemi = 2.7;
 const sunThrough = (m) => {
@@ -995,9 +954,7 @@ async function load_(v) {
       NOISE,
       stone,
       sheet,
-      skyM,
-      rainM,
-      rainG,
+      weather,
       meta,
       wind,
       AN,
@@ -1038,9 +995,9 @@ function setTime(m) {
   U.storm.value = st;
   const thru = sunThrough(m),
     cover = 1 - sm(0.35, 0.8, thru),
-    glow = lerp(0.8, 1.08, sm(0.06, 0.35, thru));
-  skyM.uniforms.cover.value = cover;
-  skyM.uniforms.glow.value = glow;
+    air = weather.set(m, rainAt(m), w),
+    // light from the sky as traced through the storm, near 1 on average
+    glow = cl(air.sky / 0.74, 0.84, 1.16);
   const direct = 3.4 * (1 - sm(0.1, 0.6, st)) * lerp(1, 0.1, cover);
   U.wet.value = w;
   const d = sunAt(m),
@@ -1048,25 +1005,25 @@ function setTime(m) {
   sun.target.position.copy(c);
   sun.position.copy(c).addScaledVector(d, 600);
   sun.intensity = direct;
-  calmHemi = lerp(lerp(2.7, 4.7 * glow, cover), 4.9, st);
+  calmHemi = lerp(2.7, 4.6 * glow, max(cover, st));
+  gap.position.set(air.from[0], 0.32, air.from[1]);
+  gap.intensity = 1.5 * max(cover, st) * sm(0, 0.12, hypot(...air.from));
   hemi.intensity = calmHemi;
   hemi.color.set(0xdfe8f6).lerp(new THREE.Color(0xc3ccd8), st);
-  skyM.uniforms.sunD.value.copy(d);
   waterMat.uniforms.sunD.value.copy(d);
   waterMat.uniforms.sunC.value.set(0xfff1dc).multiplyScalar(direct * 0.22);
   waterMat.uniforms.skyC.value
     .set(0xe4ecf6)
-    .lerp(new THREE.Color(0xa9b0ba), st)
-    .multiplyScalar(lerp(1, 0.8, st));
+    .lerp(new THREE.Color(0xbcc2c9), st)
+    .multiplyScalar(lerp(1, 0.86, st));
   if (Math.abs(m - shadeAt) > (direct > 0.5 ? 1 : 12)) {
     R.shadowMap.needsUpdate = true;
     shadeAt = m;
   }
-  S.fog.color.set(0xb9c6d6).lerp(new THREE.Color(0x78818b), st);
-  S.fog.density = lerp(0.00016, 0.0026, st * sm(2, 20, r));
+  // the haze is as pale as the rain near the horizon
+  S.fog.color.copy(air.pale);
+  S.fog.density = air.haze;
   waterMat.uniforms.fogD.value = S.fog.density;
-  rainM.uniforms.much.value = min(1, rainAt(m) / 22);
-  rainM.uniforms.tone.value.set(0xcfd6de);
   lift();
   const h = floor(m / 60);
   const clock = ((h + 11) % 12) + 1 + ":" + String(floor(m % 60)).padStart(2, "0") + (h < 12 ? " a.m." : " p.m.");
@@ -1081,6 +1038,7 @@ function setTime(m) {
     skyC: waterMat.uniforms.skyC.value,
     fogC: S.fog.color,
     fogD: S.fog.density,
+    from: air.from,
   });
   const mm = rainAt(m);
   $("sub").textContent =
@@ -1129,7 +1087,7 @@ R.setAnimationLoop((t) => {
     pin.style.opacity = on ? 1 : 0;
   } else if (mode === "lot") {
     lightning(t / 1000, d);
-    lot.hemi.intensity = lot.sky * (1 + bolt * 0.8);
+    lot.hemi.intensity = lot.sky * (1 + bolt * 0.5);
     lot.draw(d);
   } else {
     lightning(t / 1000, d);
