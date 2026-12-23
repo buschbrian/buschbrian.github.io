@@ -291,13 +291,13 @@ function coat(x, y, z, nx, ny, nz) {
     ss(-0.34, -0.6, nx + wob * 3) *
     ss(-0.4, -0.435, x) *
     ss(0.59, 0.64, y + wob + s * 0.4) *
-    ss(0.905, 0.87, y + s * s * 7) *
+    ss(0.88, 0.846, y + s * s * 5) *
     ss(0.1, 0.078, s + wob * 0.6);
   c = cm(c, K.white, rump);
   fur = mix(fur, 0.012, rump);
-  if (x < -0.485 && s < 0.034 && y > 0.6 && y < 0.87) {
-    const e = mix(-0.507, -0.484, ss(0.8, 0.84, y)),
-      t = ss(e, e - 0.014, x);
+  if (x < -0.473 && s < 0.034 && y > 0.6 && y < 0.87) {
+    const e = mix(-0.495, -0.472, ss(0.8, 0.84, y)),
+      t = ss(e, e - 0.014, x) * ss(0.864, 0.846, y);
     c = cm(c, cm(cm(K.pale, K.white, ss(0.86, 0.83, y)), K.black, ss(0.705, 0.688, y + wob * 0.4)), t);
   }
   const nk = ss(0.3, 0.42, x) * ss(0.74, 0.84, y);
@@ -689,7 +689,7 @@ export function build(cell = 0.008) {
 
 // ---- fur: one instance per hair, combed along the body, tips drawn into locks. The hair rides the same bones as the skin.
 const comb = (x, y) => {
-  const b = 1 - ss(0.46, 0.6, y),
+  const b = 1 - ss(0.44, mix(0.6, 0.78, ss(-0.2, -0.36, x)), y),
     n = ss(0.26, 0.4, x) * ss(0.7, 0.8, y),
     h = headed(x, y);
   let [u, v] = [mix(-0.86, -0.12, b), mix(-0.42, -1, b)];
@@ -739,13 +739,14 @@ export function hairs(geo, photo, count, seed = 7) {
     if (bone === B.earL || bone === B.earR) return f > 0.005 ? set(mix(0.018, 0.006, ss(1.2, 1.3, y)), 0.2, 0.6, 0.3, 1.8) : set(0.0065, 0.07, 0.65, 0.1, 3.4);
     if (bone === B.tail || bone === B.tail2) return set(mix(0.014, 0.026, ss(0.74, 0.66, y)), 0.1, 0.85, 0.5, 3);
     const s = abs(z),
-      leg = 1 - ss(0.42, 0.64, y),
+      hind = ss(-0.15, -0.3, x), // down the thigh the coat shortens slowly, to the hock
+      leg = 1 - ss(0.42, mix(0.64, 0.8, hind), y),
       head = headed(x, y),
       muzzle = ss(0.69, 0.78, x);
     set(0.024, 0.075, 0.9, 0.26, 1);
     set(0.019, 0.08, 0.7, 0.3, 1.6, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
     set(0.022, 0.085, 0.75, 0.3, 1.4, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
-    set(0.024, 0.11, 0.9, 0.3, 1.6, ss(-0.4, -0.46, x) * ss(0.6, 0.7, y) * ss(0.13, 0.1, s));
+    set(0.024, 0.11, 0.9, 0.3, 1.6, ss(-0.36, -0.46, x) * ss(0.52, 0.76, y) * ss(0.13, 0.1, s));
     set(0.0065, 0.06, 0.6, 0.15, 2.8, leg);
     set(mix(0.0085, 0.0035, muzzle), 0.07, 0.55, 0.15, mix(3.4, 4.8, muzzle), head);
     if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y)));
