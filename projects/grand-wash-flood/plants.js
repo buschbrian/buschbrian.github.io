@@ -729,8 +729,23 @@ export function log(seed = 1) {
 const GUST = `float along = dot(ip.xz, vec2(.86, .5)), over = dot(ip.xz, vec2(-.5, .86)),
             gust = smoothstep(.15, .95, .5 + .5 * sin(along * .36 - wind * 1.9 + 1.6 * sin(over * .21 + wind * .13))),
             g = .2 + 1.4 * gust + .16 * sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) + (.08 + .14 * gust) * sin(wind * 5.3 + dot(position, vec3(31., 17., 23.)));`;
+// In a flood a plant leans with the current, and more as the water gets deep and fast. root is where it stands, h how high a point is above
+// that and tall the whole plant, in meters. What comes back is how far the point moves. flood holds the shader text of
+// vec4 trWater(vec2 p), which gives the level, the current east and north and the minute it arrives at a place east and north, and its uniforms
+const LEAN = `vec3 lean(vec3 root, float h, float tall, float t) {
+  vec4 w = trWater(vec2(root.x, -root.z)); float deep = w.x - root.y, v = length(w.yz);
+  if (deep < .04 || deep > 60.) return vec3(0.);
+  float firm = tall > 1.9 ? 1.1 + .45 * tall : .12 + .30 * tall, a = 1.32 * smoothstep(.12, 1., deep * (.35 + .4 * v) / firm);
+  a += .07 * a * sin(t * 3.1 + root.x * 2.3 + root.z) + .04 * a * sin(t * 7.3 + root.z * 3.1);
+  vec2 d = v > .05 ? vec2(w.y, -w.z) / v : vec2(.8, -.6);
+  // stems bend near the root and lie straight above it
+  float k = h * smoothstep(-.1, .35, h / tall);
+  return vec3(d.x * sin(a) * k, -(1. - cos(a)) * h, d.y * sin(a) * k);
+}
+`;
 // ---- shading. near = distances over which a plant shrinks away from the camera, sway = how far its top moves
-export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { value: 0 }, bake = "" } = {}) {
+// within: the plant shows only nearer than this many meters, where its picture (portraitMesh, beyond) gives way to it
+export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { value: 0 }, bake = "", flood = null, within = 0 } = {}) {
   const m = new THREE.MeshLambertMaterial({
     vertexColors: true,
     side: THREE.DoubleSide,
@@ -741,8 +756,10 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
   m.onBeforeCompile = (s) => {
     s.uniforms.turn = { value: sheet.turn };
     s.uniforms.wind = wind;
+    if (flood) Object.assign(s.uniforms, flood.uniforms);
     s.vertexShader =
       "attribute vec2 rind;varying vec2 vB;varying vec3 vL;uniform float wind;\n" +
+      (flood ? flood.GLSL + LEAN : "") +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -756,7 +773,9 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           ${bark ? "g *= .5;" : ""}
           vec3 push = vec3(.86, 0., .5) * (g * ${sway.toFixed(4)} * position.y * position.y);
           transformed += (push * mat3(instanceMatrix)) / (big * big) * big.y;
+          ${flood ? "transformed += (lean(ip, position.y * big.y, big.y, wind) * mat3(instanceMatrix)) / (big * big);" : ""}
           float cd = length((modelViewMatrix * vec4(ip, 1.)).xyz);
+          ${within ? `transformed *= step(cd, ${within.toFixed(1)});` : ""}
           transformed *= ${near ? "smoothstep(" + near + ", cd)" : "1."} * (1. - smoothstep(700., 1700., cd));
         }
         #endif`,
@@ -821,7 +840,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
         bake === "color" ? "gl_FragColor = vec4(sqrt(diffuseColor.rgb), 1.);" : "gl_FragColor = vec4(normal * .5 + .5, leafy);",
       );
   };
-  m.customProgramCacheKey = () => ["plant", bark, near, sway, bake].join();
+  m.customProgramCacheKey = () => ["plant", bark, near, sway, bake, !!flood, within].join();
   return m;
 }
 // bark is drawn from cells laid round the stem. p.x counts them and starts again after n, so there is no seam.
@@ -974,13 +993,15 @@ export function portraits(renderer, forms, sheet, { bark, half, size = 256, tall
 }
 
 // upright pictures that turn to the camera and show the side it sees. show fades them in
-export function portraitMesh(pics, list, height, show) {
+// flood: see plantMaterial. beyond: nearer than this the plant itself is drawn instead. skin: use this material again
+export function portraitMesh(pics, list, height, show, { flood = null, beyond = 0, wind = { value: 0 }, skin = null } = {}) {
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
-    m = new THREE.MeshLambertMaterial({ alphaToCoverage: true, side: THREE.DoubleSide });
-  m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show });
+    m = skin || new THREE.MeshLambertMaterial({ alphaToCoverage: true, side: THREE.DoubleSide });
+  if (!skin) m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show, wind }, flood?.uniforms);
     s.vertexShader =
-      "attribute vec2 row;attribute vec3 build;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;\n" +
+      "uniform float wind;attribute vec2 row;attribute vec3 build;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;\n" +
+      (flood ? flood.GLSL + LEAN : "") +
       s.vertexShader.replace(
         "#include <project_vertex>",
         `vec3 ip = instanceMatrix[3].xyz, F = normalize(vec3(cameraPosition.x - ip.x, 0., cameraPosition.z - ip.z)), S = vec3(F.z, 0., -F.x);
@@ -996,7 +1017,8 @@ export function portraitMesh(pics, list, height, show) {
         q0 = vec2((mod(i, ${SIDES}.) + at.x) / ${SIDES}., at.y);
         q1 = vec2((mod(i + 1., ${SIDES}.) + at.x) / ${SIDES}., at.y);
         vS = S; vF = F; vP = vec3(position.x * ${(2 * pics.half / 0.24).toFixed(2)}, position.y, 0.);
-        vec4 mvPosition = modelViewMatrix * vec4(ip + S * (position.x * wide * ${(2 * pics.half).toFixed(3)} + build.y * position.y * high) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
+        ${beyond ? `if (distance(cameraPosition, ip) < ${beyond.toFixed(1)}) wide = high = 0.;` : ""}
+        vec4 mvPosition = modelViewMatrix * vec4(ip ${flood ? "+ lean(ip, position.y * high, max(high, .01), wind) " : ""}+ S * (position.x * wide * ${(2 * pics.half).toFixed(3)} + build.y * position.y * high) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
         gl_Position = projectionMatrix * mvPosition;`,
       );
     s.fragmentShader =
@@ -1038,7 +1060,7 @@ export function portraitMesh(pics, list, height, show) {
           ),
         );
   };
-  m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half;
+  if (!skin) m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half + !!flood + beyond;
   const o = new THREE.InstancedMesh(g, m, list.length),
     row = new Float32Array(2 * list.length),
     build = new Float32Array(3 * list.length),

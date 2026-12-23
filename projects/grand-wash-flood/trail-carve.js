@@ -309,9 +309,31 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
     x.set(x2);
     y.set(y2);
   }
+  // the points above and below each one on the same side of a cell
+  const up1 = new Int32Array(nv).fill(-1),
+    dn1 = new Int32Array(nv).fill(-1);
+  for (let q = 0; q < 3 * nn; q++)
+    for (let c = 0, f = start[q]; c + 1 < count[q]; c++) {
+      up1[f + c] = f + c + 1;
+      dn1[f + c + 1] = f + c;
+    }
+  // where a level line stops short, go along with the last point that has neighbors
+  const like = (v) => {
+    const b = next[2 * v + 1];
+    if (b >= 0) return -1;
+    const a = next[2 * v];
+    return a >= 0 ? a : up1[v] >= 0 ? up1[v] : dn1[v];
+  };
+  for (let v = nn; v < nv; v++) {
+    const a = like(v);
+    if (a < 0) continue;
+    x[v] = px[v] + 0.85 * (x2[a] - px[a]);
+    y[v] = py[v] + 0.85 * (y2[a] - py[a]);
+  }
   // which way the wall faces: square to its level line, toward the lower ground
   const ux = new Float64Array(nv),
     uy = new Float64Array(nv),
+    sheer = new Float64Array(nv), // 0 on slopes a person could climb, where nothing is moved, to 1 on walls
     grad = (i, j) => {
       const a = round(i - X0),
         b = round(Y1 - j),
@@ -324,6 +346,7 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
       g = grad(px[v], py[v]);
     let gx = g[0],
       gy = g[1];
+    sheer[v] = st(1.5, 3.4, hypot(gx, gy) / (2 * step));
     if (b >= 0) {
       const tx = y[b] - y[a],
         ty = x[a] - x[b],
@@ -370,22 +393,16 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
         while (clear < 13 && h1(round(a + nx * clear), round(b - ny * clear)) < z[v] - 0.2) clear += 0.5;
         out = min(out, max(0, (clear - 3.6) / 2));
       }
-      push[v] = out;
+      push[v] = out * sheer[v];
     }
     // even out the push along the wall and up it, so that it bends instead of tearing
-    const up1 = new Int32Array(nv).fill(-1),
-      dn1 = new Int32Array(nv).fill(-1);
-    for (let q = 0; q < 3 * nn; q++)
-      for (let c = 0, f = start[q]; c + 1 < count[q]; c++) {
-        up1[f + c] = f + c + 1;
-        dn1[f + c + 1] = f + c;
-      }
-    for (let pass = 0; pass < 2; pass++) {
+    for (let pass = 0; pass < 4; pass++) {
       const p = push.slice();
       for (let v = nn; v < nv; v++) {
         const a = next[2 * v],
           b = next[2 * v + 1];
         if (b >= 0) push[v] = 0.36 * p[v] + 0.2 * (p[a] + p[b]) + 0.12 * ((up1[v] < 0 ? p[v] : p[up1[v]]) + (dn1[v] < 0 ? p[v] : p[dn1[v]]));
+        else if (like(v) >= 0) push[v] = p[like(v)];
       }
     }
     for (let v = nn; v < nv; v++) {
@@ -398,6 +415,7 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
     const mx = new Float64Array(nn),
       my = new Float64Array(nn),
       mc = new Float64Array(nn),
+      brow = new Float64Array(nn), // sides on which the wall falls away from this corner
       add = (k, v) => {
         mx[k] += x[v] - px[v];
         my[k] += y[v] - py[v];
@@ -409,6 +427,7 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
           l = f + count[id] - 1;
         add(zz[a] < zz[b] ? a : b, f);
         add(zz[a] < zz[b] ? b : a, l);
+        brow[zz[a] < zz[b] ? b : a]++;
       };
     for (let r = 0; r < w - 1; r++)
       for (let c = 0; c < w - 1; c++) {
@@ -418,8 +437,8 @@ export function piece({ i0, j0, n, step, lev, mode, most = 1.35 }) {
         both(3 * k + 2, diag[k] ? k : k + 1, diag[k] ? k + w + 1 : k + w);
       }
     for (let k = 0; k < nn; k++)
-      if (mc[k] > 2) {
-        const f = st(2, 5, mc[k]) / mc[k];
+      if (mc[k]) {
+        const f = min(1, st(0, 2.5, brow[k]) + st(1.5, 5, mc[k])) / mc[k];
         x[k] += mx[k] * f;
         y[k] += my[k] * f;
       }

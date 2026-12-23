@@ -144,7 +144,7 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
     float th=gn(vec2(b*3.1,i))*.6+gn(vec2(b*8.3,i+4.))*.4;r*=1.+(th-.5)*.35*smoothstep(.30,.08,px);r=mix(r,vec3(.22,.098,.070),max(vn.x*.8,vn.y)*.50*(1.-soft));
     lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.80);bump+=ka*a.xyz*1.1;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
   if(nv>.01){ // Navajo: pale buff, great sweeping crossbeds, brown varnish on the sheer faces
-    vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px);
+    vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px${trail ? "*2.2" : ""});
     ${trail?`x.x*=.62;x.y*=smoothstep(.40,.72,gn3(vec3(p.xy*.045+3.,b*.05)));crack*=smoothstep(.45,.75,gn(p.xy*.03+17.));`:``}vec3 r=mix(${trail?`vec3(.565,.372,.250),vec3(.655,.485,.345)`:`vec3(.535,.350,.245),vec3(.60,.445,.330)`},x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
     float sheer=1.-smoothstep(.25,.55,n.z),patch_=max(vn.x,smoothstep(.60,.65,big*.55+mid*.45));r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);${trail?`vec2 e=p.xy*.9;float v2=smoothstep(.56,.74,gn3(vec3(e+4.,p.z*.022))*.6+s3*.4)*smoothstep(.42,.62,gn3(vec3(p.xy*.05+41.,p.z*.021)))*fall;r=mix(r,vec3(.105,.062,.048),v2*.72*sheer);`:``}
     r=mix(r,vec3(.165,.100,.075),vn.y*.62);

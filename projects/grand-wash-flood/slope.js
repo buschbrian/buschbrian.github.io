@@ -471,7 +471,7 @@ export function rockSkin({ NOISE, LEVEL, ROCK, uniforms, over, wood = 0, soil = 
       "varying vec3 vL,vM,vW,vG;varying float vF;\n" +
       s.vertexShader.replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvec3 big=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vL=position*big+fract(instanceMatrix[3].xzx*.137)*9.;vM=normal;vF=position.y;vec4 wp=instanceMatrix*vec4(position,1.);vW=vec3(wp.x,-wp.z,wp.y);vG=mat3(instanceMatrix)*(normal/big);",
+        "#include <begin_vertex>\nvec3 big=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vL=position*big+fract(instanceMatrix[3].xzx*.137)*9.;vM=normal;vF=position.y*max(1.,big.y);vec4 wp=instanceMatrix*vec4(position,1.);vW=vec3(wp.x,-wp.z,wp.y);vG=mat3(instanceMatrix)*(normal/big);",
       );
     s.fragmentShader =
       NOISE +

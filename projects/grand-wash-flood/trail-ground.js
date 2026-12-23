@@ -6,11 +6,20 @@
 import * as THREE from "three";
 import { DATA as D } from "./data.js";
 import { rockShader, SOAK } from "./rock.js";
-import { DIRT } from "./slope.js";
+import { plantTrail } from "./ground.js";
+import { seal } from "./plants.js";
+import { DIRT, boulder, cobble, fallenLog, rockSkin, tint } from "./slope.js";
+import { gn as gnj } from "./rock-shape.js";
 import { begin, piece } from "./trail-carve.js";
-import { CUTS, OUTSIDE, trailLand } from "./trail-land.js";
-const { min, max, floor, hypot, ceil } = Math,
+import { CUTS, outside, trailLand } from "./trail-land.js";
+import { rnd } from "./twigs.js";
+const { min, max, floor, hypot, abs, sin, cos } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
+  sm = (a, b, v) => {
+    const t = cl((v - a) / (b - a));
+    return t * t * (3 - 2 * t);
+  },
+  V3 = THREE.Vector3,
   HERE = [1000, 800]; // from this frame to the one rock.js keeps its bed heights in
 
 export async function makeTrailGround(C) {
@@ -62,7 +71,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
   vec3 bare=mix(vec3(.52,.37,.27),vec3(.42,.22,.15),smoothstep(.35,.65,gn(gp*.004)*.6+gn(gp*.017)*.4));aer=mix(bare,aer,in_);
   flo=aer;wall=mix(wall,aer*1.15,.35);`
       : `if(steep<.99){vec2 fa=vec2(0.),fb=fa;float out_=smoothstep(.30,.85,up+.35*(gn(gp*.5)-.5)+.25*(gn(gp*.13+4.)-.5));
-    if(out_<.99)flo=washBed(gp,vLay.g,vLay.b,gg,fa)*mix(vec3(1.04,.94,.84),vec3(1.10,1.02,.90),nav)*(1.-.22*rill);
+    if(out_<.99)flo=washBed(gp,.22+.78*vLay.g,vLay.b*.45,gg,fa)*mix(vec3(1.04,.94,.84),vec3(1.10,1.02,.90),nav)*(1.-.22*rill);
     if(out_>.01)flo=mix(flo,slopeSoil(vW,nn,rill,.9-.35*nav,gg,fb)*mix(vec3(1.08,1.14,1.08),vec3(1.24,1.60,1.52),nav),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.1;}`
   }
   vec3 col=mix(flo,wall,steep);
@@ -74,7 +83,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
   vec3 sky=skyL+sunL*max(dot(n2,sunD),0.)*smoothstep(.1,.5,vE);
   vec3 light=sky*E*vec3(1.42,1.36,1.27)+skyL*vec3(.62,.41,.27)*(.24*(1.-vE)+.03)*(.35+.65*o)*(1.-.35*uWet);
   vec3 c=col*light*.31831;
-  vec3 V=normalize(vec3(eye.x,-eye.z,eye.y));c+=rockSheen(n2,V,vec3(0.,0.,1.),skyL*.31831*min(1.,vE*1.6))*steep;
+  vec3 V=normalize(vec3(eye.x,-eye.z,eye.y));rkGlint*=smoothstep(.34,.10,nn.z)*.8;c+=rockSheen(n2,V,vec3(0.,0.,1.),skyL*.31831*min(1.,vE*1.6))*steep;
   float fl=damp*(1.-steep);c+=skyL*.31831*fl*.10*pow(1.-clamp(dot(n2,V),0.,1.),4.)*vE;
   float d=dist*fogD;gl_FragColor=vec4(mix(fogC,c,exp(-d*d)),1.);
   #include <tonemapping_fragment>
@@ -189,7 +198,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
       // from the trail, the bends hide most of the canyon. The list of what shows was worked out ahead of time
       on = at.off < 11 && z - p.z < 9 ? [0, -10, 10].map((d) => L.seenFrom(at.s + d)) : null;
     for (const q of tiles) {
-      q.d = hypot(max(0, Math.abs(q.x - x) - 32), max(0, Math.abs(q.y - y) - 32));
+      q.d = hypot(max(0, abs(q.x - x) - 32), max(0, abs(q.y - y) - 32));
       q.seen = !on || q.d < 45 || on.some((f) => f(q.t));
       pick(q);
       if (q.fine && q.d > REACH + 160) drop(q), pick(q);
@@ -214,8 +223,167 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     await Promise.all([...first.map(coarse), ...first.slice(0, 12).map((q) => fine(q))]);
   }
 
+  // ---- loose rock. Its places are drawn in: cobbles on the bars, blocks at the feet of the walls
+  const dim = (x, y) => 0.36 + 1.15 * L.skyAt(x, y) ** 0.8,
+    stoneMat = (wood) =>
+      rockSkin({
+        NOISE,
+        LEVEL: T.GLSL,
+        ROCK,
+        uniforms: { ...T.U, stack: STACK, uWet: U0.wet },
+        over: "vW.z-trWater(vW.xy).x",
+        soil: "vec3(.44,.27,.19)",
+        wood,
+      }),
+    stone = stoneMat(0),
+    wood = stoneMat(1),
+    M = new THREE.Matrix4(),
+    qt = new THREE.Quaternion(),
+    E = new THREE.Euler(),
+    P = new V3(),
+    Z = new V3(),
+    spot = (v) => M.compose(P.set(v.x, (v.h ?? T.hAt(v.x, v.y)) - v.s * (v.dip ?? 0.05), -v.y), qt.setFromEuler(E.set(v.tx || 0, v.r, v.tz || 0)), Z.set(v.s, v.sy ?? v.s, v.s)),
+    // pale stone from the Navajo, redder where only the older beds stand over the wash
+    hue = (k, s, x, y) => tint(k, s, 0.35 + 0.5 * sm(-700, -100, x)).multiplyScalar(dim(x, y)),
+    bar = (x, y) => gnj(x * 0.11 + 3, y * 0.13) * 0.6 + gnj(x * 0.4, y * 0.4 + 7) * 0.4,
+    groups = [];
+  const strewn = []; // the big ones, so the water can part around them
+  {
+    const block = [],
+      logs = [],
+      line = J.line;
+    for (let k = 0; k < 26000; k++) {
+      const q = line[floor(rnd(k, 1, 31) * line.length)],
+        r = 4 + 66 * rnd(k, 2, 31),
+        a = 6.2832 * rnd(k, 3, 31),
+        x = q[0] + cos(a) * r,
+        y = q[1] + sin(a) * r;
+      if (outside(x, y) < 1) continue;
+      const sl = T.slopeAt(x, y, 2),
+        up = L.upAt(x, y);
+      if (sl < 0.1 || sl > 0.95 || up > 11) continue;
+      const gx = (T.hAt(x + 2, y) - T.hAt(x - 2, y)) / 4 / sl,
+        gy = (T.hAt(x, y + 2) - T.hAt(x, y - 2)) / 4 / sl;
+      if (T.hAt(x + gx * 15, y + gy * 15) - T.hAt(x, y) < 11 || T.line.near(x, y).off < 2.6) continue;
+      const u = rnd(k, 4, 31),
+        s = 0.45 + 3.3 * u ** 5;
+      if (rnd(k, 9, 31) > (s > 1.4 ? 0.9 : 0.55)) continue;
+      block.push({ x, y, s, r: 6.28 * rnd(k, 5, 31), tx: 0.8 * (rnd(k, 6, 31) - 0.5), tz: 0.8 * (rnd(k, 7, 31) - 0.5), c: hue(k, 32, x, y) });
+    }
+    // driftwood left by earlier floods lies along the banks
+    for (let k = 0; k < 4000 && logs.length < 170; k++) {
+      const q = T.line.at(rnd(k, 1, 35) * T.line.length),
+        o = (rnd(k, 2, 35) - 0.5) * 34,
+        x = q.x - q.dy * o,
+        y = q.y + q.dx * o,
+        up = L.upAt(x, y);
+      if (outside(x, y) < 1 || up < 0.3 || up > 1.7 || abs(o) < 2.5 || T.slopeAt(x, y) > 0.4) continue;
+      const s = 0.7 + 3.4 * rnd(k, 3, 35) ** 2.5;
+      logs.push({ x, y, s, dip: -0.01, r: Math.atan2(q.dy, q.dx) + 1.1 * (rnd(k, 4, 35) - 0.5), c: new THREE.Color("#94897e").multiplyScalar(dim(x, y) * (0.75 + 0.4 * rnd(k, 5, 35))) });
+    }
+    for (const v of block) if (v.s > 0.9) strewn.push({ x: v.x, y: v.y, r: v.s * 0.5, top: T.hAt(v.x, v.y) + v.s * 0.36 });
+    for (const [list, mat, forms] of [
+      [block.filter((v) => v.s > 1.5), stone, [1, 5].map((i) => boulder(i, 2))],
+      [block.filter((v) => v.s <= 1.5), stone, [3, 7].map((i) => boulder(i, 1))],
+      [logs, wood, [fallenLog(1)]],
+    ]) {
+      const cells = new Map();
+      list.forEach((v, i) => {
+        const k = [i % forms.length, floor((v.x - X0) / 128), floor((Y1 - v.y) / 128)].join();
+        (cells.get(k) || cells.set(k, []).get(k)).push(v);
+      });
+      cells.forEach((l, k) => {
+        const o = new THREE.InstancedMesh(forms[+k.split(",")[0]], mat, l.length);
+        l.forEach((v, i) => (o.setMatrixAt(i, spot(v)), o.setColorAt(i, v.c)));
+        o.computeBoundingSphere();
+        o.boundingSphere.radius += 2;
+        o.at = l[0];
+        o.tiles = [...new Set(l.map((v) => T.slot[floor((Y1 - v.y) / TS) * NX + floor((v.x - X0) / TS)]))];
+        S.add(o);
+        groups.push(o);
+      });
+    }
+  }
+  // small stones only near the camera. Each 4 m square of ground always holds the same ones
+  const squares = new Map(),
+    AROUND = 34,
+    stock = [
+      [cobble(1, 3), 260],
+      [cobble(7, 2), 260],
+      [cobble(2, 1), 2200],
+      [cobble(8, 1), 2200],
+      [cobble(13, 0), 5200],
+    ].map(([g, n]) => {
+      const o = new THREE.InstancedMesh(g, stone, n);
+      o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+      o.room = n;
+      o.count = 0;
+      o.frustumCulled = false;
+      S.add(o);
+      return o;
+    }),
+    square = (i, j) => {
+      const id = i * 4096 + j;
+      let l = squares.get(id);
+      if (l) return l;
+      l = [];
+      const x0 = X0 + i * 4,
+        y0 = Y1 - j * 4;
+      if (outside(x0 + 2, y0 - 2) === 1 && T.slopeAt(x0 + 2, y0 - 2, 2) < 1.1)
+        for (let k = 0; k < 40; k++) {
+          const n = id * 41 + k,
+            x = x0 + 4 * rnd(n % 9973, k, 61 + (id % 7)),
+            y = y0 - 4 * rnd(n % 9967, k + 40, 62 + (id % 5)),
+            up = L.upAt(x, y),
+            coarse = 0.1 + 0.9 * sm(0.4, 0.66, bar(x, y)) * sm(0.02, 0.4, up) * (0.5 + 0.7 * gnj(x * 0.05 + 11, y * 0.06 + 2)),
+            many = up < 2 ? 0.2 + 0.8 * coarse : 0.16 + 0.3 * sm(0.5, 0.7, gnj(x * 0.3, y * 0.3));
+          if (up > 14 || rnd(n % 9941, k + 80, 63) > many || T.slopeAt(x, y, 0.7) > 0.9) continue;
+          const u = rnd(n % 9929, k, 64),
+            s = (0.055 + 0.17 * coarse ** 1.3) * (0.6 + 0.9 * u ** 3) + 0.4 * u ** 16;
+          l.push({ s, x, y, h: T.hAt(x, y), k: k & 1, m: spot({ x, y, s, r: 6.28 * rnd(n % 9923, k, 65), tx: 0.5 * (rnd(k, id % 97, 66) - 0.5), tz: 0.5 * (rnd(k, id % 89, 67) - 0.5) }).toArray(), c: hue(n % 9907, 68, x, y).toArray() });
+        }
+      if (squares.size > 6000) squares.clear();
+      squares.set(id, l);
+      return l;
+    };
+  let px = 1e9,
+    py = 0,
+    pz = 0;
+  const pebbles = () => {
+    const x = cam.position.x,
+      y = -cam.position.z,
+      z = cam.position.y;
+    if (hypot(x - px, y - py, z - pz) < 1.6) return;
+    px = x;
+    py = y;
+    pz = z;
+    for (const o of stock) o.count = 0;
+    const n = Math.ceil(AROUND / 4),
+      i0 = floor((x - X0) / 4),
+      j0 = floor((Y1 - y) / 4);
+    if (z - T.hAt(x, y) < 40)
+      for (let j = j0 - n; j <= j0 + n; j++)
+        for (let i = i0 - n; i <= i0 + n; i++)
+          for (const v of square(i, j)) {
+            const d = hypot(v.x - x, v.y - y, v.h - z);
+            if (d > AROUND + 60 * (v.s - 0.1)) continue;
+            const o = stock[d / v.s < 28 ? v.k : d / v.s < 95 ? 2 + v.k : 4];
+            if (o.count >= o.room) continue;
+            o.instanceMatrix.array.set(v.m, 16 * o.count);
+            o.instanceColor.array.set(v.c, 3 * o.count++);
+          }
+    for (const o of stock) o.instanceMatrix.needsUpdate = o.instanceColor.needsUpdate = true;
+  };
+
+  // ---- plants, which lean in the water
+  S.add(seal());
+  const plants = plantTrail({ S, R: C.R, T, land: L, sheet: C.sheet, leaves: C.leaves, wind: C.wind, flood: { GLSL: T.GLSL, uniforms: T.U }, outside }),
+    shows = (t) => t >= 0 && !!tiles[t].seen;
+
   return {
     land: L,
+    strewn,
+    plants,
     tiles,
     look,
     set(m, e) {
@@ -224,6 +392,9 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     },
     step() {
       look();
+      pebbles();
+      plants.step(cam, shows);
+      for (const o of groups) o.visible = hypot(o.at.x - cam.position.x, o.at.y + cam.position.z) < 700 && o.tiles.some(shows);
       // the storm view of the light: brighter for a moment in lightning
       U.skyL.value.copy(hemi.color).multiplyScalar(hemi.intensity);
       U.sunL.value.copy(sun.color).multiplyScalar(sun.intensity);
