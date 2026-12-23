@@ -5,14 +5,18 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 ## Decisions
 
 - **Start from the 2024 map.** That map was a tilted view. Six corners of Utah tie it to the ground, with a largest miss of 0.49 pixels. The scene opens from the camera that drew it, 864 km up.
-- **Life-size deer.** On the wide map each trip is a point of light. The deer appears only at the three stops, at true size. The first version drew deer as big as hills.
+- **Life-size deer.** On the wide map each trip is a point of light. The deer appears only at the four stops, at true size. The first version drew deer as big as hills.
 - **One model, built in code.** `body.js` makes the body and 150,000 hairs. `deer.js` holds the skeleton, walk and shading. The coat comes from Brian's photo of a doe. The scene and the note use the same model. In December the coat was reworked: hair grows in locks that share a tone, the head, neck, ears and legs were corrected against the photo, and undersides are darker because the sun sits behind the camera. A generated picture was used as a guide by eye; no generated image is in the page.
 - **Four deer, one trip.** Only the near deer follows a tracked trip. Three more are drawn in behind it, one of them young and one grazing. They use the same hairs, fewer of each, and logs that would lie across their path are left out. They add about 10 to 14 percent to each frame, and planning their paths adds about 1.4 seconds to opening, on the same laptop.
-- **Plants, built in code.** `twigs.js` draws sprays of juniper, pine, sagebrush, rabbitbrush and grass, and `plants.js` hangs them on grown branches. Colors were matched by eye to Brian's photos. No plant model, texture or library was added. Tree positions still come from the aerial photos, and the shrubs, grass, stones, needle litter and fallen logs are placed by code, not surveyed.
-- **Distant pines are pictures.** The renderer sharpened needles thinner than a pixel into flat leaves. When the scene opens, it draws two detailed pines from eight sides, and the pines more than 30 metres from the stop show those pictures. From the air the simple pines return, because an upright picture looks thin from above. The same method made distant junipers look smeared, so they keep the simple shapes.
+- **Plants, built in code.** `twigs.js` draws sprays of juniper, pine, sagebrush, rabbitbrush and grass, and `plants.js` hangs them on grown branches. Colors were matched by eye to Brian's photos. No plant model, texture or library was added. Tree positions and heights come from USGS lidar, and the shrubs, grass, stones, needle litter and fallen logs are placed by code, not surveyed.
+- **Distant pines are pictures.** The renderer sharpened needles thinner than a pixel into flat leaves. When the scene opens, it draws five detailed pines from eight sides, and the pines more than 30 metres from the stop show those pictures. From the air the simple pines return, because an upright picture looks thin from above. The same method made distant junipers look smeared, so they keep the simple shapes.
 - **Workers.** `body.js` and `twigs.js` take a few seconds, so they run in workers beside the map download. Workers cannot use an import map, so `body.js` imports three.js by its path.
 - **Dates are estimates.** Each published route has a first and a last date. The scene spreads the days evenly between them.
 - **The fence.** The fenced stretch is miles 36 to 48.6. Of 167 tracked trips that met US 89 east of Kanab, 41 did so west of the fence, all of them before mile 55. The columns count crossings, not trips. The planned fence is dated April 2026 on each page because work can start at any time.
+- **The crossing.** The fourth stop is the East New crossing at milepost 40.5. Its size comes from Cramer and Hamlin (2019): a corrugated steel arch 8.5 feet high, 15 feet 7 inches wide and 52 feet long. Its place and the ground beside it come from USGS lidar. The deer's path through it is drawn in, not tracked.
+- **Fence details.** Posts, wire and braces follow UDOT's Type G drawings, checked against photos. The drawings are a standard, not a record of what was built. The 24 metre distance from the road is an estimate, because the lidar cannot show a wire fence.
+- **Evening light.** The sun is 21 degrees up at the stops and 28 in the ground image, from the same direction. At 17 degrees, tree shadow covered the lead deer at the junipers.
+- **Walk.** `gait.js` works out each leg from the ground under it. Tests hold hoof slides under 2 cm, walking and stopping.
 - **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Do not add a second copy.
 - **Film.** The film is silent, 72.5 seconds long and 16 MB at 1600 by 900. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
 
@@ -33,7 +37,7 @@ The scripts are in `projects/mule-deer-migration/pipeline/`. They read and write
 
 1. `elevation.py` and `imagery.py` download the terrain and the aerial photos.
 2. `scene_data.py` makes `scene.json`, `heights.bin` and the ground image.
-3. `stops.py` makes the ground and tree positions for the three stops. `coat.py` makes the coat from the photo.
+3. `stops.py` makes the 10 m ground for the first three stops, and `lidar.py` then adds the 1 m ground, the trees and the crossing. `coat.py` makes the coat from the photo.
 4. `old_map_camera.py` makes `paper.json`.
 5. `film.js` sets each film frame on the page opened with `?still&test`. The server that serves it and the FFmpeg commands are not kept.
 

@@ -1,6 +1,7 @@
 // The deer on a turntable, in five stages: skeleton, body parts, one surface, coat and fur.
 import * as THREE from "three";
-import { BONES, FR, J, V, coatTextures, deerMaterial, furMesh, grow, herdMesh, motion } from "./deer.js";
+import { BONES, J, V, coatTextures, deerMaterial, furMesh, grow, herdMesh } from "./deer.js";
+import { herdRig } from "./gait.js";
 
 const DATA = "/projects/mule-deer-migration/data/";
 const HAIRS = 150000;
@@ -76,7 +77,7 @@ function skeleton() {
 
 export async function viewer(host) {
   const load = (u) => new THREE.TextureLoader().loadAsync(u);
-  const rig = motion();
+  const rig = herdRig(1);
   const coat = await coatTextures(load, DATA + "hair.png", DATA + "coat.jpg");
   const { shape: mesh, hair } = await grow(coat, { count: HAIRS });
 
@@ -180,26 +181,13 @@ export async function viewer(host) {
       planes[i][1].constant = -back;
       layer.visible = !!cuts || (stage > i - 1 && (i === 3 || stage < i + 1));
     });
-    const f = (((phase % 1) + 1) % 1) * FR,
-      a = Math.floor(f) % FR,
-      k = f - Math.floor(f),
-      row = walking ? 0 : FR,
-      data = rig.image.data,
-      w = rig.image.width * 4;
+    rig.pose(0, { phase, a: walking ? 0 : 1 });
     movers.forEach((parts, b) => {
-      const p = (row + a) * w + b * 8,
-        q = (row + ((a + 1) % FR)) * w + b * 8,
-        m = (i) => data[p + i] * (1 - k) + data[q + i] * k;
-      const [c, s, x, y, z] = [m(0), m(1), m(2), m(3), m(4)];
-      at.set(c, -s, 0, x, s, c, 0, y, 0, 0, 1, z, 0, 0, 0, 1);
+      at.fromArray(rig.data, b * 12).transpose();
+      at.elements[3] = at.elements[7] = at.elements[11] = 0;
+      at.elements[15] = 1;
       for (const part of parts) part.matrix.copy(at);
     });
-    for (const m of skins) {
-      const anim = m.geometry.attributes.anim,
-        clip = walking ? 0 : 1;
-      anim.setXYZW(0, phase, clip, clip, 0);
-      anim.needsUpdate = true;
-    }
     const half = Math.tan((cam.fov * Math.PI) / 360),
       d = Math.max(0.8 / half, 0.98 / half / cam.aspect),
       lift = 0.12;
@@ -207,7 +195,7 @@ export async function viewer(host) {
     cam.lookAt(0.12, 0.66, 0);
     sun.position.set(Math.cos(turn - 0.9), 0.75, Math.sin(turn - 0.9)).multiplyScalar(90);
     const view = (2 * half) / renderer.domElement.height;
-    fur.pose(phase, walking ? 0 : 1, walking ? 0 : 1, 0, 1 / (view * d), view);
+    fur.pose(0, 1 / (view * d), view);
     renderer.render(scene, cam);
   }
   size();

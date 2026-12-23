@@ -36,3 +36,17 @@ The scripts need pygplates 1.1, numpy, shapely, mapbox_earcut, scipy and netCDF4
 3. `python scripts/where-the-plates-went/measure.py projects/where-the-plates-went/plates.bin SLAB2 AGES` compares the slabs with Slab2.
 
 Most numbers in the chapters are worked out from `plates.bin` when the page loads. The constants at the top of `story.mjs` come from `measure.py`, and a few numbers in the map notes are typed in. Check both after a rebuild.
+
+## Make the video
+
+The film is 44 seconds and silent. `film.mjs` holds the camera keys and captions, and it stops if the numbers in the captions are no longer in the chapters. The time runs from 230 million years ago to today. While the Farallon caption is up, only that plate is shown, as in its chapter.
+
+1. `node scripts/where-the-plates-went/record.mjs FRAMES` serves the site and prints an address. FRAMES is a folder outside the repository. The 2,640 frames take about 2.3 GB.
+2. Open the address in Chrome and run `const film = await (await import("/scripts/where-the-plates-went/film.mjs")).openFilm(); await film.part(0, 2640)` in the page. Four tabs with a quarter each are faster. `film.lead(frame)` followed by `film.save(frame)` makes one frame for a check.
+3. Put the frames together. This is the copy on the site, 1920 by 1080 at 30 frames a second:
+
+```sh
+ffmpeg -framerate 60 -i FRAMES/%04d.jpg -vf "fps=30,scale=1920:1080:out_color_matrix=bt709:out_range=tv:flags=lanczos,format=yuv420p" -c:v libx264 -preset slow -tune animation -crf 25 -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv -movflags +faststart -an where-the-plates-went-overview.mp4
+```
+
+The versions at 60 frames a second are kept outside the repository.

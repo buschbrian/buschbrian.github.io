@@ -137,4 +137,5 @@ dialog form button{padding:5px 8px;min-height:32px}
   #when{font-size:22px}
 }
 @media(max-width:560px){.ticks b{display:none}}
+@media(max-width:360px){header span{gap:14px}}
 @media(max-width:860px) and (max-height:520px){#stage{position:relative;height:88vh}}
