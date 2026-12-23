@@ -1,5 +1,5 @@
 // The twig sheet: sprays of juniper, pine, sagebrush, rabbitbrush and grass, drawn strand by strand with their surface
-// direction, and the tile of bare dirt. It takes a second or two, so plants.js runs this file in a worker.
+// direction, a second sheet for the oak, and the tile of bare dirt. It takes a second or two, so plants.js runs this file in a worker.
 const { sin, cos, min, max, hypot, floor, ceil, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   mix = (a, b, t) => a + (b - a) * t,
@@ -12,14 +12,16 @@ export const TILE = 512,
   DOWN = 2,
   CUT = 0.42;
 export const SHEET = { juniper: 0, juniperMass: 1, pine: 2, pineMass: 3, sage: 4, sageMass: 5, rabbit: 6, grass: 7 };
+export const OAK = { leaf: 0, mass: 1, twig: 2, rust: 3 }; // a sheet of its own, two tiles by two
 export const rnd = (i, j, s) => {
   const v = sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453;
   return v - floor(v);
 };
 
-export function drawTwigs() {
-  const W = TILE * ACROSS,
-    H = TILE * DOWN,
+export function drawTwigs(oak = false) {
+  const [across, down] = oak ? [2, 2] : [ACROSS, DOWN],
+    W = TILE * across,
+    H = TILE * down,
     rgb = new Float32Array(W * H * 3),
     alpha = new Float32Array(W * H),
     deep = new Float32Array(W * H).fill(-1e9),
@@ -128,9 +130,10 @@ export function drawTwigs() {
       }
     }
   };
-  const tile = (n, draw) => {
-    ox = (n % ACROSS) * TILE;
-    oy = floor(n / ACROSS) * TILE;
+  const tile = (n, draw, own = false) => {
+    if (own !== oak) return;
+    ox = (n % across) * TILE;
+    oy = floor(n / across) * TILE;
     q = n * 7919;
     draw();
   };
@@ -309,11 +312,103 @@ export function drawTwigs() {
     }
   });
 
+  // Gambel oak: a leaf from its stalk along a, with s across it. Rounded lobes lean forward, widest past the middle, and
+  // the two halves fold up a little along the pale midrib
+  const lobed = (p, a, s, len, c, fold = 0.35) => {
+    const l = len * TILE,
+      det = a[0] * s[1] - a[1] * s[0],
+      n = [a[1] * s[2] - a[2] * s[1], a[2] * s[0] - a[0] * s[2], det].map((v) => v * (det < 0 ? -1 : 1)),
+      up_ = det < 0 ? -1 : 1,
+      [x0, y0] = [p[0] * TILE, p[1] * TILE],
+      f = 3.4 + 0.7 * R(),
+      wide = 0.3 + 0.07 * R(),
+      deep_ = 0.56 + 0.2 * R(),
+      off = 0.35 * B();
+    if (Math.abs(det) < 0.16) return strand(p, go(p, a, len), 0.015 * l, 0.03 * l, c);
+    const half = (t, v) => {
+      const e = wide * sin(PI * cl(t * 1.04) ** 1.5) ** 0.62 + 0.012;
+      return e * (1 - deep_ * (0.5 + 0.5 * cos(2 * PI * (f * t + 0.12 + (v > 0 ? off : 0)))) ** 1.9 * ss(1, 0.74, t));
+    };
+    for (let y = floor(y0 - l); y <= y0 + l; y++)
+      for (let x = floor(x0 - l); x <= x0 + l; x++) {
+        if (x < 4 || y < 1 || x > TILE - 5 || y > TILE - 5) continue;
+        const u = ((x - x0) * s[1] - (y - y0) * s[0]) / det / l,
+          v = ((y - y0) * a[0] - (x - x0) * a[1]) / det / l,
+          w = Math.abs(v),
+          t = u - 0.3 * w;
+        if (u < 0 || u > 1.15 || w > 0.42 || t > 0.97) continue;
+        const h = half(t, v),
+          cov = cl((h - w) * l * 0.6 * Math.abs(det) ** 0.5 + 0.5);
+        if (cov <= 0) continue;
+        const z = p[2] * TILE + (u * a[2] + v * s[2] + fold * w) * l,
+          k = (oy + y) * W + ox + x,
+          rib = max(ss(0.02, 0.006, w), 0.45 * ss(0.12, 0.03, Math.abs(((f * t + 0.62) % 1) - 0.5)) * ss(0.02, 0.05, w)),
+          tilt = (-fold * up_ * Math.sign(v) * ss(0, 0.03, w) + 0.3 * up_ * sin(2 * PI * f * t) * ss(0.03, 0.2, w)) * up_;
+        if ((cov >= 0.5 || alpha[k] === 0) && z > deep[k]) {
+          deep[k] = z;
+          const m = (0.9 + 0.22 * u - 0.12 * ss(0.05, 0, h - w)) * (1 + 0.3 * rib);
+          for (let i = 0; i < 3; i++) rgb[3 * k + i] = c[i] * m;
+          bump[4 * k] = 128 + 120 * cl(n[0] * 0.8 + tilt * s[0] * up_, -1, 1);
+          bump[4 * k + 1] = 128 + 120 * cl(n[1] * 0.8 + tilt * s[1] * up_, -1, 1);
+        }
+        alpha[k] = max(alpha[k], cov);
+      }
+  };
+  // a crooked gray twig with side twigs. Leaves crowd at the ends. full is the share of ends in leaf, rust the share gone brown
+  const oakTwig = (p, d, len, r, size, full, rust, fork) => {
+    const n = max(2, Math.round(len / 0.075)),
+      bark = shade(blend(hex(0x7c7168), hex(0xa29a8e), R()), 0.85 + 0.3 * R());
+    for (let i = 0; i < n; i++) {
+      const e = go(p, d, len / n),
+        w = r * (1 - (0.5 * (i + 1)) / n);
+      strand(p, e, i ? r * (1 - (0.5 * i) / n) : r, w, bark, shade(bark, 1.06));
+      strand(e, go(e, d, 0.003), w * 1.3, w * 1.1, shade(bark, 0.86));
+      p = e;
+      if (fork && i < n - 1 && R() < 0.72)
+        oakTwig(p, norm([d[0] + (i % 2 ? 1 : -1) * (0.7 + 0.5 * R()), d[1] + 0.25, d[2] + 0.8 * B()]), len * (0.36 + 0.3 * R()), w * 0.72, size, full, rust, fork - 1);
+      d = veer(d, 0.34, 0.05);
+    }
+    if (R() > full) {
+      // buds sit in a knot at the end of a bare twig
+      for (let i = 0; i < 3; i++) strand(p, go(p, veer(d, 0.8), 0.011), 1.7, 0.9, hex(0x8a5d3e));
+      return;
+    }
+    if (hypot(p[0] - 0.5, p[1] - 0.42) > 0.47) return;
+    const dry = R() < rust,
+      m = dry ? 2 + floor(3 * R()) : 4 + floor(4 * R()),
+      a0 = R() * 6;
+    for (let i = 0; i < m; i++) {
+      const a = a0 + i * 2.39996,
+        side = [cos(a), 0.25 * sin(a), sin(a)],
+        g = norm([d[0] * 0.55 + side[0], d[1] * 0.55 + side[1] - (dry ? 0.75 : 0.12), d[2] * 0.4 + 0.7 * side[2]]),
+        // the flat of a leaf looks up and out
+        look = norm([0.8 * B() + 0.4 * d[0], 0.45 + 0.7 * B(), 0.75 + 0.3 * B()]),
+        s = norm([g[1] * look[2] - g[2] * look[1], g[2] * look[0] - g[0] * look[2], g[0] * look[1] - g[1] * look[0]]),
+        c = dry
+          ? shade(blend(hex(0x75543f), hex(0xa58a68), R()), 0.8 + 0.35 * R())
+          : shade(blend(blend(hex(0x66724a), hex(0x909b63), R()), hex(0xb39b63), 0.8 * max(0, B())), 0.82 + 0.3 * R()),
+        q = go(p, g, 0.12 * size);
+      if (Math.abs(q[0] + g[0] * size - 0.5) > 0.49 || q[1] + g[1] * size > 0.985 || q[1] + g[1] * size < 0.01) continue;
+      strand(p, q, 0.9, 0.8, shade(c, 0.9));
+      lobed(q, g, s, size * (0.7 + 0.45 * R()) * (dry ? 0.9 : 1), c, dry ? 0.7 : 0.35);
+    }
+  };
+  const fan = (n, spread, len, r, size, full, rust, fork) => {
+    for (let i = 0; i < n; i++) {
+      const a = (n > 1 ? (i / (n - 1) - 0.5) * 2 : 0) * spread + 0.2 * B();
+      oakTwig([0.5 + 0.02 * B(), 0.006, 0.03 * B()], norm([sin(a), cos(a), 0.5 * B()]), len * (0.8 + 0.4 * R()), r, size, full, rust, fork);
+    }
+  };
+  tile(OAK.leaf, () => fan(3, 0.6, 0.52, 3, 0.175, 0.8, 0.1, 2), true);
+  tile(OAK.mass, () => fan(6, 0.85, 0.56, 2.2, 0.11, 0.72, 0.22, 2), true);
+  tile(OAK.twig, () => fan(7, 0.75, 0.56, 2.4, 0.15, 0.14, 0.75, 2), true);
+  tile(OAK.rust, () => fan(3, 0.6, 0.54, 3, 0.17, 0.6, 0.88, 2), true);
+
   // sink the back of each spray into shade, and fill the empty part with its average color
   const S = 16;
-  for (let n = 0; n < ACROSS * DOWN; n++) {
-    ox = (n % ACROSS) * TILE;
-    oy = floor(n / ACROSS) * TILE;
+  for (let n = 0; n < across * down; n++) {
+    ox = (n % across) * TILE;
+    oy = floor(n / across) * TILE;
     const m = TILE / S,
       top = new Float32Array(m * m).fill(-1e9),
       mean = [0, 0, 0, 0];
@@ -335,7 +430,7 @@ export function drawTwigs() {
           fx = gx - floor(gx),
           fy = gy - floor(gy),
           // the mass tiles have less overlap to shade them, so they are toned to match the sprays up close
-          dull = n === SHEET.juniperMass ? 0.85 : n === SHEET.pineMass ? 0.68 : 1,
+          dull = oak ? 1 : n === SHEET.juniperMass ? 0.85 : n === SHEET.pineMass ? 0.68 : 1,
           f = dull * (1 - 0.6 * ss(2, 60, mix(mix(lid(i0), lid(i0 + 1), fx), mix(lid(i0 + m), lid(i0 + m + 1), fx), fy)));
         for (let c = 0; c < 3; c++) {
           rgb[3 * k + c] *= f;
@@ -362,15 +457,15 @@ export function drawTwigs() {
     a = alpha,
     c = rgb;
   const share = (a, w, n, k) => {
-      const t = w / ACROSS;
+      const t = w / across;
       let s = 0;
       for (let y = 0; y < t; y++)
-        for (let x = 0; x < t; x++) if (a[(floor(n / ACROSS) * t + y) * w + (n % ACROSS) * t + x] * k > CUT) s++;
+        for (let x = 0; x < t; x++) if (a[(floor(n / across) * t + y) * w + (n % across) * t + x] * k > CUT) s++;
       return s / (t * t);
     },
-    goal = Array.from({ length: ACROSS * DOWN }, (_, n) => share(alpha, W, n, 1));
+    goal = Array.from({ length: across * down }, (_, n) => share(alpha, W, n, 1));
   for (;;) {
-    const t = max(1, w / ACROSS),
+    const t = max(1, w / across),
       gain = goal.map((g, n) => {
         if (w === W || t < 4) return 1.6 * (w === W ? 0.625 : 1);
         let lo = 0.5,
@@ -386,7 +481,7 @@ export function drawTwigs() {
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
         const k = y * w + x,
-          n = min(DOWN - 1, floor(y / t)) * ACROSS + min(ACROSS - 1, floor(x / t));
+          n = min(down - 1, floor(y / t)) * across + min(across - 1, floor(x / t));
         for (let i = 0; i < 3; i++) d[4 * k + i] = cl(c[3 * k + i], 0, 255);
         d[4 * k + 3] = cl(a[k] * gain[n]) * 255;
       }
@@ -521,6 +616,6 @@ export function drawDirt(n = 1024) {
 }
 
 if (typeof document === "undefined" && typeof postMessage === "function") {
-  const s = { ...drawTwigs(), dirt: drawDirt() };
-  postMessage(s, [s.bump.buffer, s.dirt.buffer, ...s.levels.map((l) => l.data.buffer)]);
+  const s = self.name === "oak" ? drawTwigs(true) : { ...drawTwigs(), dirt: drawDirt() };
+  postMessage(s, [s.bump.buffer, ...(s.dirt ? [s.dirt.buffer] : []), ...s.levels.map((l) => l.data.buffer)]);
 }

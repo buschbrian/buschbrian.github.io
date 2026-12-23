@@ -1,0 +1,72 @@
+/* What the portfolio page adds to the scene's own style.css. */
+header, details { z-index: 2; margin-top: -12px; }
+header, summary { text-shadow: 0 0 6px var(--halo), 0 0 2px var(--halo); }
+.k { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+.k a { padding: 10px 0; pointer-events: auto; }
+.k a, .about a { color: inherit; text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid #6f97d6; outline-offset: 2px; }
+
+summary { display: inline-block; padding: 10px 0 10px 16px; }
+.about { max-height: calc(100vh - 190px); max-height: calc(100dvh - 190px); overflow-y: auto; border-radius: 4px; background: var(--panel); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.about p { margin: 0; padding: 10px 14px 0; background: none; }
+.about p:last-child { padding-bottom: 12px; }
+.about .credit { font-size: 15px; }
+
+/* A low, wide title stays above the names on the lake and on the horizon. */
+@media (min-width: 701px) {
+  header { max-width: calc(100vw - 64px); }
+  h1 { margin: 0 0 4px; font-size: clamp(30px, 4.4vw, 40px); }
+  main:has(details[open]) header { max-width: calc(100vw - 420px); }
+}
+@media (max-width: 1120px) {
+  main:has(details[open]) #labels button { visibility: hidden !important; }
+}
+
+/* Smaller windows bring the marks closer together, so the names shrink with them. */
+@media (min-width: 701px) and (max-width: 767px), (min-width: 701px) and (max-height: 800px) {
+  #labels button { padding: 1px 7px; }
+  #labels small { line-height: 1; }
+}
+@media (max-height: 640px) {
+  #labels button:not(.far) small { display: none; }
+}
+@media (max-height: 500px) {
+  header { display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; }
+  h1 { margin: 0; font-size: 17px; font-weight: 400; }
+  #sub { flex-basis: 100%; }
+  #bar { gap: 8px; }
+  #bar button { padding: 6px 8px; }
+  #t { flex-basis: 90px; min-width: 90px; }
+  #labels button { font-size: 14px; }
+  #labels .far { visibility: hidden !important; }
+}
+
+/* Phones: the About panel takes the screen, and "Whole lake" shares a row with the times. */
+@media (max-width: 700px) {
+  header { right: 16px; max-width: none; }
+  main:has(#home:not([hidden])) h1 { font-size: 16px; font-weight: 400; }
+  .about { position: fixed; inset: 58px 8px 8px; max-height: none; }
+  main:has(details[open]) :is(h1, #sub, #scale, #bar) { visibility: hidden; }
+}
+@media (max-width: 480px) {
+  #bar { gap: 6px; padding: 6px 12px; }
+  #bar label { margin: 0 6px; }
+  .set { display: contents; }
+}
+@media (max-width: 360px) {
+  #labels button { padding: 2px 4px; }
+}
+
+/* The script sets colors on the html element once the lake is ready to draw. */
+#wait, .note { position: fixed; left: 50%; top: 58%; transform: translate(-50%, -50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 8px 12px; border-radius: 4px; background: var(--panel); }
+html[style] #wait, #err:not([hidden]) ~ #wait { display: none; }
+.note { top: auto; bottom: 24px; transform: translateX(-50%); }
+html:not([style]) #scale { visibility: hidden; }
+
+/* A picture of the scene stands in when it cannot start. It is a dusk view, so the text turns light. */
+main { isolation: isolate; }
+#still { position: fixed; inset: 0; z-index: -1; display: none; width: 100%; height: 100%; object-fit: cover; }
+html:not([style]):has(#err:not([hidden])) { --ink: #f1ede2; --soft: #d3d6de; --panel: rgba(28, 36, 54, .74); --halo: rgba(10, 16, 30, .8); }
+html:not([style]) #err:not([hidden]) ~ #still { display: block; }
+html:not([style]):has(#err:not([hidden])) #bar { display: none; }
+html:not([style]) #err { top: auto !important; bottom: 24px; }
