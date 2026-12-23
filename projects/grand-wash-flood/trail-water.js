@@ -41,7 +41,10 @@ async function streamSheets(T) {
     mud = take(Uint16Array, n * n2),
     dir = take(Int8Array, 4 * n * n2),
     hz = take(Uint8Array, n * 8 * H * H);
+  // Beside the highway, water on ground the river does not climb to while it is still clear came down the wash: brown from the start
+  const wash = (x, y) => hypot(x - 1160, y - 922) < 60 && T.hAt(x, y) > -14.4;
   for (let t = 0; t < n; t++) {
+    const [tx, ty] = W.tiles[t];
     const at = (r, c, m) => (floor(t / cols) * m + r) * cols * m + (t % cols) * m + c;
     for (let c = 0; c < 2; c++) {
       let left = head.base[t][c],
@@ -62,7 +65,7 @@ async function streamSheets(T) {
         flow[q + 3] = new Uint8Array(dir.buffer)[d + 2 * n2] * 2;
         way[q] = dir[d] + 128;
         way[q + 1] = dir[d + n2] + 128;
-        way[q + 2] = cl(Math.round((mud[t * n2 + k] / 100 - 115) * 1.7), 0, 255);
+        way[q + 2] = wash(T.X0 + tx * T.T + 2 * i, T.Y1 - ty * T.T - 2 * r) ? 0 : cl(Math.round((mud[t * n2 + k] / 100 - 115) * 1.7), 0, 255);
         way[q + 3] = dir[d + 3 * n2] ? 128 + dir[d + 3 * n2] : 0;
       }
     for (let s = 0; s < 8; s++)
@@ -177,6 +180,9 @@ void main(){
 uniform sampler2D smT,hz0,hz1;uniform float fogD;uniform vec3 sunD,sunC,skyC,fogC;varying vec3 vP;varying vec4 vS,vM,vK;
 float hz[8];
 void skyline(vec2 p){vec2 f;float s=trSlot(p,f).g-1.;vec2 u=(vec2(mod(s,${F.cols}.),floor(s/${F.cols}.))*${H}.+.5+f*${H - 1}.)/vec2(${F.cols * H}.,${F.rows * H}.);vec4 a=texture2D(hz0,u),b=texture2D(hz1,u);hz=float[8](a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w);}
+// how fast the minute brown water comes changes across the ground, in minutes a meter. Taken from the nodes, because differences between
+// neighboring pixels are too coarse up close and drew dots
+float browning(vec2 p){vec2 f;vec2 s=trSlot(p,f)-1.;vec2 e=vec2(mod(s.y,${F.cols}.),floor(s.y/${F.cols}.))*${N}.+f*${N - 1}.,r=fract(e);ivec2 i=ivec2(e);float a=texelFetch(wyT,i,0).b,b=texelFetch(wyT,i+ivec2(1,0),0).b,c=texelFetch(wyT,i+ivec2(0,1),0).b,d=texelFetch(wyT,i+ivec2(1,1),0).b;return 75.*length(vec2(mix(b-a,d-c,r.y),mix(c-a,d-b,r.x)));}
 float skyl(vec2 r){float k=mod(atan(r.y,r.x)*1.2732395+8.,8.);int i=min(int(k),7);return mix(hz[i],hz[(i+1)&7],k-float(i));}
 void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);vec2 q=vS.xy,f=normalize(vS.zw),c2=vec2(-f.y,f.x);
   float lap=d+min(vM.x,d+.1)*.6+.02*sin(time*1.3+q.x*1.1+2.*sin(q.y*.7));if(d<.012||lap<0.||d<.05&&A<.12)discard;
@@ -187,7 +193,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   vec4 big=RIDE(smT,vec2(11.,7.7),0.),mid=RIDE(smT,vec2(4.7,3.4),.3),line=RIDE(smT,vec2(31.,4.6),.13),fine=RIDE(wT,vec2(2.3,1.3),.7),held=texture2D(smT,(q-vec2(time*.5+.25*sin(time*.8+q.y*.6),0.))/vec2(7.9,12.)+.61)*2.-1.,small=RIDE(smT,vec2(1.9,1.5),.45);
   vec4 lace=RIDE(wT,vec2(3.7,1.15),.21);
   // brown water folds into the river's own along a ragged line
-  w.mud=smoothstep(-1.5,2.5,w.mud+(mid.b*.7+big.b*1.1)*even*min(fwidth(w.mud)/max(length(fwidth(p)),1e-3),40.));
+  w.mud=smoothstep(-1.5,2.5,w.mud+(mid.b*.7+big.b*1.1)*even*min(browning(p),40.));
   float close=smoothstep(34.,7.,z),F=abs(vK.z);
   // boils: slick domes that well up where the water is deep, spread and drift off
   float slick=0.,rim=0.;vec2 heave=vec2(0.);{vec2 c=(q-vec2(time*V*.0+time*2.2,0.))/vec2(7.3,5.7),i=floor(c);c-=i;float n=wh(dot(i,vec2(1.,57.))),life=fract(time/6.+n*9.),r=mix(.07,.38,sqrt(life));vec2 e=c-.5-.16*(vec2(wh(n*7.1),wh(n*3.7))-.5);float l=length(e)+.05*big.b+.02*mid.b,on=step(.38,n)*sin(3.14159*life)*smoothstep(.5,1.1,d)*smoothstep(.8,2.,A);slick=on*smoothstep(r,r*.72,l);rim=on*exp(-pow((l-r)/.03,2.));heave=normalize(e+1e-4)*(-.16*slick*l/r-.20*rim);}
