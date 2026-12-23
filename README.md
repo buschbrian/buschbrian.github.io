@@ -33,6 +33,7 @@ Each page is an `index.html` file in its own folder.
 - 3D map scenes: ten folders in `projects/`, one for each scene. Each page loads the explorer code and data, and `data-day` selects the scene. The page styles are in `explorer.css` in the explorer folder.
 - Beneath Eastern Indonesia 3D map: `projects/beneath-eastern-indonesia/`. It shares its code with Beneath the Solomon Sea: `assets/js/beneath/` draws both maps and `scripts/beneath/` builds their data. `region.mjs` holds what belongs to the place, and `story.mjs` has the chapters. See [the build notes](docs/beneath-eastern-indonesia-2026-12-22.md).
 - Beneath the Solomon Sea 3D map: `projects/beneath-solomon-sea/`. See [the build notes](docs/beneath-solomon-sea-2026-12-22.md).
+- Where the plates went 3D globe: `projects/where-the-plates-went/`. `plates.mjs` draws the globe, `story.mjs` has the chapters and `plates.bin` holds the packed plate model. The scripts in `scripts/where-the-plates-went/` build and check the data. See [the build notes](docs/where-the-plates-went-2026-12-22.md).
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
