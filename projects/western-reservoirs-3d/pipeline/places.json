@@ -1,0 +1,28 @@
+{
+  "powell": [
+    ["Glen Canyon Dam", 36.9375, -111.4844, "dam"],
+    ["Page", 36.9147, -111.4558, "town"],
+    ["Wahweap Bay", 37.0150, -111.4900, "water"],
+    ["Bullfrog", 37.5230, -110.7270, "town"],
+    ["Hite", 37.8080, -110.4350, "town"],
+    ["Rainbow Bridge", 37.0775, -110.9643, "town"],
+    ["Navajo Mountain", 37.0340, -110.8690, "range"],
+    ["Kaiparowits Plateau", 37.3000, -111.4000, "range"],
+    ["Escalante River", 37.3600, -110.9450, "water"],
+    ["San Juan River", 37.2550, -110.6200, "water"],
+    ["Henry Mountains", 37.8900, -110.7900, "range"]
+  ],
+  "mead": [
+    ["Hoover Dam", 36.0161, -114.7377, "dam"],
+    ["Boulder City", 35.9786, -114.8325, "town"],
+    ["Boulder Basin", 36.0650, -114.7900, "water"],
+    ["Overton Arm", 36.3000, -114.3900, "water"],
+    ["Temple Bar", 36.0370, -114.3270, "town"],
+    ["St. Thomas townsite", 36.4660, -114.3710, "town"],
+    ["Echo Bay", 36.3060, -114.4250, "town"],
+    ["Virgin Basin", 36.1450, -114.4300, "water"],
+    ["Gregg Basin", 36.0600, -114.1200, "water"],
+    ["Black Mountains", 36.2100, -114.6000, "range"],
+    ["Grand Canyon", 36.0600, -113.8700, "range"]
+  ]
+}
