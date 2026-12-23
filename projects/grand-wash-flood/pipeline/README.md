@@ -1,5 +1,7 @@
 # Work on the Grand Wash flood scene
 
+The [Grand Wash review and prompts](../../../docs/grand-wash-review.md) cover the next solver tests, weather checks and visual comparisons.
+
 The page's code is in `projects/grand-wash-flood/`. The data is too large for Git, so it lives in Cloudflare R2:
 
 | What | Where | Size | Sign-in |
