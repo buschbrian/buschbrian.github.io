@@ -75,33 +75,36 @@ export function drawTwigs() {
     },
     go = (p, d, l) => p.map((v, i) => v + d[i] * l),
     veer = (d, k, lift = 0) => norm([d[0] + k * B(), d[1] + k * B() + lift, d[2] + k * B()]);
-  // juniper: a sprig that forks wide into thin branchlets covered in scales, pale at its tips
-  const sprigs = (p, d, len, r, depth, tone) => {
-    const n = max(2, ceil(len / 0.024)),
-      leaf = blend(blend(hex(0x50552f), hex(0x7a7e4c), tone), hex(0x959768), depth * 0.2);
+  // juniper: an upright cord with short branchlets close round it that curve up along it, all covered in scales
+  const cord = (p, d, len, r, tone, bare = 0) => {
+    const n = max(3, ceil(len / 0.021)),
+      leaf = blend(hex(0x4d5633), hex(0x7b8557), tone),
+      tip = blend(leaf, hex(0xb3b684), 0.6),
+      twig = (p, d, up_, l, r, deep) => {
+        const n = max(2, ceil(l / 0.013));
+        for (let i = 0; i < n; i++) {
+          const e = go(p, d, l / n),
+            c = shade(blend(leaf, tip, (i + 1) / n), 0.8 + 0.34 * R());
+          strand(p, e, r * 1.12, r * 0.84, shade(c, 0.84), c);
+          p = e;
+          d = norm(go(veer(d, 0.16), up_, 0.3));
+          if (deep && R() < 0.85) twig(p, veer(d, 0.95), up_, l * (0.32 + 0.3 * R()), r * 0.92, 0);
+        }
+      };
     for (let i = 0; i < n; i++) {
-      const t = (i + 1) / n,
-        e = go(p, d, len / n),
-        c = depth ? shade(leaf, 0.76 + 0.36 * R()) : blend(hex(0x6d5a48), leaf, cl(1.6 * t - 0.5)),
-        last = depth > 1 && i === n - 1;
-      strand(p, e, r, r * (last ? 0.7 : 1), shade(c, 0.86), last ? blend(c, hex(0xb8b684), 0.6) : shade(c, 1.1));
+      const t = i / n,
+        e = go(p, d, len / n);
+      strand(p, e, r, r * 0.97, t < bare ? hex(0x6d5a48) : shade(leaf, 0.72));
       p = e;
-      d = veer(d, 0.26, 0.03);
-      if (depth < 3)
-        for (let s = 0; s < 2; s++)
-          if (R() < 0.9) {
-            const a = R() * 2 * PI,
-              w = norm([cos(a), 0.25 * B(), sin(a)]);
-            sprigs(
-              p,
-              norm(go(d, w, 1.15)),
-              len * mix(0.5, 0.36, t) * (0.65 + 0.6 * R()),
-              r * 0.88,
-              depth + 1,
-              cl(tone + 0.35 * B()),
-            );
-          }
+      d = veer(d, 0.12, 0.03);
+      if (t < bare) continue;
+      for (let s = 0; s < 3; s++) {
+        const a = R() * 2 * PI,
+          side = norm([cos(a) * d[1] + 0.02, -cos(a) * d[0], sin(a)]);
+        twig(p, norm(go(d, side, 1 + 0.5 * R())), d, len * mix(0.24, 0.11, t) * (0.6 + 0.7 * R()), r * 0.86, 1);
+      }
     }
+    twig(p, d, d, 0.04, r * 0.9, 1);
   };
   // ponderosa: needles in bundles of three, spread wide round the last of the twig. The old ones at the back lean out
   // and droop, the young ones at the tip point ahead
@@ -132,31 +135,26 @@ export function drawTwigs() {
     draw();
   };
   tile(SHEET.juniper, () => {
-    for (let i = 0; i < 5; i++)
-      sprigs(
-        [0.5 + 0.03 * B(), 0.02, 0.05 * B()],
-        norm([(i - 2) * 0.36 + 0.1 * B(), 1, 0.5 * B()]),
-        0.5 + 0.16 * R(),
-        2.4,
-        0,
-        R(),
-      );
+    for (let i = 0; i < 9; i++) {
+      const x = (i - 4) / 4;
+      cord([0.5 + 0.12 * x, 0.015, 0.07 * B()], norm([0.66 * x + 0.16 * B(), 1, 0.4 * B()]), (0.86 - 0.28 * x * x) * (0.7 + 0.3 * R()), 2.3, R(), 0.03);
+    }
     // the berries are blue-grey with a waxy bloom
-    for (let i = 0; i < 14; i++) {
-      const p = [0.5 + 0.18 * B(), 0.4 + 0.2 * B(), 0.05 + 0.12 * R()];
+    for (let i = 0; i < 16; i++) {
+      const p = [0.5 + 0.22 * B(), 0.4 + 0.24 * B(), 0.05 + 0.12 * R()];
       strand(p, go(p, [0, 1, 0], 0.002), 3.2, 3, shade(hex(0x7d8590), 0.8 + 0.3 * R()));
     }
   });
   // the mass tiles are read small, so they keep clear gaps between clusters that survive the smaller copies
   tile(SHEET.juniperMass, () => {
-    for (let i = 0; i < 96; i++) {
-      const u = sqrt((i + 0.6) / 96),
+    for (let i = 0; i < 24; i++) {
+      const u = sqrt((i + 0.5) / 24),
         a = i * 2.39996 + 0.5 * B(),
-        p = [0.5 + sin(a) * 0.34 * u * (0.85 + 0.3 * R()), 0.45 + cos(a) * 0.33 * u * (0.85 + 0.3 * R()), 0.12 * B()],
-        out = norm([p[0] - 0.5 + 0.1 * B(), p[1] - 0.3, 0.3 * B()]),
+        p = [0.5 + sin(a) * 0.33 * u, 0.36 + cos(a) * 0.31 * u, 0.12 * B()],
         tone = R();
-      if (i % 4 === 0) strand([0.5, 0.06, 0], p, 2.4, 1.2, hex(0x6d5a48));
-      for (let s = 0; s < 3; s++) sprigs(go(p, out, -0.045), veer(out, 0.7), 0.085 + 0.045 * R(), 2.1, 2, cl(tone + 0.3 * B()));
+      strand([mix(0.5, p[0], 0.55), p[1] * 0.5, 0], p, 2.4, 1.4, hex(0x6d5a48));
+      for (let s = 0; s < 6; s++)
+        cord(go(p, [B(), B(), B()], 0.025), norm([(p[0] - 0.5) * 1.2 + 0.4 * B(), 1, 0.4 * B()]), 0.15 + 0.1 * R(), 2.1, cl(tone + 0.3 * B()));
     }
   });
   tile(SHEET.pine, () => {
@@ -205,18 +203,24 @@ export function drawTwigs() {
           strand(m, go(m, norm([w[0] - j * w[1] * (0.5 + f), w[1] + j * w[0] * (0.5 + f), w[2] + 0.1]), k), 1.35 * size, 1.15 * size, c, shade(c, 1.12));
       }
     }
+    // a flower stalk stands well above the leaves, a loose plume of small dry heads
     if (stalk)
-      for (let i = 0; i < 9; i++) {
-        const e = go(p, d, 0.024),
-          c = blend(hex(0x9a8a62), hex(0xbfae80), R());
-        strand(p, e, 1, 0.8, c);
-        for (let s = 0; s < 3; s++) strand(e, go(e, norm([B(), 0.7, B()]), 0.02), 1.5, 1.1, shade(c, 0.8 + 0.35 * R()));
+      for (let i = 0; i < 15; i++) {
+        const e = go(p, d, 0.0215 * size),
+          c = blend(hex(0x93855f), hex(0xc3b48a), R());
+        strand(p, e, 1.3 * size, 1.1 * size, shade(c, 0.85));
+        d = veer(d, 0.06);
+        for (let s = 0; s < 4; s++) {
+          const o = go(e, norm([d[0] + 0.9 * B(), d[1] * 0.9, 0.9 * B()]), 0.034 * size * (1.1 - i / 16) * (0.5 + R()));
+          strand(e, o, 0.8, 0.8, shade(c, 0.8));
+          strand(o, go(o, [0, 1, 0], 0.005), 2 * size, 1.5 * size, shade(c, 0.82 + 0.4 * R()));
+        }
         p = e;
       }
   };
   tile(SHEET.sage, () => {
     for (let i = 0; i < 11; i++)
-      sprig([0.5 + 0.05 * B(), 0.01, 0.06 * B()], norm([(i - 5) * 0.14, 1, 0.4 * B()]), 0.45 + 0.24 * R(), 1, R() < 0.5);
+      sprig([0.5 + 0.05 * B(), 0.01, 0.06 * B()], norm([(i - 5) * 0.15, 1, 0.4 * B()]), 0.4 + 0.2 * R(), 1, i % 4 === 1);
   });
   tile(SHEET.sageMass, () => {
     for (let i = 0; i < 84; i++) {
@@ -227,7 +231,7 @@ export function drawTwigs() {
         norm([sin(a) * 0.7, 1, 0.5 * B()]),
         0.2 + 0.06 * R(),
         0.72,
-        R() < 0.35,
+        R() < 0.2,
       );
     }
   });
@@ -245,20 +249,26 @@ export function drawTwigs() {
         const o = go(mid, norm([end[0] - mid[0], end[1] - mid[1], end[2] - mid[2]]), R() * 0.2);
         strand(o, go(o, norm([B() + (o[0] - 0.5), 0.8, B()]), 0.05), 1.1, 0.8, shade(c, 0.9 + 0.2 * R()));
       }
-      if (end[1] > 0.42 && R() < 0.9)
-        // each head is a loose brush of narrow florets, some already gone to pale fluff
-        for (let k = 0, ripe = R(); k < 13; k++) {
-          const t = [end[0] + 0.024 * B(), end[1] + 0.012 * B() - 0.008, end[2] + 0.02 * B()],
-            y = shade(blend(blend(hex(0xa08c4c), hex(0xc4ae62), R()), hex(0xd3c8a6), ripe * ripe * 0.8), 0.85 + 0.28 * R());
-          strand(t, go(t, norm([14 * (t[0] - end[0]), 0.8, B()]), 0.016 + 0.012 * R()), 1.1, 1.5, shade(y, 0.8), y);
+      if (end[1] > 0.4 && R() < 0.92) {
+        // a head is a soft rounded cluster of small brushes. Many have gone to pale fluff, a few still hold their yellow
+        const ripe = ss(0.2, 0.75, R());
+        for (let k = 0; k < 9; k++) {
+          const h = [end[0] + 0.03 * B(), end[1] + 0.02 * B(), end[2] + 0.03 * B()];
+          strand(go(end, [0, -1, 0], 0.03), h, 0.8, 0.8, shade(c, 0.75));
+          for (let j = 0; j < 9; j++) {
+            const y = shade(blend(blend(hex(0x9c8642), hex(0xc0a85a), R()), hex(0xc4bb9f), cl(ripe + 0.35 * B())), 0.72 + 0.32 * R()),
+              d = norm([0.9 * B(), 0.75 + 0.3 * B(), 0.9 * B()]);
+            strand(h, go(h, d, 0.011 + 0.009 * R()), 0.9, 1.25, shade(y, 0.82), y);
+          }
         }
+      }
     }
   });
   tile(SHEET.grass, () => {
-    for (let i = 0; i < 240; i++) {
-      let p = [0.5 + 0.3 * B(), 0.004, 0.1 * B()],
+    for (let i = 0; i < 126; i++) {
+      let p = [0.5 + 0.24 * B(), 0.004, 0.1 * B()],
         d = norm([0.55 * B() + (p[0] - 0.5) * 1.3, 1, 0.5 * B()]);
-      const tall = i > 212,
+      const tall = i > 107,
         l = tall ? 0.6 + 0.24 * R() : 0.2 + 0.4 * R() + 0.12 * R() * R(),
         // straw, with some blades bleached grey and some still rusty
         kind = R(),
@@ -267,7 +277,7 @@ export function drawTwigs() {
           0.84 + 0.28 * R(),
         ),
         fall = (R() - 0.5) * 0.24,
-        broad = 0.75 + 0.5 * R();
+        broad = 0.62 + 0.42 * R();
       for (let k = 0; k < 9; k++) {
         const e = go(p, d, l / 9),
           wide = (j) => (tall ? 1.15 : broad * (1.25 + 1.1 * sin(PI * min(1, 0.2 + j / 11))) * (j > 7 ? 0.6 : 1));
