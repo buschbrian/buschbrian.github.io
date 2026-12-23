@@ -85,9 +85,11 @@ for (const s of [1, -1]) {
   put("pelvis", [-0.27, 0.82, 0.05 * s], [-0.415, 0.79, 0.046 * s], 0.075, 0.062, 0.86, 0.045);
   put("loin", [-0.12, 0.665, 0.07 * s], [-0.175, 0.632, 0.082 * s], 0.026, 0.022, 0.5, 0.05);
   // ridge down the shoulder blade, with muscle in front of it and behind
-  put(blade, [0.212, 0.888, 0.036 * s], [0.282, 0.715, 0.094 * s], 0.014, 0.017, 0.8, 0.03);
+  put(blade, [0.212, 0.888, 0.036 * s], [0.276, 0.72, 0.088 * s], 0.014, 0.016, 0.8, 0.03);
   put(blade, [0.17, 0.86, 0.05 * s], [0.225, 0.745, 0.088 * s], 0.028, 0.032, 0.7, 0.035);
 }
+// muscle from the neck to the point of the shoulder, so the shoulder slides under it as the leg swings
+for (const s of [1, -1]) put("chest", [0.312, 0.8, 0.042 * s], [0.3, 0.715, 0.064 * s], 0.042, 0.044, 0.85, 0.05);
 put("chest", [0.262, 0.728, 0], [0.18, 0.645, 0], 0.092, 0.088, 0.72, 0.06);
 put("neck1", [0.292, 0.755, 0], [0.392, 0.878, 0], 0.083, 0.055, 0.7, 0.06);
 put("neck1", [0.262, 0.795, 0], [0.385, 0.895, 0], 0.112, 0.073, 0.62, 0.055);
@@ -110,16 +112,16 @@ for (const [n, s] of LEGS) {
   const p = (x, y, z) => [x, y, z * s];
   // muscle ends well above the knee and the hock; below them a bone in front and a tendon behind
   if (n[0] === "F") {
-    put(s > 0 ? "bladeL" : "bladeR", p(0.24, 0.83, 0.062), p(0.28, 0.7, 0.082), 0.036, 0.042, 0.8, 0.05);
+    put(s > 0 ? "bladeL" : "bladeR", p(0.24, 0.83, 0.062), p(0.277, 0.705, 0.077), 0.036, 0.036, 0.8, 0.05);
     // upper arm, triceps, point of the elbow
-    put(n + "1", p(0.284, 0.69, 0.084), p(0.2, 0.575, 0.086), 0.04, 0.042, 0.8, 0.045);
+    put(n + "1", p(0.278, 0.688, 0.078), p(0.2, 0.575, 0.086), 0.034, 0.042, 0.8, 0.035);
     put(n + "1", p(0.2, 0.715, 0.082), p(0.168, 0.6, 0.087), 0.046, 0.037, 0.72, 0.03);
     put(n + "2", p(0.152, 0.588, 0.084), p(0.164, 0.555, 0.084), 0.014, 0.018, 0.9, 0.03);
     // forearm, narrowing into a flat knee
     put(n + "2", p(0.184, 0.56, 0.086), p(0.194, 0.43, 0.081), 0.043, 0.0225, 0.8, 0.034);
     put(n + "2", p(0.194, 0.43, 0.081), p(0.2, 0.345, 0.078), 0.0225, 0.0176, 0.86, 0);
-    put(n + "2", p(0.2, 0.345, 0.078), p(0.2, 0.312, 0.077), 0.0176, 0.0166, 1, 0);
-    put(n + "3", p(0.2, 0.312, 0.077), p(0.1965, 0.255, 0.0765), 0.0166, 0.0132, 0.98, 0);
+    put(n + "2", p(0.2, 0.345, 0.078), p(0.2, 0.312, 0.077), 0.0176, 0.0166, 0.93, 0);
+    put(n + "3", p(0.2, 0.312, 0.077), p(0.1965, 0.255, 0.0765), 0.0166, 0.0132, 0.96, 0);
     put(n + "3", p(0.1965, 0.255, 0.0765), p(0.192, 0.095, 0.076), 0.0132, 0.0124, 0.94, 0);
     put(n + "2", p(0.203, 0.535, 0.09), p(0.204, 0.42, 0.083), 0.025, 0.0125, 0.8, 0.016);
     put(n + "2", p(0.18, 0.352, 0.078), p(0.1825, 0.33, 0.077), 0.0082, 0.008, 0.8, 0.012);
@@ -137,9 +139,9 @@ for (const [n, s] of LEGS) {
     put(n + "1", p(-0.3, 0.775, 0.062), p(-0.232, 0.62, 0.084), 0.098, 0.057, 0.62, 0.06);
     put(n + "1", p(-0.4, 0.755, 0.056), p(-0.338, 0.57, 0.08), 0.082, 0.055, 0.66, 0.05);
     put(n + "2", p(-0.222, 0.585, 0.086), p(-0.232, 0.565, 0.085), 0.034, 0.034, 0.8, 0.04); // kneecap
-    put(n + "2", p(-0.25, 0.585, 0.084), p(-0.372, 0.44, 0.08), 0.06, 0.0245, 0.66, 0.045);
-    put(n + "2", p(-0.372, 0.44, 0.08), p(-0.434, 0.37, 0.079), 0.0245, 0.0188, 0.8, 0);
-    put(n + "3", p(-0.434, 0.37, 0.079), p(-0.424, 0.325, 0.079), 0.0188, 0.0165, 0.94, 0);
+    put(n + "2", p(-0.25, 0.585, 0.084), p(-0.372, 0.44, 0.08), 0.06, 0.0245, 0.7, 0.045);
+    put(n + "2", p(-0.372, 0.44, 0.08), p(-0.434, 0.37, 0.079), 0.0245, 0.0188, 0.76, 0);
+    put(n + "3", p(-0.434, 0.37, 0.079), p(-0.424, 0.325, 0.079), 0.0188, 0.0165, 0.86, 0);
     put(n + "3", p(-0.424, 0.325, 0.079), p(-0.416, 0.25, 0.0785), 0.0165, 0.0136, 0.92, 0);
     put(n + "3", p(-0.416, 0.25, 0.0785), p(-0.4, 0.1, 0.078), 0.0136, 0.0127, 0.92, 0);
     // the calf, the cord above the hock, the point of the hock and the tendon below it
@@ -459,6 +461,7 @@ export function build(cell = 0.008) {
     g = [0, 0, 0],
     h = 0.0015;
   const E_ = new Float64Array(V.length);
+  const TAIL = V.filter((v) => v.b === B.tail || v.b === B.tail2);
   let far = V;
   const near = (x, y, z) => {
     let m = 9;
@@ -480,19 +483,25 @@ export function build(cell = 0.008) {
     return l / (2 * h);
   };
   const skin = (x, y, z) => {
-    const w = new Map();
+    const w = new Map(),
+      off = min(...TAIL.map((v) => cone(v, x, y, z, 0))),
+      free = ss(0.002, 0.02, off); // the tail hangs clear of the rump it touches at rest
     for (const v of far) {
-      const t = v.b >= B.FL1 ? mix(0.01, v.b === B.HL1 || v.b === B.HR1 ? 0.065 : 0.045, ss(0.42, 0.64, y)) : v.b === B.tail || v.b === B.tail2 ? 0.012 : 0.042,
-        d = cone(v, x, y, z, 0);
-      const q = exp(-max(d, -0.03) / t);
+      const name = BONES[v.b],
+        leg = v.b >= B.FL1,
+        side = leg ? name[1] : name.startsWith("blade") ? name[5] : "",
+        t = leg ? mix(0.01, mix(0.045, 0.065, name[0] === "H" ? ss(-0.42, -0.3, x) : 0), ss(0.42, 0.64, y)) : name.startsWith("tail") ? 0.012 : 0.042;
+      let q = exp(-max(cone(v, x, y, z, 0), -0.03) / t);
+      if (side) q *= ss(-0.03, 0.03, side === "L" ? z : -z) * free; // a leg does not pull on the other side
+      else if (v.b === B.pelvis) q *= mix(1, free, ss(0.85, 0.8, y));
       if (q > 1e-4) w.set(v.b, max(w.get(v.b) || 0, q));
     }
-    // small shares fade to nothing, and the rest still add up to one: a sum just below one pulls the skin millimeters away
+    // small shares and the fifth largest fade to nothing, so no bone lets go at once, and the rest still add up to one: a
+    // sum just below one pulls the skin millimeters away
     const all = [...w.values()].reduce((a, b) => a + b, 0),
-      o = [...w]
-        .map(([b, q]) => [b, max(0, q / all - 0.012)])
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 4),
+      top = [...w].sort((a, b) => b[1] - a[1]),
+      least = max(0.012, (top[4]?.[1] || 0) / all),
+      o = top.slice(0, 4).map(([b, q]) => [b, max(0, q / all - least)]),
       s = o.reduce((a, b) => a + b[1], 0);
     while (o.length < 4) o.push([0, 0]);
     bi.push(...o.map((q) => q[0]));
