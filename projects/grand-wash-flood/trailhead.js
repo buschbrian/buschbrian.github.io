@@ -4,7 +4,8 @@
 // the finest ledges are drawn in.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { shrub, bunch, juniper, plantMaterial, portraits, portraitMesh } from "./plants.js";
+import { plantLot } from "./ground.js";
+import { seal } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { makeCar } from "./cars.js";
 import { DATA as D, buffer, unzip } from "./data.js";
@@ -359,126 +360,34 @@ export async function makeTrailhead(K) {
   };
   const tone = (i, k, a, b) =>
     new THREE.Color(a).lerp(new THREE.Color(b), rnd(i, k, 41)).multiplyScalar(0.8 + 0.3 * rnd(i, k + 1, 41));
-  const low = [];
-  {
-    const leaf = plantMaterial(sheet, { near: "1.2, 2.4", sway: 0.1, wind }),
-      tree = plantMaterial(sheet, { bark: 1, sway: 0.02, wind }),
-      blade = plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.4, wind });
-    K.leaves.push(leaf, tree, blade);
-    const j = [[], [], []],
-      b = [[], [], []],
-      g = [[], []];
-    G.plants.forEach(([x, y, h], i) => {
-      const d = reach(x, y);
-      if (
-        hypot(x - 249, y - 90) < 9 ||
-        hypot(x - 251, y - 107) < 8 ||
-        (hypot(x - 246, y - 120) < 7 && h > 1) ||
-        d < 1.2 ||
-        (h < 1 && d > 175) ||
-        (h < 1.6 && d > 260)
-      )
-        return;
-      const r = 6.28 * rnd(i, 4, 51);
-      if (h > 1.7)
-        j[d < 6 ? 0 : d < 15 ? 1 : 2].push({
-          x,
-          y,
-          r,
-          s: h * 1.15,
-          sy: h * 1.05,
-          dip: 0.1,
-          c: tone(i, 5, "#b3b596", "#e2dcbc"),
-        });
-      else
-        b[d < 9 ? 0 : d < 15 ? 1 : 2].push({
-          x,
-          y,
-          r,
-          s: h * 1.7 + 0.3,
-          sy: h * 1.5 + 0.2,
-          dip: 0.03,
-          c: tone(i, 8, "#b7b795", "#e6dcbc"),
-        });
+  // the ground past the detailed crop, on the same 8 m triangles that are drawn
+  const hFar = (x, y) => {
+      const u = (x - F.x0) / F.s,
+        v = (F.y1 - y) / F.s,
+        i = floor(u),
+        j = floor(v),
+        a = u - i,
+        b = v - j,
+        k = j * F.nx + i,
+        [p, q, r, s] = [fz[k], fz[k + 1], fz[k + F.nx], fz[k + F.nx + 1]];
+      return a + b < 1 ? p + a * (q - p) + b * (r - p) : s + (1 - a) * (r - s) + (1 - b) * (q - s);
+    },
+    plantShade = plantLot({
+      S,
+      R,
+      points: G.plants,
+      plan,
+      box: G.plan,
+      sheet,
+      leaves: K.leaves,
+      wind,
+      eyes,
+      reach,
+      hAt,
+      hFar,
+      slope,
     });
-    for (let k = 0; k < 60000; k++) {
-      const e = eyes[2],
-        rr = 2 + 75 * rnd(k, 1, 61) ** 1.4,
-        th = 6.2832 * rnd(k, 2, 61),
-        x = e[0] + sin(th) * rr,
-        y = e[1] + cos(th) * rr;
-      if (slope(x, y) > 0.7 || worn(x, y) > 0.1 || rnd(k, 6, 61) > 0.3) continue;
-      const v = rnd(k, 3, 61);
-      g[rr < 9 ? 0 : 1].push({
-        x,
-        y,
-        r: 6.28 * rnd(k, 4, 61),
-        s: 0.5 + 0.7 * v,
-        sy: 0.4 + 0.7 * v,
-        c: tone(k, 5, "#cfd0a0", "#fff0d4"),
-      });
-    }
-    scatter([juniper(0, 1)], tree, j[0], true);
-    scatter([juniper(1, 1), juniper(1, 2)], tree, j[1], true);
-    {
-      const pic = (forms, bark, list) => {
-        let half = 0,
-          top = 0;
-        for (const f of forms) {
-          const p = f.attributes.position;
-          for (let i = 0; i < p.count; i++) {
-            half = max(half, hypot(p.getX(i), p.getZ(i)));
-            top = max(top, p.getY(i));
-          }
-        }
-        const o = portraitMesh(
-          portraits(R, forms, sheet, { bark, half: half * 1.02, slim: 1 }),
-          list.map((v) => ({ ...v, z: -v.y })),
-          (x, z) => hAt(x, -z),
-          { value: 1 },
-        );
-        o.receiveShadow = false;
-        o.renderOrder = 1;
-        S.add(o);
-      };
-      pic([juniper(0, 1), juniper(0, 2)], 1, j[2]);
-      {
-        const px_ = plan.image,
-          c = document.createElement("canvas");
-        c.width = gx;
-        c.height = gy;
-        const q = c.getContext("2d", { willReadFrequently: true });
-        q.drawImage(px_, 0, 0);
-        const D_ = q.getImageData(0, 0, gx, gy).data;
-        for (let k = 0, m = 0; k < 160000 && m < 52000; k++) {
-          const x = -215 + 560 * rnd(k, 1, 71),
-            y = -60 + 380 * rnd(k, 2, 71),
-            i = 4 * (floor(ry1 - y) * gx + floor(x - rx0)),
-            up = D_[i + 1] / 32;
-          if (up < 0.9 || D_[i] > 40 || D_[i + 2] > 40 || reach(x, y) < 3) continue;
-          const th = 0.5 + 0.28 * sin(x * 0.11 + 2 * sin(y * 0.07)) + 0.28 * sin(y * 0.13 + 2 * sin(x * 0.05));
-          if (rnd(k, 3, 71) > th * sm(0.7, 2.2, up) || slope(x, y) > 0.75) continue;
-          m++;
-          const s = 0.35 + 0.75 * rnd(k, 4, 71) ** 2;
-          b[2].push({
-            x,
-            y,
-            r: 6.28 * rnd(k, 5, 71),
-            s: s * 1.5,
-            sy: s * (0.8 + 0.5 * rnd(k, 6, 71)),
-            dip: 0.03,
-            c: tone(k, 8, "#c9b98e", "#f2dcb8"),
-          });
-          low.push([x, y, s]);
-        }
-      }
-      pic([shrub("rabbit", 0, 1), shrub("sage", 0, 2), shrub("sage", 0, 3)], 0, b[2]);
-    }
-    scatter([shrub("rabbit", 0, 1), shrub("sage", 0, 2)], leaf, b[0], true);
-    scatter([shrub("rabbit", 1, 1), shrub("sage", 1, 2), shrub("rabbit", 1, 3)], leaf, b[1], false);
-    scatter([bunch(0, 1)], blade, g[0], false);
-    scatter([bunch(1, 1), bunch(1, 2)], blade, g[1], false);
-  }
+  S.add(seal());
   function worn(x, y) {
     const i = (worn.d ??= (() => {
         const c = document.createElement("canvas");
@@ -509,16 +418,13 @@ export async function makeTrailhead(K) {
       q.fillStyle = g;
       q.fillRect(X - r * n, Y - r * n, 2 * r * n, 2 * r * n);
     };
-    for (const [x, y, h] of G.plants) dot(x, y, h > 1.7 ? h * 0.72 : h * 0.85 + 0.25, h > 1.7 ? 0.72 : 0.5);
-    q.fillStyle = "rgba(255,255,255,.34)";
-    for (const [x, y, s] of low) {
-      q.beginPath();
-      q.ellipse((x - rx0) * n, (ry1 - y) * n, s * 0.75 * n, s * 0.75 * n, 0, 0, 7);
-      q.fill();
+    for (const v of plantShade) dot(...v);
+    // under a car it is darkest in the middle and at the tires
+    for (const c of cars) {
+      const [x, y, a] = [c.position.x, -c.position.z, c.rotation.y];
+      for (const k of [-1.9, -1, 0, 1, 1.9])
+        for (const s of [-0.45, 0.45]) dot(x + cos(a) * k - sin(a) * s, y + sin(a) * k + cos(a) * s, 1.1, 0.6);
     }
-    for (const c of cars)
-      for (const k of [-1.7, -0.6, 0.6, 1.7])
-        dot(c.position.x + cos(c.rotation.y) * k, -c.position.z + sin(c.rotation.y) * k, 1.9, 0.55);
     const t = new THREE.CanvasTexture(c);
     t.anisotropy = AN;
     return t;
