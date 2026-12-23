@@ -17,6 +17,7 @@ CX, CY = 258_500 + 95_400, 4_190_500 - 63_600; EPT = "https://s3-us-west-2.amazo
 FINE = 321  # posts, 1 m apart
 S = json.load(open(OUT / "scene.json")); C = json.load(open(OUT / "close.json")); STOPS = {s["name"]: s for s in C["stops"] if s["name"] != "crossing"}
 STOPS["plateau"]["t"] = 282.8431  # among 37 lidar pines on level ground. The first stop, 370 m up the route, was in a clearing
+STOPS["highway"]["t"] = 286.1242  # 24 m further along, so the walk ends in clear view of the deer fence
 utm = lambda x, z: np.array([CX + x * 1000, CY - z * 1000])
 def at(q, t):
     P = np.array(q["p"]).reshape(-1, 2); u = np.clip((t - q["a"]) / (q["b"] - q["a"]), 0, 1) * (len(P) - 1); i = min(int(u), len(P) - 2); return P[i] + (P[i + 1] - P[i]) * (u - i)
