@@ -3,7 +3,8 @@
 // they were taken, and from rock.js where they do not reach. Stones, plant shapes and the sky are drawn in. The water level comes from the flood model.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { shrub, bunch, juniper, plantMaterial, twigSheet } from "./plants.js";
+import { plantWash } from "./ground.js";
+import { seal, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { DATA as D, BASE, buffer, get } from "./data.js";
 import { makeStorm } from "./storm.js";
@@ -562,82 +563,9 @@ const PALE = ["#efe6d8", "#e4d3bf", "#f4eee4", "#d9b79c", "#d2a189", "#c08b74", 
 }
 // plants stand where the lidar hit something above the ground; west of the tile edge they are placed by chance
 const leaves = [],
-  wind = { value: 0 },
-  green = (i, k, a, b) =>
-    new THREE.Color(a).lerp(new THREE.Color(b), rnd(i, k, 41)).multiplyScalar(0.85 + 0.3 * rnd(i, k + 1, 41));
-{
-  const leaf = plantMaterial(sheet, { near: "1.2, 2.4", sway: 0.12, wind }),
-    blade = plantMaterial(sheet, { near: "0.5, 1.3", sway: 0.45, wind }),
-    tree = plantMaterial(sheet, { bark: 1, sway: 0.02, wind });
-  leaves.push(leaf, blade, tree);
-  const sage = [],
-    rab = [],
-    jun = [],
-    gr = [];
-  const list = meta.plants.map((p) => p);
-  list.forEach(([x, y, h], i) => {
-    const lw = floorAt(x),
-      up = hN(x, y) - lw[2],
-      d = hypot(x - eye0[0], y - eye0[1]);
-    if (up < 0.45 || d < 3.2 || slope(x, y) > 0.9) return;
-    if (h > 1.9)
-      jun.push({
-        x,
-        y,
-        r: 6.28 * rnd(i, 4, 51),
-        s: h * 1.15,
-        sy: h * 1.05,
-        dip: 0.05,
-        c: green(i, 5, "#cfe0b0", "#ffffff"),
-      });
-    else
-      (rnd(i, 6, 51) < 0.62 ? rab : sage).push({
-        x,
-        y,
-        r: 6.28 * rnd(i, 7, 51),
-        s: h * 2.2 + 0.35,
-        sy: h * 2.0 + 0.3,
-        dip: 0.02,
-        c: green(i, 8, "#c6d88a", "#fbf6cf"),
-      });
-  });
-  for (let k = 0; k < 26000; k++) {
-    const rr = 2 + 60 * rnd(k, 1, 61) ** 1.3,
-      th = eye0[3] + (rnd(k, 2, 61) - 0.5) * 2.7,
-      x = eye0[0] + sin(th) * rr,
-      y = eye0[1] + cos(th) * rr,
-      up = hN(x, y) - floorAt(x)[2];
-    if (up < 0.5 || slope(x, y) > 0.8 || gn(x * 0.19 + 9, y * 0.19) < 0.6) continue;
-    const v = rnd(k, 3, 61);
-    gr.push({
-      x,
-      y,
-      r: 6.28 * rnd(k, 4, 61),
-      s: 0.7 + 1.0 * v,
-      sy: 0.7 + 1.1 * v,
-      c: green(k, 5, "#cfd8a0", "#fff6dc"),
-    });
-  }
-  const by = (l, d) => [
-    l.filter((q) => hypot(q.x - eye0[0], q.y - eye0[1]) < d),
-    l.filter((q) => hypot(q.x - eye0[0], q.y - eye0[1]) >= d),
-  ];
-  const [r0, r1] = by(rab, 26),
-    [s0, s1] = by(sage, 26),
-    [g0, g1] = by(gr, 11),
-    [j0, j1] = by(
-      jun.filter((q, i) => hypot(q.x - eye0[0], q.y - eye0[1]) < 130 || i % 2),
-      24,
-    );
-  scatter([shrub("rabbit", 0, 1), shrub("rabbit", 0, 2)], leaf, r0, true);
-  scatter([shrub("rabbit", 1, 1), shrub("rabbit", 1, 2)], leaf, r1, true);
-  scatter([shrub("sage", 0, 1), shrub("sage", 0, 2)], leaf, s0, true);
-  scatter([shrub("sage", 1, 1)], leaf, s1, true);
-  scatter([bunch(0, 1), bunch(0, 2)], blade, g0, false);
-  scatter([bunch(1, 1), bunch(1, 2)], blade, g1, false);
-  scatter([juniper(0, 1), juniper(0, 2)], tree, j0, true);
-  scatter([juniper(1, 1), juniper(1, 2)], tree, j1, true);
-}
+  wind = { value: 0 };
+plantWash({ S, points: meta.plants, sheet, leaves, wind, eye: eye0, hN, slope, floorAt });
+S.add(seal());
 
 // sky
 const sky_ = await get("storm.json").then((r) => r.json()),
@@ -1041,7 +969,7 @@ function setTime(m) {
   for (let k = 0; k <= 8; k++) r = max(r, rainAt(m - k * 0.5 + 2) * (1 - k * 0.03));
   for (let k = 0; k < 40; k++) w = max(w, rainAt(m - k) > 3 ? 1 - k / 60 : 0);
   const st = max(sm(1, 22, r), w * 0.62);
-  for (const q of leaves) q.color.setScalar(1 - 0.42 * st);
+  for (const q of leaves) q.color.setScalar(1 - 0.12 * st);
   U.storm.value = st;
   const thru = sunThrough(m),
     cover = 1 - sm(0.35, 0.8, thru),
