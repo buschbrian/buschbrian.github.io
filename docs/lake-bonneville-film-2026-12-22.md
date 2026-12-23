@@ -22,3 +22,11 @@ ffmpeg -framerate 60 -i FRAMES/%04d.jpg -vf "fps=30,scale=1600:900:out_color_mat
 ```
 
 For the version kept outside the repository, use `scale=1920:1080` with the same color options, no `fps` filter, and `-crf 19`.
+
+## The loop on the home page
+
+`assets/video/lake-bonneville-loop.mp4` is 12 seconds with no words, from the `cover` scene in `film.mjs`. Its last second dissolves into its start. The file starts at frame 178, where the lake is full, so that it matches the still image. Phones, reduced motion and data saving get only the still.
+
+1. Open the page as above and run `await film.cover()`. It saves 360 frames named `cover-0000` to `cover-0359`.
+2. Number the frames again so that 178 comes first, and put them together at 30 frames a second with `crop=ih*1.3:ih,scale=1200:924`, `-crf 31` and the options above.
+3. The still is frame 178 with the same crop, 1440 pixels wide.

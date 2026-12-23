@@ -107,14 +107,18 @@
   <h1>Maps and tools for the American West.</h1>
   <p class="home-intro">I&rsquo;m a Senior GIS Analyst at the City of Millcreek, Utah, where my work splits between cartography and the data systems underneath it. On my own time, I build web maps, 3D terrain scenes, and test where AI coding agents hold up—and where they fall short—on real spatial data.</p>
   <div class="home-feature">
-    <a class="home-cover" href="/projects/utah-raindrops-3d/">
-      <picture><source type="image/webp" srcset="/assets/images/r/utah-raindrops-3d-480.webp 480w, /assets/images/r/utah-raindrops-3d-960.webp 960w, /assets/images/r/utah-raindrops-3d-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 52vw, 780px"><img src="/assets/images/utah-raindrops-3d.jpg" alt="Streams of Utah over 3D terrain. Five colors show where the water ends up." width="1440" height="900" fetchpriority="high"></picture>
-      <div>
-        <span class="home-label">3D hydrology &middot; Utah</span>
-        <h2>Where a raindrop in Utah ends up</h2>
-        <span class="home-cta">Open the 3D stream map &rarr;</span>
-      </div>
-    </a>
+    <div class="home-hero">
+      <a class="home-cover" href="/projects/lake-bonneville/">
+        <picture><source type="image/webp" srcset="/assets/images/r/lake-bonneville-loop-480.webp 480w, /assets/images/r/lake-bonneville-loop-960.webp 960w, /assets/images/r/lake-bonneville-loop-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 52vw, 780px"><img src="/assets/images/lake-bonneville-loop.jpg" alt="Lake Bonneville at its highest level, a deep blue lake among the mountains of western Utah." width="1440" height="1108" fetchpriority="high"></picture>
+        <video data-loop="/assets/video/lake-bonneville-loop.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1" hidden></video>
+        <div>
+          <span class="home-label">3D history &middot; Great Basin</span>
+          <h2>35,000 years of Lake Bonneville</h2>
+          <span class="home-cta">Open the 3D lake &rarr;</span>
+        </div>
+      </a>
+      <button class="home-pause" type="button" hidden>Pause film</button>
+    </div>
     <div class="home-stories">
       <article>
         <span class="home-label">Agentic GIS</span>
@@ -123,13 +127,58 @@
         <div class="home-links"><a href="/notes/agentic-ai-lessons/">Read the four cases</a><a href="https://buschbrian.github.io/western-water-dashboard/">Open dashboard</a></div>
       </article>
       <article>
-        <span class="home-label">3D &amp; AI cartography</span>
-        <h2><a href="/projects/beneath-japan/">Beneath Japan: 13 AI maps and a 3D subduction block</a></h2>
-        <p>What started as a 30-minute benchmark across 13 AI models turned into an interactive 3D slice through 26 years of earthquakes, seafloor relief, and the Pacific plate sinking beneath Japan.</p>
-        <div class="home-links"><a href="/projects/beneath-japan/">Open 3D map</a><a href="/projects/beneath-japan/videos/">Watch videos</a><a href="/notes/beneath-japan-one-prompt/">Read the comparison</a></div>
+        <span class="home-label">Earthquakes &middot; 3D series</span>
+        <h2><a href="/3d/#scenes">Five maps of sinking plates</a></h2>
+        <p>Each block holds 26 years of earthquakes at depth and the sinking plates from USGS Slab2, under land that lifts off to show them.</p>
+        <div class="home-links"><a href="/projects/beneath-japan/">Japan</a><a href="/projects/beneath-alaska/">Alaska</a><a href="/projects/beneath-tonga/">Tonga</a><a href="/projects/beneath-eastern-indonesia/">Eastern Indonesia</a><a href="/projects/beneath-solomon-sea/">Solomon Sea</a></div>
       </article>
     </div>
   </div>
+  <section class="home-civic" id="civic" aria-labelledby="civic-title">
+    <div class="work-heading">
+      <h2 id="civic-title">Work for cities and agencies</h2>
+      <div class="home-links"><a href="/involvement/">Professional background</a><a href="/about/#contact">Get in touch</a></div>
+    </div>
+    <p>Public maps, planning tools, and emergency management resources, much of it made with city planners, state staff, and consultants. For consulting work or a project question, email <a href="mailto:brian.busch@me.com">brian.busch@me.com</a>.</p>
+    <div class="work-grid">
+      <article class="work-card">
+        <a href="https://planning.gis.millcreekut.gov/">
+          <picture><source type="image/webp" srcset="/assets/images/r/millcreek-planning-map-card-480.webp 480w, /assets/images/r/millcreek-planning-map-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 290px"><img src="/assets/images/millcreek-planning-map-card.jpg" alt="The Millcreek Planning Map with the layer list open beside a zoning map of the city." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Civic GIS</span>
+          <h3>Millcreek Planning Map</h3>
+        </a>
+        <p>Millcreek&rsquo;s public planning and zoning application, rebuilt with city planners on the ArcGIS Maps SDK for JavaScript and Nearmap imagery.</p>
+        <div class="home-links"><a href="https://planning.gis.millcreekut.gov/">Open map</a> <a href="/notes/millcreek-planning-map/">Read note</a></div>
+      </article>
+      <article class="work-card">
+        <a href="/notes/sidewalk-trails-master-plan/">
+          <picture><source type="image/webp" srcset="/assets/images/r/sidewalk-trails-master-plan-480.webp 480w, /assets/images/r/sidewalk-trails-master-plan-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 290px"><img src="/assets/images/sidewalk-trails-master-plan.jpg" alt="Millcreek Sidewalk and Trails Master Plan map, showing designated centers, paths, and trails." width="2200" height="1650" loading="lazy"></picture>
+          <span class="home-label">Civic cartography &middot; Esri Finalist</span>
+          <h3>Sidewalk &amp; Trails Master Plan</h3>
+        </a>
+        <p>Citywide map of sidewalk gaps, trails, and activity centers made with Millcreek planners and Landmark Design. Named a 2026 Esri UC Map Gallery finalist.</p>
+        <div class="home-links"><a href="/notes/sidewalk-trails-master-plan/">Read note</a> <a href="https://mapgallery.esri.com/submission-detail/42174" target="_blank" rel="noreferrer">Esri Map Gallery</a></div>
+      </article>
+      <article class="work-card">
+        <a href="https://lookup.gis.millcreekut.gov/">
+          <picture><source type="image/webp" srcset="/assets/images/r/millcreek-property-lookup-card-480.webp 480w, /assets/images/r/millcreek-property-lookup-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 290px"><img src="/assets/images/millcreek-property-lookup-card.jpg" alt="The Millcreek Property Lookup page, with one search box for an address or a parcel number." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Civic GIS</span>
+          <h3>Millcreek Property Lookup</h3>
+        </a>
+        <p>Text-first property lookup returning zoning, flood hazard, and district information for any Millcreek address or parcel.</p>
+        <div class="home-links"><a href="https://lookup.gis.millcreekut.gov/">Open lookup</a> <a href="/notes/millcreek-property-lookup/">Read note</a></div>
+      </article>
+      <article class="work-card">
+        <a href="https://ugem-utah-dps-hub.hub.arcgis.com/">
+          <picture><source type="image/webp" srcset="/assets/images/r/ugem-hub-card-480.webp 480w, /assets/images/r/ugem-hub-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 290px"><img src="/assets/images/ugem-hub-card.jpg" alt="The UGEM Hub home page. The title Utah Geospatial Emergency Management (UGEM) Hub sits over a hillshade of Mount Timpanogos, with a Join the Hub button and links to featured apps, the Hub sections, and upcoming events." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Emergency management</span>
+          <h3>UGEM Hub</h3>
+        </a>
+        <p>Utah Geospatial Emergency Management&rsquo;s ArcGIS Hub site for statewide emergency layers, incident toolkits, and training tracks.</p>
+        <div class="home-links"><a href="https://ugem-utah-dps-hub.hub.arcgis.com/">Visit UGEM Hub</a> <a href="/notes/ugem-hub/">Read note</a></div>
+      </article>
+    </div>
+  </section>
   <section id="work" aria-labelledby="work-title" tabindex="-1">
     <div class="work-heading">
       <h2 id="work-title">Recent &amp; featured work</h2>
@@ -137,6 +186,15 @@
     </div>
     <div id="work-count" role="status" class="visually-hidden"></div>
     <div class="work-grid">
+      <article class="work-card" data-groups="work explore">
+        <a href="/projects/where-the-plates-went/">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-the-plates-went-card-480.webp 480w, /assets/images/r/where-the-plates-went-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/where-the-plates-went-card.jpg" alt="A see-through globe over the Americas. A blue sheet of sunken ocean floor drops from the west coast toward the glowing core." width="1440" height="904" loading="lazy"></picture>
+          <span class="home-label">Plate tectonics &middot; 3D</span>
+          <h3>Where the plates went</h3>
+        </a>
+        <p>The continents drift apart over 250 million years on a 3D globe, and the surface clears to show old ocean floor sinking toward the core.</p>
+        <div class="home-links"><a href="/projects/where-the-plates-went/">Open 3D</a> <a href="/projects/where-the-plates-went/videos/">Watch the video</a></div>
+      </article>
       <article class="work-card" data-groups="work explore maps">
         <a href="/projects/mule-deer-migration/">
           <picture><source type="image/webp" srcset="/assets/images/r/mule-deer-migration-scene-480.webp 480w, /assets/images/r/mule-deer-migration-scene-960.webp 960w, /assets/images/r/mule-deer-migration-scene-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/mule-deer-migration-scene.jpg" alt="A mule deer walks through dry grass in front of junipers in a 3D scene." width="1440" height="900" loading="lazy"></picture>
@@ -147,6 +205,15 @@
         <div class="home-links"><a href="/projects/mule-deer-migration/">Open 3D</a> <a href="/notes/south-for-the-winter/">Watch film</a></div>
       </article>
       <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/where-utah-gets-dark/">
+          <picture><source type="image/webp" srcset="/assets/images/r/where-utah-gets-dark-scene-480.webp 480w, /assets/images/r/where-utah-gets-dark-scene-960.webp 960w, /assets/images/r/where-utah-gets-dark-scene-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/where-utah-gets-dark-scene.jpg" alt="A 3D map of Utah at night with light rising over the Wasatch Front and small towns." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Night sky &middot; 3D</span>
+          <h3>Where Utah gets dark</h3>
+        </a>
+        <p>Town light at 28 certified dark-sky places across Utah, as a 3D scene, a 24 by 36 inch print, and a silent film.</p>
+        <div class="home-links"><a href="/projects/where-utah-gets-dark/">Open 3D</a> <a href="/notes/where-utah-gets-dark/">Watch film</a></div>
+      </article>
+      <article class="work-card" data-groups="work explore maps">
         <a href="/projects/wasatch-avalanches/">
           <picture><source type="image/webp" srcset="/assets/images/r/wasatch-avalanches-card-480.webp 480w, /assets/images/r/wasatch-avalanches-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/wasatch-avalanches-card.jpg" alt="Snowy 3D terrain with mapped avalanche paths in green for Mill Creek, blue for Big Cottonwood, and pink for Little Cottonwood, and SR-190 climbing to Brighton." width="1440" height="900" loading="lazy"></picture>
           <span class="home-label">Central Wasatch &middot; 3D</span>
@@ -155,32 +222,14 @@
         <p>276 mapped avalanche paths on lidar terrain, with a drive up Little Cottonwood Canyon that lights up each path the road crosses.</p>
         <div class="home-links"><a href="/projects/wasatch-avalanches/">Open 3D</a> <a href="/notes/wasatch-avalanche-paths/">Watch film</a></div>
       </article>
-      <article class="work-card" data-groups="work explore">
-        <a href="/projects/lake-bonneville/">
-          <picture><source type="image/webp" srcset="/assets/images/r/lake-bonneville-card-480.webp 480w, /assets/images/r/lake-bonneville-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/lake-bonneville-card.jpg" alt="Lake Bonneville over 35,000 years as one 3D solid on relief of the Great Basin. A rust band marks the flood at Red Rock Pass." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Great Basin &middot; 3D</span>
-          <h3>35,000 years of Lake Bonneville</h3>
-        </a>
-        <p>Interactive 3D history of Lake Bonneville from its highstand and the Red Rock Pass flood through isostatic rebound to modern Great Salt Lake.</p>
-        <div class="home-links"><a href="/projects/lake-bonneville/">Open 3D</a> <a href="/projects/lake-bonneville/videos/">Watch the video</a></div>
-      </article>
       <article class="work-card" data-groups="work explore maps">
-        <a href="/projects/park-sound/">
-          <picture><source type="image/webp" srcset="/assets/images/r/park-sound-card-480.webp 480w, /assets/images/r/park-sound-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/park-sound-card.jpg" alt="3D map of Zion colored by the sound people add, brightest along Highway 9 and around Springdale and Virgin." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">National parks &middot; 3D</span>
-          <h3>The sound of silence</h3>
+        <a href="/projects/utah-raindrops-3d/">
+          <picture><source type="image/webp" srcset="/assets/images/r/utah-raindrops-3d-480.webp 480w, /assets/images/r/utah-raindrops-3d-960.webp 960w, /assets/images/r/utah-raindrops-3d-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/utah-raindrops-3d.jpg" alt="Streams of Utah over 3D terrain. Five colors show where the water ends up." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Hydrology &middot; 3D</span>
+          <h3>Where a raindrop in Utah ends up</h3>
         </a>
-        <p>Modeled summer daytime sound levels across Utah&rsquo;s five national parks over 3DEP terrain, showing how human noise shrinks natural listening area.</p>
-        <div class="home-links"><a href="/projects/park-sound/">Open 3D</a> <a href="/notes/the-mighty-five-by-decibel/">Read note</a></div>
-      </article>
-      <article class="work-card" data-groups="work explore maps">
-        <a href="/projects/scent-strata/">
-          <picture><source type="image/webp" srcset="/assets/images/r/scent-strata-card-480.webp 480w, /assets/images/r/scent-strata-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/scent-strata-card.jpg" alt="A band across the Grand Staircase marks the elevation of ponderosa pine." width="1440" height="900" loading="lazy"></picture>
-          <span class="home-label">Grand Staircase &middot; 3D</span>
-          <h3>Scent Strata</h3>
-        </a>
-        <p>LANDFIRE plant communities climbing from Kanab to Bryce Canyon, with a 200-foot elevation band slider and a movable terrain cutaway.</p>
-        <div class="home-links"><a href="/projects/scent-strata/">Open 3D</a> <a href="/notes/grand-staircase-scent-strata/">Read note</a></div>
+        <p>Utah&rsquo;s stream network over 3D terrain, colored by the five basins and river outlets where the water ends up.</p>
+        <div class="home-links"><a href="/projects/utah-raindrops-3d/">Open 3D</a> <a href="/notes/where-utah-raindrops-end-up/">Read note</a></div>
       </article>
       <article class="work-card" data-groups="work explore maps">
         <a href="/notes/great-salt-lake-1847-to-2025/">
@@ -191,14 +240,14 @@
         <p>178 years of Great Salt Lake levels rendered as a 44-second 4K Blender relief film—and stacked into a sliceable 3D shoreline sculpture.</p>
         <div class="home-links"><a href="/notes/great-salt-lake-1847-to-2025/">Watch film</a> <a href="/projects/great-salt-lake-sculpture/">Open 3D solid</a></div>
       </article>
-      <article class="work-card" data-groups="work maps explore">
-        <a href="/projects/bristlecone-pines/">
-          <picture><source type="image/webp" srcset="/assets/images/r/bristlecone-pines-480.webp 480w, /assets/images/r/bristlecone-pines-960.webp 960w, /assets/images/r/bristlecone-pines-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/bristlecone-pines.jpg" alt="Hexagons of bristlecone pine records drawn across the grain of a twisted pine root." width="1440" height="1080" loading="lazy"></picture>
-          <span class="home-label">Interactive map</span>
-          <h3>Bristlecone pines</h3>
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/park-sound/">
+          <picture><source type="image/webp" srcset="/assets/images/r/park-sound-card-480.webp 480w, /assets/images/r/park-sound-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/park-sound-card.jpg" alt="3D map of Zion colored by the sound people add, brightest along Highway 9 and around Springdale and Virgin." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">National parks &middot; 3D</span>
+          <h3>The sound of silence</h3>
         </a>
-        <p>Bristlecone pine records across six western states, drawn on the grain of a pine root.</p>
-        <div class="home-links"><a href="/projects/bristlecone-pines/">Open atlas</a></div>
+        <p>Modeled summer daytime sound levels across Utah&rsquo;s five national parks over 3DEP terrain, showing how human noise shrinks natural listening area.</p>
+        <div class="home-links"><a href="/projects/park-sound/">Open 3D</a> <a href="/notes/the-mighty-five-by-decibel/">Read note</a></div>
       </article>
       <article class="work-card" data-groups="work maps explore">
         <a href="/projects/30-day-map-challenge-explorer/">
@@ -218,15 +267,6 @@
         <p>Sixty years of Salt Lake County growth tested two ways as census tract boundaries shift over time, complete with interactive 3D maps and a working paper.</p>
         <div class="home-links"><a href="/notes/the-lines-moved-too/">Open story</a> <a href="/notes/the-lines-moved-too/paper/">Read paper</a></div>
       </article>
-      <article class="work-card" data-groups="work tools">
-        <a href="https://planning.gis.millcreekut.gov/">
-          <picture><source type="image/webp" srcset="/assets/images/r/millcreek-planning-map-card-480.webp 480w, /assets/images/r/millcreek-planning-map-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/millcreek-planning-map-card.jpg" alt="The Millcreek Planning Map with the layer list open beside a zoning map of the city." width="1400" height="1050" loading="lazy"></picture>
-          <span class="home-label">Civic GIS</span>
-          <h3>Millcreek Planning Map</h3>
-        </a>
-        <p>Millcreek&rsquo;s public planning and zoning application, rebuilt with city planners on the ArcGIS Maps SDK for JavaScript and Nearmap imagery.</p>
-        <div class="home-links"><a href="https://planning.gis.millcreekut.gov/">Open map</a> <a href="/notes/millcreek-planning-map/">Read note</a></div>
-      </article>
       <article class="work-card" data-groups="work explore">
         <a href="/projects/grosvenor-arch/">
           <picture><source type="image/webp" srcset="/assets/images/r/grosvenor-arch-3d-card-480.webp 480w, /assets/images/r/grosvenor-arch-3d-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/grosvenor-arch-3d-card.jpg" alt="Aerial view of the two openings in Grosvenor Arch." width="1400" height="1050" loading="lazy"></picture>
@@ -236,7 +276,43 @@
         <p>A field story and 3D Gaussian splat from 357 registered drone views on USGS 3DEP terrain, with section-cut, measurement, and solar tools.</p>
         <div class="home-links"><a href="/projects/grosvenor-arch/">Read story &amp; open 3D</a> <a href="/atlas/">Field atlas</a></div>
       </article>
-      <article class="work-card" data-groups="work maps">
+      <article class="work-card" data-groups="work explore maps">
+        <a href="/projects/scent-strata/">
+          <picture><source type="image/webp" srcset="/assets/images/r/scent-strata-card-480.webp 480w, /assets/images/r/scent-strata-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/scent-strata-card.jpg" alt="A band across the Grand Staircase marks the elevation of ponderosa pine." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Grand Staircase &middot; 3D</span>
+          <h3>Scent Strata</h3>
+        </a>
+        <p>LANDFIRE plant communities climbing from Kanab to Bryce Canyon, with a 200-foot elevation band slider and a movable terrain cutaway.</p>
+        <div class="home-links"><a href="/projects/scent-strata/">Open 3D</a> <a href="/notes/grand-staircase-scent-strata/">Read note</a></div>
+      </article>
+      <article class="work-card" data-groups="work maps explore">
+        <a href="/projects/bristlecone-pines/">
+          <picture><source type="image/webp" srcset="/assets/images/r/bristlecone-pines-480.webp 480w, /assets/images/r/bristlecone-pines-960.webp 960w, /assets/images/r/bristlecone-pines-1440.webp 1440w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/bristlecone-pines.jpg" alt="Hexagons of bristlecone pine records drawn across the grain of a twisted pine root." width="1440" height="1080" loading="lazy"></picture>
+          <span class="home-label">Interactive map</span>
+          <h3>Bristlecone pines</h3>
+        </a>
+        <p>Bristlecone pine records across six western states, drawn on the grain of a pine root.</p>
+        <div class="home-links"><a href="/projects/bristlecone-pines/">Open atlas</a></div>
+      </article>
+      <article class="work-card" data-groups="explore">
+        <a href="/projects/lake-bonneville/">
+          <picture><source type="image/webp" srcset="/assets/images/r/lake-bonneville-card-480.webp 480w, /assets/images/r/lake-bonneville-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/lake-bonneville-card.jpg" alt="Lake Bonneville over 35,000 years as one 3D solid on relief of the Great Basin. A rust band marks the flood at Red Rock Pass." width="1440" height="900" loading="lazy"></picture>
+          <span class="home-label">Great Basin &middot; 3D</span>
+          <h3>35,000 years of Lake Bonneville</h3>
+        </a>
+        <p>Interactive 3D history of Lake Bonneville from its highstand and the Red Rock Pass flood through isostatic rebound to modern Great Salt Lake.</p>
+        <div class="home-links"><a href="/projects/lake-bonneville/">Open 3D</a> <a href="/projects/lake-bonneville/videos/">Watch the video</a></div>
+      </article>
+      <article class="work-card" data-groups="tools">
+        <a href="https://planning.gis.millcreekut.gov/">
+          <picture><source type="image/webp" srcset="/assets/images/r/millcreek-planning-map-card-480.webp 480w, /assets/images/r/millcreek-planning-map-card-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/millcreek-planning-map-card.jpg" alt="The Millcreek Planning Map with the layer list open beside a zoning map of the city." width="1400" height="1050" loading="lazy"></picture>
+          <span class="home-label">Civic GIS</span>
+          <h3>Millcreek Planning Map</h3>
+        </a>
+        <p>Millcreek&rsquo;s public planning and zoning application, rebuilt with city planners on the ArcGIS Maps SDK for JavaScript and Nearmap imagery.</p>
+        <div class="home-links"><a href="https://planning.gis.millcreekut.gov/">Open map</a> <a href="/notes/millcreek-planning-map/">Read note</a></div>
+      </article>
+      <article class="work-card" data-groups="maps">
         <a href="/notes/sidewalk-trails-master-plan/">
           <picture><source type="image/webp" srcset="/assets/images/r/sidewalk-trails-master-plan-480.webp 480w, /assets/images/r/sidewalk-trails-master-plan-960.webp 960w" sizes="(max-width: 740px) 92vw, (max-width: 960px) 45vw, 390px"><img src="/assets/images/sidewalk-trails-master-plan.jpg" alt="Millcreek Sidewalk and Trails Master Plan map, showing designated centers, paths, and trails." width="2200" height="1650" loading="lazy"></picture>
           <span class="home-label">Civic cartography &middot; Esri Finalist</span>
