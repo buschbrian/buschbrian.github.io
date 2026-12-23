@@ -1,7 +1,7 @@
 // The Grand Wash trailhead during the flood: the lot on its bank, the road in the wash with three parked trucks, and Bear
 // Canyon pouring off the cliff. Meters: x east, y up, z south, from 481000 E 4235000 N 1600 m. The ground and the plants are USGS lidar,
 // the water is the 1 m flood model. Rock color comes from photos by bobistraveling (CC BY 2.0). Cars, ripples, spray and
-// the finest ledges are drawn in.
+// the finest ledges are drawn in. Soil, stones, the road and the slope by the camera are in slope.js.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { shrub, bunch, juniper, plantMaterial, portraits, portraitMesh } from "./plants.js";
@@ -201,7 +201,7 @@ ${stand ? "steep=0.;" : far ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/
       vec4 gg=vec4(wx.xy,wy.xy),un=${far ? "vec4(0.)" : "texture2D(under,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".))"};vec2 f2=vec2(0.);vec3 flo=vec3(0.);
       if(steep<.99){float grow=smoothstep(.5,1.6,up)*(1.-path)*(1.-smoothstep(.45,.8,1.-nn.z));vec2 fa,fb;
         flo=slopeSoil(vW,nn,un.b,1.,gg,f2);flo=mix(flo,flo*vec3(.80,.90,.86),grow*.45*smoothstep(.45,.75,gn(gp*.07+3.)));
-        float low=(1.-smoothstep(.25,1.1,up+.5*(gn(gp*.21)-.5)));if(low>.01){float co=smoothstep(.35,.75,gn(gp*.10+5.)*.6+gn(gp*.37)*.4);flo=mix(flo,washBed(gp,co,smoothstep(.55,.35,co)*smoothstep(.5,.6,gn(gp*.16+20.)),gg,fa),low);f2=mix(f2,fa,low);}
+        float low=(1.-smoothstep(.25,1.1,up+.5*(gn(gp*.21)-.5)));if(low>.01){float co=smoothstep(.35,.75,gn(gp*.10+5.)*.6+gn(gp*.37)*.4);flo=mix(flo,washBed(gp,co,smoothstep(.55,.35,co)*smoothstep(.5,.6,gn(gp*.16+20.)),gg,fa)*vec3(.97,.84,.76),low);f2=mix(f2,fa,low);}
         // the road and the parking area: their edges are kicked out into the soil, not drawn with a line
         float worn_=pl.r+.42*(gn(gp*.33+1.)-.5)+.34*(gn(gp*1.7)-.5),road=smoothstep(.44,.60,worn_);road=max(road,smoothstep(.30,.75,path)*.75);
         if(road>.01){vec3 rd=graded(gp,un.g,un.b*step(.35,pl.r),1.-smoothstep(.55,.85,worn_),uWet,gg,fb,pud);flo=mix(flo,rd,road);f2=mix(f2,fb,road);pud*=road;}

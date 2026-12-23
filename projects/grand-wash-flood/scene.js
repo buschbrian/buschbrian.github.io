@@ -173,7 +173,7 @@ function skin(kind) {
       // the wash floor and the slopes of loose stone
       vec2 gp=vW.xy,f2=vec2(0.);vec3 floor_=vec3(.5,.33,.25);vec4 gg=vec4(dFdx(gp),dFdy(gp));
       if(steep<.99){vec2 fa=vec2(0.),fb=fa;${kind === "far" ? "vec4 lay=vec4(0.,.3,0.,1.);" : `vec4 lay=texture2D(washT,((gp-vec2(${N.x0}.,${N.y0}.))/${(2 * N.s).toFixed(1)}+.5)/vec2(${(N.nx + 1) >> 1}.,${(N.ny + 1) >> 1}.));`}float out_=smoothstep(.22,.55,lay.a+.12*(gn(gp*.5)-.5));
-        if(out_<.99)floor_=washBed(gp,lay.g,lay.b,gg,fa)*(1.-.22*lay.r);if(out_>.01)floor_=mix(floor_,slopeSoil(vW,nn,lay.r,.9,gg,fb)*vec3(1.12,1.36,1.46),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.1;}
+        if(out_<.99)floor_=washBed(gp,lay.g,lay.b,gg,fa)*(1.-.22*lay.r);if(out_>.01)floor_=mix(floor_,slopeSoil(vW,nn,lay.r,.9,gg,fb)*vec3(1.20,1.52,1.68),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.1;}
       ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35)*1.12;steep=1.-smoothstep(.55,.85,nn.z);` : ""}
       vec3 col=mix(floor_,wall,steep);
       vec4 b=fromPhoto(ph1,dp1,pos1,ang1,vec2(${PH[1].w}.,${PH[1].h}.),vW),a=fromPhoto(ph0,dp0,pos0,ang0,vec2(${PH[0].w}.,${PH[0].h}.),vW);
@@ -181,7 +181,7 @@ function skin(kind) {
       float grain=mix(1.,lum(fine2)/.38,.30*smoothstep(70.,10.,dist));
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
-      float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.70,.63,.60),vec3(.80,.77,.76),steep),damp);
+      float over=vW.z-level(vW.xy)-.35*gn(gp*1.3)-.15;float damp=max(uWet*mix(.75,1.,smoothstep(.2,.9,nn.z)),1.-smoothstep(0.,.35,over));col*=mix(vec3(1.),mix(vec3(.78,.72,.69),vec3(.80,.77,.76),steep),damp);
       diffuseColor.rgb=col;
       {vec3 rn=tri(1.,vW/3.1,aw)*2.-1.,wn_=tri(3.,vW/.83,aw)*2.-1.;float nearK=smoothstep(140.,10.,dist);
        vec2 r2=(rn.xy*.8+wn_.xy*.5*nearK)*steep*(1.-.5*claim);vec3 e1=normalize(vec3(nn.y,-nn.x,.0001)),e2=cross(nn,e1);bend=e1*r2.x+e2*r2.y+vec3(f2,0.);}`,

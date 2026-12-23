@@ -1,5 +1,8 @@
 // Flat and gently sloping ground for the trailhead and the canyon: soil, gravel, the dirt road, stones, ledges and a fallen log.
 // Heights stay as the lidar has them. Everything finer is drawn in. The four ground scans are from Poly Haven (CC0).
+// Grand Wash Road is drawn as dirt because the National Park Service called it a "dirt spur road" on its Scenic Drive page, last
+// updated January 2, 2022 (web.archive.org/web/20220607172926/https://www.nps.gov/care/planyourvisit/scenicdrive.htm).
+// The gravel in the parking area, the wheel paths and the puddles are drawn in. No source shows them.
 import * as THREE from "three";
 import { rnd } from "./twigs.js";
 const { min, max, hypot, floor, round, sin, cos, sqrt, log2, abs, PI } = Math,
@@ -85,14 +88,14 @@ vec3 slopeSoil(vec3 w,vec3 n,float rill,float bare,vec4 g,out vec2 f){vec2 p=w.x
 vec3 washBed(vec2 p,float coarse,float mud,vec4 g,out vec2 f){float b=gn(p*.33+4.),c=gn(p*1.7+2.);vec4 s=bed(0.,p,1.5,g),q=bed(1.,p,1.9,g);
   vec3 col=mix(vec3(.57,.365,.270),vec3(.66,.475,.375),b)*(.45+1.6*s.z);f=s.xy*.7;
   float k=smoothstep(.95-.95*coarse,1.10-.90*coarse,q.w+.25*(c-.5)+.12);vec3 stone=mix(vec3(.50,.33,.255),mix(vec3(.68,.57,.48),vec3(.57,.50,.45),c),smoothstep(.18,.5,q.z+.3*(gn(p*7.)-.5)));
-  col=mix(col,stone*(.30+1.55*q.z),k);f=mix(f,q.xy*1.4,k);
-  if(coarse>.35){vec4 r=one(1.,p.yx*vec2(1.,-1.),5.2,vec4(g.yx,g.wz)*vec4(1.,-1.,1.,-1.));float k2=smoothstep(1.02-.55*coarse,1.08-.52*coarse,r.w+.2*(b-.5));col=mix(col,mix(vec3(.54,.37,.29),vec3(.70,.585,.50),smoothstep(.2,.5,r.z))*(.32+1.5*r.z),k2);f=mix(f,vec2(-r.y,r.x)*1.2,k2);}
+  col=mix(col,stone*(.30+1.35*q.z),k);f=mix(f,q.xy*1.4,k);
+  if(coarse>.35){vec4 r=one(1.,p.yx*vec2(1.,-1.),3.7,vec4(g.yx,g.wz)*vec4(1.,-1.,1.,-1.));float k2=smoothstep(1.02-.55*coarse,1.08-.52*coarse,r.w+.2*(b-.5));col=mix(col,mix(vec3(.54,.37,.29),vec3(.70,.585,.50),smoothstep(.2,.5,r.z))*(.30+1.15*r.z)*(.75+.5*s.z),k2);f=mix(f,vec2(-r.y,r.x)*1.2,k2);}
   if(mud>.01){vec4 m=bed(2.,p,1.8,g);float o=mud*(1.-k*.8);col=mix(col,mix(vec3(.52,.33,.245),vec3(.62,.42,.325),b)*(.25+1.0*smoothstep(.15,.8,m.w)*(.6+1.1*m.z)),o);f=mix(f,m.xy*.9,o);}return col;}
 // a dirt road, graded and driven on: loose gravel, two packed wheel paths, and puddles while it is wet
 vec3 graded(vec2 p,float wheel,float pool,float rim,float wet,vec4 g,out vec2 f,out float water){float a=gn(p*.13+2.),b=gn(p*.9+7.);vec4 s=bed(0.,p,1.3,g),q=bed(1.,p,.95,g);
-  float pack=clamp(wheel*1.25+.25*(a-.5),0.,1.),loose=smoothstep(.62,.80,q.w+.30*(1.-pack)+.25*(b-.5)-.22*pack);
-  vec3 col=mix(vec3(.46,.265,.190),vec3(.53,.345,.255),clamp(a*.7+pack*.5,0.,1.))*(.50+1.45*mix(s.z,.345,pack*.55));col=mix(col,mix(vec3(.46,.29,.22),vec3(.60,.46,.38),smoothstep(.2,.6,q.z))*(.36+1.6*q.z),loose*.85);
-  col*=mix(1.,.84,rim)*mix(1.06,mix(.90,.76,wet),pack);f=mix(s.xy*.6*(1.-.6*pack),q.xy*1.1,loose);
+  float pack=smoothstep(.16,.50,wheel+.16*(b-.5)+.14*(gn(p*5.3)-.5)+.12*(s.w-.45)),loose=smoothstep(.62,.80,q.w+.30*(1.-pack)+.25*(b-.5)-.22*pack);
+  vec3 col=mix(vec3(.53,.335,.245),vec3(.61,.425,.325),clamp(a*.7+pack*.5,0.,1.))*(.50+1.45*mix(s.z,.345,pack*.55));col=mix(col,mix(vec3(.50,.33,.25),vec3(.64,.50,.41),smoothstep(.2,.6,q.z))*(.36+1.6*q.z),loose*.85);
+  col*=mix(1.,.84,rim)*mix(.96,mix(1.10,.74,wet),pack);f=mix(s.xy*.6*(1.-.6*pack),q.xy*1.1,loose);
   float edge=pool+.42*(gn(p*.8+11.)-.5)+.24*(b-.5);water=smoothstep(.40,.50,edge+.10*(.4-s.w)-.2*loose)*smoothstep(.15,.5,wet);col=mix(col,col*.80,smoothstep(.05,.40,edge)*wet);f*=1.-water;return col;}
 `;
 
@@ -178,13 +181,13 @@ export function wear(t, { gx, gy, rx0, ry1, H, worn, cars }) {
   const curve = new THREE.CatmullRomCurve3(ROAD.map(([x, y]) => new V3(x, y, 0))),
     long = curve.getSpacedPoints(420).map((p) => [p.x, p.y]);
   for (const [lane, a] of [
-    [-1.3, 0.34],
-    [1.2, 0.34],
+    [-1.3, 0.42],
+    [1.2, 0.42],
     [0, 0.2],
   ])
-    for (let k = 0; k < 4; k++) {
-      const P = long.map(([x, y], i) => [x + 0.35 * (gn(i * 0.09, k * 9 + lane) - 0.5), y + 0.7 * (gn(i * 0.07, k * 7 + 40 + lane) - 0.5)]);
-      for (const w of [-0.8, 0.8]) line(P, lane + w, 0.42, a);
+    for (let k = 0; k < 2; k++) {
+      const P = long.map(([x, y], i) => [x + 0.35 * (gn(i * 0.09, k * 9 + lane) - 0.5), y + 0.5 * (gn(i * 0.07, k * 7 + 40 + lane) - 0.5)]);
+      for (const w of [-0.8, 0.8]) line(P, lane + w, 0.36, a);
     }
   // each parked car's way in, and a few that have left
   const turns = cars
@@ -202,7 +205,7 @@ export function wear(t, { gx, gy, rx0, ry1, H, worn, cars }) {
       )
         .getSpacedPoints(40)
         .map((p) => [p.x, p.y]);
-    for (const w of [-0.75, 0.75]) line(P, w, 0.36, 0.3);
+    for (const w of [-0.75, 0.75]) line(P, w, 0.3, 0.36);
   });
   // puddles stand in the wheel paths and the low middle of the parking area
   const pool = (x, y, a, b, turn, k) => {
@@ -498,7 +501,7 @@ export function rockSkin({ NOISE, LEVEL, ROCK, uniforms, over, wood = 0, soil = 
 }
 const lin = (c) => new THREE.Color(c),
   RED = ["#ad7259", "#a06650", "#b98468", "#98604d", "#bb8f76", "#a8745e"].map(lin),
-  PALE = ["#cdb09c", "#c4a08a", "#d3bdab", "#b8937d", "#c9ab93"].map(lin);
+  PALE = ["#c2a287", "#b8967b", "#cbb39b", "#ae8a72", "#bf9e88"].map(lin);
 export const tint = (k, s, pale) => {
   const l = rnd(k, 1, s) < pale ? PALE : RED;
   return l[floor(l.length * rnd(k, 2, s))].clone().multiplyScalar(0.78 + 0.34 * rnd(k, 3, s));
