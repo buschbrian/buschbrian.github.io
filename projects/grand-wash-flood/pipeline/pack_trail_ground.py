@@ -194,6 +194,17 @@ for _ in range(6):
     s = (q[near] * hit * w[near]).sum(1) / (hit * w[near]).sum(1)
     q = np.where(cnt > 0, 0.55 * v + 0.45 * s, s * 0.95)
     w = np.where(cnt > 0, w, np.maximum(w, 0.3 * (hit * w[near]).max(1)))
+# rock leans out over what is under it by degrees: 1.6 m more for each 4 m up, and 0.7 m where nothing is under it
+lev = uk // 4_000_000
+for n in range(lev.min(), lev.max() + 1):
+    m = np.flatnonzero(lev == n)
+    most = np.full(len(m), -9.0)
+    for b in (-1, 0, 1):
+        for c in (-1, 0, 1):
+            k = uk[m] - 4_000_000 + b * 2000 + c
+            i = np.clip(np.searchsorted(uk, k), 0, len(uk) - 1)
+            most = np.maximum(most, np.where(uk[i] == k, q[i], -9.0))
+    q[m] = np.minimum(q[m], np.where(most < -8, 0.7, np.maximum(most, 0) + 1.6))
 off = np.clip((q * 25).round(), -127, 127).astype("i1")
 keep = np.ones(len(uk), bool)
 uk, off = uk[keep], off[keep]

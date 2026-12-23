@@ -67,7 +67,9 @@ export function soakFrom(rainAt, from = 540, to = 860) {
 // The shader. It needs gh() and gn() from NOISE. off moves local x, y to the trailhead's frame.
 // rockFace() gives the color and fills rkN (what to add to the normal), rkO (shade in cracks and under ledges) and rkWet (how soaked the rock is).
 // rockSoak() then darkens the finished color, photos too, and rockSheen() is the sky seen in the wet rock.
-export const rockShader = (off = [0, 0]) =>
+// loose: the bed heights between which loose stone on the slopes gives way to bare rock. trail: a calmer Navajo Sandstone with darker streaks,
+// for walls that fill the view from close by
+export const rockShader = (off = [0, 0], { loose = [236, 250], trail = 0 } = {}) =>
   `uniform highp sampler2DArray rocks;uniform vec2 soak;
 vec3 rkN=vec3(0.);float rkO=1.,rkWet=0.,rkDamp=0.,rkGlint=0.,rkDeep=0.,rkPx=0.,rkL=1.;
 float bedOf(vec3 p){return p.z+${f1(TILT[0])}*(p.x+${f1(off[0])})+${f1(TILT[1])}*(p.y+${f1(off[1])});}
@@ -122,7 +124,7 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
   float wg=1.-smoothstep(-1.5,1.5,b-${f1(TOPS.wingate)}+(gn(p.xy*.035)-.5)*4.),nv=smoothstep(-2.,2.,b-${f1(TOPS.kayenta)}+(gn(p.xy*.03+9.)-.5)*5.),ka=1.-wg-nv;
   vec3 w=pow(abs(n),vec3(12.));w/=w.x+w.y+w.z;w=max(w-.08,0.);w/=w.x+w.y+w.z;
   vec3 q=vec3(p.xy,b),dx=vec3(sx.xy,bedOf(sx)-bedOf(vec3(0.))),dy=vec3(sy.xy,bedOf(sy)-bedOf(vec3(0.)));
-  float up=smoothstep(.45,.75,n.z),h=0.,o=1.,rub=smoothstep(.40,.62,n.z+.22*(gn(p.xy*.5)-.5)+.12*(gn(p.xy*2.1)-.5))*(1.-smoothstep(236.,250.,b));
+  float up=smoothstep(.45,.75,n.z),h=0.,o=1.,rub=smoothstep(.40,.62,n.z+.22*(gn(p.xy*.5)-.5)+.12*(gn(p.xy*2.1)-.5))*(1.-smoothstep(${f1(loose[0])},${f1(loose[1])},b));
   // stains run straight down: they change quickly along the wall and slowly with height, and each one starts and ends somewhere
   vec2 s=p.xy;float fall=1.-smoothstep(.30,.62,n.z);
   float s3=mix(.5,gn3(vec3(s*2.3+13.,p.z*.085)),smoothstep(.45,.12,px));vec2 vn=rkVarnish(p,b,px)*fall;float st=.40+.12*max(vn.x,vn.y),big=gn3(vec3(p.xy*.035,b*.028)),mid=gn3(vec3(p.xy*.11+5.,b*.085));
@@ -143,8 +145,8 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
     lit+=ka*a.w;c+=ka*r*mix(1.,a.w,.80);bump+=ka*a.xyz*1.1;h+=ka*((out_-.5)*mix(1.1,.5,white)+(th-.5)*.10*smoothstep(.2,.06,px)+(j1.y+j2.y)*.45);o*=1.-ka*max(crack*.6*(1.-soft),.62*smoothstep(.45,1.,f)*clamp((h2-h1)*1.7,0.,1.)*(1.-up));}
   if(nv>.01){ // Navajo: pale buff, great sweeping crossbeds, brown varnish on the sheer faces
     vec4 a=rkScan(0.,q,dx,dy,w,23.,vec2(1.)),d=vec4(0.);float m=smoothstep(.40,.60,mid);if(m>.01)d=rkScan(2.,q,dx,dy,w,12.,vec2(1.,.5));a=mix(a,d,m*.75);vec3 x=rkSweep(p,b,14.,6.,px);
-    vec3 r=mix(vec3(.535,.350,.245),vec3(.60,.445,.330),x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
-    float sheer=1.-smoothstep(.25,.55,n.z),patch_=max(vn.x,smoothstep(.60,.65,big*.55+mid*.45));r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);
+    ${trail?`x.x*=.62;x.y*=smoothstep(.40,.72,gn3(vec3(p.xy*.045+3.,b*.05)));crack*=smoothstep(.45,.75,gn(p.xy*.03+17.));`:``}vec3 r=mix(${trail?`vec3(.565,.372,.250),vec3(.655,.485,.345)`:`vec3(.535,.350,.245),vec3(.60,.445,.330)`},x.z);r=mix(r,vec3(.56,.385,.225),smoothstep(.6,.8,gn(vec2(b*.21,2.)))*.5);r*=1.+x.x*.34;r=mix(r,vec3(.33,.135,.088),smoothstep(-6.,6.,b-${f1(TOPS.navajo)}));
+    float sheer=1.-smoothstep(.25,.55,n.z),patch_=max(vn.x,smoothstep(.60,.65,big*.55+mid*.45));r=mix(r,vec3(.225,.125,.088),patch_*.66*sheer);${trail?`vec2 e=p.xy*.9;float v2=smoothstep(.56,.74,gn3(vec3(e+4.,p.z*.022))*.6+s3*.4)*smoothstep(.42,.62,gn3(vec3(p.xy*.05+41.,p.z*.021)))*fall;r=mix(r,vec3(.105,.062,.048),v2*.72*sheer);`:``}
     r=mix(r,vec3(.165,.100,.075),vn.y*.62);
     lit+=nv*a.w;c+=nv*r*mix(1.,a.w,.85);bump+=nv*a.xyz*1.1;h+=nv*(x.x*mix(.16,.26,up)-x.y*.20+(j1.y+j2.y)*.7-patch_*sheer*.05);o*=1.-nv*max(crack*.70,x.y*.34)*mix(.25,1.,smoothstep(1.,.2,px));}
   // loose stone lies on the lean at the foot of a wall and between ledges
