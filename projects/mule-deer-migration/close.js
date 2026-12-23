@@ -19,7 +19,7 @@ import {
   shrub,
   twigSheet,
 } from "./plants.js";
-import { archShape, highway } from "./road.js";
+import { crossingGround, highway } from "./road.js";
 import { rnd } from "./twigs.js";
 const { abs, sin, cos, min, max, hypot, floor, sqrt, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
@@ -182,16 +182,21 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         arch = s.arch && { ...s.arch, floor: (s.arch.floor[0] + s.arch.floor[1]) / 2 - e0 },
         // along and across the barrel of the crossing
         inArch = (x, z) => [(x - arch.x) * arch.ax + (z - arch.z) * arch.az, (z - arch.z) * arch.ax - (x - arch.x) * arch.az],
-        // what a deer stands on: the land, or the floor of the crossing under the road
-        gy = (x, z) => {
-          const y = landY(x, z);
-          if (!arch) return y;
-          const [u, v] = inArch(x, z);
-          return abs(u) < 13 && abs(v) < arch.span / 2 ? min(y, mix(arch.floor, y, sm(9.5, 13, abs(u)))) : y;
-        };
-      const grp = new THREE.Group();
+        grp = new THREE.Group(),
+        line = (s.like || s.name) === "highway" ? fence.map(([x, z]) => [(x - s.x) * 1000, (z - s.z) * 1000]) : [];
       grp.visible = false;
       G.add(grp);
+      let us89 = null;
+      if (line.length) {
+        const part = line.filter(([x, z]) => abs(x) < h2 + 300 && abs(z) < h2 + 300),
+          [p, q] = [part[0], part[part.length - 1]],
+          // the roadbed in the lidar lies 1.95 m southeast of the mapped line
+          side = -(q[1] - p[1]) + (q[0] - p[0]) > 0 ? 1 : -1;
+        us89 = highway(grp, { line: part, gy: landY, arch: arch || null, shift: 1.95 * side, setback: 24, wind });
+      }
+      // what a deer stands on: the land, or the floor of the crossing under the road
+      const gy = us89?.stand || landY,
+        wire = us89?.wire || (() => 9);
       const A = new Float32Array(n * n * 3),
         U = new Float32Array(n * n * 2),
         I = new Uint32Array((n - 1) * (n - 1) * 6);
@@ -241,7 +246,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
             A.set([x, landY(x, z), z], 3 * k);
             N.set([dx / l, 2 / l, dz / l], 3 * k);
             U.set([(x + h2) / s.size, 1 - (z + h2) / s.size], 2 * k);
-            if (i < fn - 1 && j < fn - 1) {
+            if (i < fn - 1 && j < fn - 1 && !us89?.covers(x, z)) {
               I.set([k, k + fn, k + 1, k + fn, k + fn + 1, k + 1], q);
               q += 6;
             }
@@ -249,7 +254,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         g1_.setAttribute("position", new THREE.BufferAttribute(A, 3));
         g1_.setAttribute("normal", new THREE.BufferAttribute(N, 3));
         g1_.setAttribute("uv", new THREE.BufferAttribute(U, 2));
-        g1_.setIndex(new THREE.BufferAttribute(I, 1));
+        g1_.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
       }
       const shade = [
           { cx: 0, cz: 0, size: s.size, n: 1024 },
@@ -273,13 +278,12 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         o.vertexShader =
           "varying vec3 vW;\n" + o.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvW=position;");
         o.fragmentShader =
-          archShape(arch || null).glsl +
           "uniform float wide,much;uniform sampler2D shadeA,shadeB,litter;uniform vec3 spot;" +
           GROUND +
           o.fragmentShader
             .replace(
               "#include <color_fragment>",
-              "#include <color_fragment>\nif(inArch(vW))discard;vec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.44*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.34);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.46*mates[i].z*exp(-dot(dm,dm)/(.32*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
+              "#include <color_fragment>\nvec2 ue=min(vMapUv,1.-vMapUv);diffuseColor.a*=mix(smoothstep(0.,.10,min(ue.x,ue.y)),(1.-smoothstep(.1,.95,length(vMapUv-.5)*2.))*(1.-wide),smoothstep(0.,.35,wide));vec2 gp=vW.xz;vec4 t1=texture2D(soil,gp/1.9);vec3 s1=t1.rgb,s2=texture2D(soil,vec2(gp.x*.8+gp.y*.6,gp.y*.8-gp.x*.6)/6.7).rgb;float big=gn(gp*.21)*.6+gn(gp*.63+4.)*.4;float w1=mix(.55,1.,smoothstep(.3,.7,big));diffuseColor.rgb*=mix(1.,s1.b*2.,.85*w1)*mix(1.,s2.b*2.,.6)*(.82+.36*big);float occ=1.-.44*exp(-dot(gp-feet[4].xz,gp-feet[4].xz)/.34);for(int i=0;i<3;i++){vec2 dm=gp-mates[i].xy;occ*=1.-.46*mates[i].z*exp(-dot(dm,dm)/(.32*mates[i].z*mates[i].z+1e-4));}for(int i=0;i<4;i++){vec2 dh=gp-feet[i].xz;occ*=1.-.55*exp(-dot(dh,dh)/.0035)*(1.-smoothstep(.0,.09,feet[i].y));}{float dk=dot(diffuseColor.rgb,vec3(.3,.59,.11));diffuseColor.rgb*=mix(1.,(dk*.7+.05)/max(dk,.012),(1.-smoothstep(.06,.17,dk))*(1.-smoothstep(0.,.5,wide)));}{float lt=much*(1.-smoothstep(0.,.5,wide))*clamp(texture2D(litter,gp/" +
                 s.size.toFixed(1) +
                 "+.5).r*.9+(.3+.62*smoothstep(.38,.64,gn(gp*.45+7.)*.65+gn(gp*1.9)*.35))*(1.-smoothstep(16.,48.,length(gp-spot.xy))),0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.135,.084,.058)*(.65+.7*big),lt*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.225,.14)*(.1+1.25*t1.a),lt*.8*smoothstep(.05,.45,t1.a));}diffuseColor.rgb*=occ;{float lum=dot(diffuseColor.rgb,vec3(.3,.59,.11)),lawn=smoothstep(-.02,.05,(diffuseColor.g-diffuseColor.r)/max(lum,.01)*.5+.02);diffuseColor.rgb=mix(diffuseColor.rgb,(lum*.62+.052)*mix(vec3(1.34,.93,.62),vec3(1.16,.98,.72),big),lawn*.8*(1.-smoothstep(0.,.5,wide)));}{vec2 q=(gp-spot.xy)/spot.z+.5,e=min(q,1.-q);float sa=texture2D(shadeA,gp/" +
                 s.size.toFixed(1) +
@@ -289,6 +293,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
               "#include <normal_fragment_maps>",
               "#include <normal_fragment_maps>\n{vec2 sl=(s1.rg*2.-1.)*.62*w1;vec2 q2=(s2.rg*2.-1.)*.42;sl+=vec2(q2.x*.8-q2.y*.6,q2.x*.6+q2.y*.8);vec3 gx=normalize((viewMatrix*vec4(1.,0.,0.,0.)).xyz),gz=normalize((viewMatrix*vec4(0.,0.,1.,0.)).xyz);normal=normalize(normal-sl.x*gx-sl.y*gz);}",
             );
+        crossingGround(o, arch);
       };
       const land = new THREE.Mesh(g, mt);
       land.receiveShadow = true;
@@ -297,6 +302,12 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       ground.receiveShadow = true;
       ground.renderOrder = -1;
       grp.add(land, ground);
+      if (arch) {
+        const bank = new THREE.Mesh(us89.ground((x, z) => [(x + h2) / s.size, 1 - (z + h2) / s.size]), mt);
+        bank.receiveShadow = true;
+        bank.renderOrder = -1;
+        grp.add(bank);
+      }
 
       // the walk: the deer's track from this moment on, in metres from the patch centre
       const bed = s.bed && trail(s.bed),
@@ -399,7 +410,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           z = s.trees[i + 1],
           r = s.trees[i + 2],
           d = hypot(x - x0, z - z0);
-        if (away(x, z) < 5.2 + r * 0.6) continue;
+        if (away(x, z) < 5.2 + r * 0.6 || wire(x, z) < min(2.9, 0.6 + r * 0.8)) continue;
         const rim = sm(0.55, 1, d / Rm);
         if (rnd(i, 7, 9) < rim) continue;
         const h = s.trees[i + 3],
@@ -459,8 +470,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         mz = bed ? arch.z : z0 + hz * 9,
         cell = 0.2,
         R = 26,
-        dry = pine ? 0.86 : 1;
-      const line = (s.like || s.name) === "highway" ? fence.map(([x, z]) => [(x - s.x) * 1000, (z - s.z) * 1000]) : [],
+        dry = pine ? 0.86 : 1,
         // nothing grows on the road, or under it
         paved = (x, z) => {
           for (let i = 0; i < line.length - 1; i++) {
@@ -481,6 +491,8 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
             z = mz + (j + 1.6 * rnd(i, j, 3)) * cell,
             d = off(x, z);
           if (d > R || (line.length && paved(x, z)) || (bed && d < 0.9 && rnd(i, j, 12) > 0.12)) continue;
+          const w_ = wire(x, z);
+          if (w_ < 0.16) continue;
           const f = sm(R, R - 7, d),
             h = rnd(i, j, 1),
             // patches, and bunches within the patches
@@ -502,7 +514,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
                 .lerp(new THREE.Color(1.1, 1.08, 0.94), 0.82)
                 .multiplyScalar((0.9 + 0.36 * rnd(i, j, 8)) * dry),
             });
-          } else if (h > 0.9895 && d > (sunny(x, z) ? 5.2 : 1.1)) {
+          } else if (h > 0.9895 && d > (sunny(x, z) ? 5.2 : 1.1) && w_ > 1.3) {
             const k = gnoise(x * 0.11 + 40, z * 0.11) > (pine ? 0.62 : 0.52) ? "rabbit" : "sage";
             bush[k].push({ d, x, z, r, s: f * (0.85 + 1.15 * v), sy: f * (0.95 + 1.15 * v), c: tint(i * 7 + j, 3) });
           } else if (h > 0.965 && d > 0.35) {
@@ -529,7 +541,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
           d = 14 + 130 * sqrt(rnd(i, 2, 51)),
           x = mx + cos(a) * d,
           z = mz + sin(a) * d;
-        if (off(x, z) < 17 || (line.length && paved(x, z))) continue;
+        if (off(x, z) < 17 || (line.length && paved(x, z)) || wire(x, z) < 1.2) continue;
         if (i < 2600 && gnoise(x * 0.06, z * 0.06) > 0.4)
           wideSage.push({ x, z, r: a * 9, s: 0.9 + 1.2 * rnd(i, 3, 51), c: tint(i, 5) });
         else if (gnoise(x * 0.09 + 20, z * 0.09) > 0.54 && d < 100)
@@ -648,14 +660,6 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
         t.unpackAlignment = 1;
         t.needsUpdate = true;
         o.tex.value = t;
-      }
-      let us89 = null;
-      if (line.length) {
-        const part = line.filter(([x, z]) => abs(x) < h2 + 300 && abs(z) < h2 + 300),
-          [p, q] = [part[0], part[part.length - 1]],
-          // the roadbed in the lidar lies 1.95 m southeast of the mapped line
-          side = -(q[1] - p[1]) + (q[0] - p[0]) > 0 ? 1 : -1;
-        us89 = highway(grp, { line: part, gy: landY, arch: arch || null, shift: 1.95 * side, setback: 24, wind });
       }
       return {
         ...s,

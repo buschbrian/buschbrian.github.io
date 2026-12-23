@@ -1,7 +1,8 @@
 // US 89 at the East New wildlife crossing: road, guardrail, deer fence and the steel arch under the road, in metres.
-// The arch is 15 ft 7 in wide, 8 ft 6 in high and 52 ft long (Cramer and Hamlin 2019, UDOT report UT-19.19). Lidar shows
-// a roadbed 15 m wide on 3.3 m of fill, which only fits if the 52 ft run along the crown, so the feet reach farther out.
-// The fence is UDOT's Type G (drawings FG 1A and 2A). The rest is judged from photos, and no photo is used here.
+// The arch is 15 ft 7 in wide, 8 ft 6 in high and 52 ft long (Cramer and Hamlin 2019, UDOT report UT-19.19). In the
+// lidar the fill beside the mouths falls 1 m in 1.45 and passes through the ends of a crown 52 ft long, so the arch is cut
+// to that slope and its feet reach farther out. The fence is UDOT's Type G (drawings FG 1A and 2A). The rest is judged
+// from photos, and no photo is used here.
 import * as THREE from "three";
 import { SUN, rock } from "./land.js";
 import { rnd } from "./twigs.js";
@@ -18,18 +19,18 @@ const { abs, sin, cos, min, max, hypot, floor, ceil, round, sqrt, atan2, PI } = 
 
 // the road, by distance from its center line
 const LANE = 3.7,
-  PAVED = 5.4,
-  EDGE = 7.1,
+  PAVED = 5.3,
+  EDGE = 6.6,
   // the middle of the road above the ground it lies on, so that the gravel at its sides clears the ground too
   THICK = 0.15,
   // the arch: how far its ends lean back for each metre of height, and its 6 by 2 in corrugations
-  BEVEL = 0.6,
+  BEVEL = 1.45,
   PITCH = 0.1524,
   DEEP = 0.0254,
   // the collar stands this far out from the fill
-  PROUD = 0.12,
+  PROUD = 0.16,
   // guardrail: the back of the beam from the center line, its middle above the ground, post spacing
-  RAIL = 6.3,
+  RAIL = 5.95,
   RAIL_Y = 0.594,
   RAIL_GAP = 1.905,
   RAIL_LONG = 45.72,
@@ -42,6 +43,8 @@ const LANE = 3.7,
   BRACE = 120,
   STAY = 0.1524;
 
+// light that reaches the inside of the arch: low sky and sunlit dirt, over pi
+const BOUNCE = "vec3(.35, .325, .31)";
 const NOISE = `
   float rh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}
@@ -76,31 +79,70 @@ function curve({ x, z, ax, az, floor: y, rise = 2.59, span = 4.75, length = 15.8
   };
 }
 
-// The space inside the arch. glsl defines bool inArch(vec3 p), and inside(x, y, z) says the same in JavaScript. Drop
-// the ground there: the arch brings its own floor. Ground up to about 0.7 m in front of a mouth or its concrete counts too,
-// since lidar rounds off the fill
-export function archShape(arch) {
-  if (!arch) return { glsl: "bool inArch(vec3 p){return false;}\n", inside: () => false };
+// Prepares the ground's shader for the crossing: no ground across the mouths, less light under the road, the wash's own
+// color on the floor of the arch, and straw matting and grit on the fill
+export function crossingGround(shader, arch) {
+  if (!arch) return;
   const o = curve(arch),
-    // the slab round the mouth, less a rim that the ground may cover
-    rim = 0.56,
-    high = o.rise + 0.22,
-    slant = (o.half + 0.62) * 1.18 + o.rise * 0.7 * 1.145 - 0.33;
-  return {
-    glsl: `bool inArch(vec3 p){
-      vec2 d=p.xz-vec2(${num(o.x)},${num(o.z)});float a=abs(dot(d,vec2(${num(o.ux)},${num(o.uz)}))),b=abs(dot(d,vec2(${num(-o.uz)},${num(o.ux)}))),h=p.y-(${num(o.y)}),e=a+${num(BEVEL)}*h-${num(o.long)};
-      if(b<${num(o.half)}&&h<${num(o.c)}+sqrt(max(0.,${num(o.R * o.R)}-b*b))&&(a<${num(o.long + 0.5)}||(a<${num(o.long + 1.2)}&&h>.2)))return true;
-      return h>.1&&e>0.&&e<.9&&b<${num(o.half)}+${num(rim)}*min(1.,h*1.1-.1)&&h<${num(high)}&&b*1.18+h*1.145<${num(slant)};}\n`,
-    inside(x, y, z) {
-      const [u, v] = o.to(x, z),
-        a = abs(u),
-        b = abs(v),
-        h = y - o.y,
-        e = a + BEVEL * h - o.long;
-      if (h < o.top(b) && (a < o.long + 0.5 || (a < o.long + 1.2 && h > 0.2))) return true;
-      return h > 0.1 && e > 0 && e < 0.9 && b < o.half + rim * min(1, h * 1.1 - 0.1) && h < high && b * 1.18 + h * 1.145 < slant;
-    },
-  };
+    put = (part, name, code) => (shader[part] = shader[part].replace(`#include <${name}>`, code));
+  shader.vertexShader = "attribute vec3 other;varying vec3 vO;\n" + shader.vertexShader;
+  put("vertexShader", "project_vertex", "vO=other;\n#include <project_vertex>");
+  shader.fragmentShader =
+    `varying vec3 vO; float matted = 0.;
+    vec3 along_(vec3 p){vec2 d=p.xz-vec2(${num(o.x)},${num(o.z)});return vec3(dot(d,vec2(${num(o.ux)},${num(o.uz)})),p.y-(${num(o.y)}),dot(d,vec2(${num(-o.uz)},${num(o.ux)})));}
+    bool under(vec3 q){return abs(q.z)<${num(o.half)}&&q.y<${num(o.c)}+sqrt(max(0.,${num(o.R * o.R)}-q.z*q.z))&&abs(q.x)<${num(o.long)};}
+    ` +
+    GLOOM(o) +
+    shader.fragmentShader;
+  put("fragmentShader", "map_fragment", "vec3 aq=along_(vW);if(vO.z<=0.&&under(aq))discard;\n#include <map_fragment>\nif(vO.z>0.)diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(map,vO.xy).rgb*diffuse,vO.z);");
+  put(
+    "fragmentShader",
+    "alphamap_fragment",
+    `{
+      vec3 up_ = normalize(vNormal) * mat3(viewMatrix);
+      matted = smoothstep(.955, .90, up_.y) * (1. - smoothstep(13., 17., abs(aq.x))) * (1. - smoothstep(26., 40., abs(aq.z)));
+      if (matted > 0. && vO.z <= 0.) {
+        float s = aq.y * 1.76, px = max(fwidth(s), fwidth(aq.z)), lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        // the mat shows where the soil has washed off it: straw held by a net
+        float bare = smoothstep(.36, .62, gn(vec2(aq.z * .55, s * .9) + 11.) * .6 + gn(vec2(aq.z * 2.1, s * 2.7)) * .4);
+        float straw = gn(vec2(aq.z * 13., s * 95.)) * .5 + gn(vec2(aq.z * 41. + s * 30., s * 60.)) * .5, grit = gn(aq.zy * vec2(38., 66.)) * .6 + gn(aq.zy * vec2(90., 150.)) * .4;
+        vec2 net = abs(fract(vec2(aq.z, s) / .045 + (gn(vec2(aq.z, s) * 6.) - .5) * .7) - .5) * .045;
+        float thread = (1. - smoothstep(.0, .0035 + px, min(net.x, net.y))) * (1. - smoothstep(.006, .02, px)), near_ = 1. - smoothstep(.01, .05, px);
+        vec3 mat_ = vec3(1.04, .97, .82) * (lum * .5 + .085) * mix(1., .42 + 1.15 * straw, near_) * (1. - .35 * thread);
+        vec3 soil_ = diffuseColor.rgb * mix(1., .55 + .9 * grit, near_) * (.9 + .25 * gn(vec2(aq.z * 1.9, s * .35)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(soil_, mat_, bare * .75), matted);
+        matted *= mix(.7, .95, bare);
+      }
+      // trodden red dirt under the road, carried a few metres out of each mouth
+      float gone = abs(aq.x) - ${num(o.long)}, red_ = mix(.5, 1., smoothstep(0., -3.2, gone)) * (1. - smoothstep(0., 4.5, gone)) * (1. - smoothstep(${num(o.half - 0.9)}, ${num(o.half + 0.7)}, abs(aq.z) + .5 * step(vO.z, 0.)) * step(vO.z, 0.));
+      if (red_ > 0. && (gone > 0. || vO.z > 0.)) {
+        float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
+        diffuseColor.rgb = mix(diffuseColor.rgb, (lum * .8 + .035) * vec3(1.42, .93, .73) * (.86 + .28 * gn(aq.xz * 1.3)), red_);
+      }
+      if (vO.z > 0.) {
+        // wisps of dry grass
+        float px = max(fwidth(aq.x), fwidth(aq.z));
+        float wisp = 0.;
+        for (int i = 0; i < 4; i++) {
+          vec2 g = aq.xz / .15 + float(i) * 3.7, c = floor(g), l = fract(g) - .5;
+          float h = gh(c + float(i) * 17.), an = 6.2831853 * gh(c + 5.3);
+          l = mat2(cos(an), sin(an), -sin(an), cos(an)) * (l - (h - .5) * .3);
+          wisp = max(wisp, step(.45, h) * (1. - smoothstep(.006, .014 + px / .15, abs(l.y + l.x * l.x * (h - .7) * .7))) * (1. - smoothstep(.3, .42, abs(l.x))));
+        }
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.5, .4, .26), .6 * wisp * smoothstep(.52, .8, gn(aq.xz * .9 + 3.) * .7 + .3 * gn(aq.xz * 5.)) * (1. - smoothstep(.015, .05, px)));
+      }
+    }
+    #include <alphamap_fragment>`,
+  );
+  put("fragmentShader", "emissivemap_fragment", "normal=normalize(mix(normal,normalize(vNormal),vO.z>0.?.35:matted*.85));\n#include <emissivemap_fragment>");
+  put(
+    "fragmentShader",
+    "aomap_fragment",
+    `if (under(aq)) {
+      float day = mouth(aq.x) + mouth(-aq.x), wall = smoothstep(.0, .5, ${num(o.half)} - abs(aq.z)), out_ = smoothstep(-3., 0., abs(aq.x) - ${num(o.long)});
+      reflectedLight.indirectDiffuse = mix(diffuseColor.rgb * ${BOUNCE} * (.8 + 1.3 * min(day, .8)) * mix(.62, 1., wall), reflectedLight.indirectDiffuse, out_);
+    }`,
+  );
 }
 
 function geometry(parts, index) {
@@ -203,21 +245,26 @@ function chips(n = 512, cells = 80) {
 }
 
 // The road, guardrail, fence and arch, added to group. line is the road's center line, moved sideways by shift metres
-// along (-dz, dx), which is +z for a line that runs along +x. gy(x, z) is the height of the ground, with the
-// embankment already in it: its face should lean back 0.6 m for each metre of height and reach the road at face.top.
+// along (-dz, dx), which is +z for a line that runs along +x. gy(x, z) is the height of the bare ground, with the fill.
 // Returns
-//   archTop(across)  height of the arch above its floor, 0 outside it
-//   gloom(x, z)      how much sky light reaches a place: 1 in the open, about 0.7 in the middle of the arch. The
-//                    true figure is under 0.1, which would show as black
+//   land(x, z)       the ground, dressed to fit the mouths of the arch
+//   stand(x, z)      what a deer stands on: the land, or the floor of the arch
+//   covers(x, z)     whether ground() replaces the metre of ground around this point
+//   ground(uv)       that piece of ground and the floor of the arch as one shape, for the ground's own material. uv(x, z)
+//                    gives the place in the ground's picture
+//   wire(x, z)       distance to the nearest fence, up to 3 m, and 0 in front of the mouths
+//   gloom(x, z)      how much sky light reaches a place: 1 in the open, about 0.7 in the middle of the arch. The true
+//                    figure is under 0.1, which would show as black
 //   deck(u, off)     [x, y, z] on the road, u metres along it from the arch and off metres to the side
 //   fence            the two wire meshes. They are see-through: change renderOrder if other see-through things clash
-//   posts            [x, z] of every fence post, so plants can keep clear
-//   face             { foot, top }: distance of the arch's ends from its middle, at the floor and at the road
+//   posts            [x, z] of every fence post
 export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind = { value: 0 } }) {
   const tube = arch && curve(arch),
+    dress = tube && dressing(tube, gy),
+    land = dress ? dress.land : gy,
     chip = { value: chips() },
     view = { value: 900 },
-    way = follow(line, gy, tube, shift),
+    way = follow(line, land, tube, shift),
     size = new THREE.Vector2(),
     add = (o, order = 0) => {
       o.renderOrder = order;
@@ -227,9 +274,8 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
   add(pavement(way, chip), -0.6).onBeforeRender = (r) => {
     view.value = r.getDrawingBufferSize(size).y;
   };
-  const steel = beamMaterial();
   if (tube) {
-    add(beams(way, steel));
+    add(beams(way, beamMaterial()));
     add(railPosts(way));
     const space = new THREE.Group();
     space.matrixAutoUpdate = false;
@@ -237,25 +283,52 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
       .makeBasis(new V3(tube.ux, 0, tube.uz), up, new V3(-tube.uz, 0, tube.ux))
       .setPosition(tube.x, tube.y, tube.z);
     group.add(space);
-    const soil = floorMesh(tube, gy, chip);
-    soil.renderOrder = -0.6;
-    space.add(barrel(tube), collars(tube), soil, stones(tube));
+    space.add(barrel(tube), collars(tube), stones(tube));
+    // drawn first, as it hides the road and the fill from inside
+    for (const o of space.children) o.renderOrder = -1;
   }
-  const deckTop = tube ? way.at(0, 0)[1] - THICK - tube.y : 0,
-    face = tube && { foot: tube.long, top: tube.long - BEVEL * deckTop },
-    lines = [-1, 1].map((s) => fenceLine(way, s, setback, tube, face, gy)),
+  const lines = [-1, 1].map((s) => fenceLine(way, s, setback, tube, dress?.crest, land)),
     posts = lines.flatMap((l) => l.posts);
   add(steelPosts(posts, view));
-  add(pipes(posts, view, gy));
+  add(pipes(posts, view, land));
   const wire = wireMaterial(),
     dim = wireMaterial(true),
     fence = lines.map((l) => add(fabric(l, wire), 1));
-  for (const l of lines) add(wireShade(l, dim, gy, tube), -0.4);
-  const [straw, weeds] = caught(lines, gy, wind);
+  for (const l of lines) add(wireShade(l, dim, land, tube), -0.4);
+  const [straw, weeds] = caught(lines, land, wind);
   add(straw);
   add(weeds);
+  // bays of the fence by the 4 m square they pass through
+  const bays = new Map(),
+    key = (x, z) => floor(x / 4) * 4096 + floor(z / 4);
+  for (const p of posts)
+    if (p.next !== p)
+      for (const f of [0, 0.5, 1])
+        for (let i = -1; i < 2; i++)
+          for (let j = -1; j < 2; j++) {
+            const k = key(mix(p.x, p.next.x, f) + 4 * i, mix(p.z, p.next.z, f) + 4 * j);
+            if (!bays.has(k)) bays.set(k, new Set());
+            bays.get(k).add(p);
+          }
   return {
-    archTop: tube ? tube.top : () => 0,
+    land,
+    stand: dress ? dress.stand : gy,
+    covers: dress ? dress.covers : () => false,
+    ground: dress?.ground,
+    wire(x, z) {
+      if (tube) {
+        const [a, b] = tube.to(x, z);
+        if (abs(b) < tube.half + 1 && abs(a) < tube.long + 1.5) return 0;
+      }
+      let d = 3;
+      for (const p of bays.get(key(x, z)) || []) {
+        const ux = p.next.x - p.x,
+          uz = p.next.z - p.z,
+          f = cl(((x - p.x) * ux + (z - p.z) * uz) / (ux * ux + uz * uz || 1));
+        d = min(d, hypot(x - p.x - ux * f, z - p.z - uz * f));
+      }
+      return d;
+    },
     gloom(x, z) {
       if (!tube) return 1;
       const [a, b] = tube.to(x, z);
@@ -264,12 +337,111 @@ export function highway(group, { line, gy, arch, shift = 0, setback = 24, wind =
     deck: way.at,
     fence,
     posts: posts.map((p) => [p.x, p.z]),
-    face,
+  };
+}
+
+// The lidar rounds off the fill. Around the mouths the ground is set to the slope of the concrete, just behind it, and the
+// wash runs level to the arch's feet. In front of a mouth and 5 m to each side it eases back into the lidar
+function dressing(o, gy) {
+  const deck = gy(o.x, o.z) - o.y,
+    crest = o.long - BEVEL * deck,
+    how = (a, b) => (1 - sm(o.half + 0.65, o.half + 2.4, b)) * (1 - sm(o.long + 0.4, o.long + 3.4, a)) * sm(crest - 1.4, crest - 0.4, a),
+    land = (x, z) => {
+      const [u, v] = o.to(x, z),
+        a = abs(u),
+        w = how(a, abs(v)),
+        y = gy(x, z);
+      return w ? mix(y, o.y + cl((o.long - a) / BEVEL - 0.09, 0, deck), w) : y;
+    },
+    inside = (a, b) => abs(b) < o.half + 0.05 && abs(a) < o.long,
+    lie = (a, b) => bed(o, a, cl(b, -o.half, o.half)) * sm(0, 0.8, o.long - abs(a)),
+    covers = (x, z) => {
+      const [a, b] = o.to(floor(x) + 0.5, floor(z) + 0.5);
+      return abs(a) < o.long + 4.2 && abs(b) < o.half + 3.2;
+    };
+  return {
+    crest,
+    land,
+    covers,
+    stand(x, z) {
+      const [a, b] = o.to(x, z);
+      return inside(a, b) ? o.y + lie(a, b) : land(x, z);
+    },
+    ground(uv) {
+      const P = [],
+        N = [],
+        U = [],
+        O = [],
+        I = [],
+        put = (x, y, z, n, own, far = [0, 0, 0]) => {
+          P.push(x, y, z);
+          N.push(...n);
+          U.push(...own);
+          O.push(...far);
+        },
+        slope = (f, x, z, e) => {
+          const dx = f(x - e, z) - f(x + e, z),
+            dz = f(x, z - e) - f(x, z + e),
+            l = hypot(dx, 2 * e, dz);
+          return [dx / l, (2 * e) / l, dz / l];
+        },
+        // each metre of the lidar grid becomes 6 by 6 squares, so its edges still meet the ground around it
+        n = 6,
+        far = ceil(o.long + 6);
+      for (let i = floor(o.x) - far; i <= o.x + far; i++)
+        for (let j = floor(o.z) - far; j <= o.z + far; j++) {
+          if (!covers(i, j)) continue;
+          const first = P.length / 3;
+          for (let q = 0; q <= n; q++)
+            for (let p = 0; p <= n; p++) {
+              const x = i + p / n,
+                z = j + q / n,
+                [a, b] = o.to(x, z);
+              put(x, land(x, z), z, slope(land, x, z, mix(1, 0.2, how(abs(a), abs(b)))), uv(x, z));
+              if (p && q) {
+                const k = first + q * (n + 1) + p;
+                I.push(k - n - 2, k - 1, k - n - 1, k - n - 1, k - 1, k);
+              }
+            }
+        }
+      // the floor takes its color from the wash in front of each mouth, and slips under the ground there
+      const first = P.length / 3,
+        len = 110,
+        wide = 22,
+        out = o.long + 0.5,
+        floor_ = (x, z) => {
+          const [a, b] = o.to(x, z);
+          return lie(a, b);
+        };
+      for (let i = 0; i <= len; i++)
+        for (let j = 0; j <= wide; j++) {
+          const a = mix(-out, out, i / len),
+            b = mix(-o.half - 0.04, o.half + 0.04, j / wide),
+            [x, z] = o.at(a, b),
+            from = (s) => uv(...o.at(s * (o.long + cl((o.long - abs(a)) * 0.6, -0.5, 2.2)), b)),
+            s = a < 0 ? -1 : 1,
+            t = 0.5 - 0.5 * sm(0, 7, abs(a));
+          put(x, o.y + lie(a, b) - 0.03 * sm(o.long - 0.05, out, abs(a)), z, slope(floor_, x, z, 0.15), from(s), [...from(-s), max(t, 0.001)]);
+          if (i && j) {
+            const k = first + i * (wide + 1) + j;
+            I.push(k - wide - 2, k - wide - 1, k - 1, k - 1, k - wide - 1, k);
+          }
+        }
+      return geometry(
+        [
+          ["position", P, 3],
+          ["normal", N, 3],
+          ["uv", U, 2],
+          ["other", O, 3],
+        ],
+        I,
+      );
+    },
   };
 }
 // the share of the view one mouth fills
 const open = (o, a) => {
-  const d = o.crown + 0.6 - a;
+  const d = o.crown + 1.2 - a;
   return 0.5 - (0.5 * d) / hypot(d, o.R * 0.85);
 };
 
@@ -588,7 +760,7 @@ const PLACE_IN = {
 };
 
 // ---- fence: where it runs, and a post every 10 ft
-function fenceLine(way, side, setback, tube, face, gy) {
+function fenceLine(way, side, setback, tube, crest, gy) {
   const runs = [[]],
     corner = (p) => {
       runs[runs.length - 1].push(p);
@@ -600,7 +772,7 @@ function fenceLine(way, side, setback, tube, face, gy) {
     };
   if (tube) {
     // in from both sides to a stretch 30 ft long right above the mouth
-    const reach = 4.572 + (setback - face.top) * 1.65,
+    const reach = 4.572 + (setback - crest) * 1.65,
       [ax, , az] = way.at(0, side),
       [bx, , bz] = way.at(0, 0),
       [cx, , cz] = way.at(1, 0),
@@ -608,7 +780,7 @@ function fenceLine(way, side, setback, tube, face, gy) {
       along = (cz - bz) * tube.ux - (cx - bx) * tube.uz > 0 ? 1 : -1;
     for (let u = way.from; u < -reach - 1; u += 4) runs[0].push(put(u));
     corner(put(-reach));
-    for (const b of [-4.572, 4.572]) corner(tube.at(out * (face.top - 0.1), along * b));
+    for (const b of [-4.572, 4.572]) corner(tube.at(out * (crest + 0.05), along * b));
     corner(put(reach));
     for (let u = reach + 4; u < way.to; u += 4) runs[runs.length - 1].push(put(u));
   } else for (let u = way.from; u < way.to; u += 4) runs[0].push(put(u));
@@ -631,11 +803,7 @@ function fenceLine(way, side, setback, tube, face, gy) {
         id = posts.length,
         bend = k === n && r < runs.length - 1,
         brace = bend || k === 0 || k % every === every >> 1;
-      let y = gy(x, z);
-      if (tube) {
-        const [a, b] = tube.to(x, z);
-        if (abs(b) < 5 && abs(a) < tube.long) y = max(y, tube.y + (tube.long - abs(a)) / BEVEL - 0.05);
-      }
+      const y = gy(x, z);
       posts.push({
         x,
         y,
@@ -1124,7 +1292,7 @@ function caught(lines, gy, wind) {
 // ---- the arch. Here x runs along the barrel, y up from its floor and z across it
 // what the sky lights in there: both mouths, each from its own side, so the corrugations stand out
 const GLOOM = (o) => `
-  float mouth(float a){float d = ${num(o.crown + 0.6)} - a; return .5 - .5 * d / length(vec2(d, ${num(o.R * 0.85)}));}
+  float mouth(float a){float d = ${num(o.crown + 1.2)} - a; return .5 - .5 * d / length(vec2(d, ${num(o.R * 0.85)}));}
   `;
 const LEAN = (o) => num(o.long) + " - " + num(BEVEL) + " * vP.y";
 function barrel(o) {
@@ -1150,10 +1318,8 @@ function barrel(o) {
       }
     }
   const m = patch(
-    new THREE.MeshStandardMaterial({
-      color: "#a4aaac",
-      roughness: 0.5,
-      metalness: 0.2,
+    new THREE.MeshLambertMaterial({
+      color: "#a9acad",
       side: THREE.DoubleSide,
       alphaToCoverage: true,
     }),
@@ -1174,8 +1340,8 @@ function barrel(o) {
         // zinc: dull patches, runs down the wall, red dust and rust near the floor
         float dull = rn(vec2(a * 2.3, arc * 1.7)), run = rn(vec2(a * 11., arc * .8)) * .6 + .4 * rn(vec2(a * 37., arc * 1.7)), low = vP.y + (run - .5) * .5;
         diffuseColor.rgb *= (.74 + .22 * dull + .2 * rn(vec2(a, arc) * 31.)) * mix(1., .86 + .14 * wave, bump_);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .2, .135), .62 * smoothstep(.75, .02, low) + .16 * smoothstep(1.9, .4, low));
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .1, .055), .75 * smoothstep(.62, .74, rn(vec2(a * 6., arc * 3.) + 9.) * .7 + .3 * run) * smoothstep(1.2, .1, vP.y));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .2, .135), .6 * smoothstep(.2, .02, vP.y + (run - .5) * .16) + .1 * smoothstep(.9, .1, low));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.21, .1, .055), .6 * smoothstep(.55, .74, rn(vec2(a * 6., arc * 3.) + 9.) * .7 + .3 * run) * smoothstep(.28, .06, vP.y));
         // plates: a lap with a bolt on every corrugation along the barrel, and laps round it every 10 ft
         knob = vec2(0.);
         float bolts = 0., shade_ = 0., seam = 0., stain = 0., pt = fwidth(arc);
@@ -1203,9 +1369,12 @@ function barrel(o) {
         normal = normalize(normal); if (dot(normal, vViewPosition) < 0. && dot(wall, vViewPosition) < 0.) normal = -normal;
         vec3 nonPerturbedNormal = normal;`,
       aomap_fragment: `
-        { float e0 = mouth(a), e1 = mouth(-a), f = dot(normal, axis);
-          float lit = .74 + 2.3 * (e0 * (.3 + 1.7 * max(0., f + .1)) + e1 * (.3 + 1.7 * max(0., .1 - f)));
-          reflectedLight.indirectDiffuse *= min(lit, 1.8); reflectedLight.indirectSpecular *= min(lit, 1.2) * min(1., .25 + 2. * (e0 + e1)); }`,
+        { float e0 = mouth(a), e1 = mouth(-a), f = dot(normal, axis), low_ = 1. + .7 * smoothstep(1.9, .2, vP.y);
+          float lit = .7 + 2.6 * low_ * (e0 * (.3 + 1.7 * max(0., f + .1)) + e1 * (.3 + 1.7 * max(0., .1 - f)));
+          // the sky at each end, mirrored in the zinc
+          float along = dot(reflect(-normalize(vViewPosition), normal), axis);
+          reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(1.12 * lit, 3.)
+            + vec3(.5, .49, .49) * (.35 + .65 * dull) * (e0 * smoothstep(.1, 1., along) + e1 * smoothstep(.1, 1., -along)); }`,
     },
   );
   const mesh = new THREE.Mesh(
@@ -1304,7 +1473,7 @@ function collars(o) {
         float b = abs(vP.z), y = vP.y, ring = length(vec2(y - ${num(o.c)}, vP.z)) - ${num(o.R)} - ${num(DEEP)} * cos(6.2831853 / ${num(PITCH)} * vP.x);
         diffuseColor.a = clamp(ring / max(1e-4, fwidth(ring)) + .5, 0., 1.);
         if (diffuseColor.a < .02) discard;
-        vec2 q = vec2(vP.z, y * 1.17), id = vec2(sign(vP.z), 0.);
+        vec2 q = vec2(vP.z, y * 1.76), id = vec2(sign(vP.z), 0.);
         float pw = fwidth(vP.z) + fwidth(y), side = b * .9 - y + .55, joint = 9.;
         // slabs: three up each side and one over the crown
         float c0 = abs(y - .5 - .05 * b), c1 = abs(y - 1.2 - .03 * b), v0 = abs(b - .92 - .2 * (y - 2.5));
@@ -1348,71 +1517,14 @@ const soft = (x, z) => {
   // silt lies higher against the walls, and hooves have worn the middle
   bed = (o, a, b) =>
     0.05 * (soft(a * 0.8, b * 0.8) - 0.5) + 0.035 * (soft(a * 2.7 + 9, b * 2.7) - 0.5) + 0.1 * (b / o.half) ** 4 - 0.015;
-// bare red dirt through the barrel. It fades into the ground outside
-const APRON = 2.6;
-function floorMesh(o, gy, chip) {
-  const n = 96,
-    w = 24,
-    P = [],
-    I = [];
-  for (let i = 0; i <= n; i++)
-    for (let j = 0; j <= w; j++) {
-      const a = mix(-o.long - APRON, o.long + APRON, i / n),
-        b = mix(-o.half - 1.15, o.half + 1.15, j / w),
-        // the ground outside, never the fill over the mouth
-        e = max(abs(a), o.long + 0.35) * Math.sign(a || 1),
-        [x, z] = o.at(e, cl(b, -o.half + 0.4, o.half - 0.4)),
-        out = cl(gy(x, z) - o.y, -0.3, 0.15) + 0.012;
-      P.push(a, mix(bed(o, a, cl(b, -o.half, o.half)), out, sm(o.long - 0.6, o.long + 0.4, abs(a))), b);
-      if (i && j) {
-        const k = i * (w + 1) + j;
-        I.push(k - w - 2, k - w - 1, k - 1, k - 1, k - w - 1, k);
-      }
-    }
-  const m = patch(
-    new THREE.MeshLambertMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
-    "floor" + o.long + o.R,
-    { chip },
-    PLACE,
-    {
-      head: "varying vec3 vP;uniform sampler2D chip;vec2 dent;\n" + NOISE + GLOOM(o),
-      color_fragment: `
-        vec2 g = vP.xz; vec4 c1 = texture2D(chip, g / 1.9), c2 = texture2D(chip, vec2(g.x * .8 + g.y * .6, g.y * .8 - g.x * .6) / 5.3), c3 = texture2D(chip, g.yx / .83);
-        float big = rn(g * .7) * .6 + rn(g * 2.3) * .4, clod = smoothstep(.42, .7, rn(g * 1.1 + 5.) * .6 + .4 * rn(g * 3.7));
-        // only some of the stones in the tile show, as clods and grit in smooth silt
-        float k1 = smoothstep(.62, .9, c1.b) * (.25 + .75 * clod), k2 = smoothstep(.55, .85, c2.b) * clod, k3 = smoothstep(.75, .95, c3.b) * .7;
-        vec3 red = mix(vec3(.215, .118, .08), vec3(.315, .195, .14), big) * (.86 + .28 * rn(g * 19.));
-        red *= mix(1., mix(.55, 1.22, c1.a), k1) * mix(1., mix(.6, 1.15, c2.a), k2) * mix(1., mix(.6, 1.25, c3.a), k3);
-        diffuseColor.rgb = red;
-        float out_ = abs(vP.x) - ${num(o.long)}, wide = abs(vP.z) - ${num(o.half)};
-        // solid wherever inArch() takes the ground away
-        float fade = max((out_ - .55) / ${num(APRON - 0.7)}, step(0., out_) * wide / .65);
-        diffuseColor.a = 1. - smoothstep(0., 1., fade + (rn(g * 1.9) - .5) * .8 * smoothstep(0., .3, fade));
-        diffuseColor.a *= smoothstep(${num(APRON)}, ${num(APRON - 0.5)}, out_);
-        dent = (c1.xy * 2. - 1.) * 1.1 * k1 + (c2.xy * 2. - 1.) * 1.1 * k2 + (c3.xy * 2. - 1.) * .8 * k3 + (vec2(rn(g * 7.), rn(g * 7. + 40.)) - .5) * .5;`,
-      normal_fragment_maps: `
-        normal = normalize(normal - dent.x * normalize((viewMatrix * vec4(${num(o.ux)}, 0., ${num(o.uz)}, 0.)).xyz) - dent.y * normalize((viewMatrix * vec4(${num(-o.uz)}, 0., ${num(o.ux)}, 0.)).xyz));`,
-      aomap_fragment: `
-        { float shut = min(1.2, .82 + 1.2 * (mouth(vP.x) + mouth(-vP.x)));
-          shut *= 1. - .35 * smoothstep(.45, 0., ${num(o.half)} - abs(vP.z)) * step(abs(vP.x), ${num(o.long)});
-          reflectedLight.indirectDiffuse *= shut; }`,
-    },
-  );
-  const mesh = new THREE.Mesh(
-    geometry([["position", P, 3]], I),
-    m,
-  );
-  mesh.receiveShadow = true;
-  return mesh;
-}
 function stones(o) {
-  const n = 170,
+  const n = 150,
     m = patch(new THREE.MeshLambertMaterial({ vertexColors: true }), "stone" + o.long + o.R, {}, {
       head: "varying float vX;\n",
       begin_vertex: "#include <begin_vertex>\nvX=0.;\n#ifdef USE_INSTANCING\nvX=instanceMatrix[3].x;\n#endif",
     }, {
       head: "varying float vX;\n" + GLOOM(o),
-      aomap_fragment: "reflectedLight.indirectDiffuse *= min(1.2, .82 + 1.2 * (mouth(vX) + mouth(-vX)));",
+      aomap_fragment: `reflectedLight.indirectDiffuse = diffuseColor.rgb * ${BOUNCE} * min(2., .8 + 1.6 * (mouth(vX) + mouth(-vX)));`,
     }),
     mesh = new THREE.InstancedMesh(rock(9, 1), m, n),
     M = new THREE.Matrix4(),
@@ -1420,7 +1532,7 @@ function stones(o) {
     c = new THREE.Color();
   for (let i = 0; i < n; i++) {
     const r = (k) => rnd(i, k, 281),
-      a = (r(1) - 0.5) * 2 * (o.long + 0.2),
+      a = (r(1) - 0.5) * 2 * (o.long - 0.6),
       // most have been kicked to the sides
       b = (r(2) < 0.6 ? Math.sign(r(3) - 0.5) * (0.98 - 0.45 * r(3) ** 2) : 1.6 * (r(3) - 0.5)) * (o.half - 0.12),
       s = 0.12 + 0.75 * r(4) ** 5;
