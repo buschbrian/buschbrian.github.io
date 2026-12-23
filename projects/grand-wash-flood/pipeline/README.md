@@ -23,6 +23,8 @@ uv run --no-project --python ../local/venv python bucket.py pull
 
 To change only the page's look, skip the login and run `bucket.py pull web`. That step needs Python but none of the packages.
 
+Run every script here the same way, from `pipeline/`, with `uv run --no-project --python ../local/venv python` in front of its name.
+
 Everything lands in `projects/grand-wash-flood/local/`, which Git ignores. Set `GRAND_WASH` to use another folder for the scripts. The page can only read `local/`.
 
 ## See a change
@@ -57,12 +59,12 @@ These work in the address, joined with `&`:
 The current run is `a50`: rain times 0.5, 3 mm an hour soaking in, roughness 0.035. This makes a run called `a60` with 8 threads:
 
 ```sh
-python flood_basin.py 0.6 a60 8 0.001 3 0.035
-python score.py a60
-python flood_local.py lot a60 8
-python flood_local.py wash a60 8
-python pack_canyon_water.py a60
-python pack_trailhead_water.py a60
+uv run --no-project --python ../local/venv python flood_basin.py 0.6 a60 8 0.001 3 0.035
+uv run --no-project --python ../local/venv python score.py a60
+uv run --no-project --python ../local/venv python flood_local.py lot a60 8
+uv run --no-project --python ../local/venv python flood_local.py wash a60 8
+uv run --no-project --python ../local/venv python pack_canyon_water.py a60
+uv run --no-project --python ../local/venv python pack_trailhead_water.py a60
 ```
 
 `flood_basin.py` covers the whole drainage in 6 m cells and feeds the two 1 m models in `flood_local.py`. `score.py` prints when water reaches each place, to hold against the clues in `docs/grand-wash-flood-2026-12-23.md`. On a 20-thread laptop using 10 threads, the three models took 7, 6 and 3 minutes.
@@ -87,8 +89,8 @@ No script downloads the lidar tiles, the radar volumes, the hourly rain or most 
 ## Publish new data
 
 ```sh
-python bucket.py push-web v2
-python bucket.py push-work work-model
+uv run --no-project --python ../local/venv python bucket.py push-web v2
+uv run --no-project --python ../local/venv python bucket.py push-work work-model
 ```
 
 The first uploads `local/web/` as a new version and changes `data.js` and `manifest.json`. Commit both with the change. Never reuse a version number, because browsers keep each one for a year. The second replaces an archive in the private bucket; the names are in `PARTS` in `bucket.py`.

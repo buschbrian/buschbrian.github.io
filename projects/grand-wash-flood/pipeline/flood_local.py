@@ -18,7 +18,7 @@ dx = 1.0
 z = D["z"][int(D["y1"] - Y1) : int(D["y1"] - Y1) + ny, int(X0 - D["x0"]) : int(X0 - D["x0"]) + nx].astype("f4").copy()
 z0 = z.copy()
 at = lambda x, y: (int(YN - y), int(x - XW))
-# the three trucks, parked nose to tail on the wash side of the road, as blocks 1.1 m high (they let water under the body)
+# An early guess at where the trucks stood, kept for the printout. The scene uses the spots in pack_trailhead_water.py.
 TR = [(-50.5, 82.0, -100), (-52.0, 72.5, -98), (-53.5, 60.0, -97)]
 B = np.load(W + f"work/flood_{tag}.npz")
 S = B["sq"]
