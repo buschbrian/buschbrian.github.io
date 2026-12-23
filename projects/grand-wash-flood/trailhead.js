@@ -1,6 +1,6 @@
 // The Grand Wash trailhead during the flood: the lot on its bank, the road in the wash with three parked trucks, and Bear
 // Canyon pouring off the cliff. Meters: x east, y up, z south, from 481000 E 4235000 N 1600 m. The ground and the plants are USGS lidar,
-// the water is the 1 m flood model. Rock color comes from photos by bobistraveling (CC BY 2.0). Cars, ripples, spray and
+// the water is the 1 m flood model. Rock color comes from photos by bobistraveling (CC BY 2.0). Cars, waves, driftwood, spray and
 // the finest ledges are drawn in.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -8,6 +8,7 @@ import { shrub, bunch, juniper, plantMaterial, portraits, portraitMesh } from ".
 import { rnd } from "./twigs.js";
 import { makeCar } from "./cars.js";
 import { DATA as D, buffer, unzip } from "./data.js";
+import { makeWater } from "./water.js";
 const { min, max, hypot, floor, sin, cos, PI } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   sm = (a, b, v) => {
@@ -331,7 +332,9 @@ export async function makeTrailhead(K) {
     E = new THREE.Euler(),
     V = new THREE.Vector3(),
     Z = new THREE.Vector3();
+  const strewn = []; // [thing, material], so the flood can part around the blocks
   const scatter = (forms, mat, list, cast) => {
+    for (const v of list) if (v.s > 0.9) strewn.push([v, mat]);
     const cells = new Map();
     list.forEach((v, i) => {
       const k = [i % forms.length, floor(v.x / 60), floor(v.y / 60)].join();
@@ -678,74 +681,130 @@ export async function makeTrailhead(K) {
     ["pickup", "#a6a39e", 113, 110.6, -84],
   ].forEach((c) => park(...c));
   UNDER.value = shadeUnder();
-  // the flood
-  const WAVE = `uniform float time;vec2 g2(vec2 p){float a=gh(p)*6.2831853;return vec2(cos(a),sin(a));}float pn(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(dot(g2(i),f),dot(g2(i+vec2(1,0)),f-vec2(1,0)),u.x),mix(dot(g2(i+vec2(0,1)),f-vec2(0,1)),dot(g2(i+vec2(1,1)),f-vec2(1,1)),u.x),u.y);}
-    float ridge(vec2 p){float n=pn(p);return .30-sqrt(n*n+.012);}
-    float bumps(vec2 q,vec2 d){vec2 s=vec2(dot(q,d),dot(q,vec2(-d.y,d.x)));return pn(q*.16)*.45+pn(q*.33)*.55+ridge(q*.72+4.)*.42+ridge(q*1.7+vec2(3.,8.))*.22+pn(q*3.9)*.10+pn(q*8.5)*.045;}
-    // the pattern rides the current: two copies, each fading out before it stretches too far
-    const vec2 TK[3]=vec2[3](vec2(${G.trucks[0][0].toFixed(1)},${G.trucks[0][1].toFixed(1)}),vec2(${G.trucks[1][0].toFixed(1)},${G.trucks[1][1].toFixed(1)}),vec2(${G.trucks[2][0].toFixed(1)},${G.trucks[2][1].toFixed(1)}));float ride(vec2 p,vec2 v,float amp){float T=2.4,a=fract(time/T),b=fract(time/T+.5);vec2 d=normalize(v+1e-4);return amp*mix(bumps(p-v*(a-.5)*T,d),bumps(p-v*(b-.5)*T+37.,d),abs(a*2.-1.));}
-    float lace(vec2 p,vec2 v){float T=2.4,a=fract(time/T),b=fract(time/T+.5),s=0.;vec2 d=normalize(v+1e-4);for(int i=-2;i<=2;i++){vec2 o=d*float(i)*.55;vec2 x=p+o-v*(a-.5)*T,y=p+o-v*(b-.5)*T+37.;s+=mix(gn(x*.55)*.35+gn(x*1.5)*.4+gn(x*4.3)*.25,gn(y*.55)*.35+gn(y*1.5)*.4+gn(y*4.3)*.25,abs(a*2.-1.));}return s/5.;}\n`;
-  const waterMat = new THREE.ShaderMaterial({
-    transparent: true,
-    fog: false,
-    uniforms: {
-      ...lv,
-      time: U.time,
-      storm: U.storm,
-      sunD: U.sunD,
-      sunC: U.sunC,
-      skyC: U.skyC,
-      fogC: U.fogC,
-      fogD: U.fogD,
-      tele: U.tele,
-      fallNow: U.fall,
+  // the flood (water.js)
+  const wetAt = (x, y, o) => {
+      const i = floor(x - W.x0),
+        j = floor(W.y1 - y),
+        k = 4 * (j * W.nx + i) + o;
+      return i < 0 || j < 0 || i >= W.nx || j >= W.ny ? 0 : lerp(tA.image.data[k], tB.image.data[k], U.k.value);
     },
-    vertexShader:
-      NOISE +
-      LEVEL +
-      WAVE +
-      "varying vec3 vP;void main(){vec2 p=vec2(position.x,-position.z);vec4 f=flow(p);float d=max(f.x-ground(p),0.),sp=length(f.yz);vP=vec3(position.x,f.x+ride(p,f.yz,.42*smoothstep(.1,.9,d)*smoothstep(.3,3.5,sp)),position.z);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}",
-    fragmentShader:
-      NOISE +
-      LEVEL +
-      WAVE +
-      `uniform float storm,fogD,tele,fallNow;uniform vec3 sunD,sunC,skyC,fogC;varying vec3 vP;void main(){vec2 p=vec2(vP.x,-vP.z);vec4 f=flow(p);float d=f.x-ground(p);if(d<-.06||f.w<.3)discard;float dd=max(d,0.),sp=length(f.yz),amp=.42*smoothstep(.05,.7,dd)*smoothstep(.2,3.2,sp)+.03;vec3 v=cameraPosition-vP;float dist=length(v);v/=dist;float e=.05+dist*.0011*min(1.,1./tele*1.6);
-      float h=ride(p,f.yz,amp),hx=(ride(p+vec2(e,0.),f.yz,amp)-h)/e,hy=(ride(p+vec2(0.,e),f.yz,amp)-h)/e;vec3 n=normalize(vec3(-hx*1.7,1.,hy*1.7));vec2 dir=normalize(f.yz+1e-4);
-      // salmon mud: the color of the water in the videos
-      float silt=gn(p*.22-f.yz*0.)*.5+gn(p*.9)*.5;vec3 mud=mix(vec3(.47,.185,.118),vec3(.84,.46,.345),clamp(silt*.6+h/max(amp,.05)*.55+.15,0.,1.));
-      float lit=.10+.30*n.y+.80*dot(n,normalize(vec3(-.55,.80,.40)));vec3 lightC=skyC*1.02+sunC*max(dot(n,sunD),0.);vec3 c=mud*lightC*lit;
-      float lc=lace(p,f.yz),slopeDown=-(hx*dir.x+hy*dir.y),fast=smoothstep(1.6,4.6,sp),bank=1.-smoothstep(.03,.30,dd);float foam=smoothstep(.47,.66,lc+.27*fast+.22*bank*smoothstep(.4,2.,sp)+.35*clamp(slopeDown,0.,.6)-.16)*(.30+.70*fast);for(int i=0;i<3;i++){vec2 q=p-TK[i];float l=dot(q,dir),a=abs(dot(q,vec2(-dir.y,dir.x)));float bow=exp(-pow((l+3.0)/.75,2.))*exp(-a*a/2.6),side=smoothstep(-3.2,-2.,l)*exp(-max(l,0.)*.11)*exp(-pow((a-1.15-.16*max(l,0.))/(.38+.07*max(l,0.)),2.)),tail=smoothstep(2.6,3.4,l)*exp(-(l-3.)*.22)*exp(-a*a/1.4);foam=max(foam,(bow+side*.8+tail*.75)*smoothstep(.36,.60,lc+.06*gn(p*6.))*smoothstep(.5,1.8,sp)*1.2);}{vec2 sd=vec2(-dir.y,dir.x);float st=0.,Ts=3.,fa=fract(time/Ts),fb=fract(time/Ts+.5);for(int i=-3;i<=3;i++){vec2 o=p+dir*float(i)*1.5;vec2 xa=o-f.yz*(fa-.5)*Ts,xb=o-f.yz*(fb-.5)*Ts+19.;st+=mix(gn(xa*1.5)*.6+gn(xa*3.7)*.4,gn(xb*1.5)*.6+gn(xb*3.7)*.4,abs(fa*2.-1.));}st/=7.;foam=max(foam,smoothstep(.50,.62,st+.16*(lc-.5))*smoothstep(1.2,3.0,sp)*.70);float be=length((p-vec2(247.,109.))/vec2(11.,17.));foam=max(foam,smoothstep(1.15,.35,be+(lc-.5)*.9)*fallNow);}foam*=smoothstep(.02,.12,dd);c=mix(c,vec3(.92,.73,.62)*lightC*1.04,foam*.78);
-      float nv=max(dot(normalize(mix(n,vec3(0.,1.,0.),.3)),v),.03),fr=.025+.62*pow(1.-nv,4.);vec3 r=reflect(-v,n);float open=smoothstep(.15,.75,r.y);c=mix(c,mix(vec3(.34,.20,.15)*skyC,skyC*.95,open),fr*(1.-foam*.8));c+=sunC*pow(max(dot(r,sunD),0.),80.)*.6;
-      c=mix(c,fogC,1.-exp(-fogD*fogD*dist*dist));gl_FragColor=vec4(c,smoothstep(-.05,.05,d));\n#include <colorspace_fragment>\n}`,
-  });
-  {
+    wide = (x, y) =>
+      x > rx0 && x < rx1 && y > ry0 && y < ry1
+        ? hAt(x, y)
+        : fz[cl(floor((F.y1 - y) / F.s), 0, F.ny - 1) * F.nx + cl(floor((x - F.x0) / F.s), 0, F.nx - 1)];
+  const water = (() => {
     const P = [],
       I = [],
-      id = new Int32Array(wn).fill(-1);
-    for (let j = 0; j < W.ny; j++)
-      for (let i = 0; i < W.nx; i++)
-        if (near[j * W.nx + i]) {
-          id[j * W.nx + i] = P.length / 3;
-          P.push(W.x0 + i + 0.5, 0, -(W.y1 - j - 0.5));
-        }
+      id = new Int32Array(wn).fill(-1),
+      peak = W.times.indexOf(786) * wn * 3,
+      deep = (k) => bed[k] - 1 + wd[peak + k] / 50 - hAt(W.x0 + (k % W.nx) + 0.5, W.y1 - floor(k / W.nx) - 0.5),
+      inside = (x, y) => x > W.x0 && x < W.x0 + W.nx && y < W.y1 && y > W.y1 - W.ny,
+      cell = (x, y) => floor(W.y1 - y) * W.nx + floor(x - W.x0),
+      wet = [];
+    for (let k = 0; k < wn; k++)
+      if (near[k]) {
+        const x = W.x0 + (k % W.nx) + 0.5,
+          y = W.y1 - floor(k / W.nx) - 0.5;
+        id[k] = P.length / 3;
+        P.push(x, 0, -y);
+        if (deep(k) > 0.35) wet.push([x, y]);
+      }
+    // three times finer around the trucks, where the water parts
+    const fine = [16, 58, 134, 178];
     for (let j = 0; j < W.ny - 1; j++)
       for (let i = 0; i < W.nx - 1; i++) {
         const k = j * W.nx + i,
-          a = id[k],
-          b = id[k + 1],
-          c = id[k + W.nx],
-          d = id[k + W.nx + 1];
-        if (min(a, b, c, d) < 0) continue;
-        I.push(a, c, b, b, c, d);
+          x = W.x0 + i + 0.5,
+          y = W.y1 - j - 0.5,
+          q = [id[k], id[k + 1], id[k + W.nx], id[k + W.nx + 1]];
+        if (min(...q) < 0) continue;
+        if (x < fine[0] || x >= fine[1] || y < fine[2] || y >= fine[3]) {
+          I.push(q[0], q[2], q[1], q[1], q[2], q[3]);
+          continue;
+        }
+        const o = P.length / 3;
+        for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) P.push(x + a / 3, 0, -(y - b / 3));
+        for (let b = 0; b < 3; b++)
+          for (let a = 0; a < 3; a++) {
+            const v = o + b * 4 + a;
+            I.push(v, v + 4, v + 1, v + 1, v + 4, v + 5);
+          }
       }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
-    g.setIndex(I);
-    const o = new THREE.Mesh(g, waterMat);
-    o.frustumCulled = false;
-    o.renderOrder = 2;
-    S.add(o);
-  }
+    // the usual direction of flow in 2 m cells, spread a little way past the water's edge
+    const nx = W.nx / 2,
+      ny = W.ny / 2,
+      n = nx * ny,
+      w = new Float32Array(n);
+    let dx = new Float32Array(n),
+      dy = new Float32Array(n);
+    for (let k = 0; k < wn; k++) {
+      if (!near[k]) continue;
+      const c = (floor(k / W.nx) >> 1) * nx + ((k % W.nx) >> 1);
+      w[c] = 1;
+      for (let f = 10; f < W.n; f += 6) {
+        dx[c] += (wd[f * wn * 3 + wn + k] - 128) / 16;
+        dy[c] += (wd[f * wn * 3 + 2 * wn + k] - 128) / 16;
+      }
+    }
+    for (let r = 0; r < 14; r++)
+      [dx, dy] = [dx, dy].map((a) => {
+        const o = a.slice();
+        for (let k = nx; k < n - nx; k++)
+          if (w[k]) o[k] = 0.4 * a[k] + 0.15 * (a[k - 1] + a[k + 1] + a[k - nx] + a[k + nx]);
+        return o;
+      });
+    for (let k = 0; k < n; k++) {
+      const l = hypot(dx[k], dy[k]);
+      if (l > 1e-4) {
+        dx[k] /= l;
+        dy[k] /= l;
+      } else w[k] *= 0.02;
+    }
+    return makeWater({
+      S,
+      aniso: AN,
+      front:
+        LEVEL +
+        "float lev(vec2 p){return flow(p).x;}float bedz(vec2 p){return ground(p);}bool outside(vec2 p){return flow(p).w<.3;}float speed(vec2 p,vec4 st,float d){return dot(flow(p).yz,st.zw);}\n",
+      uniforms: {
+        ...lv,
+        time: U.time,
+        sunD: U.sunD,
+        sunC: U.sunC,
+        skyC: U.skyC,
+        fogC: U.fogC,
+        fogD: U.fogD,
+        tele: U.tele,
+        pool: U.fall,
+      },
+      field: { nx, ny, s: 2, x0: W.x0, y1: W.y1, dx, dy, w },
+      ground: wide,
+      base: (x, y) => hAt(x, y) + 1,
+      box: [W.x0, W.y1, W.nx, W.ny],
+      snags: G.plants
+        .filter(([x, y, h]) => h > 1.2 && inside(x, y) && deep(cell(x, y)) > 0.12)
+        .map(([x, y, h]) => ({ x, y, r: 0.2 + 0.12 * h }))
+        .concat(
+          strewn
+            .filter(([v, m]) => m === block && inside(v.x, v.y) && deep(cell(v.x, v.y)) > 0.1)
+            .map(([v]) => ({ x: v.x, y: v.y, r: v.s * 0.5 })),
+        ),
+      shape: { P, I },
+      wet,
+      level: (x, y) => wetAt(x, y, 0),
+      depth: (x, y) => wetAt(x, y, 0) - hAt(x, y),
+      current: (x, y) => [wetAt(x, y, 1), wetAt(x, y, 2)],
+      trucks: G.trucks,
+      bits: [16, 50, 60],
+      drops: 700,
+      foamy: 0.55,
+      rough: 0.8,
+      streak: 0.5,
+      crest: 0.45,
+      tone: 1,
+      rock: [0.36, 0.19, 0.13],
+    });
+  })();
   // Bear Canyon coming off the cliff: sheets of water thrown clear of the lip. A pattern set at the lip falls with the water and stretches as it speeds up
   const LIP = [249.2, 94.2, 73.1],
     FOOT = 48.9,
@@ -933,6 +992,7 @@ export async function makeTrailhead(K) {
       const [q, b] = base(m);
       U.fall.value = b / 5.5;
       api.flow = q;
+      water.aim();
       sun.intensity = e.direct;
       hemi.intensity = api.sky = e.hemi * 1.16;
       fill_.intensity = e.hemi * 0.42;
@@ -967,6 +1027,7 @@ export async function makeTrailhead(K) {
         if (go.k === 1) go = null;
       }
       ctl.update();
+      water.step(d);
       U.tele.value = Math.tan((20 * PI) / 180) / Math.tan((cam.fov * PI) / 360);
       const lo = hAt(cam.position.x, -cam.position.z) + 1.2;
       if (!go && cam.position.x > rx0 && -cam.position.z < ry1 && cam.position.y < lo) cam.position.y = lo;
