@@ -243,3 +243,15 @@ test("The hind leg swings through without lifting its stifle up the flank", () =
   assert.ok(Math.max(...hip) < 34, `the hip flexes ${Math.max(...hip).toFixed(0)} degrees`);
   assert.ok(Math.max(...toe) > 0.075, "the hoof clears the ground");
 });
+
+test("a deer that looks at the camera turns away smoothly as the camera passes behind it", () => {
+  for (let who = 0; who < 4; who++)
+    for (let clock = 0; clock < 40; clock += 0.5) {
+      let last = null;
+      for (let seen = 1.2; seen < 3.14; seen += 0.01) {
+        const yaw = mind(clock, who, seen).look[0];
+        if (last !== null) assert.ok(Math.abs(yaw - last) < 0.05, `deer ${who} at ${clock} s`);
+        last = yaw;
+      }
+    }
+});

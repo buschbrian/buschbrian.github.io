@@ -59,3 +59,10 @@ test("the small deer on the map can use the skinning of the life-size ones", () 
   assert.equal(names.length, 3);
   for (const name of names) assert.doesNotMatch(read("deer.js"), new RegExp(`\\b${name}\\(`));
 });
+
+test("the deer viewer and the film give the model's own counts", async () => {
+  const { BONES, V } = await import("../projects/mule-deer-migration/body.js");
+  assert.ok(read("turntable.js").includes(`"${BONES.length} bones.`));
+  assert.ok(read("turntable.js").includes(`"${V.length} rounded parts`));
+  assert.ok(read("pipeline/film.js").includes(`"${V.length} body parts"`));
+});

@@ -427,7 +427,7 @@ export function mind(clock, who, seen, graze = 0, still = 0, eat = graze) {
     from = 1.5 + 3 * chance(who, n + 10),
     until = from + 3 + 1.3 * chance(who, n + 40),
     quick = 0.75 + 0.5 * chance(who, n + 60), // no two turns take the same time
-    turned = (late) => pulse(t - late, from, until, quick) * (1 - graze) * (Math.abs(seen) < 2.3 ? 1 : 0),
+    turned = (late) => pulse(t - late, from, until, quick) * (1 - graze) * (1 - ss(1.8, 2.4, Math.abs(seen))),
     glance = turned(0),
     neck = turned(0.25),
     // a deer that has stopped looks up, eases, and looks up again

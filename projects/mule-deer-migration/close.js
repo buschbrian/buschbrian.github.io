@@ -833,7 +833,7 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       }
       mark.position.set(x, y + 0.7, z);
       const hp = (0.93 * vh) / (2 * d * Math.tan((cam.fov * PI) / 360));
-      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(2600, 4600, d));
+      MU.o.value = (1 - sm(14, 60, hp)) * (1 - sm(4300, 7300, d));
       MU.px.value = pr;
       mark.visible = MU.o.value > 0.01;
       return d;

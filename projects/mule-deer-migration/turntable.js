@@ -7,7 +7,7 @@ const say = root.querySelector("#build-say");
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const WORDS = [
   "30 bones. They carry the walk, and the skin and muscles follow.",
-  "128 rounded parts, each tied to one bone.",
+  "130 rounded parts, each tied to one bone.",
   "The parts melt into one skin, so the seams disappear.",
   "The light and dark of the coat come from my own photo of a mule deer.",
   "150,000 separate hairs follow the direction the coat lies.",
