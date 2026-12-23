@@ -107,6 +107,7 @@ test("Interactive maps and standalone 3D apps appear in the Projects catalog", (
     "/projects/scent-strata/",
     "/projects/grand-wash-flood/",
     "/projects/mule-deer-migration/",
+    "/projects/moab-exposure/",
     "/projects/wasatch-avalanches/",
     "/projects/great-salt-lake-sculpture/",
     "/projects/where-utah-gets-dark/",

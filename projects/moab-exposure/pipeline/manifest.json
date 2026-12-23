@@ -1,0 +1,210 @@
+{
+ "version": "v1",
+ "uploaded": true,
+ "files": {
+  "colorado-mid-drop.webp": [
+   278244,
+   "02c33124af415226305452a9a57d89629ce487d0c4a75b001906ed0c801ec832"
+  ],
+  "colorado-mid-ground.webp": [
+   752328,
+   "0c60dac4059a4b57cb2fc6e8cd764b68f28efd819085b24454c60fefdd14f5da"
+  ],
+  "colorado-mid-sky.webp": [
+   209904,
+   "bbd4dda8a67bfd3431a5c2043a9e77358f2a9afec8ba1cde23772d9f6ba26b72"
+  ],
+  "colorado-mid.gz": [
+   1630239,
+   "d1eb90d89583545ff57a6fc79990462b470d1703641150a8e416c2f686266223"
+  ],
+  "colorado-near-drop.webp": [
+   312660,
+   "f17e8d627696b2a7beb443b805d5b83954b35dd0055186c31103bec24aa5d7c7"
+  ],
+  "colorado-near-ground.webp": [
+   826396,
+   "49b9aef484554b435027c948c571992af5730c580b0a7f5db6699fe5a32e3d5e"
+  ],
+  "colorado-near-sky.webp": [
+   159496,
+   "421ec6e02a8daaa69acce17e5765decc01ee9ff90581b067b7323211427ecd31"
+  ],
+  "colorado-near.gz": [
+   1079748,
+   "c5a7d2358c19322d533f9be8a9eef110fc904e637197b0f20da1fc0465d9f501"
+  ],
+  "colorado-plants.gz": [
+   80199,
+   "a806407fd088a0afcdf7b0e7605aef6efe6f9822609ebc6a392a94a62b69d7df"
+  ],
+  "deadhorse-mid-drop.webp": [
+   405928,
+   "61879c3a1548757195a72a7056f39e9668e5d847031b7bbd76572389185169df"
+  ],
+  "deadhorse-mid-ground.webp": [
+   594178,
+   "fed586c6c2ab88fab8719203f58defcf4a917a7e0c9507dca1b4c5613ace577f"
+  ],
+  "deadhorse-mid-sky.webp": [
+   275444,
+   "f636c8367125263aee917cf50dd7b8f174ffc9fa1bbebb2ae7ddc02eec65cd6f"
+  ],
+  "deadhorse-mid.gz": [
+   1723264,
+   "504929348c1dca0b02840d9afbf1c879e230aba85e7fc0727ccd1af936303ac3"
+  ],
+  "deadhorse-near-drop.webp": [
+   290308,
+   "43b432283f90aff44cd13c1fe781145c368e698e81ecb77725fe87bc52c6bf47"
+  ],
+  "deadhorse-near-ground.webp": [
+   482032,
+   "da1c08c588eaab91c0c358cd43ccbebecb84e1864d97befe2170ceefd6aa35cd"
+  ],
+  "deadhorse-near-sky.webp": [
+   134442,
+   "b119f266c52f087af1a30961f70d39783c6ad65ec43cc5dd21540fb5e8202aa9"
+  ],
+  "deadhorse-near.gz": [
+   1014165,
+   "def5fc48e662b05b1bfa639af2dd01c613e58a2c18e4259cfcdecaa4532664b3"
+  ],
+  "deadhorse-plants.gz": [
+   38302,
+   "84e85a5495b350723f55936c6e75c05eda2f506fdf8d5891a6e4dfaaccb6747f"
+  ],
+  "far-ground.webp": [
+   54966,
+   "f8a0a40cfbd4b700c26a2190e1565cb2437bd886b41e2bfa6ae54f508d990e3c"
+  ],
+  "far.gz": [
+   1438295,
+   "cb7ee8855828642898045908af30e2c77baecde9af0f2ae77b7fad3eb395953b"
+  ],
+  "green-mid-drop.webp": [
+   350722,
+   "3b6397168ce114b77fe5a3b74d556b537995e6f08ad2795ca7e65d52e1197a4a"
+  ],
+  "green-mid-ground.webp": [
+   629094,
+   "e1fa8c2396ea7905f177c0957d11073a229cc89fab78f6c6831b79f5b0feb0c2"
+  ],
+  "green-mid-sky.webp": [
+   257500,
+   "4fb57d970b0574bd69dda7d934fe8ad9743420917ca19ac1899685390ac82a67"
+  ],
+  "green-mid.gz": [
+   1766251,
+   "8f2f9b0b130938ff8810d8f13a9e88701f3bfe1a7f646dc2ddf1c46e965e1ad2"
+  ],
+  "green-near-drop.webp": [
+   246958,
+   "2c5cabcd008ca81f71a147a7f76d9457c6510942bf6c104c6fd303d2ae617f1d"
+  ],
+  "green-near-ground.webp": [
+   673508,
+   "e5a4e729869eee05b2a5ad7b62c19dcd69bfcec33a3827147fca695976f851e7"
+  ],
+  "green-near-sky.webp": [
+   165866,
+   "e20ed915828babc6b2317d7862d353debc401061098171374f7559db5ecdac92"
+  ],
+  "green-near.gz": [
+   1022846,
+   "a79eb5ef0de7a1e898e940f1347c385b4acc853d0ef6f9c88c2b49e1b6622183"
+  ],
+  "green-plants.gz": [
+   38629,
+   "8e28df429eb7296d7714ce8726f7b5836426e66a74dd2a7dbe919b287bc695be"
+  ],
+  "mineral-mid-drop.webp": [
+   238748,
+   "ba04a194996fa67da9aac0a91b5d62de0ec355076e6773118d8e63b50f43ffbd"
+  ],
+  "mineral-mid-ground.webp": [
+   530870,
+   "c17f834d0d4d075957d0c3b03b0adf22b1f9331eb6dc91086ea6f407e86f67ee"
+  ],
+  "mineral-mid-sky.webp": [
+   141554,
+   "f8e0879be8f779c2e6e81388ca01e02750a2162180ce1485769080fe5598a564"
+  ],
+  "mineral-mid.gz": [
+   1405471,
+   "25e6ba235d3003af35a90ea85e76872ada093d506f5a438f2eaef0399bb9e109"
+  ],
+  "mineral-near-drop.webp": [
+   214914,
+   "1a45a699e20610bd47e5f327679e911006822a07234e07cb94440d8fbd5642b8"
+  ],
+  "mineral-near-ground.webp": [
+   630574,
+   "9f5738d9f9372021a70f15c142baecb2e79f1f790723910b739b8446a6f78562"
+  ],
+  "mineral-near-sky.webp": [
+   122796,
+   "fa8ad224bae7b1740bbffbed5b0d68383797335a0b813bc09dfcc54fbf570a79"
+  ],
+  "mineral-near.gz": [
+   1002533,
+   "fddd7ea8f85a8366e4a2f73fc6ae43a4982b14c4d7dcea8b0879dd0b2ed467cf"
+  ],
+  "mineral-plants.gz": [
+   56401,
+   "ef6e8a6d2911170e4c11248ae89188716a34d54e257edece82756f5603d77eeb"
+  ],
+  "parriott-mid-drop.webp": [
+   303882,
+   "a2dbc859769a0eb3ebaec09d6a1fe93e84a86585d994b0d785fbd1edb219445e"
+  ],
+  "parriott-mid-ground.webp": [
+   546036,
+   "72d782bbe7be19ae1f40a24737b069c90fd187b1846359276c1ae0dbb5bcb937"
+  ],
+  "parriott-mid-sky.webp": [
+   259710,
+   "511e8c9335985267dfb1eeeb33a4ba5c5d6d98ad4e29e4fc6538445783bed0ea"
+  ],
+  "parriott-mid.gz": [
+   1688043,
+   "83c3cb9571086d3a19dd566f027c622bbe978ab539de605581ec47ac343d44e9"
+  ],
+  "parriott-near-drop.webp": [
+   490650,
+   "340214d26e75ae967a537652f7193bc2d580f88b3e225cd1cf818349273ee870"
+  ],
+  "parriott-near-ground.webp": [
+   633254,
+   "cbf5d78b1d8dfb1cb82dea12c11dd9dcc74d2d75a6483440988b88eddfaee0a7"
+  ],
+  "parriott-near-sky.webp": [
+   221912,
+   "2ae7e983999a0697369e67a9a871fece28703fb3404d5b4bfbea4e6682920e38"
+  ],
+  "parriott-near.gz": [
+   1206163,
+   "9463fed446ffaa9b751d9f46418e594662b3832f1fb4361ef0208190c516b961"
+  ],
+  "parriott-plants.gz": [
+   66062,
+   "58bc393b978b0525a4481abeb77d8cf0ccc31fff450207d9f00d57fff5ffe646"
+  ],
+  "region-drop.webp": [
+   816712,
+   "f71fa1771c33aec943cb4f058d2d48bfc1cb6080f7398352f9984309de49ef79"
+  ],
+  "region-ground.webp": [
+   720426,
+   "26f6f4e494341d46056e0d8d8a9025d6c087fd1480e7133dbaf0fdedaf3fcd8c"
+  ],
+  "region-sky.webp": [
+   442790,
+   "8f4f2d1e761547df95a44701583fc4cbc56e8406a3e1dfbdca1c9b99b6c30563"
+  ],
+  "region.gz": [
+   3332127,
+   "7aa90dfa1f492d645a09f009d227f8f2c05d7e4d56fbf45e82aad8af17651f3d"
+  ]
+ }
+}

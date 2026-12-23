@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Five cliff edges around Moab in 3D at true scale. Walk to the rim, look over and measure how far the ground falls away.">
+  <meta name="theme-color" content="#0b0f1c">
+  <title>Exposure around Moab in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/moab-exposure/">
+  <meta property="og:title" content="Exposure around Moab in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Five cliff edges around Moab in 3D at true scale. Walk to the rim, look over and measure how far the ground falls away.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/moab-exposure-scene.jpg">
+  <meta property="og:image:alt" content="A red sandstone cliff near Moab at dusk, with its rim glowing where the ground drops away">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/moab-exposure/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/moab-exposure/exposure.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/moab-exposure-scene-480.webp 480w, /assets/images/r/moab-exposure-scene-960.webp 960w, /assets/images/r/moab-exposure-scene-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/moab-exposure-scene.jpg" alt="A red sandstone cliff near Moab at dusk, with its rim glowing where the ground drops away" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>Exposure around Moab</h1>
+    <p>The feeling many people come to Moab for is the ground falling away close to their feet. This scene has five of those edges at true scale. Walk to the rim, look over, and see how far down it goes.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/exposure-around-moab/">See the maps</a>
+    </div>
+    <p class="hint" id="size-note">The map is about 7 MB, and each edge adds about 5 MB when you open it. The scene works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+  </div>
+</main>
+<div id="experience" class="edge" data-mode="map" hidden>
+  <canvas id="view"></canvas>
+  <div id="labels"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/exposure-around-moab/">The maps</a></div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" id="to-map" class="place-only"><span class="long">Whole </span>map</button>
+      <button type="button" id="to-edge" class="place-only" aria-pressed="false"><span class="long">From the </span>air</button>
+      <button type="button" id="to-stand" class="place-only" aria-pressed="false"><span class="long">At the </span>edge</button>
+      <button type="button" id="tour" aria-pressed="false">Fly all five</button>
+    </div>
+  </div>
+  <section id="panel" class="hud" aria-label="Edges and measurements">
+    <div class="map-only">
+      <h2 class="panel-h">Five edges, by how far the ground drops</h2>
+      <ol id="edges"></ol>
+      <div class="key">
+        <div id="ramp" aria-hidden="true"></div>
+        <div id="ramp-ticks"><span>164 ft</span><span>328 ft</span><span>492 ft or more</span></div>
+        <p class="hint">Rims glow where the ground drops at least 164 feet (50 m) within 164 feet.</p>
+      </div>
+    </div>
+    <div class="place-only">
+      <h2 id="place-name" tabindex="-1">Edge</h2>
+      <p id="place-land"></p>
+      <p id="place-drop"><strong id="drop-feet">0 ft</strong> <span id="drop-words"></span></p>
+      <p id="place-text"></p>
+      <p id="live" hidden></p>
+      <p class="hint air-only">Point at any ground, or tap it, to measure its drop. Click a rim, or tap it twice, to stand there.</p>
+      <p class="hint stand-only">Drag to look around. Walk with the arrow keys or W, A, S and D, or click the ground.</p>
+      <div id="step-row"><button type="button" id="prev" aria-label="Previous edge">&larr;</button><span id="step-word"></span><button type="button" id="next" aria-label="Next edge">&rarr;</button></div>
+    </div>
+    <details>
+      <summary>About this scene</summary>
+      <ul class="about">
+        <li>The ground at each edge is a 1-meter elevation grid made from USGS lidar. Nothing is stretched.</li>
+        <li>The drop is the height of a spot above the lowest ground within 164 feet (50 m). At each edge, only ground flatter than 35 degrees counts.</li>
+        <li>I measured the drops again for this scene. They are within 12 feet of the posted maps.</li>
+        <li>Aerial photographs color the ground, except within about 230 feet (70 m) of you, where the sand and slickrock are drawn. Junipers and shrubs stand where the photographs show plants, but their kinds and shapes are a guess.</li>
+        <li>The rock texture on the walls, the small stones, the cracks and the sky colors are drawn. So is the last half meter of each rim, because lidar is too coarse to show it.</li>
+        <li>Lidar seen from above misses overhangs, so undercut walls look straighter here than they do in life.</li>
+        <li>The light is for November 28, 2026, the day I posted the maps.</li>
+        <li>The scene is not a guide to safe places to stand. Real rims are loose, undercut and windy.</li>
+      </ul>
+      <p class="credit">Elevation: USGS 3D Elevation Program. Imagery: USDA NAIP from Microsoft Planetary Computer, and NASA Blue Marble in the far distance. Points: OpenStreetMap contributors and USGS GNIS. Stars: Yale Bright Star Catalog.</p>
+    </details>
+  </section>
+  <div id="clock" class="hud" role="group" aria-label="Light">
+    <label for="hour">Nov 28</label>
+    <input id="hour" type="range" min="400" max="1200" step="2" value="1020">
+    <output id="hour-word" for="hour"></output>
+    <button type="button" id="glow" role="switch" aria-checked="true">Glow <span id="glow-word">on</span></button>
+  </div>
+  <div id="caption" role="status"></div>
+  <p id="say" class="visually-hidden" role="status"></p>
+</div>
+<script type="module" src="/projects/moab-exposure/exposure.js"></script>
+</body>
+</html>
