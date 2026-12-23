@@ -628,8 +628,9 @@ dd { margin: 10px 0 0; font-size: var(--fs-heading-sm); line-height: 1.1; font-w
 .post-gallery-intro p { margin: 0; font-size: var(--fs-body); line-height: 1.7; color: var(--body); text-wrap: pretty; }
 .post-gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap-el); }
 .post-gallery figure { margin: 0; }
+.post-gallery:where(:not(.is-natural)) img { aspect-ratio: 16 / 9; }
 .post-gallery img {
-  width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: contain;
+  width: 100%; height: auto; object-fit: contain;
   border: 1px solid var(--line); border-radius: var(--r); background: var(--white);
 }
 .post-gallery.is-four-five img { aspect-ratio: 4 / 5; height: auto; object-fit: cover; padding: 0; }
@@ -637,7 +638,6 @@ dd { margin: 10px 0 0; font-size: var(--fs-heading-sm); line-height: 1.1; font-w
 .post-gallery-portrait img { aspect-ratio: 4 / 5; }
 @media (max-width: 640px) { .post-gallery-grid { grid-template-columns: minmax(0, 1fr); } }
 .post-gallery.is-portrait img { aspect-ratio: 4 / 5; }
-
 /* --- image viewer --- */
 .zoomable { position: relative; display: block; width: 100%; padding: 0; border: 0; background: transparent; border-radius: var(--r); cursor: zoom-in; }
 .zoomable:focus-visible { outline-offset: 5px; }

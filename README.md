@@ -1,6 +1,6 @@
 # Brian Busch Portfolio
 
-A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The core site loads no external resources and serves its own copy of the Inter font from `assets/fonts/`. Large 3D binary assets for `projects/grosvenor-arch/`, `projects/zion-subway/` and `projects/grand-wash-flood/` load from the owner's Cloudflare R2 bucket.
+A static GitHub Pages site for Brian Busch's geospatial applications and GIS engineering work. The site uses plain HTML, CSS, and JavaScript. It has no build step. The site serves its own copy of the Inter font from `assets/fonts/`. The videos and the two Subway note models load from the owner's Cloudflare R2 bucket at `assets.dustandstarlight.com`. Large 3D binary assets for `projects/grosvenor-arch/`, `projects/zion-subway/` and `projects/grand-wash-flood/` load from the owner's Cloudflare R2 bucket.
 
 The live site is at <https://buschbrian.github.io/>.
 
@@ -37,12 +37,14 @@ Each page is an `index.html` file in its own folder.
 - Beneath Tonga 3D map: `projects/beneath-tonga/`. Its window crosses longitude 180. See [the build notes](docs/beneath-tonga-2026-12-22.md).
 - Beneath Alaska 3D map: `projects/beneath-alaska/`. It uses a map projection, smaller earthquakes, mapped faults and three earthquakes from before 2000. See [the build notes](docs/beneath-alaska-2026-12-22.md).
 - Where the plates went 3D globe: `projects/where-the-plates-went/`. `plates.mjs` draws the globe, `story.mjs` has the chapters and `plates.bin` holds the packed plate model. The scripts in `scripts/where-the-plates-went/` build and check the data. See [the build notes](docs/where-the-plates-went-2026-12-22.md).
+- Four rivers 3D scene: `projects/four-rivers/`. `app.js` runs the page, `scene.js` and `shaders.js` draw it, and `rivers.js` holds the text and colors. It shares the terrain and grid code of the Lake Bonneville map. `pipeline/fetch.py` and then `pipeline/build.py` make the data. See [the build notes](docs/four-rivers-3d-2026-12-23.md).
 - Exposure around Moab 3D scene: `projects/moab-exposure/`. `viewer.js` runs the page, `scene.js` and `shaders.js` draw it, and `model.js` does the measuring. `pipeline/fetch.py` and then `pipeline/build.py` make the data, which loads from Cloudflare R2. See [the build notes](docs/moab-exposure-2026-12-23.md).
+- Thirty-three fire seasons 3D scene: `projects/wildfire-starts/`. `viewer.js` runs the page, `scene.js` and `shaders.js` draw it, and `model.js` reads the data. `pipeline/fetch.py` and then `pipeline/build.py` make the data. The large files load from Cloudflare R2. See [the build notes](docs/wildfire-starts-2026-12-23.md).
 - Styles: `assets/css/site.css`
 - Navigation: `assets/js/site.js`
 - Image viewer: `assets/js/image-viewer.mjs` and `assets/js/image-geometry.mjs`
 - The Lines Moved Too: `notes/the-lines-moved-too/`. Its maps load Three.js from the explorer folder. See [Population history pages](#population-history-pages).
-- Map animations: `assets/video/`
+- Map animations: in Cloudflare R2. `scripts/media/files.json` lists them, and `scripts/media/bucket.py` checks, downloads and adds them. Captions stay in `assets/video/`.
 - Fixed figure data: `assets/data/map-challenge-2026.json`
 
 Responsive WebP images are in `assets/images/r/`. The original JPG files in `assets/images/` are the fallback images.

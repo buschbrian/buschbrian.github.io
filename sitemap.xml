@@ -8,7 +8,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/3d/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -20,7 +20,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -176,7 +176,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/</loc>
-    <lastmod>2026-12-22</lastmod>
+    <lastmod>2026-12-23</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
@@ -204,7 +204,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/utah-wildfire-starts-by-cause/</loc>
-    <lastmod>2026-11-15</lastmod>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/canyon-overlook-trail-viewshed/</loc>
@@ -308,7 +308,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/four-rivers-in-relative-elevation/</loc>
-    <lastmod>2026-11-26</lastmod>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/shading-the-san-rafael-swell/</loc>
@@ -354,7 +354,15 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/great-salt-lake-3d/</loc>
-    <lastmod>2026-12-15</lastmod>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/projects/four-rivers/</loc>
+    <lastmod>2026-12-23</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/projects/wildfire-starts/</loc>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/moab-exposure/</loc>
@@ -374,7 +382,7 @@
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/lake-bonneville/</loc>
-    <lastmod>2026-12-21</lastmod>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/projects/utah-park-drive-times-3d/</loc>
@@ -443,6 +451,10 @@
   <url>
     <loc>https://buschbrian.github.io/projects/scent-strata/</loc>
     <lastmod>2026-12-20</lastmod>
+  </url>
+  <url>
+    <loc>https://buschbrian.github.io/notes/four-boundaries-on-one-map/</loc>
+    <lastmod>2026-12-23</lastmod>
   </url>
   <url>
     <loc>https://buschbrian.github.io/notes/south-for-the-winter/</loc>

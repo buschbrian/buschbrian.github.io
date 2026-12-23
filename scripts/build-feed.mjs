@@ -12,6 +12,7 @@ const OUT = "feed.xml";
 // The reading order of the notes index. A note that is not in this list
 // goes after these, in alphabetical order.
 const ORDER = [
+  "four-boundaries-on-one-map",
   "south-for-the-winter",
   "where-utah-gets-dark",
   "wasatch-avalanche-paths",

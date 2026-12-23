@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Four western rivers in 3D lidar, with every height measured from the water. Raise the river and its old channels fill first.">
+  <meta name="theme-color" content="#000002">
+  <title>Four rivers in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/four-rivers/">
+  <meta property="og:title" content="Four rivers in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Four western rivers in 3D lidar, with every height measured from the water. Raise the river and its old channels fill first.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/four-rivers-3d.jpg">
+  <meta property="og:image:alt" content="The Sevier River in 3D, glowing in its valley, with old bends beside it filling with water">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/four-rivers/">
+  <link rel="stylesheet" href="/projects/four-rivers/rivers.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/four-rivers/app.js"></script>
+</head>
+<body>
+<main>
+  <section id="map" aria-label="3D map of the river">
+    <canvas tabindex="0" aria-label="River valley in 3D. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
+    <div class="labels" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div id="rivers" role="group" aria-label="River"></div>
+    <div class="end"><a href="/notes/four-rivers-in-relative-elevation/">Map notes</a><button type="button" id="about">About the data</button></div>
+  </header>
+  <section id="card" aria-label="About this river">
+    <h1 id="name">Four rivers</h1>
+    <p id="where"></p>
+    <p id="text">Four western rivers, with every height measured from the water.</p>
+    <p id="more"></p>
+    <div class="modes" role="group" aria-label="Height shown">
+      <button type="button" id="relative" aria-pressed="true">Above the river</button>
+      <button type="button" id="plain" aria-pressed="false">Elevation</button>
+    </div>
+    <p id="mode-text">The river is zero everywhere, so the slope of the valley is gone and low ground stands out.</p>
+  </section>
+  <div class="tools" role="group" aria-label="View">
+    <button type="button" id="in" aria-label="Zoom in">+</button>
+    <button type="button" id="out" aria-label="Zoom out">−</button>
+    <button type="button" id="reset" aria-label="Reset view">↺</button>
+  </div>
+  <p id="trip" hidden></p>
+  <section id="deck" aria-label="Water level">
+    <div class="figure"><strong id="rise">River level</strong><span id="rise-m">on the day of the survey</span></div>
+    <div class="key">
+      <label for="water">Drag the water up the color key</label>
+      <input id="water" type="range" min="0" max="1000" value="0">
+      <div class="ticks" aria-hidden="true"><span>River</span><span>1 ft</span><span>5 ft</span><span>10 ft</span><span>20 ft</span><span>30 ft</span></div>
+    </div>
+    <div class="figure"><strong id="area">None yet</strong><span>of new ground reached</span></div>
+    <div class="play"><button type="button" id="raise">Raise the water</button><button type="button" id="fly">Fly the river</button></div>
+  </section>
+  <div id="tip" hidden></div>
+  <p id="load" role="status">Loading the rivers…</p>
+  <noscript><p>This map needs JavaScript. <a href="/notes/four-rivers-in-relative-elevation/">The posters show the same four rivers.</a></p></noscript>
+</main>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of my <a href="/notes/four-rivers-in-relative-elevation/">Day 26 map</a> for the 2026 30 Day Map Challenge. A relative elevation model measures the height of the land from the river beside it, instead of from sea level.</p>
+  <h3>How the river becomes zero</h3>
+  <p>I sampled the lowest ground within about 100 feet of the USGS channel line, fitted a water level that never rises downstream, and spread that level across the valley with more weight on nearby samples. Subtracting it from the lidar leaves the height above the river. I built these grids again for this page, and river length, fall and winding agree with the posters within about 4 percent.</p>
+  <h3>What the water shows</h3>
+  <p>The water rises by the same amount along the whole river and spreads only over ground joined to the channel. Roads, levees and high banks can hold it back. A real flood changes depth along the way, takes time to arrive and flows through culverts that lidar does not show, so please do not use this as a flood map.</p>
+  <p>The new ground is the area reached beyond the first foot of rise. Zero is the surface of the river on the day of the lidar survey, and lidar does not see below the water.</p>
+  <h3>Limits</h3>
+  <p>The cells are 5 meters wide, averaged from the 1-meter lidar. Heights above the river are drawn 14 times larger than life, and hills more than 100 feet above the river are pressed down so they do not hide the valley. On the Musselshell, the mapped channel line does not always follow the channel in the lidar, so zero can be too high by up to about 8 feet in places. The river also enters and leaves the map about 8 feet higher than on the poster.</p>
+  <h3>Sources</h3>
+  <p>Elevation comes from the USGS 3D Elevation Program, from surveys in 2018 and 2020 for the Sevier, 2018 for the Sacramento, 2020 for the Little Snake, and Montana Statewide Phase 4 for the Musselshell. Channel lines come from the USGS National Hydrography Dataset. I worked through the data and the page with Claude.</p>
+</dialog>
+</body>
+</html>
