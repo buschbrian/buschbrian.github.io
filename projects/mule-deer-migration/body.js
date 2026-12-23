@@ -225,11 +225,11 @@ const C = (r, g, b) => {
   },
   cm = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const K = {
-  back: C(86, 79, 71),
-  side: C(117, 108, 98),
-  low: C(106, 97, 87),
+  back: C(76, 69, 63),
+  side: C(117, 107, 100),
+  low: C(107, 97, 90),
   pale: C(196, 185, 170),
-  leg: C(138, 126, 112),
+  leg: C(140, 127, 115),
   shin: C(119, 106, 95),
   white: C(236, 229, 218),
   dark: C(60, 53, 46),
@@ -285,7 +285,7 @@ function coat(x, y, z, nx, ny, nz) {
     let h = K.face;
     const w2 = wob * 0.35;
     // a dark cap that narrows between the eyes, a brown bridge, and a pale muzzle, chin and throat
-    h = cm(h, K.crown, ss(0.12, 0.5, ny) * ss(0.007, -0.007, s - mix(-0.004, 0.042, ss(0.73, 0.645, x)) + w2) * 0.92);
+    h = cm(h, K.crown, ss(0.12, 0.5, ny) * ss(0.011, -0.011, s - mix(-0.006, 0.041, ss(0.73, 0.645, x)) + w2) * 0.92);
     h = cm(h, K.bridge, ss(0.2, 0.7, ny) * ss(0.012, 0.022, s + (x - 0.69) * 0.5) * ss(0.67, 0.7, x) * 0.6);
     h = cm(h, K.pale, ss(0.69, 0.75, x + w2) * ss(0.62, 0.2, ny) * 0.75);
     h = cm(h, K.white, ss(0.0, -0.55, ny) * ss(1.05, 1.0, y - (x - 0.6) * -0.35) * 0.9);
@@ -661,13 +661,13 @@ export function hairs(geo, photo, count, seed = 7) {
       leg = 1 - ss(0.42, 0.64, y),
       head = headed(x, y),
       muzzle = ss(0.69, 0.78, x);
-    set(0.021, 0.075, 0.8, 0.26, 1);
+    set(0.024, 0.075, 0.9, 0.26, 1);
     set(0.019, 0.08, 0.7, 0.3, 1.6, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
     set(0.022, 0.085, 0.75, 0.3, 1.4, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
     set(0.024, 0.11, 0.9, 0.3, 1.6, ss(-0.4, -0.46, x) * ss(0.6, 0.7, y) * ss(0.13, 0.1, s));
     set(0.0065, 0.06, 0.6, 0.15, 2.8, leg);
     set(mix(0.0085, 0.0035, muzzle), 0.07, 0.55, 0.15, mix(3.4, 4.8, muzzle), head);
-    if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y))) * (1 - 0.75 * lip(x, y, 0.0015, 0.004));
+    if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y)));
   };
   const cum = new Float64Array(nt),
     at = (a, w, i, u, v, t) => a[w * I[3 * t] + i] * (1 - u - v) + a[w * I[3 * t + 1] + i] * u + a[w * I[3 * t + 2] + i] * v;
@@ -788,6 +788,9 @@ export function hairs(geo, photo, count, seed = 7) {
     tip[3 * i] = (dx * dk + wx + nx * lift) * len + qx * pm;
     tip[3 * i + 1] = (dy * dk + wy + ny * lift) * len + qy * pm;
     tip[3 * i + 2] = (dz * dk + wz + nz * lift) * len + qz * pm;
+    // hairs on the line of the mouth sink under the skin, so the line stays whole from far off
+    const sunk = 0.004 * lip(x, y, 0.0026, 0.0036) * headed(x, y);
+    if (sunk) for (let q = 0; q < 3; q++) root[3 * i + q] -= nrm[3 * i + q] * sunk;
     // color: the skin's own, or the photo where the side of the body faces it
     const pw =
         PHOTO *
@@ -803,19 +806,18 @@ export function hairs(geo, photo, count, seed = 7) {
       ph = [lin(photo[j]), lin(photo[j + 1]), lin(photo[j + 2])],
       pl = ph[0] * 0.3 + ph[1] * 0.59 + ph[2] * 0.11,
       // each hair takes the color of a spot close by, so one zone grades into the next
-      jit = bone === B.tail || bone === B.tail2 || headed(x, y) > 0.5 ? 0.0025 : 0.011,
+      jit = bone === B.tail || bone === B.tail2 || headed(x, y) > 0.5 ? 0.0035 : 0.011,
       own =
         bone === B.earL || bone === B.earR
           ? [0, 1, 2].map((i) => at(A.color, 3, i, u, v, t))
           : coat(x + bell() * jit, y + bell() * jit, z + bell() * jit, nx + bell() * 0.14, ny + bell() * 0.14, nz)[0],
-      mouth = 1 - 0.85 * lip(x, y, 0.0008, 0.002),
-      [r, gr, bl] = [1.06, 0.997, 0.94].map((q, i) => mix(own[i] * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw) * mouth),
+      [r, gr, bl] = [1.07, 0.99, 0.96].map((q, i) => mix(own[i] * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
       grey = r * 0.3 + gr * 0.59 + bl * 0.11,
       // tone runs in streaks along the lie of the coat; one hair hardly differs from the next
       lie = dx * dk * x + dy * dk * y + dz * dk * z,
       across = dy * dk * x - dx * dk * y,
       long = 1 - 0.7 * max(1 - ss(0.4, 0.58, y), headed(x, y)),
-      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.16 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.12,
+      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.2 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.16,
       tone = 1 + long * (streak + mix(-0.05, 0.05, lean[lk + 3])) + mix(-0.12, 0.12, rnd()) - (guard ? 0.1 * long : 0);
     data[4 * i] = sqrt(cl(mix(grey, r, 0.95))) * 255;
     data[4 * i + 1] = sqrt(cl(mix(grey, gr, 0.95))) * 255;

@@ -23,7 +23,7 @@ const FACE =
   "float a=(q.x-.8)*.864-(q.y-1.)*.503,u=(q.x-.8)*.503+(q.y-1.)*.864,w=u>0.?.0192-.5*max(0.,u-.009):mix(.0192,.0042,1.-smoothstep(-.015,0.,u));" +
   "pad=smoothstep(-.0012,.0012,w-q.z)*smoothstep(-.0015,.0015,a-mix(.006,-.004,smoothstep(-.006,.016,u)))*smoothstep(-.022,-.018,u);" +
   "vec2 n=vec2(q.z-.0135+(u-.001)*.3,u-.0005-45.*(q.z-.0135)*(q.z-.0135));float hole=(1.-smoothstep(.7,1.2,length(n/vec2(.0052,.0032))))*smoothstep(-.004,.002,a);" +
-  "float lip=(1.-smoothstep(.0006,.0016,abs(q.y-.9835+(q.x-.79)*.42)))*smoothstep(.728,.745,q.x);" +
+  "float lip=min(1.,.35+.0012/lw)*(1.-smoothstep(.0006,.0016+lw,abs(q.y-.9835+(q.x-.79)*.42)))*smoothstep(.728,.745,q.x);" +
   "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.027,.0255,.025)*(.75+.5*h2)*(1.-.5*(1.-smoothstep(.0004,.0012,q.z))),pad);diffuseColor.rgb*=1.-.8*lip*(1.-pad);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.002),hole);}" +
   // a brown iris with a level pupil
   `if(vK>1.5){vec2 e=eyeAt(vec3(vR.xy,abs(vR.z)));diffuseColor.rgb=mix(vec3(.026,.013,.007),vec3(.004,.004,.006),max(1.-smoothstep(.8,1.2,length(e/vec2(.0085,.0042))),smoothstep(.0105,.0135,length(e))));float edge=e.y-mix(.0145,-.0092,vT.z)-40.*e.x*e.x*(1.-2.*vT.z);lidK=vT.z>.01?smoothstep(-.0007,.0007,edge):0.;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.068,.054)*(.7+.6*h2)*smoothstep(-.001,.0035,edge),lidK);}`;
@@ -63,12 +63,12 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
       s.fragmentShader
         .replace(
           "#include <color_fragment>",
-          "#include <color_fragment>\nfloat pad=0.,lidK=0.,fz=vF>.0015?1.:0.;vec3 n0=normalize(vN0);" +
+          "#include <color_fragment>\nfloat pad=0.,lidK=0.,lw=fwidth(vR.y),fz=vF>.0015?1.:0.;vec3 n0=normalize(vN0);" +
             "float h1=mix(hr(vR,n0,4.5),strand(vR,n0,16.),.65),h2=mix(hr(vR+.37,n0,11.),strand(vR+.37,n0,34.),.75);" +
             "float side=" + PHOTO + "*smoothstep(.3,.8,abs(n0.z))*(1.-smoothstep(.84,.925,vR.y))*step(0.,n0.z*vR.z+.002),reg=(1.-smoothstep(.15,.35,vR.x))*smoothstep(.38,.48,vR.y)*smoothstep(-.53,-.40,vR.x)*fz;" +
-            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;ph=mix(dot(ph,vec3(.3,.59,.11))*vec3(1.06,.997,.94),ph,.3);" +
-            "vec3 own=diffuseColor.rgb*mix(1.,(.62+.76*h1)*(.72+.56*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*1.08*mix(1.,vA,.8)*(.70+.60*h2),pw);" +
-            "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.95)*mix(1.,.72,fz);" +
+            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;ph=mix(dot(ph,vec3(.3,.59,.11))*vec3(1.07,.99,.96),ph,.3);" +
+            "vec3 own=diffuseColor.rgb*mix(1.,(.76+.48*h1)*(.82+.36*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*1.08*mix(1.,vA,.8)*(.80+.40*h2),pw);" +
+            "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.95)*mix(1.,.82,fz);" +
             FACE +
             "diffuseColor.rgb*=vT.x*mix(vec3(1.),vec3(1.05,1.,.94),vT.y);\n",
         )
@@ -193,7 +193,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
 
         vec3 base = hc.rgb * hc.rgb;
         float tone = hc.a + .5, ring = calm * smoothstep(.011, .022, hs.y) * (1. - smoothstep(.26, .52, dot(base, vec3(.3, .59, .11))));
-        base *= tone * mix(.6, 1.08, smoothstep(0., .7, s)) * (1. + ring * (s > .7 && s < .8 ? .16 : s > .9 ? -.4 : 0.));
+        base *= tone * mix(mix(1.02, .62, calm), 1.08, smoothstep(0., .7, s)) * (1. + ring * (s > .7 && s < .8 ? .16 : s > .9 ? -.3 : 0.));
         // the sun is behind the camera, so the shape shows by its darker underside
         float deep = mix(.5, 1., smoothstep(-.75, .45, (vec4(N, 0.) * viewMatrix).y));
         vec3 col = vec3(0.); vSun = vec3(0.); vTurn = 0.;
