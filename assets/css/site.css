@@ -924,7 +924,7 @@ body.lightbox-open { overflow: hidden; }
   .home .home-civic { padding-top: 30px; }
   .home-civic .work-grid { gap: 20px 14px; }
   .home-civic h3 { font-size: 18px; }
-  .home-civic .work-card p { display: none; }
+  .home-civic .work-card p { font-size: 14px; }
   .home-label { font-size: 11px; }
 }
 
