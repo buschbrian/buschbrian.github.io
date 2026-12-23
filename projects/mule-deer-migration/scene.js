@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { closeUp, growParts } from "./close.js";
 import { SUN } from "./land.js";
+import { makeSky } from "./sky.js";
 const EX = 3,
   $ = (s) => document.querySelector(s),
   Q = new URLSearchParams(location.search);
@@ -79,21 +80,8 @@ export async function start(say = () => {}, show = () => {}) {
   ctl.maxDistance = 190;
 
   // sky
-  scene.add(
-    new THREE.Mesh(
-      new THREE.SphereGeometry(500, 32, 24),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-        uniforms: { h: { value: HAZE }, sunD: { value: SUN } },
-        vertexShader:
-          "varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}",
-        fragmentShader:
-          "uniform vec3 h,sunD;varying vec3 d;void main(){float e=degrees(asin(clamp(d.y,-1.,1.)));vec3 c=mix(h,vec3(.80,.42,.27),smoothstep(-.5,5.,e)*(1.-smoothstep(5.,18.,e))*.7);c=mix(c,vec3(.045,.05,.13),smoothstep(8.,34.,e));float mu=max(0.,dot(normalize(d),sunD));c+=vec3(1.,.60,.32)*(pow(mu,9.)*.16+pow(mu,160.)*.9);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\ngl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;\n}",
-      }),
-    ),
-  );
+  const sky = makeSky();
+  scene.add(sky.mesh);
 
   // the 2024 map: its picture, the corridor bands it showed, and how much of each is on the ground now
   for (const t of [paperT, bandT]) t.anisotropy = R.capabilities.getMaxAnisotropy();
@@ -151,7 +139,7 @@ export async function start(say = () => {}, show = () => {}) {
         "uniform sampler2D paper,bands;uniform mat3 pm;uniform vec2 span;uniform float old,band;\n" +
         s.fragmentShader.replace(
           "#include <fog_fragment>",
-          "vec2 q=min(vMapUv,1.-vMapUv);float ed=smoothstep(0.,.09,min(q.x*1.5,q.y));gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,max(ed,old));if(old>.001){vec3 w=pm*vec3((vMapUv.x-.5)*span.x,(.5-vMapUv.y)*span.y,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(paper,vec2(w.x/w.z,1.-w.y/w.z)).rgb,old);}if(band>.001){vec3 k=smoothstep(.3,.7,texture2D(bands,vMapUv).rgb);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(1.,.96,.45),vec3(1.,.67,.05),k.g),vec3(.91,.31,.03),k.b),k.r*band);}\n#include <fog_fragment>",
+          "vec2 q=min(vMapUv,1.-vMapUv);float ed=smoothstep(0.,.09,min(q.x*1.5,q.y));gl_FragColor.rgb=mix(fogAir(),gl_FragColor.rgb,max(ed,old));if(old>.001){vec3 w=pm*vec3((vMapUv.x-.5)*span.x,(.5-vMapUv.y)*span.y,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(paper,vec2(w.x/w.z,1.-w.y/w.z)).rgb,old);}if(band>.001){vec3 k=smoothstep(.3,.7,texture2D(bands,vMapUv).rgb);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(1.,.96,.45),vec3(1.,.67,.05),k.g),vec3(.91,.31,.03),k.b),k.r*band);}\n#include <fog_fragment>",
         );
     };
     const full = g.index,
@@ -170,7 +158,7 @@ export async function start(say = () => {}, show = () => {}) {
     scene.add(new THREE.Mesh(g, m));
     const f = (floor_ = new THREE.Mesh(
       new THREE.CircleGeometry(4000, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: HAZE, fog: false }),
+      sky.floor(),
     ));
     f.position.y = 2;
     scene.add(f);
@@ -469,6 +457,7 @@ export async function start(say = () => {}, show = () => {}) {
     "One deer leaves the high plateau for the winter.",
     "The same deer on the way down, among the junipers below the cliffs.",
     "The same deer nears US 89 and its fence.",
+    "The fence leads to a steel arch under the road. The path through it is drawn in.",
   ];
   const SAY = {
     old: [
@@ -619,6 +608,8 @@ export async function start(say = () => {}, show = () => {}) {
       world.scale.y = 1;
       EVERY.value = Math.max(0, EVERY.value - dt / 2.8);
     }
+    if (playing) sky.now.value += dt;
+    sky.mesas.value = view === "deer" ? sm(0.6, 1, sq.c) : 0;
     const shown = view === "old" ? sm(0.8, 1, om.u) : 1;
     const [f, t] = when(Math.min(D_, TOT - 0.001));
     NOW.value = t;
@@ -834,8 +825,15 @@ export async function start(say = () => {}, show = () => {}) {
     } else if (sq.ph === "walk") {
       sq.w += go_;
       sq.still = s.name === "highway" ? sm(10, 11.2, sq.w) : 0;
-      sq.t += (go_ * (1 - sq.still) * 0.00102) / Math.max(0.05, pace(hq, sq.t));
-      if (sq.w > 15) sq.ph = "up";
+      sq.t += (go_ * (1 - sq.still) * 0.00102) / Math.max(0.05, pace(sq.i, sq.t));
+      if (s.name === "highway" && sq.w > 15 && !sq.hold) {
+        // on to the crossing, 490 metres down the fence, without going back up to the map
+        Object.assign(sq, { ph: "hop", w: 0, p0: cam.position.clone(), q0: ctl.target.clone() });
+      } else if (sq.w > (s.bed ? 40 : 15)) sq.ph = "up";
+    } else if (sq.ph === "hop") {
+      sq.w += go_;
+      if (sq.i === 2 && sq.w > 2.1) Object.assign(sq, { i: 3, t: CL.stops[3].t, still: 0 });
+      if (sq.w > 4.2) Object.assign(sq, { ph: "walk", w: 0 });
     } else if (sq.ph === "leave") {
       sq.c = Math.max(0, sq.c - dt / 2.4);
       if (sq.c <= 0) {
@@ -873,13 +871,13 @@ export async function start(say = () => {}, show = () => {}) {
       e = ease(c);
     ys = 1 - (2 / 3) * sm(0.05, 0.5, c);
     world.scale.y = ys;
-    const [x, z] = at(hq, sq.t),
-      g = near.stops[sq.i],
+    const g = near.stops[sq.i],
+      [x, z] = track(sq.i, sq.t, sm(0, 0.3, c)),
       here = c > 0.02,
       km = here ? ((g.e0 + g.gy((x - g.x) * 1000, (z - g.z) * 1000)) / 1000) * 3 * ys : surf(x, z) * ys,
       wide = surf(x, z) * ys,
       y = wide + (km - wide) * sm(0.3, 0.8, c);
-    const [x2, z2] = at(hq, sq.t + 0.0003),
+    const [x2, z2] = track(sq.i, sq.t + 0.0003, sm(0, 0.3, c)),
       raw = Math.atan2(z2 - z, x2 - x);
     if (sq.at !== sq.i) {
       sq.at = sq.i;
@@ -888,7 +886,7 @@ export async function start(say = () => {}, show = () => {}) {
     }
     sq.hd = mixA(sq.hd, raw, 1 - Math.exp(-dt * 3));
     const hd = sq.hd,
-      wide_ = CL.stops[sq.i].name === "highway" ? 2.25 : 1.25,
+      wide_ = CL.stops[sq.i].name === "highway" ? 2.5 : 1.25,
       lit = (p) => Math.cos(hd + p) * SUN.x + Math.sin(hd + p) * SUN.z,
       sd = sq.sd || (sq.sd = wide_ * (lit(1.25) > lit(-1.25) ? 1 : -1));
     const az = mixA(
@@ -907,19 +905,67 @@ export async function start(say = () => {}, show = () => {}) {
       const m = ((g.e0 + g.gy((cam.position.x - g.x) * 1000, (cam.position.z - g.z) * 1000)) / 1000) * 3 * ys + 0.0007;
       cam.position.y = Math.max(cam.position.y, m);
     } else cam.position.y = Math.max(cam.position.y, surf(cam.position.x, cam.position.z) * ys + 0.05);
+    if (g.bed && c > 0.8) {
+      const s = tour(g, sq.ph === "walk" ? sq.w : sq.ph === "up" ? 40 : 0),
+        u = sm(0.8, 1, c);
+      cam.position.lerp(s.eye, u);
+      ctl.target.lerp(s.look, u);
+    }
+    if (sq.ph === "hop") {
+      // rise over the fence, look along it, and come down at the mouth of the crossing
+      const u = ease(clamp(sq.w / 4.2)),
+        s = tour(near.stops[3], 0);
+      cam.position.lerpVectors(sq.p0, s.eye, u);
+      cam.position.y += 0.034 * Math.sin(Math.PI * u);
+      ctl.target.lerpVectors(sq.q0, s.look, sm(0, 0.75, u));
+    }
     if (sq.u < 1) {
       const u = ease(sq.u);
       cam.position.lerpVectors(sq.p0, cam.position.clone(), u);
       ctl.target.lerpVectors(sq.q0, ctl.target.clone(), u);
     }
-    scene.fog.density = 0.0042 + 0.01 * c;
+    scene.fog.density = 0.0042 + 0.026 * c;
     cam.near = Math.max(0.02, Math.min(0.08, r * 0.5));
     cam.updateProjectionMatrix();
   }
-  const pace = (q, t) => {
+  // where the tracked deer is, in km: on its route, or on the drawn path through the crossing
+  function track(i, t, share = 1) {
+    const g = near.stops[i],
+      a = at(hq, t);
+    if (!g.bed) return a;
+    const [x, z] = g.loc(t);
+    return [a[0] + (g.x + x / 1000 - a[0]) * share, a[1] + (g.z + z / 1000 - a[1]) * share];
+  }
+  // the camera at the crossing: beside the deer on the way in, then behind them under the road
+  function tour(g, w) {
+    const d = (sq.i === 3 ? sq.t - g.t : 0) * 1000,
+      km = (x, y, z) => new THREE.Vector3(g.x + x / 1000, (g.e0 + y) / 1000, g.z + z / 1000),
+      back = sm(6, 15, w),
+      [hx, hz] = g.bed.at(19 + d - 2.4 * back),
+      [bx, bz] = g.bed.at(19 + d - 10.6),
+      [ax, az] = g.bed.at(19 + d + 0.6),
+      [cx, cz] = g.bed.at(19 + d - 0.6),
+      run = Math.atan2(az - cz, ax - cx),
+      turn = run + 2.15 + orb[0],
+      r = 6.2 * orb[2];
+    let x = hx + Math.cos(turn) * r,
+      z = hz + Math.sin(turn) * r;
+    x += (bx - x) * back;
+    z += (bz - z) * back;
+    // under the road, keep off the walls
+    const [u, v] = g.inArch(x, z);
+    if (Math.abs(u) < 11 && Math.abs(v) > 1.5 && back > 0.3) {
+      const k = v - Math.sign(v) * 1.5;
+      x += k * g.arch.az;
+      z -= k * g.arch.ax;
+    }
+    const y = g.gy(x, z) + 1.35 - 0.1 * back + clamp(orb[1], 0, 2) * (1 - back);
+    return { eye: km(x, y, z), look: km(hx, g.gy(hx, hz) + 0.85, hz) };
+  }
+  const pace = (i, t) => {
     const e = 0.0006,
-      a = at(q, t - e),
-      b = at(q, t + e);
+      a = track(i, t - e),
+      b = track(i, t + e);
     return Math.hypot(b[0] - a[0], b[1] - a[1]) / (2 * e);
   }; // km a day
   let grab = null;
@@ -976,9 +1022,9 @@ export async function start(say = () => {}, show = () => {}) {
     draw(dt);
   }
   const ft = (m) => (Math.round((m * 3.28084) / 10) * 10).toLocaleString("en-US") + " ft",
-    NAMES = { plateau: "High plateau", cliffs: "Junipers", highway: "US 89" };
+    NAMES = { plateau: "High plateau", cliffs: "Junipers", highway: "US 89", crossing: "The crossing" };
   near.stops.forEach((s, i) => {
-    const [x, z] = at(hq, s.t),
+    const [x, z] = s.bed ? track(i, s.t) : at(hq, s.t),
       b = document.createElement("button");
     b.dataset.s = i;
     b.innerHTML = "<b>" + NAMES[s.name] + "</b> " + ft(s.e0 + s.gy((x - s.x) * 1000, (z - s.z) * 1000));
