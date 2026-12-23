@@ -760,6 +760,8 @@ let at = null,
   next = null,
   touched = false,
   held = false, // over the new place, waiting for its ground
+  roam = false, // zoomed out by hand while waiting, so the view is left where it is
+  low = 0,
   back = null, // where to return if the next place does not load
   focusLater = null;
 const mid = new V3(-2, 0, -38),
@@ -780,6 +782,7 @@ function leave() {
   show(null);
   want++; // drops whatever is still loading
   loading = next = null;
+  roam = false;
 }
 async function settle(s) {
   // fetch the building and its true ground, then hold them until the old ones can be changed unseen
@@ -833,7 +836,7 @@ function swap() {
     o.clear = s.t.sees.includes(o.i);
   }
   setTime(hour);
-  if (calm && at === s) place(siteView(s));
+  if (at === s && !roam && (calm || held)) to(siteView(s));
 }
 function homeView() {
   const a = innerWidth / innerHeight,
@@ -960,6 +963,8 @@ function go(s) {
   const key = document.activeElement === s.el;
   fail("");
   if (!at || here?.site === at) back = at;
+  roam = false;
+  low = 0;
   show(s);
   settle(s);
   to(siteView(s));
@@ -998,9 +1003,10 @@ const toward = (a, b, t) => a + (((((b - a) % (2 * Math.PI)) + 3 * Math.PI) % (2
 function glide(d) {
   const p = was;
   was = d;
-  if (held && d > p * 1.001) {
+  low = at && here?.site !== at && (!fly || held) ? Math.min(low || d, d) : 0;
+  if (low && d > low * 1.1) {
+    roam = true;
     fly = null;
-    leave(); // zoomed out while waiting
   }
   if (fly || !p || Math.abs(d / p - 1) < 1e-6) return;
   const v = view();
@@ -1329,7 +1335,7 @@ function tick(now) {
   glide(d);
   look(d);
   if (next && (!here || !fly || fly.k > 0.4 || held) && !(at && !fly && here?.site === at)) swap();
-  if (at && !fly && d > 170) leave(); // zoomed out by hand
+  if (at && !fly && d > 170 && (roam || (here?.site === at && !loading))) leave(); // zoomed out by hand
   // keep the eye at least a person's height above the ground
   if (here && U.uReal.value > 0.9) {
     const y =
@@ -1429,7 +1435,7 @@ const first = sites.find((s) => s.q.name === ask.get("at"));
 if (first) {
   show(first);
   settle(first).then(() => {
-    if (at !== first) return;
+    if (at !== first || roam) return;
     fly = null;
     place(siteView(first));
   });
