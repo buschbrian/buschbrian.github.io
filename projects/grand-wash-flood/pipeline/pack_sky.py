@@ -35,7 +35,7 @@ for vol in V:
     for s in np.arange(ds / 2, 34, ds):
         c = look(vol, dx * s, dy * s, 1.65 + dz * s)
         rain = 0.099 * (np.exp(4.35 * c[..., 1]) - 1) * 0.6
-        x = np.exp(-rain * ds) * np.where(c[..., 1] > 0.02, 1, 1)
+        x = np.exp(-rain * ds)
         Lr += T * Tr * (1 - x) * c[..., 2]
         Tr *= x
         x = np.exp(-np.clip(c[..., 0] - 0.18, 0, 1) * 5 * ds)

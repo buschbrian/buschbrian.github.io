@@ -240,7 +240,7 @@ export async function makeStorm(R, sunAt, Q) {
       float s=dot(k,ph)*far*mix(.62,1.12,crease)*(1.-.35*exp(-o*9.-dn*2.)),up=smoothstep(3.6,12.,p.y);
       vec3 sky=mix(vec3(.040,.050,.068),vec3(.19,.25,.36),up)*(.30+.70*exp(-o*1.1))*(.35+.65*far)*fold,ground=vec3(.13,.092,.062)*(1.-smoothstep(3.8,6.6,p.y))*c.b*fold;
       return vec3(1.02,.96,.87)*s+sky+ground;}
-    vec3 flash(vec3 p){vec3 o=vec3(0.);for(int f=0;f<3;f++){if(fl[f].w<.004)continue;vec3 r=p-fl[f].xyz;r.y*=.8;float r2=dot(r,r);o+=vec3(.66,.74,1.18)*fl[f].w*(exp(-r2/2.2)*5.+exp(-r2/9.)*1.7+exp(-r2/40.)*.26);}return o;}
+    vec3 flash(vec3 p){vec3 o=vec3(0.);for(int f=0;f<3;f++){if(fl[f].w<.004)continue;vec3 r=p-fl[f].xyz;r.y*=.8;float r2=dot(r,r);o+=vec3(.66,.74,1.18)*fl[f].w*(exp(-r2/2.2)*5.+exp(-r2/9.)*1.7+exp(-r2/60.)*.60);}return o;}
     void main(){vec4 h=inv*vec4(q*2.-1.,1.,1.);vec3 d=normalize(h.xyz/h.w-eye);float z=texture2D(dep,q).r;vec4 g=inv*vec4(q*2.-1.,z*2.-1.,1.);float stop=z>=.99999?1e4:length(g.xyz/g.w-eye);
       vec3 lo=vec3(-${(box / 2).toFixed(1)},1.5,-${(box / 2).toFixed(1)}),hi=vec3(${(box / 2).toFixed(1)},14.6,${(box / 2).toFixed(1)}),t0=(lo-eye)/d,t1=(hi-eye)/d,a=min(t0,t1),b=max(t0,t1);float s=max(max(a.x,a.y),max(a.z,0.)),e=min(min(b.x,b.y),min(b.z,stop));if(e<=s){gl_FragColor=vec4(0.);return;}
       float st=max((e-s)/steps*.5,.13),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));float t=s+st*j,last=st*j,T=1.;vec3 C=vec3(0.);float mu=dot(d,sun);
