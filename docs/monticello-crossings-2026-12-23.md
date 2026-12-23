@@ -10,6 +10,7 @@ This note records the decisions, sources and checks behind [the Monticello scene
 - **"Did not go through."** The report sorts the rest into deer that turned back at the entrance and deer that moved past. At the old culvert 1,747 of the 3,070 turned back. The scene draws all of them turning at the mouth, and the page says they were not all turned back.
 - **The 2019 work is drawn faintly.** The fence south of mile 66 and the elk crossing came at the end of the count or after it. They are on the map because the elk stop needs them.
 - **Three stops at life size.** The walks are drawn in. At the arch the deer head west, toward the mountains, as they would in spring. At the culvert one deer stands at the mouth and turns back, two hang back and one goes through, close to the share in the count. At the elk crossing a small group of cows walks through.
+- **New parts, shared with US 89.** `elk.js` shapes a cow elk from the doe's body and walk, 1.4 times as tall and about 4.5 feet at the shoulder. `plants.js` grows Gambel oak. `road.js` takes sizes for a crossing, with a pipe and, in `box.js`, a concrete box beside the steel arch. `close.js` takes a second kind of animal, walks that stop or turn back, and road settings for each stop. US 89 asks for none of these, and 12 frames of its scene match the version before this work pixel for pixel.
 - **Oaks and junipers.** The lidar gives the place, height and width of each tall plant. Which are Gambel oaks is a guess from their color in the aerial photo.
 - **Counts only.** Records of animals hit on this road are left out of the scene, its data and this note on purpose.
 
@@ -18,10 +19,10 @@ This note records the decisions, sources and checks behind [the Monticello scene
 | Crossing | Milepost | Built | Height | Width | Length | Source |
 |---|---|---|---|---|---|---|
 | Steel arch | 68.2 | 2016 | 10 ft | 15 ft | 94 ft at the floor, 59 ft at the crown | Cramer (November 2019) |
-| Old culvert | 66.7 | Not given | 7 ft | 7.5 ft | 81 ft | Cramer (November 2019) |
+| Old culvert | 66.7 | Not given | 7 ft | 7.5 ft | 81 ft at the floor | Cramer (November 2019) |
 | Elk crossing | 63.7 | 2019 | 14.5 ft | 26 ft | 54 ft | Watershed Restoration Initiative, project 5032 |
 
-The floor of the elk crossing and the shape of the old culvert are estimates. The lidar was flown in 2018, before the elk crossing was built, so the ground there is cut to fit it.
+The report says crews poured a concrete floor in the old culvert and put a wing fence on its west side before the count, and both are drawn. The floor height of the elk crossing, the pipe-arch shape of the culvert, the reach of the wing fence, the guardrail lengths and the distance from the road to the fence are estimates. The lidar was flown in 2018, before the elk crossing was built, so the ground there is cut to fit it.
 
 ## Where the sources disagree
 
@@ -37,6 +38,16 @@ The floor of the elk crossing and the shape of the old culvert are estimates. Th
 - Utah Division of Wildlife Resources, ArcGIS layers `migration_corridors` and `Wildlife_Crossing_3_view`, at `services.arcgis.com/ZzrwjTRez6FJiOq4`
 - UDOT, ArcGIS layers `Mile_Point_Tenth_Measures_Open_Data_LM` and `UDOT_WilflifeCrossingGrant` (the list that names miles 72 to 89), at `services.arcgis.com/pA2nEVnB6tquxgOW`
 - USGS 3DEP elevation, USGS National Map imagery, USDA NAIP, and USGS lidar `UT_Southern_B2_2018`
+
+## Results of the checks
+
+| Check | Result |
+|---|---|
+| Counts, places, sizes and wording against the data | Held by `tests/monticello-crossings.test.mjs` |
+| US 89 scene | 12 of 12 frames identical to `ab8c3db1`, at 1200 by 800 |
+| Widths | No sideways scroll at 320, 390, 768, 1024 and 1440 pixels, in Chrome's phone and tablet sizes. No real phone was tested. |
+| Speed | 60 frames a second on the map and at the elk crossing, at 1440 by 900 on an Apple M6. Not tested on slower graphics. |
+| Opening | About 8 seconds on the same laptop from a local server. The page downloads 8.8 MB. |
 
 ## Rebuild
 

@@ -108,6 +108,11 @@ export function crossingGround(shader, arch) {
       : o.R - o.half < 0.02
         ? `abs(q.z)<${num(o.half)}&&q.y<${num(o.c)}+sqrt(max(0.,${num(o.R * o.R)}-q.z*q.z))`
         : `length(vec2(q.z,max(q.y-${num(o.c)},(q.y-${num(o.c)})*${num(o.R / o.low)})))<${num(o.R)}`,
+    // the old culvert has a floor of poured concrete, with dirt tracked over it
+    poured =
+      o.kind === "pipe"
+        ? `      if (vO.z > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.33, .315, .29) * (.78 + .4 * gn(aq.xz * vec2(1.7, 6.))), (1. - smoothstep(-.5, .2, gone)) * smoothstep(.72, .4, gn(aq.xz * .9) * .6 + gn(aq.xz * 4.) * .4));\n`
+        : "",
     put = (part, name, code) => (shader[part] = shader[part].replace(`#include <${name}>`, code));
   shader.vertexShader = "attribute vec3 other;varying vec3 vO;\n" + shader.vertexShader;
   put("vertexShader", "project_vertex", "vO=other;\n#include <project_vertex>");
@@ -154,7 +159,7 @@ export function crossingGround(shader, arch) {
         float lum = dot(diffuseColor.rgb, vec3(.3, .59, .11));
         diffuseColor.rgb = mix(diffuseColor.rgb, (lum * .8 + .035) * vec3(1.42, .93, .73) * (.86 + .28 * gn(aq.xz * 1.3)), red_);
       }
-      if (vO.z > 0.) {
+${poured}      if (vO.z > 0.) {
         // wisps of dry grass
         float px = max(fwidth(aq.x), fwidth(aq.z));
         float wisp = 0.;

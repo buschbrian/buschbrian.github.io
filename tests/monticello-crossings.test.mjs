@@ -63,8 +63,9 @@ test("The fence and the wanted stretch end at the published miles", () => {
 });
 
 test("The crossings have their published sizes", () => {
-  const size = Object.fromEntries(stops.map(({ name, arch }) => [name, [arch.kind, ...[arch.rise, arch.span, arch.length].map(value => +feet(value).toFixed(1))]]));
-  assert.deepEqual(size, { arch: ["arch", 10, 15, 59], culvert: ["pipe", 7, 7.5, 81], elk: ["box", 14.5, 26, 54] });
+  // length is at the crown, and the ends of the arch and the culvert lean out from there to the floor
+  const size = Object.fromEntries(stops.map(({ name, arch: { kind, rise, span, length, bevel = 0 } }) => [name, [kind, ...[rise, span, length, length + 2 * bevel * rise].map(value => +feet(value).toFixed(1))]]));
+  assert.deepEqual(size, { arch: ["arch", 10, 15, 59, 94], culvert: ["pipe", 7, 7.5, 60, 81], elk: ["box", 14.5, 26, 54, 54] });
 });
 
 test("Each walk meets its crossing on ground the scene has", () => {
@@ -74,7 +75,7 @@ test("Each walk meets its crossing on ground the scene has", () => {
       return gap([a + (x - a) * u, b + (z - b) * u], [arch.x, arch.z]);
     }));
     // the culvert deer turns back at the mouth
-    assert.ok(off < (name === "culvert" ? arch.length / 2 + 12 : arch.span / 2), `${name} ${off}`);
+    assert.ok(off < (name === "culvert" ? arch.length / 2 + 8 : arch.span / 2), `${name} ${off}`);
     for (const [x, z] of bed) assert.ok(Math.max(Math.abs(x - fine.cx), Math.abs(z - fine.cz)) < fine.n / 2, `${name} leaves the fine ground`);
   }
 });

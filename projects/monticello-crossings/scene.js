@@ -649,8 +649,9 @@ export async function start(say = () => {}, show = () => {}) {
       was = wk;
       const off = CT.off.arch.some(([y, w]) => y === CT.weeks[wk][0] && w === CT.weeks[wk][1]);
       $("#day").textContent = month(wk);
-      $("#n").textContent = off || wk > 73 ? "No cameras at the arch this week" : num(CT.arch.through[wk]) + " passes through the arch this week";
-      $("#m").textContent = num(CT.culvert.through[wk]) + " of " + num(CT.culvert.seen[wk]) + " through the old culvert";
+      const none = !off && wk < 74 && !CT.arch.seen[wk] && !CT.culvert.seen[wk];
+      $("#n").textContent = none ? "No deer on camera this week" : off || wk > 73 ? "No cameras at the arch this week" : num(CT.arch.through[wk]) + " passes through the arch this week";
+      $("#m").textContent = none ? "" : num(CT.culvert.through[wk]) + " of " + num(CT.culvert.seen[wk]) + " through the old culvert";
       $("#scrub").setAttribute("aria-valuetext", month(wk) + ", " + num(CT.arch.through[wk]) + " passes through the arch");
       chart();
     }

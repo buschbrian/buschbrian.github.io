@@ -23,9 +23,16 @@ LL = Transformer.from_crs(4326, 26912, always_xy=True); BACK = Transformer.from_
 # where each structure lies, in meters east and south of the point in the DWR layer, and the way its barrel runs (east,
 # south). The arch and the wash at the old culvert show in the lidar. The elk crossing is at its DWR point.
 SHAPES = dict(
-    arch=dict(at=(-2.2, 0), way=(1, 0), kind="arch", rise=10 * FT, span=15 * FT, length=59 * FT, bevel=1.75),
-    culvert=dict(at=(-14.8, 70), way=(.968, .25), kind="pipe", rise=7 * FT, span=7.5 * FT, length=81 * FT),
-    elk=dict(at=(0, 0), way=(.37, .929), kind="box", rise=14.5 * FT, span=26 * FT, length=54 * FT))
+    arch=dict(at=(-2.2, 0), way=(1, 0), kind="arch", rise=10 * FT, span=15 * FT, length=59 * FT, bevel=1.75, collar=[1, .5], straw=0),
+    culvert=dict(at=(-14.8, 70), way=(.968, .25), kind="pipe", rise=7 * FT, span=7.5 * FT, length=60 * FT, bevel=1.5, straw=0),
+    elk=dict(at=(0, 0), way=(.37, .929), kind="box", rise=14.5 * FT, span=26 * FT, length=54 * FT, straw=0))
+# road, rail and fence. length above is at the crown and the ends lean out by bevel, so the floor of the arch is 94 ft long and
+# that of the culvert 81. The report says a wing fence led deer to the west side of the culvert. How far it ran, the length
+# of each guardrail and the distance to the fence are estimates
+ROADS = dict(
+    arch=dict(setback=24, rail=76.2, post="#a8a396", bay=1.524, bar=True, skirt=True),
+    culvert=dict(setback=22, rail=45.72, wings=dict(to=[-1, 0], long=22, wide=.6), skirt=True),
+    elk=dict(setback=24, rail=83.8, post="#a8a396", bay=9.144, skirt=True))
 def grab(url, p):
     for k in range(5):
         if p.exists(): return np.asarray(Image.open(p).convert("RGB"))
@@ -58,7 +65,7 @@ def ground(name):
 # the mountains, as in spring. At the culvert one deer goes through and the others do not. Just over half of the passes
 # the cameras saw there did not go through.
 WALKS = dict(
-    arch=dict(start=19, bed=[(46, 5), (38, 3.2), (30, 1.2), (22, .3), (14, 0), (0, .1), (-14, 0), (-22, -.6), (-32, -2.5), (-44, -3), (-56, -6)]),
+    arch=dict(start=19, clear=[(15, -3, 2.8), (19, -4.5, 2.6)], bed=[(46, 5), (38, 3.2), (30, 1.2), (22, .3), (14, 0), (0, .1), (-14, 0), (-22, -.6), (-32, -2.5), (-44, -3), (-56, -6)]),
     culvert=dict(start=13, lush=.13, wait=[13.5, 5], bed=[(-44, 7), (-36, 4.4), (-28, 1.8), (-21, .5), (-16.6, .3), (-15.1, 1.1), (-14.8, 2.7), (-15.6, 4.6), (-18, 6.6), (-24, 9.5), (-34, 14), (-48, 20)],
         others=[dict(gap=-9, side=0, at=.31, path=[(-44, 7), (-36, 4.4), (-28, 1.8), (-21, .4), (-14, 0), (0, 0), (13, 0), (22, .6), (34, 3), (50, 6)]),
                 dict(gap=2.4, side=0, at=.83, stop=24.2, path=[(-46, 3), (-38, .8), (-30, -1.8), (-23, -3.1), (-19, -2.6), (-16, -1.6), (-10, 0)]),
@@ -68,12 +75,12 @@ WALKS = dict(
 def join():
     stops = []
     for name in ("arch", "culvert", "elk"):
-        s = json.load(open(D / "lidar" / f"{name}.json")); a = s["arch"]; on = lambda u, v: [round(a["x"] + a["ax"] * u - a["az"] * v, 2), round(a["z"] + a["az"] * u + a["ax"] * v, 2)]; w = json.loads(json.dumps(WALKS[name])); u, h = map(np.array, s.pop("line")); foot = a["length"] / 2 + a.get("bevel", 0) * a["rise"]
+        s = json.load(open(D / "lidar" / f"{name}.json")); a = s["arch"]; a.update({k: round(v, 3) if isinstance(v, float) else v for k, v in SHAPES[name].items() if k not in ("at", "way")}); on = lambda u, v: [round(a["x"] + a["ax"] * u - a["az"] * v, 2), round(a["z"] + a["az"] * u + a["ax"] * v, 2)]; w = json.loads(json.dumps(WALKS[name])); u, h = map(np.array, s.pop("line")); foot = a["length"] / 2 + a.get("bevel", 0) * a["rise"]
         w["bed"] = [on(*p) for p in w["bed"]]
         for q in w.get("others", []): q["path"] = [on(*p) for p in q["path"]]
         if "clear" in w: w["open"] = [[*on(a_, b_), r_] for a_, b_, r_ in w.pop("clear")]  # no shrubs between the camera and the mouth
         ends = [round(float(np.interp(k * (foot + 2), u, h)), 2) for k in (-1, 1)]; a["floor"] = [FLOOR[name]] * 2 if name in FLOOR else ends; im = np.asarray(Image.open(OUT / f"stop-{name}.webp").convert("RGB")).astype(float); T = np.array(s["trees"]).reshape(-1, 4); i, j = (np.clip((T[:, k] / SIZE + .5) * TX, 0, TX - 1).astype(int) for k in (0, 1)); f = np.stack([gaussian_filter(im[..., k], 1.2) for k in range(3)], -1)[j, i]; lum = f @ [.3, .59, .11]
         # junipers are the dark crowns in the photo. The rest of the tall plants near these crossings are mostly scrub oak
-        oak = lum > np.percentile(lum, 38); s["oak"] = "".join("01"[int(b)] for b in oak); s["t"] = 0; s["road"] = {}; stops.append({**s, **w}); print(name, a, "oak share", oak.mean().round(2))
+        oak = lum > np.percentile(lum, 38); s["oak"] = "".join("01"[int(b)] for b in oak); s["t"] = 0; s["road"] = ROADS[name]; stops.append({**s, **w}); print(name, a, "oak share", oak.mean().round(2))
     json.dump(dict(stops=stops), open(OUT / "close.json", "w"), separators=(",", ":")); print(round((OUT / "close.json").stat().st_size / 1e6, 2), "MB")
 if __name__ == "__main__": join() if sys.argv[1] == "join" else ground(sys.argv[1])
