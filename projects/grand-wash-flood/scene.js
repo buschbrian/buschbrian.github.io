@@ -1,6 +1,6 @@
 // Grand Wash, Capitol Reef, June 23, 2022. Meters: x east, y up, z south, from 482000 E 4235800 N 1600 m.
 // The ground is USGS lidar. The rock on the walls comes from two public-domain photos, laid back on the lidar from where
-// they were taken. Stones, plant shapes and the sky are drawn in. The water level comes from the flood model.
+// they were taken, and from rock.js where they do not reach. Stones, plant shapes and the sky are drawn in. The water level comes from the flood model.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { shrub, bunch, juniper, plantMaterial, twigSheet } from "./plants.js";
@@ -121,7 +121,7 @@ vec4 fromPhoto(sampler2D ph,sampler2D dp,vec3 c,vec4 g,vec2 size,vec3 p){vec3 q=
   float fw=q.x*sw+q.y*cw,rt=q.x*cw-q.y*sw,dd=fw*cp+q.z*sp,up=-fw*sp+q.z*cp;if(dd<3.)return vec4(0.);float u=rt/dd,v=up/dd;vec2 k=vec2(.5+(u*cr-v*sr)*g.w*size.y/size.x,.5+(u*sr+v*cr)*g.w);
   vec2 e=min(k,1.-k);if(min(e.x,e.y)<0.)return vec4(0.);vec2 d=texture2D(dp,vec2(k.x,1.-k.y)).rg;float l=length(q);if(d.g<.01)return vec4(0.);vec4 o=texture2D(ph,k);o.a*=d.g*smoothstep(0.,.12,min(e.x,e.y))*(1.-smoothstep(2.,5.,abs(l-d.r)-l*.03));
   // the photos were taken in sun: lift the black shadows, and lean on the drawn rock where they hold nothing
-  float L=dot(o.rgb,vec3(.3,.59,.11));o.rgb=mix(vec3(1.40,.92,.66)*L,o.rgb,smoothstep(.02,.13,L))*vec3(.96,.93,.86)*(L+.062)/(L+.016);o.a*=mix(.40,1.,smoothstep(.015,.10,L));return o;}
+  float L=dot(o.rgb,vec3(.3,.59,.11));o.rgb=mix(vec3(1.40,.92,.66)*L,o.rgb,smoothstep(.04,.20,L)*.8)*vec3(.98,.91,.86)*(L+.062)/(L+.016);o.a*=mix(.40,1.,smoothstep(.015,.10,L));return o;}
 float lum(vec3 c){return dot(c,vec3(.3,.59,.11));}
 vec3 bend=vec3(0.);float claim=0.;
 `;
@@ -134,7 +134,6 @@ function skin(kind) {
       dp0: { value: DP[0] },
       dp1: { value: DP[1] },
       rocks: ROCKS,
-      rockT: U.time,
       stack: STACK,
       pos0: C0.pos,
       ang0: C0.ang,
@@ -160,7 +159,7 @@ function skin(kind) {
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);
       ${kind === "far" ? `if(vW.x>${(N.x0 + 3).toFixed(1)}&&vW.x<${(N.x0 + (N.nx - 1) * N.s - 3).toFixed(1)}&&vW.y>${(N.y0 + 3).toFixed(1)}&&vW.y<${(N.y0 + (N.ny - 1) * N.s - 3).toFixed(1)})discard;` : ""}
       // steep rock, from rock.js
-      float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
+      float steep=1.-smoothstep(.70,.84,nn.z+.08*(gn(vW.xy*.7)-.5));${kind === "far" ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
       // the wash floor and the slopes of loose stone
       vec2 gp=vW.xy;float big=gn(gp*.13)*.6+gn(gp*.41+4.)*.4;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);
       float stony=smoothstep(.40,.62,big+.12*smoothstep(.2,1.2,vW.z-20.));float g1=lum(t1)/.16,g2=lum(t2)/.20,g3=lum(t3)/.20;
@@ -168,7 +167,7 @@ function skin(kind) {
       ${kind === "far" ? `vec3 aer=texture2D(map,vMapUv).rgb;floor_=aer*vec3(1.12,.98,.86)*1.15;wall=mix(wall,aer*vec3(1.2,1.02,.9),.35);` : ""}
       vec3 col=mix(floor_,wall,steep);
       vec4 b=fromPhoto(ph1,dp1,pos1,ang1,vec2(${PH[1].w}.,${PH[1].h}.),vW),a=fromPhoto(ph0,dp0,pos0,ang0,vec2(${PH[0].w}.,${PH[0].h}.),vW);
-      float okb=b.a*smoothstep(.22,.42,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(.08,.26,dot(normalize(pos0-vW),nn));
+      float okb=b.a*smoothstep(.34,.60,dot(normalize(pos1-vW),nn)),oka=a.a*smoothstep(.08,.26,dot(normalize(pos0-vW),nn));
       float grain=mix(1.,rkL,.45*steep*smoothstep(90.,15.,dist));
       col=mix(col,b.rgb*grain*1.05,okb);col=mix(col,a.rgb*grain*1.05,oka);claim=max(oka,okb);
       // damp ground: everything under rain, and a dark band just above the water
@@ -184,7 +183,7 @@ function skin(kind) {
         .replace("#include <roughnessmap_fragment>", "float roughnessFactor=mix(.96,.46,damp)-.2*rkWet*steep;")
         .replace(
           "#include <aomap_fragment>",
-          "{float o=mix(clamp(pow(vAo*1.12,1.15),0.,1.)*mix(1.,rkO,steep),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);}",
+          "{float o=mix(mix(clamp(pow(vAo*1.12,1.15),0.,1.),1.,.30*steep)*mix(1.,rkO,steep),1.,claim*.72);reflectedLight.indirectDiffuse*=o;reflectedLight.indirectSpecular*=o;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(1.,.66,.46)*.30*(1.-o)*(1.-uWet*.35);}",
         );
   };
   m.customProgramCacheKey = () => "ground" + kind;

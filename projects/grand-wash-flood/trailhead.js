@@ -1,6 +1,6 @@
 // The Grand Wash trailhead during the flood: the lot on its bank, the road in the wash with three parked trucks, and Bear
 // Canyon pouring off the cliff. Meters: x east, y up, z south, from 481000 E 4235000 N 1600 m. The ground and the plants are USGS lidar,
-// the water is the 1 m flood model. Rock color comes from photos by bobistraveling (CC BY 2.0). Cars, ripples, spray and
+// the water is the 1 m flood model. The rock is drawn by rock.js in the order and colors the USGS describes. Cars, ripples, spray and
 // the finest ledges are drawn in.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -140,7 +140,6 @@ export async function makeTrailhead(K) {
       Object.assign(s.uniforms, lv, {
         stack: STACK,
         rocks: ROCKS,
-        rockT: U.time,
         plan: { value: plan },
         under: UNDER,
         aerial: { value: aerial },
@@ -162,7 +161,7 @@ export async function makeTrailhead(K) {
             `
       vec3 nn=normalize(vNo);float dist=length(vViewPosition);vec2 gp=vW.xy;${far ? `if(gp.x>${rx0 + 3}.&&gp.x<${rx1 - 3}.&&gp.y>${ry0 + 3}.&&gp.y<${ry1 - 3}.)discard;` : ""}
       // steep rock, from rock.js
-      float steep=1.-smoothstep(.62,.80,nn.z+.10*(gn(gp*.7)-.5));vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
+      float steep=1.-smoothstep(.62,.80,nn.z+.10*(gn(gp*.7)-.5));${far ? "steep=max(steep,slick(vW,nn));" : ""}vec3 wall=vec3(0.);if(steep>.004)wall=rockFace(vW,nn,dist,uWet);
       vec4 pl=${far ? "vec4(0.,1.,0.,0.)" : "texture2D(plan,vec2((gp.x-(" + rx0 + ".))/" + gx + ".,1.-(" + ry1 + ".-gp.y)/" + gy + ".))"};float up=pl.g*8.,road=smoothstep(.25,.75,pl.r+.25*(gn(gp*1.1)-.5)),path=pl.b;
       float big=gn(gp*.09)*.55+gn(gp*.31+4.)*.45;vec3 t1=scan(4.,gp/2.3),t2=scan(6.,mat2(.8,.6,-.6,.8)*gp/1.7),t3=scan(6.,mat2(.6,-.8,.8,.6)*gp/7.9);float stony=smoothstep(.45,.7,big+.25*smoothstep(.25,.6,1.-nn.z));
       vec3 red=vec3(.50,.245,.150),pink=vec3(.56,.335,.235),soil=mix(red,pink,smoothstep(.3,.7,gn(gp*.045+9.)*.7+big*.3));
