@@ -22,8 +22,9 @@ This note records the decisions and checks behind [Beneath the Solomon Sea](/pro
 | Earthquakes below 70 km that are within 50 km of the slab top, in any direction | 88% of 2,963 |
 | Earthquakes at 300 km or deeper that are inside the slab as drawn | 139 of 147 |
 | Joined surface against the Slab2 points | Median 0.4 km apart, 95% within 1.8 km, at most 33.5 km |
-| Part of the surface that is past vertical | 16%. The steepest Slab2 point dips 118.6°, which is 29° past vertical |
-| Direction of the ShakeMap grids | The coastline fits as read in 133 maps and better upside down in 6. In 156 there is too little coast to tell. See below |
+| Part of the surface that is past vertical | 16%. The steepest Slab2 point dips 118.6°, which is 29° past vertical. The joined surface is smoother and leans 27° at most. The page and the film give the Slab2 value |
+| Direction of the ShakeMap grids | The coastline fits as read in 133 maps and better upside down in 6. In 156 there is too little coast to tell. That is 295 grids, and 291 of them have shaking that the page shows. See below |
+| Highest USGS intensity on land against the packed grid | Median 0.15 lower in the grid, at most 1.2 lower, for `us10002mw0`. In none is the grid more than 1 higher |
 | Volcanoes | 45, with 65 eruptions at 10 of them from 2000 through 2025 |
 | Second run of the prepare scripts | No file changed |
 | Eastern Indonesia before and after the shared code | 28 screenshots, no pixel and no text different |
@@ -48,6 +49,7 @@ Follow step 3 of the [playbook](beneath-maps-playbook.md#3-build-the-data) with 
 
 ## Not done
 
+- The browser closed during the last checks. The video pages, the listings with the new card, the header with its new link on a phone and the text height of the chapters at 1440 by 900 after the last edits have not been looked at.
 - The Slab2 uncertainty of the overturned part is not shown.
 - In both films the last word of the caption in the earthquake scene falls on a second line. The caption box in `film.mjs` is wider now, but the scene was not recorded again because the browser kept closing.
 - The home page does not list this map.
