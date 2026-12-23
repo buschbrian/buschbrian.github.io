@@ -190,11 +190,11 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   vec3 c=mud*light;
   // foam: on breaking crests, along the walls and shallows, in long lines down the current, over drops, and thick at the tip of the flood
   float net=.5+(mid.b*.30+small.b*.26+line.b*.16+lace.a*.10)*even,lines=smoothstep(.35,1.,line.a*even)*smoothstep(-.4,.5,mid.b+big.b)*smoothstep(.7,2.4,A),shore=exp(-pow((d-.10)/.09,2.))*smoothstep(.2,1.4,A);
-  float amount=clamp(vK.x*.62*smoothstep(-.02,.20,vM.x+.08)+lines*.46+vK.y*(.40+.25*held.b)+shore*.5+rim*.22+riffle*.46*smoothstep(-.2,.8,held.b)+tip*(.75+.25*big.b)+drop*(.55+.35*line.b),0.,1.)*mix(.35,1.,w.mud);
+  float amount=clamp(vK.x*.62*smoothstep(-.02,.20,vM.x+.08)+lines*.62+vK.y*(.40+.25*held.b)+shore*.5+rim*.22+riffle*.46*smoothstep(-.2,.8,held.b)+tip*(.75+.25*big.b)+drop*(.55+.35*line.b),0.,1.)*mix(.35,1.,w.mud);
   float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));float bub=mix(.76,.58,tip)+mix(.24,.50,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*(.7-.5*tip))*vec3(1.10,.95,.80)*mix(1.,.80,tip)*bub*light*1.06,foam*mix(.82,.92,tip));
   // the sky lies on the water in soft patches, never as hard glints: rough water blurs what it mirrors
-  float nv=max(dot(n,v),.02),fr=(.035+.70*pow(1.-nv,3.8))*(1.-foam*.75);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.12+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
+  float nv=max(dot(n,v),.02),fr=(.035+.40*pow(1.-nv,3.2))*(1.-foam*.75);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.12+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
   // wet walls in the water: near black with pale upright strips, which the waves break into short streaks
   float strip=texture2D(smT,vec2(dot(p+to*16.,f)/19.,r.y*.10+.2)).b*2.-1.+.5*(texture2D(smT,vec2(dot(p+to*16.,f)/7.3,r.y*.14+.7)).b*2.-1.);
   vec3 rock=mix(vec3(.060,.040,.034),vec3(.50,.31,.215),smoothstep(-.15,.75,strip))*(.5+1.1*r.y)*(.35+.65*open);c=mix(c,mix(rock*skyC,skyC*vec3(.97,.90,.86),up),fr);

@@ -375,9 +375,10 @@ void main(){vec2 p=vec2(vP.x,-vP.z);float d=lev(p)-bedz(p);vec2 q=vS.xy,f=normal
   float lace=.5+.5*(tiny.a*.80+mid.b*.30)*even,lines=smoothstep(.45,1.,line.a*even)*smoothstep(-.35,.5,mid.b+big.b)*smoothstep(.8,2.4,A)*.50,shore=exp(-pow((d-.07)/.06,2.))*smoothstep(.2,1.2,A)*.6,amount=clamp(vK.x*.66*smoothstep(-.02,.22,vM.x+.08)+vK.y*.45+lines+rim*.25+wk*.7+riffle*.5*smoothstep(0.,.8,held.b)+shore,0.,1.),foam=smoothstep(.98-amount,1.50-amount,lace+.10)*smoothstep(0.,.3,amount);
   c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*.7)*vec3(1.08,.98,.90)*light*1.5,foam*.75);
   // reflections: the pale sky from faces that tilt up or away, and from the rest the wet walls, near black with pale strips.
-  // The strips stand upright, and the waves break them into short streaks of light
-  float nv=max(dot(n,v),.02),fr=.03+.80*pow(1.-nv,4.4);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(p,to),up=smoothstep(-.13,.09,r.y-.60*sk),strip=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/19.,r.y*.10+.2)).b*2.-1.,strip2=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/7.3,r.y*.14+.7)).b*2.-1.;
-  vec3 wall=mix(vec3(.050,.040,.036),vec3(.46,.32,.24),smoothstep(.02,.62,strip+.5*strip2))*(.55+1.1*r.y),sky=skyC*mix(1.32,1.10,r.y);c=mix(c,mix(wall*skyC,sky,up),fr*(1.-foam*.7));
+  // The strips stand upright, and the waves break them into short streaks of light.
+  // Rough water blurs the sky it mirrors, so no patch of it may go white or have a hard edge
+  float nv=max(dot(n,v),.02),fr=.03+.42*pow(1.-nv,3.4);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(p,to),up=smoothstep(-.18,.20,r.y-.60*sk),strip=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/19.,r.y*.10+.2)).b*2.-1.,strip2=texture2D(smT,vec2(dot(p+to*16.,vec2(f.x,f.y))/7.3,r.y*.14+.7)).b*2.-1.;
+  vec3 wall=mix(vec3(.050,.040,.036),vec3(.46,.32,.24),smoothstep(.02,.62,strip+.5*strip2))*(.55+1.1*r.y),sky=skyC*mix(1.10,1.02,r.y);c=mix(c,mix(wall*skyC,sky,up),fr*(1.-foam*.7));
   // the tight wet shine of the gap in the walls downstream
   c+=skyC*(1.-foam)*(.42*pow(max(dot(r,normalize(vec3(f.x*.80,.60,-f.y*.80))),0.),70.)+.16*pow(max(dot(r,normalize(vec3(-f.x*.45,.89,f.y*.45))),0.),30.));
   c*=mix(.52,1.,smoothstep(.02,.24,edge));
