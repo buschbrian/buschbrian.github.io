@@ -6,7 +6,7 @@ The flood below Red Rock Pass was a ribbon of even width along the route. It now
 
 The depth, the width and the motion are choices for the picture. They do not come from a flood model, and the About text says so. The lake levels, the areas, the volumes and the route are the same as before.
 
-The film and the loop on the home page were made before this change, so they still show the ribbon.
+The film was made again to show the new flood. The loop on the home page never shows the flood, so it stays the same.
 
 | Tour time | Before | Now |
 | --- | --- | --- |
