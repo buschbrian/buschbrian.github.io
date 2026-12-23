@@ -1,13 +1,14 @@
 // Builds and draws the 3D block. map.mjs tells it what to show; this file knows how.
 import * as T from "three";
 import { createNavControls } from "/assets/js/nav-controls.mjs";
-import { region, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps, PALU } from "./data.mjs";
+import { region, X, Z, lonAt, latAt, WEST_LON, EAST_LON, SOUTH_LAT, NORTH_LAT, FLOOR, depthRamp, depthClass, shakeSteps } from "./data.mjs";
 import * as S from "./shaders.mjs";
+import { solidMesh } from "./solid.mjs";
 
 export const kindTint = ["#3987e5", "#c98500", "#d6438a", "#8b969b"];
 export const slipTint = ["#5b1f4a", "#ec5fa8", "#fff0f7"];
 const RELIEF = region.relief;
-const OUT = 1450; // a cut this far from the middle misses the block
+const OUT = region.view.out; // a cut this far from the middle misses the block
 const W = X(WEST_LON), E = X(EAST_LON), N = Z(NORTH_LAT), B = Z(SOUTH_LAT);
 const rad = Math.PI / 180;
 const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
@@ -110,12 +111,21 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     t.needsUpdate = true;
     return { value: t };
   };
+  const solidMap = ({ cols, rows, deep, step, top, body, part, sure }) => {
+    const texels = new Uint8Array(top.length * 4);
+    for (let i = 0; i < top.length; i++) { texels[i * 4] = top[i]; texels[i * 4 + 1] = body[i]; texels[i * 4 + 2] = part[i]; texels[i * 4 + 3] = sure[i]; }
+    const t = new T.Data3DTexture(texels, cols, rows, deep);
+    t.format = T.RGBAFormat;
+    t.minFilter = t.magFilter = T.LinearFilter;
+    t.needsUpdate = true;
+    return { uSolid: { value: t }, uSolidSize: { value: new T.Vector3(cols, rows, deep) }, uSolidStep: { value: step } };
+  };
   const plates = { value: 1 }, water = { value: 1 };
   const faceShared = {
-    uPlateMap: plateMap(), uPlateSize: { value: new T.Vector2(plateCols, plateRows) },
+    ...data.solid ? solidMap(data.solid) : { uPlateMap: plateMap(), uPlateSize: { value: new T.Vector2(plateCols, plateRows) } },
     uPlateColor: { value: plateList.map(p => new T.Color(p.color)) }, uPlates: plates, uWater: water
   };
-  const faceFragment = S.faceFragment(plateList.length);
+  const faceFragment = S.faceFragment(plateList.length, Boolean(data.solid));
   const corners = [[W, N], [E, N], [E, B], [W, B]].map(p => new T.Vector2(...p));
   const sides = corners.map((a, i) => {
     const b = corners[(i + 1) % 4], ends = { uA: { value: a }, uB: { value: b }, uSide: { value: 1 } };
@@ -137,7 +147,19 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   // ---- plates
   const plateOpacity = { value: 1 };
   const plateMeshes = [];
-  for (const p of plateList) {
+  if (data.solid) {
+    const { cols, rows, step } = data.solid, { points, index } = solidMesh(data.solid), dx = (E - W) / (cols - 1), dz = (N - B) / (rows - 1);
+    const shared = geometry({
+      position: [points.flatMap(p => [W + p[0] * dx, 0, B + p[1] * dz]), 3], aDepth: [points.map(p => p[2] * step), 1], aSure: [points.map(p => p[8]), 1],
+      aNormal: [points.flatMap(p => [p[3] / dx, -p[5] / step, p[4] / dz]), 3]
+    });
+    for (const [part, order] of [[1, 3], [2, 4], [0, 5]]) {
+      const g = new T.BufferGeometry();
+      for (const [name, values] of Object.entries(shared.attributes)) g.setAttribute(name, values);
+      g.setIndex(index[part]);
+      plateMeshes.push(add(new T.Mesh(g, material(S.solidVertex, S.plateFragment, { uTint: color(plateList[0].color), uPart: { value: Math.min(part, 1) }, uOpacity: plateOpacity }, { ...clear, side: T.DoubleSide })), order));
+    }
+  } else for (const p of plateList) {
     const count = p.cols * p.rows, at = new Float32Array(count * 3), cover = new Float32Array(count), sure = new Float32Array(count);
     const px = i => mix(W, E, i / (p.cols - 1)), pz = j => mix(B, N, j / (p.rows - 1));
     for (let j = 0, k = 0; j < p.rows; j++) for (let i = 0; i < p.cols; i++, k++) {
@@ -230,7 +252,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
     slipMax.value = Math.max(...patches.map(r => r[12]));
     dirty = true;
   }
-  setFault(data.fault(data.index(PALU)).patches);
+  setFault(data.fault(data.index(region.featured)).patches);
 
   // ---- coastline left at sea level
   const trace = { value: 0 }, gone = { value: 0.4 };

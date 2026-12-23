@@ -1,8 +1,11 @@
 // Loads the scene files and holds the map math. Nothing here draws.
 //
+// Every Beneath map uses this folder. The page of a place has an import map that says where its
+// "region" and "story" modules are, and the data files sit beside the page.
+//
 // World units are kilometers: x runs east, y runs up and z runs south. The grid is flat,
 // with longitude scaled at the latitude of its middle.
-import region from "./region.mjs";
+import region from "region";
 
 export { region };
 const KM = 111.195;
@@ -46,19 +49,6 @@ export const shakeSteps = [
 ];
 export const shakeStep = mmi => shakeSteps[Math.min(Math.max(Math.round(mmi), 4), 9) - 4];
 
-export const PALU = "us1000h3p4"; // magnitude 7.5, strike-slip, 2018
-export const MORO = "usp000hgmh"; // magnitude 7.6, 578 km down, 2010
-const named = {
-  [PALU]: "2018 Palu earthquake",
-  [MORO]: "Deep earthquake under the Moro Gulf",
-  "usp000hgmd": "Moro Gulf, 43 minutes before the largest",
-  "usp000hgmq": "Moro Gulf, 24 minutes after the largest",
-  "us7000j36j": "Banda Sea, near Tanimbar",
-  "us6000gc2a": "2021 Flores Sea earthquake",
-  "usp000gs2d": "2009 West Papua earthquake",
-  "us60006bjl": "Molucca Sea"
-};
-
 const compassPoints = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
 
 async function get(url, type) {
@@ -82,8 +72,9 @@ function unpack(bytes, cols, rows) {
 
 export async function loadData(progress) {
   const files = [["scene.json", "json"], ["quakes.bin", "arrayBuffer"], ["slab.bin", "arrayBuffer"], ["terrain.bin", "arrayBuffer"], ["plates.bin", "arrayBuffer"], ["layers.json", "json"], ["events.json", "json"], ["volcanoes.json", "json"], ["places.json", "json"], ["places.bin", "arrayBuffer"]];
+  if (region.solid) files.push(["solid.json", "json"], ["solid.bin", "arrayBuffer"], ["gaps.bin", "arrayBuffer"]);
   let done = 0;
-  const [meta, qb, sb, tb, pb, layers, products, cards, places, nb] = await Promise.all(files.map(async ([url, type]) => {
+  const [meta, qb, sb, tb, pb, layers, products, cards, places, nb, box, cells, gaps] = await Promise.all(files.map(async ([url, type]) => {
     const value = await get(url, type);
     progress(++done / (files.length + 1));
     return value;
@@ -132,6 +123,16 @@ export async function loadData(progress) {
     };
   }
 
+  // A slab that turns past vertical, as a box of cells: distance to its top and to its outside in quarters of
+  // a kilometer, the way from top to bottom, and whether it is modeled. See prepare_solid.py.
+  if (region.solid) {
+    const size = box.cols * box.rows * box.deep, [top, body, part, sure] = [0, 1, 2, 3].map(k => new Uint8Array(cells, k * size, size));
+    data.solid = { ...box, top, body, part, sure };
+    const km = new Uint16Array(gaps, 0, n), side = new Uint8Array(gaps, 2 * n, n);
+    // The straight distance to the top of the slab, and where from it: 0 above, 1 inside, 2 past an edge, 3 beneath.
+    data.gap = i => ({ km: km[i] / 10, side: side[i] });
+  }
+
   // Land and seafloor height in km.
   const { cols, rows, heights: H } = data.terrain;
   data.elevation = (lo, la) => {
@@ -171,7 +172,7 @@ export async function loadData(progress) {
   };
 
   data.index = id => data.ids.indexOf(id);
-  data.name = i => named[data.ids[i]] || "Magnitude " + data.mag[i].toFixed(1) + " earthquake";
+  data.name = i => region.earthquakes[data.ids[i]] || "Magnitude " + data.mag[i].toFixed(1) + " earthquake";
   data.magLabel = i => {
     const type = data.kinds[data.kind[i]];
     return (type === "mb" ? "mb" : type === "ms" ? "Ms" : type === "m" ? "M" : "M" + type.slice(1)) + " " + data.mag[i].toFixed(1);

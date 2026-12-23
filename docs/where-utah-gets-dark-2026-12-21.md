@@ -12,7 +12,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/where
 - **Places.** The 28 places follow the Utah Office of Tourism list. Each location was checked again. Two points on the 2024 map, North Fork Park and Steinaker, were about 7 km from the right location. The 2024 map is not changed.
 - **Viewpoints near cliffs.** At Timpanogos Cave and Rainbow Bridge, cliffs hide about 90% of the glow. The scene faces open sky there and says that a short walk changes the view.
 - **Photo checks that failed stay on the page.** The story page lists the frames that did not match and the frames that could not be used.
-- **Film.** The film is silent. The 4K file is 49 MB, below the 50 MB size at which GitHub gives a warning. The page plays a 1600 by 900 copy.
+- **Film.** The film is silent. It was rendered at 3840 by 2160. The page plays a 1600 by 900 copy, and since December 22 the 4K file is kept outside the repository.
 
 ## Results of the checks
 

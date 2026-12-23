@@ -1,6 +1,6 @@
-"""Download the USGS event products that Beneath Eastern Indonesia uses.
+"""Download the USGS event products that a Beneath map uses.
 
-Usage: python fetch_events.py DATA_DIR
+Usage: python fetch_events.py PLACE DATA_DIR
 DATA_DIR holds mt/<event id>.json, the USGS event files that prepare_layers.py also reads. For each
 earthquake of magnitude 6 or more this saves the ShakeMap, PAGER and finite fault files under
 DATA_DIR/products. Files that are already there stay as they are.
@@ -14,7 +14,7 @@ import time
 import urllib.request
 from pathlib import Path
 
-site, src = Path(__file__).resolve().parent, Path(sys.argv[1])
+site, src = Path(sys.argv[1]), Path(sys.argv[2])
 out = src / "products"
 out.mkdir(exist_ok=True)
 s = json.loads((site / "scene.json").read_text())

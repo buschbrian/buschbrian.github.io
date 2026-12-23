@@ -1,6 +1,6 @@
-"""Pack what USGS publishes about each large earthquake for Beneath Eastern Indonesia.
+"""Pack what USGS publishes about each large earthquake for a Beneath map.
 
-Usage: python prepare_events.py DATA_DIR
+Usage: python prepare_events.py PLACE DATA_DIR
 DATA_DIR holds products/<event id>/, with ShakeMap grids, PAGER files and finite fault models from
 fetch_events.py. Run it after prepare.py and prepare_layers.py. It reads their files and does not
 change them.
@@ -16,8 +16,7 @@ import numpy as np
 from scipy import ndimage as ndi
 
 sys.stdout.reconfigure(encoding="utf-8")
-src = Path(sys.argv[1]) / "products"
-out = Path(__file__).resolve().parent
+out, src = Path(sys.argv[1]), Path(sys.argv[2]) / "products"
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
 STEP = 0.05  # degrees

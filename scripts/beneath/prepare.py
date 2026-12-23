@@ -1,7 +1,9 @@
-"""Build the earthquake and Slab2 depth files for Beneath Eastern Indonesia.
+"""Build the earthquake and Slab2 depth files for a Beneath map.
 
-Usage: python prepare.py DATA_DIR SLAB2_DIR
-DATA_DIR holds usgs/<year>.geojson. SLAB2_DIR is the unpacked Slab2 release. region.mjs has the window and the slabs.
+Usage: python prepare.py PLACE DATA_DIR SLAB2_DIR
+PLACE is the folder of the page, such as projects/beneath-eastern-indonesia. Its region.mjs has the
+window and the slabs, and the output goes there.
+DATA_DIR holds usgs/<year>.geojson. SLAB2_DIR is the unpacked Slab2 release.
 Run prepare_layers.py afterward for the relief, plates, volcanoes and rupture.
 """
 import json
@@ -10,8 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-src, slab2 = Path(sys.argv[1]), Path(sys.argv[2])
-out = Path(__file__).resolve().parent
+out, src, slab2 = (Path(a) for a in sys.argv[1:4])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
 
@@ -31,7 +32,7 @@ for year in range(*region["years"]):
         assert p["type"] == "earthquake"
         rows.append((lon, lat, max(depth, 0.0), p["mag"], p["time"] / 1000 - 946684800))
         ids.append(f["id"])
-        kinds.append(kind_codes.index(p["magType"].lower()))
+        kinds.append(kind_codes.index(p["magType"].lower().split("_")[0]))
 order = sorted(range(len(rows)), key=lambda i: rows[i][4])
 rows = np.array([rows[i] for i in order])
 ids = [ids[i] for i in order]

@@ -1,6 +1,6 @@
-"""Build the relief, plate, volcano and focal mechanism layers for Beneath Eastern Indonesia.
+"""Build the relief, plate, volcano and focal mechanism layers for a Beneath map.
 
-Usage: python prepare_layers.py DATA_DIR SLAB2_DIR PB2002_DIR
+Usage: python prepare_layers.py PLACE DATA_DIR SLAB2_DIR PB2002_DIR
 Needs numpy, scipy, pillow and contourpy. Run prepare.py first: this script reads
 quakes.bin, scene.json and slab.bin and does not change them.
 
@@ -19,8 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
-src, slab2, pb2002 = (Path(a) for a in sys.argv[1:4])
-out = Path(__file__).resolve().parent
+out, src, slab2, pb2002 = (Path(a) for a in sys.argv[1:5])
 region = json.loads((out / "region.mjs").read_text(encoding="utf-8").split("export default", 1)[1])
 W, E, S, N = (float(v) for v in region["window"])
 KM = 111.195
@@ -201,12 +200,12 @@ def slab_thickness(key):
     return full
 
 
-def plate_polygon(code):
+def plate_polygon(codes):
     k = 8
     mask = Image.new("L", (PC * k, PR * k))
     draw = ImageDraw.Draw(mask)
     for f in json.loads((pb2002 / "plates.json").read_text())["features"]:
-        if f["properties"]["Code"] != code:
+        if f["properties"]["Code"] not in codes:
             continue
         geometry = f["geometry"]
         for poly in [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]:
@@ -226,7 +225,7 @@ def fill(values, known, rounds=400):
 LIMIT = 26  # cells of seafloor to draw in front of a trench
 plates, blob = {}, b""
 for plate in region["plates"]:
-    name, keys, code = plate["key"], plate["slabs"], plate["ocean"]
+    name, keys, codes = plate["key"], plate["slabs"], plate["ocean"]
     top, thick = np.full((PR, PC), np.nan), np.full((PR, PC), np.nan)
     for key in keys:
         d, t = slab_depth(key), slab_thickness(key)
@@ -237,7 +236,10 @@ for plate in region["plates"]:
         thick = np.where(np.isfinite(thick), thick, t)
     modeled = np.isfinite(top)
     away = ndi.distance_transform_edt(~modeled)
-    ocean = plate_polygon(code) & ~modeled & (away <= LIMIT) if code else np.zeros_like(modeled)
+    ocean = plate_polygon(codes) & ~modeled & (away <= LIMIT) if codes else np.zeros_like(modeled)
+    if "oceanDepth" in plate:  # a slab can also end deep below another part of the same plate
+        nearest = ndi.distance_transform_edt(~modeled, return_distances=False, return_indices=True)
+        ocean &= top[tuple(nearest)] < plate["oceanDepth"]
     # In front of the trench the plate is the seafloor, so the drawn body starts there.
     known = modeled | (ocean & (away > 3))
     base = np.where(modeled, np.nan_to_num(top), floor)
