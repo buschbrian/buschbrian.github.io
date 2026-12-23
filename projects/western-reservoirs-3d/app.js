@@ -183,9 +183,9 @@ async function open(next, { still = false, then } = {}) {
       await view.joinTo(0, 1.2 * view.joined());
       if (mine !== turn) return false;
       const near = view.near(r.i);
-      const there = await moved({ ...near, dist: near.dist * .62 }, 1.7);
-      if (mine !== turn) return false;
-      if (!there) { settle(); return false; }
+      // Moving the map on the way calls the trip off, and the water goes back to where it was.
+      const there = await new Promise(done => view.go({ ...near, dist: near.dist * .62 }, 1.7, undefined, arrived => { if (!arrived) settle(); done(arrived); }));
+      if (!there || mine !== turn) return false;
     }
     view.veil.classList.add("on");
     try {
@@ -384,7 +384,7 @@ async function start() {
     event.currentTarget.setAttribute("aria-pressed", String(on));
     view.labels(on);
   });
-  get("reset").addEventListener("click", () => { if (busy === "tour") halt(); view.go(view.home()); });
+  get("reset").addEventListener("click", () => { if (busy === "tour") halt(); view.stop(); view.go(view.home()); });
   get("in").addEventListener("click", () => { if (busy === "tour") halt(); view.zoom(.72); });
   get("out").addEventListener("click", () => { if (busy === "tour") halt(); view.zoom(1.38); });
   addEventListener("resize", layout);
