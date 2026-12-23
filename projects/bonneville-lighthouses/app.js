@@ -952,14 +952,15 @@ function go(s) {
   if (key) $("#home").focus();
 }
 $("#home").onclick = () => {
-  const s = at;
+  const s = at,
+    key = document.activeElement !== document.body; // read before the button hides and drops the focus
   touched = false;
   fail("");
   show(null);
   want++;
   loading = next = null;
   to(homeView());
-  if (s && document.activeElement !== document.body) focusLater = s.el;
+  if (s && key) focusLater = s.el;
 };
 document.querySelectorAll("[data-v]").forEach((b) => (b.onclick = () => at && here?.site === at && to(siteView(at, b.dataset.v))));
 
