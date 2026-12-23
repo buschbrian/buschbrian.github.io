@@ -397,7 +397,7 @@ export async function start(say = () => {}, show = () => {}) {
       north: "This is the herd's corridor, mapped from collared deer. It meets US 191 again north of town, where the state lists more crossings and fence as a top need.",
       arch: "The 2016 steel arch: 10 feet high and 15 feet wide. Of 22,947 passes on camera, 22,528 went through.",
       culvert: "The old drainage culvert, 7 feet high. Of 5,900 passes, 2,830 went through. The others turned back or walked on by.",
-      elk: "No elk used the arch. This concrete box, 26 feet wide, was built for them in 2019, and cameras saw cow elk go through the next spring.",
+      elk: "Cameras never saw an elk go through the arch. This concrete box, 26 feet wide, was built for them in 2019, and cameras placed the next spring saw cow elk use it.",
     };
   let view = "",
     T = Q.has("w") ? +Q.get("w") : 0,
@@ -548,7 +548,7 @@ export async function start(say = () => {}, show = () => {}) {
     // both crossings share one scale: the arch goes up from the line, the culvert down
     const W = w / WEEKS,
       low = max(...CT.culvert.seen),
-      k = (h - 20) / (max(...CT.arch.seen) + low),
+      k = (h - 23) / (max(...CT.arch.seen) + low),
       base = max(...CT.arch.seen) * k + 2;
     for (let i = 0; i < WEEKS; i++) {
       const x = i * W,
@@ -583,7 +583,7 @@ export async function start(say = () => {}, show = () => {}) {
     ])
       if (i * W > last && i * W + cx.measureText(s).width < w + 14) {
         const x = min(i * W, w - cx.measureText(s).width);
-        cx.fillText(s, x, h - 1);
+        cx.fillText(s, x, h - 4);
         last = x + cx.measureText(s).width + 8;
       }
   }
