@@ -25,7 +25,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
   Object.assign(controls, { maxPolarAngle: 82 * RAD, screenSpacePanning: false, zoomToCursor: true, zoomSpeed: .8, enableDamping: false });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const point = new THREE.Vector3(), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, queued = 0, motion = 0, awake = 0, last = 0, labelsOn = true;
+  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, queued = 0, motion = 0, pace = 16, sharp = 1, awake = 0, last = 0, labelsOn = true, panels = [];
   let world, month = west.months.length - 1, joined = 0, selected = -1, pointed = -1;
 
   function texture(bitmap, channels, mips = true) {
@@ -54,9 +54,9 @@ export function stage(root, west, { touched, hovered, chosen }) {
   // A cylinder stands on the higher ground under it, and its foot fills the gap on the low side.
   const seat = (x, y, r) => {
     const around = [groundAt(x, y)];
-    for (let k = 0; k < 12; k++) for (const f of [.5, 1]) around.push(groundAt(x + Math.cos(k * 30 * RAD) * r * f, y + Math.sin(k * 30 * RAD) * r * f));
+    for (let k = 0; k < 36; k++) for (const f of [.3, .55, .8, 1]) around.push(groundAt(x + Math.cos(k * 10 * RAD) * r * f, y + Math.sin(k * 10 * RAD) * r * f));
     around.sort((a, b) => a - b);
-    return around[Math.floor(around.length * .8)];
+    return around[Math.floor(around.length * .97)];
   };
   for (const r of reservoirs) r.seat = seat(r.stand.x, r.stand.y, r.r);
   for (const g of regions) g.seat = seat(...g.at, radiusOf(g.cap)) + 1;
@@ -91,7 +91,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
     wall.frustumCulled = false;
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(16000, 16000).rotateX(-Math.PI / 2).translate(-250, -glsl.THICK, 0), material(westUniforms, glsl.floorVertex, glsl.floorFragment));
     scene.add(floor, wall, land, glass.group);
-    return { name: "west", scene, land, limits: [60, 5200], choose: () => land.choose(camera, 0, height / 300), ground: groundAt };
+    return { name: "west", scene, land, limits: [60, 8600], choose: () => land.choose(camera, 0, height / 300), ground: groundAt };
   }
 
   // Put every cylinder in its place for the month and for how far the water has been joined:
@@ -171,7 +171,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
       return { meters: at(c, r), lake: Boolean(reach[r * info.cols + c]) };
     };
     const toY = m => (m - uniforms.uZero.value) * glsl.STRETCH / 1000;
-    const lake = lakes[name] = { name, scene, land, info, uniforms, places, probe, toY, limits: [3, 420],
+    const lake = lakes[name] = { name, scene, land, info, uniforms, places, probe, toY, limits: [3, 700],
       choose: () => land.choose(camera, 0, height / 300),
       topAt(x, z) { const p = probe(x, z); return p ? toY(p.lake ? Math.max(p.meters, uniforms.uLevel.value) : p.meters) : 0; } };
     lake.spots = places.map(([text, e, n, kind]) => ({ text, kind, x: (e - info.corner[0]) / 1000 + box.x, z: (info.corner[1] - n) / 1000 + box.y }));
@@ -235,7 +235,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
   function home(goal = joined) {
     if (world.name === "west" && goal > 1.5) return { x: middle[0] + 40, y: 60, z: -middle[1], turn: -24, pitch: 27, dist: 1750 * Math.max(1, 1.25 * height / width) };
     if (world.name === "west") return fit(rimPoints, -24, 38, 1);
-    return fit(world.shore.map(([x, z]) => [x, 1, z]), ...world.info.look, 1);
+    return fit(world.shore.map(([x, z]) => [x, 1, z]), ...world.info.look[width < height ? "tall" : "wide"], 1);
   }
   function near(i) {
     const [x, y, z] = glass.top(i), r = Math.max(glass.radius(i), 2.5), h = r * ASPECT, v = pose();
@@ -279,43 +279,55 @@ export function stage(root, west, { touched, hovered, chosen }) {
   westLabels.sort((a, b) => b.rank - a.rank);
   const stateLabels = STATES_AT.map(([text, x, y]) => ({ element: tag(text, "state"), x, y }));
   const measure = list => { for (const label of list) { label.w = label.element.offsetWidth; label.h = label.element.offsetHeight; } };
-  function place_(label, x, y, taken, always) {
-    const box = { l: x - label.w / 2 - 3, r: x + label.w / 2 + 3, t: y - label.h - 1, b: y + 1 };
-    const show = always || box.l > free.left - 6 && box.r < free.right + 6 && box.t > free.top - 34 && box.b < free.bottom + 24 && !taken.some(o => o.l < box.r && o.r > box.l && o.t < box.b && o.b > box.t);
-    if (show) taken.push(box);
+  function place_(label, x, y, taken, always, shifts = [0]) {
+    let show = false;
+    for (const shift of shifts) {
+      const at = x + shift * label.w, box = { l: at - label.w / 2 - 3, r: at + label.w / 2 + 3, t: y - label.h - 1, b: y + 1 };
+      show = always || box.l > free.left - 6 && box.r < free.right + 6 && box.t > free.top - 34 && box.b < free.bottom + 10 && !taken.some(o => o.l < box.r && o.r > box.l && o.t < box.b && o.b > box.t);
+      if (show) { taken.push(box); x = at; break; }
+    }
     if (show !== label.on) label.element.style.visibility = show ? "visible" : "hidden";
     label.on = show;
     if (show) label.element.style.transform = `translate(${(x - label.w / 2).toFixed(1)}px, ${(y - label.h).toFixed(1)}px)`;
     return show;
   }
   function tags() {
-    const taken = [];
+    const taken = [...panels];
     const inWest = world.name === "west";
     for (const label of [...westLabels, ...stateLabels]) if (!inWest && label.on !== false) { label.element.style.visibility = "hidden"; label.on = false; }
     for (const lake of Object.values(lakes)) if (lake !== world && lake.labels) for (const label of lake.labels) if (label.on !== false) { label.element.style.visibility = "hidden"; label.on = false; }
     if (inWest) {
       const scale = height / (2 * Math.tan(camera.fov / 2 * RAD)), settled = joined === 0 || joined === 1 || joined === 2;
       const front = [...westLabels].sort((a, b) => (b.i === selected || b.i === pointed) - (a.i === selected || a.i === pointed));
+      // Where the glass is on the screen. It hides the names of the cylinders behind it.
+      const bodies = [];
+      for (let i = 0; i < tankCount; i++) {
+        if (!glass.shown(i)) continue;
+        const spot = glass.top(i), r = glass.radius(i), away = camera.position.distanceTo(point.set(...spot)), wide = r / away * scale;
+        if (wide < 1.6 || point.project(camera).z > 1) continue;
+        const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2;
+        bodies.push({ i, away, wide, l: x - wide, r: x + wide, t: y - 4, b: y + wide * ASPECT });
+      }
+      const behind = (i, x, y) => {
+        const own = bodies.find(o => o.i === i);
+        return own && bodies.some(o => o.wide > own.wide && o.away < own.away && x > o.l && x < o.r && y > o.t && y < o.b);
+      };
+      let left_ = width < 700 ? 9 : 24; // more names than this hide the water
       for (const label of front) {
         const { i } = label, spot = glass.top(i), size = glass.radius(i) * ASPECT / camera.position.distanceTo(point.set(...spot)) * scale;
-        const wanted = labelsOn && glass.shown(i) && (i === selected || i === pointed || settled && size > (i < reservoirs.length ? 27 : 10));
+        const wanted = labelsOn && left_ && glass.shown(i) && (i === selected || i === pointed || settled && size > (i < reservoirs.length ? 27 : 10));
         if (!wanted) { if (label.on !== false) { label.element.style.visibility = "hidden"; label.on = false; } continue; }
         const now = valueAt(nameOf(i).series, month), text = now == null ? "no data" : Math.round(now / nameOf(i).cap * 100) + "%";
         if (label.text !== text) { label.share.textContent = label.text = text; label.w = 0; }
         if (!label.w) measure([label]);
         point.set(...spot).project(camera);
         if (point.z > 1) continue;
-        place_(label, (point.x + 1) * width / 2, (1 - point.y) * height / 2 - 7, taken, i === selected);
+        const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2, front = i === selected || i === pointed;
+        place_(label, x, y - 7, !front && behind(i, x, y) ? NOWHERE : taken, i === selected, width < 700 ? [0, .3, -.3] : undefined) && left_--;
       }
       if (!stateLabels[0].w) measure(stateLabels);
       // Keep state names off the glass.
-      for (let i = 0; i < reservoirs.length; i++) {
-        const [x, y, z] = glass.top(i), r = glass.radius(i), away = camera.position.distanceTo(point.set(x, y, z)), wide = r / away * scale;
-        if (wide < 5) continue;
-        point.project(camera);
-        const px = (point.x + 1) * width / 2, py = (1 - point.y) * height / 2;
-        taken.push({ l: px - wide, r: px + wide, t: py - 4, b: py + wide * ASPECT });
-      }
+      taken.push(...bodies.filter(o => o.wide > (width < 700 ? 0 : 5)));
       for (const label of stateLabels) {
         point.set(label.x, groundAt(label.x, label.y), -label.y).project(camera);
         place_(label, (point.x + 1) * width / 2, (1 - point.y) * height / 2, labelsOn && point.z < 1 && joined === 0 ? taken : NOWHERE);
@@ -334,6 +346,11 @@ export function stage(root, west, { touched, hovered, chosen }) {
   function render(now) {
     queued = 0;
     if (!world) return;
+    // A slow computer gets fewer pixels, judged over about a second of steady motion.
+    if (motion && now - last < 250) {
+      pace += (now - last - pace) * .06;
+      if (pace > 38 && sharp > .45) { sharp *= .75; pace = 16; resize(); }
+    }
     const flowing = world.name !== "west" && !reduced.matches && now < awake && !document.hidden;
     if (world.name !== "west") world.uniforms.uTime.value += clamp((now - last) / 1000, 0, .05);
     last = now;
@@ -353,7 +370,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
   function wake() { awake = performance.now() + 20000; draw(); }
   function resize() {
     width = root.clientWidth; height = root.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, width * height > 2.5e6 ? 1.25 : 2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, width * height > 2.5e6 ? 1.25 : 2) * sharp);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.setViewOffset(width, height, (width - free.left - free.right) / 2, (height - free.top - free.bottom) / 2, width, height);
@@ -437,7 +454,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
     renderer, pose, place, between, go, animate, stop, near, home, draw, wake, fit, buildLake, nameOf, veil,
     count: { reservoirs: reservoirs.length, all },
     west: () => show(westWorld), lake: lake => show(lake), world: () => world,
-    room(space) { free = space; resize(); },
+    room(space, blocked) { free = space; panels = blocked; resize(); },
     month(value) { month = value; if (world.name === "west") arrange(); for (const lake of Object.values(lakes)) level(lake); wake(); },
     join(value) { joined = value; arrange(); draw(); },
     joined: () => joined,

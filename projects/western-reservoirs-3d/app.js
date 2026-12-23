@@ -1,4 +1,4 @@
-import { FT, REGIONS, STATES, curveAt, loadLake, loadWest, valueAt } from "./model.js";
+import { FT, REGIONS, SHARED, STATES, curveAt, loadLake, loadWest, valueAt } from "./model.js";
 import { ease, stage } from "./scene.js";
 import { STEPS } from "./tour.js";
 
@@ -6,8 +6,9 @@ const get = id => document.getElementById(id);
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const options = new URLSearchParams(location.search);
 const narrow = matchMedia("(max-width: 900px)"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const LOOK = { powell: [-32, 40], mead: [6, 40] };
-let west, view, name = "reservoirs", month = 10, chosen = -1, busy = "", turn = 0;
+// Turn and tilt for each lake. A tall window looks up the lake from the dam.
+const LOOK = { powell: { wide: [-32, 40], tall: [52, 46] }, mead: { wide: [6, 40], tall: [78, 46] } };
+let west, view, name = "reservoirs", month = 10, chosen = -1, busy = "", turn = 0, about = null;
 const lakes = {};
 const GOAL = { reservoirs: 0, regions: 1, all: 2 }; // how far the water is joined
 
@@ -21,6 +22,7 @@ const regionAt = i => west.regions[i - view.count.reservoirs];
 // What the card and the chart are about.
 function subject() {
   if (isLake()) return waterOf(name);
+  if (about) return about;
   if (chosen >= 0) return view.nameOf(chosen);
   return west.all;
 }
@@ -40,11 +42,11 @@ let written = "";
 function write() {
   const item = subject(), now = valueAt(item.series, month), k = Math.round(month), settled = item.series[k];
   get("month").textContent = monthName(k);
-  get("share").textContent = now == null ? "No value this month" : `${(now / item.cap * 100).toFixed(1)}% full${item === west.all ? ", combined" : ""}`;
+  get("share").textContent = now == null ? "No value this month" : `${(now / item.cap * 100).toFixed(1)}% full${about && !isLake() ? ", " + about.name.replace(" Reservoir", "") : item === west.all && !narrow.matches ? ", combined" : ""}`;
   get("cursor").setAttribute("x1", month * 100);
   get("cursor").setAttribute("x2", month * 100);
   get("time").setAttribute("aria-valuetext", `${monthName(k)}, ${settled == null ? "no value" : percent(settled, item.cap) + " full"}`);
-  const mark = [name, chosen, k, busy === "tour"].join();
+  const mark = [name, chosen, k, busy === "tour", about?.name].join();
   if (mark === written) return;
   written = mark;
   const told = busy === "tour";
@@ -56,11 +58,13 @@ function write() {
     }
     rows([["Lake level", whole.format(feet), "feet"], ["Below full", whole.format(below), "feet"], ["Usable storage", ...split(settled)]]);
     gauge(lake, feet);
+  } else if (about) {
+    rows([[about.name, percent(settled, item.cap), "full"], ["Stored", ...split(settled)], ["Capacity", ...split(item.cap)]]);
   } else if (chosen >= 0) {
     const low = Math.min(...item.series.filter(v => v != null)), high = Math.max(...item.series.filter(v => v != null));
     if (!told) {
       get("name").textContent = item.label || item.name;
-      get("text").textContent = item.state ? `${STATES[item.state]}, in the ${REGIONS[item.region].name} region.` : `${item.count} reservoirs with a value for every month.`;
+      get("text").textContent = item.state ? `${SHARED[item.name] || STATES[item.state]}, in the ${REGIONS[item.region].name} region.` : `${item.count} reservoirs with a value for every month.`;
     }
     rows([["Stored", ...(settled == null ? ["No value"] : split(settled))], ["Capacity", ...split(item.cap)],
       ["Share full", settled == null ? "–" : percent(settled, item.cap)], ["Lowest and highest", percent(low, item.cap) + " to " + percent(high, item.cap)]]);
@@ -69,7 +73,7 @@ function write() {
       get("name").textContent = "Where the water is";
       get("text").textContent = "Each tank holds the water of every reservoir in one river region, still at the same scale.";
     }
-    rows([...west.regions].sort((a, b) => b.cap - a.cap).map(g => [g.short.replace("Columbia and ", ""), percent(g.series[k], g.cap), `of ${(g.cap / 1e6).toFixed(1)} million`]));
+    rows([...west.regions].sort((a, b) => b.cap - a.cap).map(g => [g.short.replace("Columbia and ", ""), percent(g.series[k], g.cap), `of ${(g.cap / 1e6).toFixed(1)} million acre-feet`]));
   } else {
     const full = west.whole.filter(r => r.series[k] / r.cap >= .8).length, low = west.whole.filter(r => r.series[k] / r.cap < .2).length;
     if (!told) {
@@ -85,7 +89,7 @@ function write() {
 // A ruler for the lake: full, now, the level that power needs, and the lowest outlets.
 function gauge(lake, feet) {
   const bottom = lake.dead - 45, y = f => 8 + (lake.full - f) / (lake.full - bottom) * 136;
-  const marks = [[lake.full, "Full"], [lake.power, "Least for power"], [lake.dead, "Lowest outlets"]];
+  const marks = [[lake.full, "Full"], [lake.power, "Minimum for power"], [lake.dead, "Lowest outlets"]];
   let now = y(feet);
   const near = marks.map(([f]) => y(f)).find(v => Math.abs(v - now) < 14);
   if (near !== undefined) now = near - 14;
@@ -104,9 +108,9 @@ function chart() {
   get("area").setAttribute("d", runs.map(run => `M${run[0][0] * 100} 100L${run.map(([k, v]) => `${k * 100} ${y(v)}`).join("L")}L${run.at(-1)[0] * 100} 100Z`).join(""));
 }
 
-function setMonth(value, fromSlider) {
+function setMonth(value) {
   month = Math.min(10, Math.max(0, value));
-  if (!fromSlider) get("time").value = month;
+  get("time").value = month;
   view.month(month);
   write();
 }
@@ -114,7 +118,10 @@ function setMonth(value, fromSlider) {
 function refresh() {
   written = "";
   for (const button of document.querySelectorAll("#views button")) button.setAttribute("aria-pressed", String(button.dataset.view === name));
+  const strip = get("views"), on = strip.querySelector('[aria-pressed="true"]');
+  strip.scrollLeft = on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2;
   document.body.classList.toggle("in-lake", isLake());
+  document.body.classList.toggle("in-regions", name === "regions");
   get("gauge").toggleAttribute("hidden", !isLake());
   get("key").hidden = isLake();
   get("sheet").hidden = !isLake() || busy === "tour";
@@ -128,20 +135,23 @@ function refresh() {
 // Tell the stage which part of the window no panel covers, so the map sits in the middle of it.
 function layout() {
   const box = id => get(id).getBoundingClientRect(), card = box("card"), deck = box("deck");
+  const tools = document.querySelector(".tools").getBoundingClientRect();
   view.room(options.has("shot") ? { left: 30, top: 70, right: innerWidth - 30, bottom: innerHeight - 40 }
     : narrow.matches ? { left: 10, right: innerWidth - 10, top: card.bottom + 26, bottom: deck.top - 12 }
-    : { left: card.right + 18, right: innerWidth - 30, top: 84, bottom: deck.top - 16 });
+    : { left: card.right + 18, right: innerWidth - 30, top: 84, bottom: deck.top - 16 }, options.has("shot") ? [] : [{ l: tools.left, r: tools.right, t: tools.top, b: tools.bottom }]);
 }
 
 function halt() {
   view.stop();
   const was = busy;
   busy = "";
+  about = null;
   turn++;
   get("tour").textContent = "Guided tour";
   get("play").setAttribute("aria-label", "Play the months");
   get("play").querySelector("path").setAttribute("d", "M6 3.5v13l11-6.5z");
   if (was === "tour") refresh();
+  if (was) setMonth(Math.round(month)); // never stop between two months
 }
 const pause = seconds => new Promise(done => setTimeout(done, reduced.matches ? 0 : seconds * 1000));
 const moved = (to, seconds, also) => new Promise(done => view.go(to, seconds, also, done));
@@ -180,7 +190,7 @@ async function open(next, { still = false, then } = {}) {
       view.lake(lake);
       refresh();
       const to = target();
-      view.place(still ? to : { ...to, dist: Math.min(to.dist * 1.9, 415), pitch: 64 });
+      view.place(still ? to : { ...to, dist: Math.max(to.dist, Math.min(to.dist * 1.9, 415)), pitch: 64 });
       setMonth(month);
       await pause(.08);
       view.veil.classList.remove("on");
@@ -228,18 +238,26 @@ function play() {
   busy = "play";
   get("play").setAttribute("aria-label", "Pause");
   get("play").querySelector("path").setAttribute("d", "M5 3.5h3.6v13H5zM11.4 3.5H15v13h-3.6z");
-  const from = month > 9.9 ? 0 : month;
-  view.animate((10 - from) * .95 + .2, t => setMonth(from + (10 - from) * t), halt);
+  // The months have their own clock, so the map can turn while they play.
+  const from = month > 9.9 ? 0 : month, began = performance.now(), mine = turn;
+  (function step(now) {
+    if (mine !== turn) return;
+    const at = Math.min(10, from + Math.max(0, now - began) / 950);
+    setMonth(reduced.matches ? Math.floor(at) : at);
+    if (at < 10) requestAnimationFrame(step); else halt();
+  })(began);
 }
 
-async function tour() {
+async function tour(first = 0) {
   if (busy === "tour") { halt(); return view.go(view.home()); }
   halt();
   busy = "tour";
   const mine = turn;
   get("tour").textContent = "Stop the tour";
   if (chosen >= 0) select(-1, false);
-  for (const step of STEPS) {
+  for (const step of STEPS.slice(first)) {
+    about = step.about ? [...west.regions, ...west.reservoirs].find(r => r.name === step.about) : null;
+    refresh();
     get("name").textContent = step.title;
     get("text").textContent = step.text;
     const [a, b] = step.month;
@@ -288,10 +306,10 @@ async function start() {
   if (options.has("shot")) document.body.classList.add("shot");
   west = await loadWest();
   view = stage(get("map"), west, {
-    touched: () => { if (busy) halt(); get("tip").hidden = true; },
+    touched: () => { if (busy === "tour") halt(); get("tip").hidden = true; },
     hovered: tip,
     chosen: i => {
-      if (busy) halt();
+      if (busy === "tour") halt();
       get("tip").hidden = true;
       if (i < 0) { if (chosen >= 0) select(-1); return; }
       select(i);
@@ -319,7 +337,7 @@ async function start() {
   view.place(view.home());
   document.body.classList.add("ready");
 
-  get("time").addEventListener("input", event => { if (busy) halt(); setMonth(+event.target.value, true); });
+  get("time").addEventListener("input", event => { const at = +event.target.value; if (busy) halt(); setMonth(at); });
   // Keys step by one month, and a dragged slider settles on the nearest one.
   get("time").addEventListener("keydown", event => {
     const step = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, PageDown: -3, PageUp: 3, Home: -10, End: 10 }[event.key];
@@ -330,7 +348,7 @@ async function start() {
   });
   get("time").addEventListener("change", () => setMonth(Math.round(month)));
   get("play").addEventListener("click", play);
-  get("tour").addEventListener("click", tour);
+  get("tour").addEventListener("click", () => tour());
   get("views").addEventListener("click", event => {
     const next = event.target.dataset.view;
     if (!next) return;
@@ -359,16 +377,16 @@ async function start() {
     event.currentTarget.setAttribute("aria-pressed", String(on));
     view.labels(on);
   });
-  get("reset").addEventListener("click", () => { halt(); view.go(view.home()); });
-  get("in").addEventListener("click", () => { halt(); view.zoom(.72); });
-  get("out").addEventListener("click", () => { halt(); view.zoom(1.38); });
+  get("reset").addEventListener("click", () => { if (busy === "tour") halt(); view.go(view.home()); });
+  get("in").addEventListener("click", () => { if (busy === "tour") halt(); view.zoom(.72); });
+  get("out").addEventListener("click", () => { if (busy === "tour") halt(); view.zoom(1.38); });
   addEventListener("resize", layout);
   addEventListener("keydown", event => { if (event.key === "Escape" && busy) halt(); });
 
   const first = options.get("view"), named = options.get("reservoir");
   if (first && document.querySelector(`[data-view="${CSS.escape(first)}"]`)) await open(first, { still: true });
   else if (named) { get("find").value = named; find(); }
-  window.reservoirs = { view, west, setMonth, select, open, name: () => name };
+  window.reservoirs = { view, west, setMonth, select, open, tour, name: () => name };
 }
 
 get("about").addEventListener("click", () => get("details").showModal());

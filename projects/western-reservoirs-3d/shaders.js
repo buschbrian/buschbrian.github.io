@@ -58,7 +58,7 @@ void main() {
   color = mix(color, vec3(.50, .66, .73), .80 * stroke(lines.r, .0));
   color = mix(color, vec3(.32, .36, .37), .34 * stroke(lines.g, .7 + .3 * fwidth(lines.g)));
   float between = (texture2D(uRegions, uv).r * 255. - 128.) / 32.;
-  color = mix(color, vec3(.70, .25, .12), uDivide * .85 * stroke(between, 1.3 + .5 * fwidth(between)));
+  color = mix(color, vec3(.70, .25, .12), uDivide * .85 * smoothstep(1.5, 3.4, lines.b) * stroke(between, 1.3 + .5 * fwidth(between)));
   color *= texture2D(uShadow, uv).rgb;
   gl_FragColor = vec4(color, inside);
 }`;

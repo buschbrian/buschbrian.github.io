@@ -13,6 +13,13 @@ export const REGIONS = {
   14: { name: "Upper Colorado River", short: "Upper Colorado", at: [255, -110] },
   15: { name: "Lower Colorado River", short: "Lower Colorado", at: [-40, -560] }
 };
+// These lakes cross a state line, and the data gives each one a single point.
+export const SHARED = {
+  "Lake Mead": "Nevada and Arizona", "Lake Mohave": "Nevada and Arizona", "Lake Powell": "Utah and Arizona", "Flaming Gorge": "Utah and Wyoming",
+  "Lake Tahoe": "California and Nevada", "Topaz Lake": "California and Nevada", "Bear Lake": "Idaho and Utah", "Navajo Reservoir": "New Mexico and Colorado",
+  "Palisades Reservoir": "Idaho and Wyoming", "Hells Canyon Reservoir": "Idaho and Oregon", "Cabinet Gorge Reservoir": "Idaho and Montana",
+  "Lake Wallula": "Washington and Oregon", "Lake Umatilla": "Washington and Oregon", "Lake Celilo": "Washington and Oregon"
+};
 export const STATES = { WA: "Washington", OR: "Oregon", CA: "California", NV: "Nevada", ID: "Idaho", MT: "Montana", WY: "Wyoming", UT: "Utah", CO: "Colorado", AZ: "Arizona", NM: "New Mexico" };
 
 async function get(url, as = "arrayBuffer") {
