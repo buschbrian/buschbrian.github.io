@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
-import { LAST, NATURAL, PEOPLE, UNKNOWN, between, clock, dateOf, dayNumber, readBurns, readStarts, readStrikes, seasonOf, unpack, yearOf } from "../projects/wildfire-starts/model.js";
+import { LAST, NATURAL, PEOPLE, UNKNOWN, between, clock, dateOf, dayNumber, readBurns, readStarts, readStrikes, seasonMove, seasonOf, unpack, yearOf } from "../projects/wildfire-starts/model.js";
 
 const base = new URL("../projects/wildfire-starts/", import.meta.url);
 const text = (name) => readFile(new URL(name, base), "utf8");
@@ -90,6 +90,19 @@ test("a date keeps its place in the folded calendar", () => {
   assert.equal(seasonOf(dayNumber(1992)), 0);
   assert.equal(yearOf(LAST - 1), 2024);
   assert.equal(yearOf(LAST), 2025);
+});
+
+test("the other years are dark while the date runs through them", () => {
+  const ease = (t) => t * t * t * (t * (t * 6 - 15) + 10), frames = 2.8 * 60, span = (k) => 33 * (214 / LAST) ** k; // years in view, from all of them to one season
+  for (const inward of [true, false]) {
+    assert.deepEqual(seasonMove(0, inward), [0, inward ? 0 : 1]);
+    assert.deepEqual(seasonMove(1, inward), [1, 0]);
+    for (let i = 1; i < frames; i++) {
+      const [a] = seasonMove((i - 1) / frames, inward), [b, dark] = seasonMove(i / frames, inward);
+      const passed = Math.abs(span(ease(b)) - span(ease(a))) * 60; // summers in one second, for a season near the top of the stack
+      assert.ok(passed * (1 - dark) < 3, `${passed} summers a second pass while lit`);
+    }
+  }
 });
 
 test("a damaged file is refused", () => {
