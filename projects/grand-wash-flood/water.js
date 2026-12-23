@@ -282,8 +282,8 @@ function snagWakes(list, f, x0, y1, wide, tall, res = 2) {
 
 // Shared by the surface, the driftwood and the spray. Each view puts four functions in front of it: lev(p), the model's
 // level; bedz(p), the ground; speed(p, st, depth), the current along the stream in meters a second; outside(p).
-const WAVES = `
-uniform sampler2D wT,stT;uniform vec4 stB;uniform float time;
+export const WAVES = `
+uniform float time;
 #ifdef TRUCKS
 uniform vec4 TK[3];uniform vec3 TV[3];
 // water parting around the parked trucks: height, broken water
@@ -292,7 +292,10 @@ vec2 parted(vec2 p){vec2 o=vec2(0.);for(int i=0;i<3;i++){vec2 q=p-TK[i].xy,f=TV[
   vec2 e=abs(vec2(dot(q,TK[i].zw),dot(q,vec2(-TK[i].w,TK[i].z))))-vec2(2.85,.97);float line=exp(-pow(max(max(e.x,e.y),0.)/.13,2.));
   o.x+=up*(.85*bow+.50*arm-.38*dip+.55*tail*sin(clamp(b*1.25,0.,18.)-1.2)*exp(-bb*.12));o.y=max(o.y,smoothstep(.6,2.2,v)*max(max(bow*.62,arm*.60),max(tail*.50,line*.55)));}return o;}
 #endif
+#ifndef TRAIL
+uniform sampler2D wT,stT;uniform vec4 stB;
 vec4 stream(vec2 p){vec4 a=texture2D(stT,vec2((p.x-stB.x)/stB.z,(stB.y-p.y)/stB.w));a.zw=normalize(a.zw+1e-5);return a;}
+#endif
 float lowN(vec2 u){return textureLod(wT,u,5.).b*2.-1.;}
 float wh(float n){return fract(sin(n*12.9898)*43758.5453);}
 // height about the model's level. brk is where the water breaks, from 0 to 1
@@ -438,7 +441,7 @@ const tube = (P, N, C, pts, rad, sides, tone, end) => {
       }
 };
 // torn wood: a trunk or branch with broken limbs, about one meter to each side of its middle, or a raft of juniper litter
-function wood(seed, kind) {
+export function wood(seed, kind) {
   const P = [],
     N = [],
     C = [],

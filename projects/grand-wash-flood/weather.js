@@ -157,6 +157,12 @@ export async function makeWeather(NOISE, U, times) {
   return {
     dome,
     rain,
+    // the sky itself, for one scene
+    sky(S) {
+      const o = new THREE.Mesh(new THREE.SphereGeometry(4000, 48, 32), dome);
+      o.frustumCulled = false;
+      S.add(o);
+    },
     // m: minutes after midnight. mm: rain at the wash, mm an hour. lately: how wet the last while was, 0 to 1
     set(m, mm, lately) {
       let f = 0;
