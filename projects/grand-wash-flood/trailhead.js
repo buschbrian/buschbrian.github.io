@@ -726,7 +726,8 @@ ${far && !stand ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${F.x0}.))/${F.nx * F.s
       at = n;
       const a = { p: cam.position.clone(), t: ctl.target.clone(), f: cam.fov },
         b = spot(n);
-      if (Q.has("shot")) return put(b);
+      // a cut, not a glide, for reduced motion
+      if (Q.has("shot") || matchMedia("(prefers-reduced-motion: reduce)").matches) return (go = null), put(b);
       go = { a, b, k: 0 };
     },
     at: () => at,
