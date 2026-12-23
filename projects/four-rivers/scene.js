@@ -232,7 +232,7 @@ export function stage(root, { touched, hovered }) {
     for (const label of labels) {
       point.set(sceneX(label.x), topAt(label.x, label.y), sceneZ(label.y)).project(camera);
       const x = (point.x + 1) * width / 2, y = (1 - point.y) * height / 2, half = label.w / 2 + 8;
-      const show = point.z < 1 && x > 8 && x < width - 20 && x > free.left && y > free.top - 14 && y < free.bottom + 20 && !taken.some(b => Math.abs(b.x - x) < b.half + half && Math.abs(b.y - y) < 26);
+      const show = point.z < 1 && x > 8 && x + label.w < free.right + 12 && x > free.left && y > free.top - 14 && y < free.bottom + 20 && !taken.some(b => Math.abs(b.x - x) < b.half + half && Math.abs(b.y - y) < 26);
       label.element.style.visibility = show ? "visible" : "hidden";
       if (!show) continue;
       taken.push({ x, y, half });

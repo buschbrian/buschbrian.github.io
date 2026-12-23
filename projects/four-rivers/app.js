@@ -56,6 +56,7 @@ function fly() {
   document.body.classList.add("flying");
   const at = view.flight(), from = view.pose(), first = at(0), lead = 2.6, seconds = 2.1 * info.miles;
   get("trip").hidden = false;
+  get("trip").style.bottom = innerWidth > 900 ? "" : `${innerHeight - get("deck").getBoundingClientRect().top + 10}px`;
   view.animate(lead + seconds, t => {
     const now = t * (lead + seconds), spot = at(Math.max(0, (now - lead) / seconds));
     view.place(now < lead ? view.between(from, first.view, ease(now / lead)) : spot.view);
@@ -63,7 +64,8 @@ function fly() {
     get("trip").textContent = "River mile " + Math.round(spot.mile) + " · water at " + whole.format(spot.level / FT) + " ft";
   }, () => {
     finish();
-    view.go(view.home(), 3);
+    // With reduced motion the flight is a jump to its end, so stay there.
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) view.go(view.home(), 3);
   });
 }
 
@@ -139,7 +141,7 @@ function tip(spot, x, y) {
 // Tell the scene which part of the window no panel covers.
 function layout() {
   const card = get("card").getBoundingClientRect(), deck = get("deck").getBoundingClientRect(), wide = innerWidth > 900;
-  view.room({ left: wide ? card.right + 30 : 26, right: innerWidth - (wide ? 90 : innerWidth > 420 ? 34 : 70), top: wide ? 92 : card.bottom + 26, bottom: deck.top - 26 });
+  view.room({ left: wide ? card.right + 30 : 26, right: innerWidth - (wide ? 90 : 70), top: wide ? 92 : card.bottom + 26, bottom: deck.top - 26 });
   // On a phone the zoom buttons go below the card, whose height depends on the river.
   document.querySelector(".tools").style.top = innerWidth > 420 ? "" : `${card.bottom + 10}px`;
 }

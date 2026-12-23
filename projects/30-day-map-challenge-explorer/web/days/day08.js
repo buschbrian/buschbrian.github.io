@@ -494,7 +494,7 @@ export default async function build(ctx) {
   };
   // Picking: march the ray over the patch's height grid in steps that shrink as it nears the ground, then bisect
   // (no raycast against the patch's 640k triangles).
-  const demU16 = new Uint16Array(demBuf);
+  const demU16 = demTex.image.data;
   function hitPatch(ray) {
     const o = ray.ray.origin, d = ray.ray.direction;
     // the ray's span over the patch's box (x, z) and below a ceiling well above the basin

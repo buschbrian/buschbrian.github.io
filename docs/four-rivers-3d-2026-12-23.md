@@ -21,7 +21,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/four-
 | Sacramento | 20 mi | 19.93 mi | 37 ft | 36 ft | 1.84 | 1.86 |
 | Little Snake | 30 mi | 29.74 mi | 193 ft | 189 ft | 2.41 | 2.43 |
 
-On the Musselshell, the zero can be off by about 5 feet where the mapped channel crosses sandbars.
+On the Musselshell, the fitted level is up to 2.5 m (8 feet) above the lowest ground near the line. For 11 percent of the line, the difference is more than 1 m. The river enters at 752.5 m and leaves at 716.5 m, and the poster gives 750 m and 714 m. The fall agrees. Part of the difference comes from the fitted level, which passes through the middle of the samples. The 5 m cells may explain the rest, because they mix a narrow channel with its banks. That was not tested.
 
 `tests/four-rivers.test.mjs` repeats the comparison and checks the packed grids and the water.
 

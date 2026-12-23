@@ -116,7 +116,7 @@ dialog :focus-visible { outline-color: #b2401f; }
   .play button { flex: 1; min-width: 0; }
   .figure strong { font-size: 19px; }
   .figure:nth-of-type(3) { text-align: right; }
-  #trip { top: auto; bottom: 218px; font-size: 14px; }
+  #trip { top: auto; font-size: 14px; }
   .flying #card { visibility: hidden; }
 }
 @media (max-width: 360px) { #rivers button { font-size: 12.5px; padding: 0 3px; } }
