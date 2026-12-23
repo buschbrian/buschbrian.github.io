@@ -191,7 +191,7 @@ export function makeTrailMap({ T, walk, getTime }) {
     if (w && d > 0.05) {
       const v = hypot(w.u, w.v) * 3.281;
       text =
-        "Modelled water here: about " +
+        "Modeled water here: about " +
         deep(d) +
         " deep" +
         (v < 0.75 ? ", barely moving" : ", moving about " + (v < 2 ? round(v * 2) / 2 : round(v)) + " feet a second");

@@ -866,7 +866,7 @@ const atTrucks = () => {
     f = max(0, lot.depth(x, y)) * 3.281;
   return f < 0.3
     ? "In the model, the road is dry"
-    : "Modelled water at the parked trucks: about " +
+    : "Modeled water at the parked trucks: about " +
         (f < 1 ? "6 inches" : Math.round(f * 2) / 2 + (f < 1.25 ? " foot" : " feet")) +
         " deep";
 };
@@ -960,7 +960,7 @@ function setTime(m) {
           ? ""
           : "Grand Wash, Capitol Reef. " +
             (ended
-              ? gone.trim() + " The modelled water goes on."
+              ? gone.trim() + " The modeled water goes on."
               : mm > 2
                 ? "Rain here: about " + (mm / 25.4).toFixed(1) + " inches an hour (radar estimate)"
                 : mm > 0.2
