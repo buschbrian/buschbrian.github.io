@@ -1,4 +1,12 @@
 {
+ "splats/subway-splat-raw.spz": [
+  36817392,
+  "121bd6bf5ab4a091be126cde0e32b9a607919c0835f75475af197a378727b12f"
+ ],
+ "splats/subway-splat.spz": [
+  23321256,
+  "412067a9b341f3ce72470a4158f8deb73ae7619542d5988737a78b5b544c15c2"
+ ],
  "video/beneath-alaska-overview.mp4": [
   11129209,
   "e2cd0be4c04d04eb823cee8b4f35a2f847ecc506cb3ed0ea328a761819078a5f"
@@ -162,13 +170,5 @@
  "video/zion-narrows-lidar-reel.mp4": [
   3791177,
   "124b5f1e1dfc78f769cc3a811c9bbfb1eda5edda1495230133667bb67e4f7cfe"
- ],
- "splats/subway-splat-raw.spz": [
-  36817392,
-  "121bd6bf5ab4a091be126cde0e32b9a607919c0835f75475af197a378727b12f"
- ],
- "splats/subway-splat.spz": [
-  23321256,
-  "412067a9b341f3ce72470a4158f8deb73ae7619542d5988737a78b5b544c15c2"
  ]
 }

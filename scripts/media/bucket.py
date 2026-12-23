@@ -13,6 +13,7 @@ import json
 from pathlib import Path
 import subprocess
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -36,15 +37,23 @@ def fetch(name):
   return data
 
 
+def exists(name):
+  # The time makes each address new. Otherwise Cloudflare would remember "not found" and hide the new file.
+  address = f"{ROOT}{name}?{time.time_ns()}"
+  try:
+    urllib.request.urlopen(urllib.request.Request(address, method="HEAD", headers={"User-Agent": "curl/8"}), timeout=60).close()
+    return True
+  except urllib.error.HTTPError as error:
+    if error.code == 404:
+      return False
+    raise
+
+
 def add(path):
   folder, kind = KINDS[path.suffix]
   name = f"{folder}/{path.name}"
-  try:
-    read(name)
+  if name in files or exists(name):
     raise SystemExit(name + " is already in the bucket. Use a new name.")
-  except urllib.error.HTTPError as error:
-    if error.code != 404:
-      raise
   # Browsers ignore the download attribute on links to another address, so the file asks to be saved.
   # A video still plays in the page.
   subprocess.run(["npx", "--yes", "wrangler@4", "r2", "object", "put", f"{BUCKET}/site/v1/{name}", "--file", str(path), "--remote",
