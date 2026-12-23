@@ -17,14 +17,14 @@ const keys = {
 const captions = [
   { from: 0.6, to: 4.6, big: true, title: "Where the plates went", text: "Moving continents, and the ocean floor that sank beneath them" },
   { from: 5, to: 9.3, title: "One continent comes apart", text: "Pangaea, drawn with today's coastlines. New ocean floor forms along the orange lines." },
-  { from: 9.7, to: 13.8, title: "An ocean opens", text: "New York and Casablanca were about 950 mi (1,530 km) apart. They are 3,600 mi (5,800 km) apart now.", facts: ["950 mi (1,530 km)", "3,600 mi (5,800 km)"] },
+  { from: 9.7, to: 13.8, title: "An ocean opens", text: "New York and Casablanca were about 950 mi (1,530 km) apart 220 million years ago. They are 3,600 mi (5,800 km) apart now.", facts: ["950 mi (1,530 km)", "3,600 mi (5,800 km)"] },
   { from: 14.2, to: 18.6, title: "The surface clears", text: "Old floor sinks along the white lines with teeth. The blue sheets show where it should be." },
   { from: 19, to: 23.7, title: "The ocean that closed", text: "The floor of the Tethys Ocean went down along the southern edge of Asia. Very little is left at the surface." },
   { from: 24.3, to: 29.2, title: "India meets Asia", text: "At its fastest in this model, India moved about 5.9 in (149 mm) a year. The pink line marks continent pressing on continent.", facts: ["5.9 in (149 mm) a year"] },
   { from: 30, to: 36.6, title: "A plate under North America", text: "Only floor of the Farallon plate is shown here. The part that went under 101 million years ago is now about 1,120 mi (1,800 km) below Virginia, at the sinking speed used here.", facts: ["101 million years ago", "1,120 mi (1,800 km) below Virginia"] },
   { from: 38.4, to: 43.6, title: "Still on the way down", text: "Pale blue went under recently and purple long ago. Gray is the least certain.", link: "buschbrian.github.io" }
 ];
-const FARALLON = [30, 37.4];                                    // only this plate is shown, as in its chapter
+const FARALLON = [29, 37.6];                                    // only this plate is shown, as in its chapter
 const eras = [["Triassic", 250, 201.4], ["Jurassic", 201.4, 143.1], ["Cretaceous", 143.1, 66], ["Paleogene", 66, 23], ["Neogene", 23, 2.6], ["", 2.6, 0]];
 
 // A smooth line through the keys that never swings past one of them.
@@ -71,7 +71,7 @@ export async function openFilm() {
   const font = (weight, size) => { c.font = weight + " " + size + "px Inter"; };
   function write(text, x, y, width, line) {
     let row = "";
-    for (const word of text.replace(/(\d) (?=(mi|km|in|mm|million)\b)/g, "$1\u00a0").split(" ")) {
+    for (const word of text.replace(/(\d) (?=(mi|km|in|mm|million)\b)|(?<=\d (mi|in)) (?=\()/g, "$1\u00a0").split(" ")) {
       const next = row ? row + " " + word : word;
       if (row && c.measureText(next).width > width) { c.fillText(row, x, y); y += line; row = word; } else row = next;
     }
@@ -142,7 +142,7 @@ export async function openFilm() {
     drawNames(t); drawTime(t, age); drawCaption(t);
     c.globalAlpha = 0.95 * ease(t / 1.2); font(400, 15); c.fillStyle = MUTED;
     c.fillText("Plate motions: Müller et al. (2022), CC BY 4.0, adapted. The slabs are inferred from the plate motions, not measured.", 72, H - 14);
-    c.globalAlpha = Math.max(1 - ease(t / 0.8), ease((t - LENGTH + 0.7) / 0.65));
+    c.globalAlpha = ease((t - LENGTH + 0.7) / 0.65);
     if (c.globalAlpha) { c.fillStyle = BACK; c.fillRect(0, 0, W, H); }
     c.globalAlpha = 1;
   }

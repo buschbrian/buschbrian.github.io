@@ -39,7 +39,7 @@ Most numbers in the chapters are worked out from `plates.bin` when the page load
 
 ## Make the video
 
-The film is 44 seconds and silent. `film.mjs` holds the camera keys and captions, and it stops if the numbers in the captions are no longer in the chapters. The time runs from 230 million years ago to today. From 30 to 37 seconds only the Farallon plate is shown, as in its chapter.
+The film is 44 seconds and silent. `film.mjs` holds the camera keys and captions, and it stops if the numbers in the captions are no longer in the chapters. The time runs from 230 million years ago to today. While the Farallon caption is up, only that plate is shown, as in its chapter.
 
 1. `node scripts/where-the-plates-went/record.mjs FRAMES` serves the site and prints an address. FRAMES is a folder outside the repository. The 2,640 frames take about 2.3 GB.
 2. Open the address in Chrome and run `const film = await (await import("/scripts/where-the-plates-went/film.mjs")).openFilm(); await film.part(0, 2640)` in the page. Four tabs with a quarter each are faster. `film.lead(frame)` followed by `film.save(frame)` makes one frame for a check.
