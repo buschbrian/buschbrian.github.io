@@ -8,7 +8,7 @@ const { sqrt, floor } = Math;
 // ---- shading. Each instance reads its own row of the rig, and carries tint = (light, warmth, unused)
 export const SKIN =
   "attribute float fur,kind;attribute vec4 bi,bw;attribute vec3 tint;uniform sampler2D rig;\n" +
-  "void rigAt(out vec4 a,out vec4 b,out vec4 c){a=b=c=vec4(0.);for(int i=0;i<4;i++){float q=bw[i];if(q<.004)continue;ivec2 t=ivec2(int(bi[i]+.5)*3,gl_InstanceID);a+=texelFetch(rig,t,0)*q;b+=texelFetch(rig,t+ivec2(1,0),0)*q;c+=texelFetch(rig,t+ivec2(2,0),0)*q;}}\n" +
+  "void rigAt(out vec4 a,out vec4 b,out vec4 c){a=b=c=vec4(0.);for(int i=0;i<4;i++){float q=bw[i];if(q<=0.)continue;ivec2 t=ivec2(int(bi[i]+.5)*3,gl_InstanceID);a+=texelFetch(rig,t,0)*q;b+=texelFetch(rig,t+ivec2(1,0),0)*q;c+=texelFetch(rig,t+ivec2(2,0),0)*q;}}\n" +
   "vec3 rigTurn(vec4 a,vec4 b,vec4 c,vec3 v){return vec3(dot(a.xyz,v),dot(b.xyz,v),dot(c.xyz,v));}\n";
 // Hair and coat come from one photograph of a doe: a repeating patch of hair, and its whole side in the model's own coordinates.
 const HAIR =
@@ -21,7 +21,7 @@ const FACE =
   "pad=smoothstep(-.0012,.0012,w-q.z)*smoothstep(-.0015,.0015,a-mix(.006,-.004,smoothstep(-.006,.016,u)))*smoothstep(-.022,-.018,u);" +
   "vec2 n=vec2(q.z-.0142+(u-.001)*.9,u-.001);float hole=(1.-smoothstep(.7,1.2,length(n/vec2(.0042,.0042))))*smoothstep(-.004,.002,a);" +
   "float lip=(1.-smoothstep(.0006,.0016,abs(q.y-.9835+(q.x-.79)*.42)))*smoothstep(.735,.752,q.x);" +
-  "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.021,.0195,.019)*(.75+.5*h2)*(1.-.5*(1.-smoothstep(.0004,.0012,q.z))),pad);diffuseColor.rgb*=1.-.8*lip*(1.-pad);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.002),hole);}" +
+  "diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.027,.0255,.025)*(.75+.5*h2)*(1.-.5*(1.-smoothstep(.0004,.0012,q.z))),pad);diffuseColor.rgb*=1.-.8*lip*(1.-pad);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.002),hole);}" +
   // a brown iris with a level pupil
   `if(vK>1.5){vec2 e=vR.xy-vec2(${EYE.x},${EYE.y});e.y+=.18*e.x;diffuseColor.rgb=mix(vec3(.050,.024,.012),vec3(.004,.004,.006),max(1.-smoothstep(.8,1.2,length(e/vec2(.0085,.0042))),smoothstep(.0105,.0135,length(e))));}`;
 // the thin ear lets sunlight through, darker along its veins. sun(z) is the shadow map read z nearer the sun
@@ -74,7 +74,7 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
         )
         .replace(
           "#include <normal_fragment_maps>",
-          "#include <normal_fragment_maps>\n{float hh_=mix(h1,h2,.5)*.0006*fz+(sin(vR.z*3900.+4.*h1)*sin(vR.y*3900.+4.*h2)*.5+.5)*.00022*pad;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hh_)*r1+dFdy(hh_)*r2);if(abs(dt)>1e-14)normal=normalize(abs(dt)*normal-clamp(gr,-.6*abs(dt),.6*abs(dt)));}\n",
+          "#include <normal_fragment_maps>\n{float hh_=mix(h1,h2,.5)*.0006*fz+texture2D(hairM,vR.zy*37.).r*texture2D(hairM,vR.yz*31.+.3).r*.0006*pad;vec3 sx=dFdx(-vViewPosition),sy=dFdy(-vViewPosition),r1=cross(sy,normal),r2=cross(normal,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hh_)*r1+dFdy(hh_)*r2);if(abs(dt)>1e-14)normal=normalize(abs(dt)*normal-clamp(gr,-.6*abs(dt),.6*abs(dt)));}\n",
         )
         .replace(
           "#include <lights_fragment_end>",

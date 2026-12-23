@@ -325,7 +325,7 @@ export function build(cell = 0.008) {
           e = V.map((v) => cone(v, x, y, z, fat)),
           m = min(...e);
         if (m > rad + 0.035) continue;
-        const inside = m < -rad * 1.7 - 0.01,
+        const inside = m < -rad * 1.7 - 0.01 && x < 0.77, // the nose is cut into below
           L = inside ? null : V.filter((v, q) => e[q] < m + 2 * rad * 1.5 + 0.07);
         for (let c = 0; c <= 4; c++)
           for (let b = 0; b <= 4; b++)
@@ -405,7 +405,12 @@ export function build(cell = 0.008) {
       const q = exp(-max(d, -0.03) / t);
       if (q > 1e-4) w.set(v.b, max(w.get(v.b) || 0, q));
     }
-    const o = [...w].sort((a, b) => b[1] - a[1]).slice(0, 4),
+    // small shares fade to nothing, and the rest still add up to one: a sum just below one pulls the skin millimetres away
+    const all = [...w.values()].reduce((a, b) => a + b, 0),
+      o = [...w]
+        .map(([b, q]) => [b, max(0, q / all - 0.012)])
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4),
       s = o.reduce((a, b) => a + b[1], 0);
     while (o.length < 4) o.push([0, 0]);
     bi.push(...o.map((q) => q[0]));
