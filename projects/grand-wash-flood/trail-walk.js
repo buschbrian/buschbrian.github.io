@@ -147,22 +147,44 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
       if (abs((k % wide) - HALF) <= 12 && (arrive[r] === null || w.come < arrive[r])) arrive[r] = w.come;
     });
   }
-  T.set(was);
-  // the arrival minutes made to run one way down the canyon, for following the front (pool adjacent violators)
-  const pools = [];
-  arrive.forEach((m, r) => {
-    if (m === null) return;
-    pools.push({ sum: m, n: 1, last: r });
-    while (pools.length > 1) {
-      const b = pools[pools.length - 1],
-        a = pools[pools.length - 2];
-      if (a.sum / a.n <= b.sum / b.n) break;
-      pools.splice(-2, 2, { sum: a.sum + b.sum, n: a.n + b.n, last: b.last });
+  // The front to follow is where the model's water first gets SURGE meters deep near the trail. Rain on the canyon sends a trickle down
+  // most of the wash well before that. Its minutes are made to run one way down the canyon (pool adjacent violators).
+  const SURGE = 0.5,
+    surge = [];
+  for (let d = 0; d < length; d += 20) {
+    const p = at(d),
+      a = bearing(d);
+    for (let o = -14; o <= 14; o += 2) surge.push({ r: d, x: p.x + cos(a) * o, y: p.y - sin(a) * o });
+  }
+  const first = new Map(),
+    before = new Map();
+  let m0 = 0;
+  for (const m of T.J.water.times) {
+    T.set(m);
+    const deep = new Map();
+    for (const q of surge) if (!first.has(q.r)) deep.set(q.r, max(deep.get(q.r) || 0, T.depthAt(q.x, q.y) || 0));
+    for (const [r, h] of deep) {
+      const h0 = before.get(r) || 0;
+      if (h >= SURGE) first.set(r, m0 ? m0 + ((m - m0) * (SURGE - h0)) / (h - h0) : m);
+      before.set(r, h);
     }
-  });
+    m0 = m;
+  }
+  T.set(was);
+  const pools = [];
+  [...first]
+    .sort((a, b) => a[0] - b[0])
+    .forEach(([d, m]) => {
+      pools.push({ sum: m, n: 1, last: d });
+      while (pools.length > 1) {
+        const b = pools[pools.length - 1],
+          a = pools[pools.length - 2];
+        if (a.sum / a.n <= b.sum / b.n) break;
+        pools.splice(-2, 2, { sum: a.sum + b.sum, n: a.n + b.n, last: b.last });
+      }
+    });
   const front = (s) => {
-    const r = floor(s / STEP);
-    const q = pools.find((o) => o.last >= r) || pools[pools.length - 1];
+    const q = pools.find((o) => o.last >= s) || pools[pools.length - 1];
     return q ? q.sum / q.n : 859;
   };
 
