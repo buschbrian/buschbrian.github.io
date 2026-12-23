@@ -203,7 +203,7 @@ export async function start(onStep) {
     readAt = t;
     const storm = view === "storm";
     track.value = storm ? minute : now.day;
-    const word = storm ? clock(minute + MIDNIGHT) : view === "season" ? date(min(LAST - 1, now.day - 1), { month: "short", day: "numeric", year: "numeric" }) : date(min(LAST - 1, max(0, now.day - 1)), { month: "short", year: "numeric" });
+    const word = storm ? clock(minute + MIDNIGHT) : view === "season" ? date(min(LAST - 1, max(0, now.day - 1)), { month: "short", day: "numeric", year: "numeric" }) : date(min(LAST - 1, max(0, now.day - 1)), { month: "short", year: "numeric" });
     $("when").textContent = word;
     track.setAttribute("aria-valuetext", word);
     if (storm) {
@@ -212,7 +212,7 @@ export async function start(onStep) {
     }
     const first = max(0, now.day - now.span);
     for (const b of $("causes").querySelectorAll("button")) b.querySelector("b").textContent = whole(between(starts, Number(b.dataset.cause), first, now.day));
-    $("causes-note").textContent = view === "season" ? `Starts from ${date(first, { month: "long", day: "numeric" })} to ${date(min(LAST - 1, now.day - 1))}` : now.day >= LAST ? "Starts from 1992 through 2024" : `Starts from 1992 to ${date(max(0, now.day - 1), { month: "long", year: "numeric" })}`;
+    $("causes-note").textContent = view === "season" ? `Starts from ${date(first, { month: "long", day: "numeric" })} to ${date(min(LAST - 1, max(0, now.day - 1)))}` : now.day >= LAST ? "Starts from 1992 through 2024" : `Starts from 1992 to ${date(max(0, now.day - 1), { month: "long", year: "numeric" })}`;
     $("year-word").textContent = String(yearOf(min(LAST - 1, max(0, now.day - 40))));
   }
 
