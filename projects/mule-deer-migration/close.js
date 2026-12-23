@@ -55,15 +55,14 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
   S.add(G);
   S.fog = new THREE.FogExp2("#8c93a6", 0.00028);
   S.environment = skyLight(renderer);
-  S.environmentIntensity = 0.5;
-  S.add(new THREE.HemisphereLight("#bec5d6", "#8a6a55", 2.35));
-  const sun = new THREE.DirectionalLight("#ffdaad", 5);
+  const dome = new THREE.HemisphereLight("#bcc4d8", "#8a6a55"),
+    sun = new THREE.DirectionalLight("#ffdaad");
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { near: 1, far: 150 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.014;
-  S.add(sun, sun.target, seal());
+  S.add(dome, sun, sun.target, seal());
   const rig = herdRig(1 + MATES.length),
     { tx, shape, hair, sheet } = parts,
     body = herdMesh(shape, deerMaterial(rig, tx), 1 + MATES.length),
@@ -769,6 +768,13 @@ export async function closeUp({ renderer, data, url, load, at, route, surf, fenc
       fur.visible = d < 60;
       aimSun(sun, Z.set(x, y * k, z), cam.position, d);
       sun.shadow.intensity = 1 - sm(90, 320, d);
+      {
+        // from high up the light settles to match the map around the patch
+        const q = sm(250, 2400, d);
+        sun.intensity = mix(5.4, 3.7, q);
+        dome.intensity = mix(2.15, 1.45, q);
+        S.environmentIntensity = mix(0.45, 0.2, q);
+      }
       if (fur.visible) {
         const view = (2 * Math.tan((cam.fov * PI) / 360)) / (vh * pr);
         fur.pose(0, 1 / (view * d), view);

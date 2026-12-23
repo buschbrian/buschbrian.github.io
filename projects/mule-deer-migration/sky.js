@@ -133,7 +133,7 @@ const X = new THREE.Vector3(),
 L.extractBasis(X, Y, new THREE.Vector3());
 export function aimSun(sun, deer, eye, d) {
   const cam = sun.shadow.camera,
-    half = 17 * Math.max(1, d / 13),
+    half = Math.min(48, 17 * Math.max(1, d / 13)),
     cell = (2 * half) / sun.shadow.mapSize.x;
   // ahead of the camera, past the deer it looks at
   C.set(deer.x - eye.x, 0, deer.z - eye.z);
