@@ -776,11 +776,19 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
     // the route with its small kinks smoothed away
     mean = (list, u) => [-1.2, -0.6, 0, 0.6, 1.2].reduce((a, e) => a + between(list, u + e), 0) / 5,
     place = (u, b) => {
-      const hx = mean(xs, u + 0.8) - mean(xs, u - 0.8),
-        hz = mean(zs, u + 0.8) - mean(zs, u - 0.8),
-        h = hypot(hx, hz) || 1;
-      return [mean(xs, u) + (lit * b * hz) / h, mean(zs, u) - (lit * b * hx) / h];
+      let f = spots.get(u);
+      if (!f) {
+        const hx = mean(xs, u + 0.8) - mean(xs, u - 0.8),
+          hz = mean(zs, u + 0.8) - mean(zs, u - 0.8),
+          h = hypot(hx, hz) || 1;
+        f = [mean(xs, u), mean(zs, u), (lit * hz) / h, (lit * hx) / h];
+        if (planning) spots.set(u, f);
+      }
+      return [f[0] + b * f[2], f[1] - b * f[3]];
     };
+  // the search asks for the same places thousands of times
+  const spots = new Map();
+  let planning = true;
   // nose to tail of a deer of size k at u along the route, b off it
   const body = (u, b, k) => [-0.55, -0.1, 0.4, 0.9].map((e) => place(u + e * k, b));
   const [cx, cz] = loc(t0),
@@ -793,19 +801,20 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
     return r - hypot(x - ax - ux * f, z - az - uz * f);
   };
   // how far into something solid a deer of size k is
-  const inside = (pts, k) => {
+  const inside = (pts, k, list = close) => {
     let sum = 0;
-    for (const [x, z] of pts) for (const o of close) sum += max(0, deep(x, z, o) + 0.2 * k);
+    for (const [x, z] of pts) for (const o of list) sum += max(0, deep(x, z, o) + 0.2 * k);
     return sum;
   };
   const done = [];
-  const crowd = (pts, d, k) => {
-    let sum = 0;
-    for (const o of done) {
+  const others = (d, k) =>
+    done.flatMap((o) => {
       const u = o.u(d);
-      for (const [ax, az] of body(u, o.b(u), o.k))
-        for (const [x, z] of pts) sum += max(0, 0.24 * (k + o.k) + 0.15 - hypot(x - ax, z - az));
-    }
+      return body(u, o.b(u), o.k).map(([x, z]) => [x, z, 0.24 * (k + o.k) + 0.15]);
+    });
+  const crowd = (pts, list) => {
+    let sum = 0;
+    for (const [ax, az, r] of list) for (const [x, z] of pts) sum += max(0, r - hypot(x - ax, z - az));
     return sum;
   };
   // off the route far enough to stay clear of the tracked deer and, seen from the camera, behind it
@@ -852,6 +861,10 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
     for (let n = first; n <= last; n++) {
       const v = n * step - BACK,
         d = when(v),
+        there = others(d, m.k),
+        [mx, mz] = place(v, wide(W / 2)),
+        // only what some lane could reach from here
+        by = close.filter((o) => deep(mx, mz, o) > -(0.05 * W + 1.2)),
         row = [],
         prev = [];
       for (let j = 0; j < W; j++) {
@@ -866,7 +879,7 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
             if (h >= 0 && h < W && cost[h] + 0.3 * abs(e) < c) [c, p] = [cost[h] + 0.3 * abs(e), h];
           }
         } else if (m.graze && abs(b - lane) > 0.06) c = 1e9;
-        row[j] = c + 60 * (inside(pts, m.k) + crowd(pts, d, m.k)) + 40 * short(b, v - d) + 0.15 * (b - m.b) ** 2;
+        row[j] = c + 60 * (inside(pts, m.k, by) + crowd(pts, there)) + 40 * short(b, v - d) + 0.15 * (b - m.b) ** 2;
         prev[j] = p;
       }
       cost.splice(0, W, ...row);
@@ -917,12 +930,12 @@ function companions({ loc, t0, gy, lit, behind, solid, grass }) {
     });
   };
   // does any deer walk into this line on the ground
-  where.meets = (o) => {
-    for (const m of done)
-      for (let d = 0; d < 17; d += 0.2)
-        for (const [x, z] of body(m.u(d), m.b(m.u(d)), m.k)) if (deep(x, z, o) > -0.12 * m.k) return true;
-    return false;
-  };
+  const track = done.flatMap((m) =>
+    Array.from({ length: 85 }, (_, i) => m.u(i * 0.2)).flatMap((u) => body(u, m.b(u), m.k).map((p) => [...p, -0.12 * m.k])),
+  );
+  where.meets = (o) => track.some(([x, z, r]) => deep(x, z, o) > r);
+  planning = false;
+  spots.clear();
   return where;
 }
 
