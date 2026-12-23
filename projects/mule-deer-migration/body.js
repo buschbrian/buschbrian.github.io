@@ -96,15 +96,16 @@ put("neck1", [0.262, 0.795, 0], [0.385, 0.895, 0], 0.112, 0.073, 0.62, 0.055);
 put("neck1", [0.225, 0.872, 0], [0.385, 0.93, 0], 0.036, 0.036, 0.7, 0.06);
 put("neck2", [0.385, 0.895, 0], [0.47, 0.99, 0], 0.073, 0.055, 0.68, 0.045);
 put("neck3", [0.47, 0.99, 0], [0.555, 1.075, 0], 0.055, 0.05, 0.76, 0.035);
-put("head", [0.597, 1.112, 0], [0.645, 1.096, 0], 0.06, 0.05, 0.82, 0.03);
-put("head", [0.65, 1.082, 0], [0.782, 1.008, 0], 0.047, 0.0255, 0.72, 0.022);
+put("head", [0.597, 1.112, 0], [0.645, 1.096, 0], 0.06, 0.05, 0.9, 0.03);
+put("head", [0.65, 1.082, 0], [0.782, 1.008, 0], 0.047, 0.0255, 0.82, 0.026);
 put("head", [0.782, 1.007, 0], [0.797, 1.001, 0], 0.025, 0.02, 0.95, 0.012);
-put("jaw", [0.615, 1.045, 0], [0.774, 0.981, 0], 0.034, 0.0135, 0.74, 0.017);
+put("jaw", [0.615, 1.045, 0], [0.774, 0.981, 0], 0.034, 0.0135, 0.88, 0.017);
 for (const s of [1, -1]) {
-  // cheek, brow, root of the ear, wing of the nose, upper lip
-  put("head", [0.605, 1.064, 0.024 * s], [0.665, 1.043, 0.015 * s], 0.039, 0.027, 0.72, 0.03);
-  put("head", [0.634, 1.131, 0.033 * s], [0.674, 1.121, 0.034 * s], 0.0165, 0.0115, 1, 0.02);
-  put("head", [0.583, 1.143, 0.036 * s], [0.572, 1.168, 0.052 * s], 0.024, 0.018, 1, 0.02);
+  // cheek, brow, rim under the eye, root of the ear, wing of the nose, upper lip
+  put("head", [0.605, 1.064, 0.028 * s], [0.668, 1.043, 0.018 * s], 0.039, 0.027, 0.76, 0.034);
+  put("head", [0.632, 1.131, 0.036 * s], [0.664, 1.125, 0.041 * s], 0.0165, 0.0105, 1, 0.024);
+  put("head", [0.642, 1.085, 0.0395 * s], [0.668, 1.082, 0.038 * s], 0.016, 0.0135, 1, 0.02);
+  put("head", [0.583, 1.143, 0.039 * s], [0.572, 1.166, 0.057 * s], 0.024, 0.018, 1, 0.02);
   put("head", [0.786, 1.005, 0.0105 * s], [0.799, 1.003, 0.0105 * s], 0.0155, 0.0125, 1, 0.012);
   put("head", [0.765, 0.996, 0.012 * s], [0.792, 0.99, 0.0085 * s], 0.0165, 0.0135, 1, 0.012);
 }
@@ -181,7 +182,9 @@ const cone = (v, x, y, z, fat) => {
   return (sqrt(ex * ex + ey * ey + ez * ez) - mix(ra, rb, h)) * (zs < 1 ? mix(zs, 1, 0.5) : 1);
 };
 // eyeballs, and the lids that wrap them: points around the opening, then a thin roll of skin between each pair
-export const EYE = { x: 0.654, y: 1.106, z: 0.0352, r: 0.0178 };
+// the opening faces a little forward: c and s turn it about the upright axis
+export const EYE = { x: 0.654, y: 1.105, z: 0.0405, r: 0.0178, c: cos(0.3), s: sin(0.3) };
+const eyed = (x, s) => (x - EYE.x) * EYE.c - (s - EYE.z) * EYE.s;
 const LIDS = [];
 {
   const N = 14,
@@ -189,23 +192,22 @@ const LIDS = [];
       const a = (i / N) * 2 * PI,
         up = sin(a) > 0,
         u = 0.0178 * cos(a),
-        v = (up ? 0.0128 : 0.0104) * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
-        r = EYE.r + 0.0008;
-      return [EYE.x + u, EYE.y + v, EYE.z + sqrt(max(1e-6, r * r - u * u - v * v))];
+        v = (up ? 0.0122 : 0.0094) * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
+        r = EYE.r + 0.0008,
+        w = sqrt(max(1e-6, r * r - u * u - v * v));
+      return [EYE.x + u * EYE.c + w * EYE.s, EYE.y + v, EYE.z + w * EYE.c - u * EYE.s];
     };
   for (let i = 0; i < N; i++) {
     const t = i < N / 2 ? 0.0024 : 0.0018;
     LIDS.push({ a: rim(i), c: rim(i + 1), ra: t, rb: t, zs: 1, k: 0.004 });
   }
 }
-// the nose is cut flat in front, grooved down the middle and opened by two nostrils
-const HOLE = { a: [0.809, 1.0055, 0.0098], c: [0.8, 1.0005, 0.0185], ra: 0.0036, rb: 0.0024, zs: 1 },
-  snout = (d, x, y, s) => {
+// the nose is cut flat in front and grooved down the middle; deer.js paints the nostrils, which are finer than the mesh
+const snout = (d, x, y, s) => {
     const a = (x - 0.8) * 0.864 - (y - 1) * 0.503,
       e = a - 0.0125,
       g = abs(d - e);
-    d = max(d, e) + (g < 0.007 ? ((0.007 - g) * (0.007 - g)) / 0.028 : 0) + 0.0011 * exp(-(s * s) / 4e-6) * ss(0, 0.008, a);
-    return max(d, -cone(HOLE, x, y, s, 0));
+    return max(d, e) + (g < 0.007 ? ((0.007 - g) * (0.007 - g)) / 0.028 : 0) + 0.0011 * exp(-(s * s) / 4e-6) * ss(0, 0.008, a);
   };
 const socket = (d, x, y, z) => {
   const s = abs(z);
@@ -249,21 +251,22 @@ const C = (r, g, b) => {
   },
   cm = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const K = {
-  back: C(86, 77, 73),
-  side: C(116, 105, 100),
-  low: C(105, 94, 88),
+  back: C(76, 69, 63),
+  side: C(117, 107, 100),
+  low: C(107, 97, 90),
   pale: C(196, 185, 170),
-  leg: C(137, 124, 115),
+  leg: C(140, 127, 115),
   shin: C(119, 106, 95),
   white: C(236, 229, 218),
   dark: C(60, 53, 46),
   black: C(24, 21, 20),
   hoof: C(31, 28, 27),
   lobe: C(150, 124, 112),
-  face: C(134, 121, 114),
+  face: C(140, 131, 121),
   crown: C(52, 44, 37),
-  brisket: C(70, 62, 56),
+  brisket: C(72, 65, 57),
   tan: C(128, 114, 102),
+  bridge: C(158, 148, 138),
 };
 function coat(x, y, z, nx, ny, nz) {
   const s = abs(z),
@@ -285,17 +288,17 @@ function coat(x, y, z, nx, ny, nz) {
   }
   c = cm(c, K.pale, ss(-0.15, -0.27, x) * ss(0.64, 0.5, y) * ss(0.2, -0.4, out) * 0.8);
   const rump =
-    ss(-0.4, -0.52, nx + wob * 4) *
-    ss(-0.405, -0.43, x) *
-    ss(0.6, 0.635, y + wob + s * 0.5) *
-    ss(0.9, 0.875, y + s * 0.25) *
-    ss(0.092, 0.08, s + wob * 0.6);
+    ss(-0.34, -0.6, nx + wob * 3) *
+    ss(-0.4, -0.435, x) *
+    ss(0.59, 0.64, y + wob + s * 0.4) *
+    ss(0.88, 0.846, y + s * s * 5) *
+    ss(0.1, 0.078, s + wob * 0.6);
   c = cm(c, K.white, rump);
   fur = mix(fur, 0.012, rump);
-  if (x < -0.485 && s < 0.034 && y > 0.6 && y < 0.87) {
-    const e = mix(-0.507, -0.484, ss(0.8, 0.84, y)),
-      t = ss(e, e - 0.014, x);
-    c = cm(c, cm(cm(K.pale, K.white, ss(0.84, 0.79, y)), K.black, ss(0.712, 0.69, y + wob * 0.4)), t);
+  if (x < -0.473 && s < 0.034 && y > 0.6 && y < 0.87) {
+    const e = mix(-0.495, -0.472, ss(0.8, 0.84, y)),
+      t = ss(e, e - 0.014, x) * ss(0.864, 0.846, y);
+    c = cm(c, cm(cm(K.pale, K.white, ss(0.86, 0.83, y)), K.black, ss(0.705, 0.688, y + wob * 0.4)), t);
   }
   const nk = ss(0.3, 0.42, x) * ss(0.74, 0.84, y);
   if (nk) {
@@ -308,12 +311,12 @@ function coat(x, y, z, nx, ny, nz) {
     let h = K.face;
     const w2 = wob * 0.35;
     // a dark cap that narrows between the eyes, a brown bridge, and a pale muzzle, chin and throat
-    h = cm(h, K.crown, ss(0.12, 0.5, ny) * ss(0.006, -0.006, s - mix(0.012, 0.043, ss(0.725, 0.645, x)) + w2) * ss(0.735, 0.7, x) * 0.92);
-    h = cm(h, K.side, ss(0.3, 0.8, ny) * ss(0.7, 0.73, x) * 0.5);
+    h = cm(h, K.crown, ss(0.12, 0.5, ny) * ss(0.011, -0.011, s - mix(-0.006, 0.041, ss(0.73, 0.645, x)) + w2) * 0.92);
+    h = cm(h, K.bridge, ss(0.2, 0.7, ny) * ss(0.012, 0.022, s + (x - 0.69) * 0.5) * ss(0.67, 0.7, x) * 0.6);
     h = cm(h, K.pale, ss(0.69, 0.75, x + w2) * ss(0.62, 0.2, ny) * 0.75);
     h = cm(h, K.white, ss(0.0, -0.55, ny) * ss(1.05, 1.0, y - (x - 0.6) * -0.35) * 0.9);
     h = cm(h, K.white, ss(0.735, 0.772, x + w2) * ss(0.7, 0.3, ny) * 0.9);
-    const e = hypot(x - EYE.x, y - EYE.y - 0.002, (s - 0.045) * 0.6);
+    const e = hypot(x - EYE.x, y - EYE.y - 0.002, (s - 0.052) * 0.6);
     h = cm(h, K.pale, ss(0.04, 0.029, e) * ss(0.02, 0.026, e) * mix(0.3, 0.62, ss(1.105, 1.118, y)));
     h = cm(h, K.dark, ss(0.0065, 0.002, abs(y - 1.094 + (x - 0.68) * 0.75)) * ss(0.672, 0.68, x) * ss(0.712, 0.695, x) * 0.5); // tear duct
     c = cm(c, h, hd);
@@ -325,6 +328,16 @@ function coat(x, y, z, nx, ny, nz) {
   fur *= 1 - hf;
   return [c, fur];
 }
+
+// ---- the ears: axis, open side and width, for the left ear with s = 1
+export const EARS = { long: 0.22 };
+const A3 = (a) => new THREE.Vector3(...a);
+export const earAxes = (s) => {
+  const ax = A3([-0.2, 0.76, 0.58 * s]).normalize(),
+    fr = A3([0.78, 0.08, 0.5 * s]);
+  fr.addScaledVector(ax, -fr.dot(ax)).normalize();
+  return { ax, fr, sd: new THREE.Vector3().crossVectors(ax, fr), base: A3([J.ear[0] - 0.012, J.ear[1] - 0.004, 0.05 * s]) };
+};
 
 // ---- muscles that swell under the skin: center line, radius, how far they stand out at full flex and slide along that
 // line, in meters. gait.js says how hard each one works. Seven on the left, seven on the right, then the ribs, which breathe.
@@ -550,7 +563,7 @@ export function build(cell = 0.008) {
     ])
       ao -= w * cl(1 - field(far, x + n0 * r, y + n1 * r, z + n2 * r, fat) / r);
     ao = mix(0.26, 1, cl(ao)) * mix(1, mix(0.6, 1, ss(-0.55, 0.25, n2 * (z < 0 ? -1 : 1))), ss(0.66, 0.48, y));
-    if (x < -0.45 && y > 0.6 && abs(z) < 0.05) ao = max(ao, 0.72); // the root of the tail lies in white hair, not in shade
+    if (x < -0.42 && y > 0.6) ao = max(ao, 0.78 * ss(0.11, 0.07, abs(z))); // the root of the tail lies in white hair, not in shade
     const [c, f] = coat(x, y, z, n0, n1, n2);
     col.push(c[0], c[1], c[2]);
     shade_.push(ao);
@@ -594,23 +607,18 @@ export function build(cell = 0.008) {
     },
     nrm = Array.from(NR);
   const EU = 30,
-    EV = 20,
-    A3 = (a) => new THREE.Vector3(...a);
+    EV = 20;
   for (const s of [1, -1]) {
-    const ax = A3([-0.2, 0.84, 0.48 * s]).normalize(),
-      fr = A3([0.78, 0.08, 0.5 * s]);
-    fr.addScaledVector(ax, -fr.dot(ax)).normalize();
-    const sd = new THREE.Vector3().crossVectors(ax, fr),
-      base = A3([J.ear[0] - 0.012, J.ear[1] - 0.004, 0.046 * s]);
+    const { ax, fr, sd, base } = earAxes(s);
     const pt = (u, v, o) => {
-      const w = 0.0525 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.72) * (1 - 0.12 * u) + 0.004,
+      const w = 0.0525 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.58) * (1 - 0.12 * u) + 0.004,
         cu = mix(2.15, 0.85, ss(0, 0.6, u)),
         a = v * cu,
         R = w / sin(min(cu, PI / 2)),
         r = R + o;
       return base
         .clone()
-        .addScaledVector(ax, 0.226 * u)
+        .addScaledVector(ax, EARS.long * u)
         .addScaledVector(sd, r * sin(a))
         .addScaledVector(fr, R * 0.55 - r * cos(a) + 0.012 * u * u);
     };
@@ -625,7 +633,7 @@ export function build(cell = 0.008) {
             p = pt(u, v, side > 0 ? thick : -0.0008),
             a = v * mix(2.15, 0.85, ss(0, 0.6, u)),
             n = sd.clone().multiplyScalar(sin(a)).addScaledVector(fr, -cos(a)).multiplyScalar(side);
-          const rim = max(ss(0.8, 0.97, abs(v)), ss(0.86, 0.97, u));
+          const rim = max(ss(mix(0.88, 0.66, u), 0.99, abs(v)), ss(0.8, 0.97, u));
           let c =
             side > 0
               ? cm(cm(K.side, K.back, 0.45), K.dark, rim * 0.55)
@@ -681,7 +689,7 @@ export function build(cell = 0.008) {
 
 // ---- fur: one instance per hair, combed along the body, tips drawn into locks. The hair rides the same bones as the skin.
 const comb = (x, y) => {
-  const b = 1 - ss(0.46, 0.6, y),
+  const b = 1 - ss(0.44, mix(0.6, 0.78, ss(-0.2, -0.36, x)), y),
     n = ss(0.26, 0.4, x) * ss(0.7, 0.8, y),
     h = headed(x, y);
   let [u, v] = [mix(-0.86, -0.12, b), mix(-0.42, -1, b)];
@@ -702,6 +710,10 @@ const speck = (i, j, k) => {
       flat = (q) => mix(mix(speck(i, j, q), speck(i + 1, j, q), u), mix(speck(i, j + 1, q), speck(i + 1, j + 1, q), u), v);
     return mix(flat(k), flat(k + 1), w);
   };
+// how near a point is to the line of the mouth, which deer.js paints
+const lip = (x, y, a, b) => ss(b, a, abs(y - 0.9835 + (x - 0.79) * 0.42)) * ss(0.728, 0.745, x);
+// how much of the photo shows in the coat on the side of the body
+export const PHOTO = 0.6;
 export function hairs(geo, photo, count, seed = 7) {
   let r_ = seed;
   const rnd = () => {
@@ -724,16 +736,17 @@ export function hairs(geo, photo, count, seed = 7) {
       K_[4] += (f - K_[4]) * t;
     };
   const kind = (x, y, z, bone, f) => {
-    if (bone === B.earL || bone === B.earR) return f > 0.005 ? set(0.02, 0.24, 0.6, 0.45, 1.6) : set(0.0065, 0.08, 0.6, 0.15, 3.2);
+    if (bone === B.earL || bone === B.earR) return f > 0.005 ? set(mix(0.018, 0.006, ss(1.2, 1.3, y)), 0.2, 0.6, 0.3, 1.8) : set(0.0065, 0.07, 0.65, 0.1, 3.4);
     if (bone === B.tail || bone === B.tail2) return set(mix(0.014, 0.026, ss(0.74, 0.66, y)), 0.1, 0.85, 0.5, 3);
     const s = abs(z),
-      leg = 1 - ss(0.4, 0.58, y),
+      hind = ss(-0.15, -0.3, x), // down the thigh the coat shortens slowly, to the hock
+      leg = 1 - ss(0.42, mix(0.64, 0.8, hind), y),
       head = headed(x, y),
       muzzle = ss(0.69, 0.78, x);
-    set(0.025, 0.1, 0.8, 0.62, 1);
-    set(0.017, 0.09, 0.7, 0.5, 1.6, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
-    set(0.02, 0.1, 0.75, 0.5, 1.4, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
-    set(0.026, 0.15, 0.95, 0.5, 1.5, ss(-0.4, -0.46, x) * ss(0.6, 0.7, y) * ss(0.13, 0.1, s));
+    set(0.024, 0.075, 0.9, 0.26, 1);
+    set(0.019, 0.08, 0.7, 0.3, 1.6, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
+    set(0.022, 0.085, 0.75, 0.3, 1.4, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
+    set(0.024, 0.11, 0.9, 0.3, 1.6, ss(-0.36, -0.46, x) * ss(0.52, 0.76, y) * ss(0.13, 0.1, s));
     set(0.0065, 0.06, 0.6, 0.15, 2.8, leg);
     set(mix(0.0085, 0.0035, muzzle), 0.07, 0.55, 0.15, mix(3.4, 4.8, muzzle), head);
     if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y)));
@@ -755,7 +768,8 @@ export function hairs(geo, photo, count, seed = 7) {
       [ux, uy, uz] = [X[b] - X[a], X[b + 1] - X[a + 1], X[b + 2] - X[a + 2]],
       [vx, vy, vz] = [X[c] - X[a], X[c + 1] - X[a + 1], X[c + 2] - X[a + 2]],
       f = A.fur[a / 3],
-      eye = X[a] > 0.6 && hypot(X[a] - EYE.x, (X[a + 1] - EYE.y + 0.18 * (X[a] - EYE.x)) * 1.45) < 0.0172;
+      eu = eyed(X[a], abs(X[a + 2])),
+      eye = X[a] > 0.6 && abs(X[a + 2]) > 0.03 && hypot(eu, (X[a + 1] - EYE.y + 0.18 * eu) * 1.35) < 0.0205;
     if (f > 0.0012 && !eye) {
       kind(X[a], X[a + 1], X[a + 2], top(t), f);
       sum += hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) * K_[4];
@@ -817,7 +831,7 @@ export function hairs(geo, photo, count, seed = 7) {
       nz = nrm[3 * i + 2],
       bone = top(t),
       f = at(A.fur, 1, 0, u, v, t),
-      guard = rnd() < 0.05;
+      guard = rnd() < 0.04;
     kind(x, y, z, bone, f);
     let best = -1,
       bd = 1;
@@ -841,12 +855,12 @@ export function hairs(geo, photo, count, seed = 7) {
     [dx, dy, dz] = [dx - m * nx, dy - m * ny, dz - m * nz];
     const dl = hypot(dx, dy, dz),
       dk = dl > 0.05 ? 1 / dl : 0,
-      len = K_[0] * mix(0.5, 1.2, rnd()) * (guard ? 1.25 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
-      lift = K_[1] * mix(0.6, 1.4, rnd()) * (guard ? 1.35 : 1),
+      len = K_[0] * mix(0.6, 1.15, rnd()) * (guard ? 1.15 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
+      lift = K_[1] * mix(0.7, 1.3, rnd()) * (guard ? 1.2 : 1),
       lk = 4 * max(best, 0);
-    let wx = lean[lk] * 0.2 + bell() * 0.05,
-      wy = lean[lk + 1] * 0.2 + bell() * 0.05,
-      wz = lean[lk + 2] * 0.2 + bell() * 0.05;
+    let wx = lean[lk] * 0.09 + bell() * 0.07,
+      wy = lean[lk + 1] * 0.09 + bell() * 0.07,
+      wz = lean[lk + 2] * 0.09 + bell() * 0.07;
     m = wx * nx + wy * ny + wz * nz;
     [wx, wy, wz] = [wx - m * nx, wy - m * ny, wz - m * nz];
     let [qx, qy, qz] = best < 0 || guard ? [0, 0, 0] : [root[3 * best] - x, root[3 * best + 1] - y, root[3 * best + 2] - z];
@@ -856,26 +870,36 @@ export function hairs(geo, photo, count, seed = 7) {
     tip[3 * i] = (dx * dk + wx + nx * lift) * len + qx * pm;
     tip[3 * i + 1] = (dy * dk + wy + ny * lift) * len + qy * pm;
     tip[3 * i + 2] = (dz * dk + wz + nz * lift) * len + qz * pm;
+    // hairs on the line of the mouth sink under the skin, so the line stays whole from far off
+    const sunk = 0.004 * lip(x, y, 0.0026, 0.0036) * headed(x, y);
+    if (sunk) for (let q = 0; q < 3; q++) root[3 * i + q] -= nrm[3 * i + q] * sunk;
     // color: the skin's own, or the photo where the side of the body faces it
     const pw =
-        ss(0.42, 0.74, abs(nz)) *
-        (1 - ss(0.875, 0.925, y)) *
+        PHOTO *
+        ss(0.3, 0.8, abs(nz)) *
+        (1 - ss(0.84, 0.925, y)) *
         (nz * z > -0.002 ? 1 : 0) *
-        (1 - ss(0.215, 0.35, x + ss(0.62, 0.9, y) * 0.02)) *
+        (1 - ss(0.15, 0.35, x)) *
         ss(0.38, 0.48, y) *
-        ss(-0.545, -0.5, x),
+        ss(-0.53, -0.4, x),
       ao = at(A.ao, 1, 0, u, v, t),
       j = (cl(floor(((1 - y) / 0.768) * 192), 0, 191) * 256 + cl(floor(((x + 0.6) / 1.024) * 256), 0, 255)) * 4,
       // the photo gives light and dark; most of its color gives way to the gray-brown of a winter coat
       ph = [lin(photo[j]), lin(photo[j + 1]), lin(photo[j + 2])],
       pl = ph[0] * 0.3 + ph[1] * 0.59 + ph[2] * 0.11,
-      [r, gr, bl] = [1.1, 0.978, 0.99].map((q, i) => mix(at(A.color, 3, i, u, v, t) * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
+      // each hair takes the color of a spot close by, so one zone grades into the next
+      jit = bone === B.tail || bone === B.tail2 || headed(x, y) > 0.5 ? 0.0035 : 0.011,
+      own =
+        bone === B.earL || bone === B.earR
+          ? [0, 1, 2].map((i) => at(A.color, 3, i, u, v, t))
+          : coat(x + bell() * jit, y + bell() * jit, z + bell() * jit, nx + bell() * 0.14, ny + bell() * 0.14, nz)[0],
+      [r, gr, bl] = [1.07, 0.99, 0.96].map((q, i) => mix(own[i] * ao, mix(pl * q, ph[i], 0.3) * 1.08 * mix(1, ao, 0.8), pw)),
       grey = r * 0.3 + gr * 0.59 + bl * 0.11,
       // tone runs in streaks along the lie of the coat; one hair hardly differs from the next
       lie = dx * dk * x + dy * dk * y + dz * dk * z,
       across = dy * dk * x - dx * dk * y,
       long = 1 - 0.7 * max(1 - ss(0.4, 0.58, y), headed(x, y)),
-      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.2 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.22,
+      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.2 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.16,
       tone = 1 + long * (streak + mix(-0.05, 0.05, lean[lk + 3])) + mix(-0.12, 0.12, rnd()) - (guard ? 0.1 * long : 0);
     data[4 * i] = sqrt(cl(mix(grey, r, 0.95))) * 255;
     data[4 * i + 1] = sqrt(cl(mix(grey, gr, 0.95))) * 255;
