@@ -298,88 +298,225 @@ export function juniper(level = 0, seed = 1) {
   return done();
 }
 
-// a unit ponderosa: one tall, with a long bare trunk and an open crown
-export function pine(level = 0, seed = 1) {
-  const { R, B, dir, card, tube, bend, done } = sprout(seed + 40),
-    twig = lin("#786655"),
-    snag = lin("#94887a"),
-    bark = (t) => mix3(lin("#8f6a53"), lin("#857362"), ss(0.45, 0.9, t)),
-    lean = [0.02 * B(), 0.02 * B()],
-    axis = (y) => new V3(lean[0] * y + 0.006 * sin(y * 7 + seed), y, lean[1] * y + 0.006 * cos(y * 6 + seed)),
-    rings = [14, 7, 3][level],
-    line = Array.from({ length: rings + 1 }, (_, i) => axis(-0.01 + 0.985 * (i / rings)));
-  tube(
-    line,
-    line.map((_, i) => {
-      const t = i / rings;
-      return 0.0175 * (1 - t) ** 0.85 + 0.0008 + 0.006 * exp(-t * 45);
-    }),
-    [18, 7, 4][level],
-    bark,
-    16,
-  );
-  const n = [54, 38, 22][level],
-    low = 0.27 + 0.1 * R(),
-    clumps = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i + 0.6 * R()) / n,
-      y = low + (0.955 - low) * t ** 0.92,
-      a = i * 2.39996 + 0.5 * B(),
-      reach = 0.168 * (ss(-0.35, 0.3, t) * (1 - t) ** 0.62 + 0.09) * (0.62 + 0.55 * R()),
-      rise = mix(-0.22, 0.75, t) + 0.25 * B(),
-      root = axis(y),
-      out = new V3(cos(a), 0, sin(a)),
-      tip = root
-        .clone()
-        .addScaledVector(out, reach)
-        .addScaledVector(up, reach * rise),
-      bough = bend(root, tip, new V3(0, -reach * 0.16, 0).addScaledVector(dir(), reach * 0.12), 4);
-    if (level < 2)
-      tube(
-        bough,
-        [0.0042, 0.0036, 0.003, 0.0022, 0.001].map((r) => r * mix(1.1, 0.5, t)),
-        level ? 3 : 5,
-        twig,
-        4,
-      );
-    const m = [10, 5, 2][level];
-    for (let j = 0; j < m; j++) {
-      const u = j ? mix(0.38, 1, (j + R()) / m) : 1,
-        b = bough[min(4, floor(u * 4))].clone().lerp(bough[min(4, floor(u * 4) + 1)], u * 4 - floor(u * 4)),
-        d = out
+// a skin stretched over rings of points, for shapes a plain tube cannot make: flared roots and broken ends.
+// at(i, a, k) gives the point of ring i at angle a, and tone(i, k) its color
+function barrel(rings, sides, at, tone, cells) {
+  const g = new THREE.BufferGeometry(),
+    p = Array.from({ length: rings }, (_, i) => Array.from({ length: sides }, (_, k) => at(i, (k / sides) * 2 * PI, k))),
+    out = { position: [], normal: [], color: [], uv: [], rind: [] },
+    I = [];
+  let v = 3;
+  for (let i = 0; i < rings; i++) {
+    const wide = p[i][0].distanceTo(p[i][sides >> 1]) / 2;
+    if (i) v += (p[i][0].distanceTo(p[i - 1][0]) * cells) / (2 * PI * max(wide, 0.004));
+    for (let k = 0; k <= sides; k++) {
+      const q = p[i][k % sides],
+        n = p[i][(k + 1) % sides]
           .clone()
-          .multiplyScalar(0.7)
-          .addScaledVector(up, 0.5)
-          .addScaledVector(dir(), j ? 0.95 : 0.25)
-          .normalize(),
-        p = b.clone().addScaledVector(d, j ? reach * (0.14 + 0.24 * R()) : 0);
-      if (!level && j) tube([b, p], [0.0015, 0.0007], 3, twig);
-      clumps.push({ p, d, o: out });
+          .sub(p[i][(k + sides - 1) % sides])
+          .cross(
+            p[min(rings - 1, i + 1)][k % sides].clone().sub(p[max(0, i - 1)][k % sides]),
+          )
+          .normalize();
+      out.position.push(q.x, q.y, q.z);
+      out.normal.push(n.x, n.y, n.z);
+      out.color.push(...tone(i, k % sides));
+      out.uv.push(0.0005, 0.001);
+      out.rind.push(2 * cells + k / sides, v);
+      if (i && k < sides) {
+        const o = (i - 1) * (sides + 1) + k,
+          u = o + sides + 1;
+        I.push(o, u, o + 1, o + 1, u, u + 1);
+      }
     }
   }
-  if (!level)
-    for (let i = 0; i < 13; i++) {
-      const y = low * (0.4 + 0.75 * R()),
-        a = R() * 2 * PI,
-        l = 0.012 + 0.04 * R(),
-        p = axis(y),
-        o = new V3(cos(a), -0.12 + 0.3 * B(), sin(a));
+  for (const k in out) g.setAttribute(k, new THREE.Float32BufferAttribute(out[k], k === "uv" || k === "rind" ? 2 : 3));
+  g.setIndex(I);
+  return g;
+}
+const join = (a, b) => {
+  const g = new THREE.BufferGeometry(),
+    n = a.attributes.position.count;
+  for (const k in a.attributes) {
+    const [x, y] = [a.attributes[k], b.attributes[k]],
+      v = new Float32Array(x.array.length + y.array.length);
+    v.set(x.array);
+    v.set(y.array, x.array.length);
+    g.setAttribute(k, new THREE.BufferAttribute(v, x.itemSize));
+  }
+  g.setIndex([...a.index.array, ...Array.from(b.index.array, (i) => i + n)]);
+  return g;
+};
+
+// the ponderosas a stand is made of. low is where the live crown starts, wide how far its longest limbs reach, blunt how
+// flat its top is, girth the trunk, gaps the share of limbs it has lost
+const PINES = [
+    { low: 0.4, wide: 0.235, blunt: 3.2, girth: 0.0205, gaps: 0.22, limbs: 40 },
+    { low: 0.3, wide: 0.2, blunt: 1.7, girth: 0.0175, gaps: 0.12, limbs: 48 },
+    { low: 0.47, wide: 0.24, blunt: 4.5, girth: 0.022, gaps: 0.3, limbs: 38, fork: true },
+    { low: 0.1, wide: 0.19, blunt: 1.05, girth: 0.015, gaps: 0.04, limbs: 54, young: true },
+    { low: 0.3, wide: 0.17, blunt: 1.6, girth: 0.0185, gaps: 0.45, limbs: 34, dead: true },
+  ],
+  FORMS = PINES.length;
+// which of them stands at a place: small trees are young, and about one in thirty is a snag
+export const pineForm = (h, i) => {
+  const k = rnd(i, 5, 77);
+  return k > 0.97 && h > 7 ? 4 : h < 6 + 4 * k ? 3 : h < 11 + 5 * rnd(i, 6, 77) ? 1 : k < 0.5 ? 0 : 2;
+};
+// a unit ponderosa: one tall, with a long bare trunk and an open crown
+export function pine(level = 0, seed = 1) {
+  const { R, B, dir, card, tube, done } = sprout(seed + 40),
+    { low, wide, blunt, girth, gaps, limbs, fork, young, dead } = PINES[(seed - 1) % FORMS],
+    twig = lin(dead ? "#9b938a" : young ? "#6b5a4c" : "#7a6656"),
+    grey = lin("#94897d"),
+    lean = R() * 2 * PI,
+    far = (young ? 0.01 : 0.03) * (0.5 + R()),
+    sweep = (young ? 0.004 : 0.012) * (0.5 + R()),
+    turn = R() * 6,
+    kink = fork ? 0.035 : 0,
+    axis = (y) => {
+      const o = far * y * y + sweep * sin(y * 5.5 + turn) - sweep * sin(turn),
+        e = kink * ss(0.7, 0.95, y);
+      return new V3(cos(lean) * o + cos(turn) * (sweep * 0.6 * sin(y * 9) + e), y, sin(lean) * o + sin(turn) * (sweep * 0.6 * sin(y * 9) + e));
+    },
+    high = dead ? 0.93 : 0.985,
+    thick = (y) => girth * (0.9 * max(0, 1 - y / high) ** 0.72 + 0.1 * (1 - y)) + 0.0006,
+    [rings, sides] = [
+      [34, 24],
+      [9, 7],
+      [4, 4],
+    ][level],
+    lobes = [0, 1, 2, 3, 4].map((k) => [k * 1.257 + 0.7 * B(), 0.5 + 0.8 * R()]),
+    // roots spread where the trunk meets the ground
+    foot = (a, y) => {
+      let f = 0;
+      for (const [b, w] of lobes) f += w * max(0, cos(a - b)) ** 7;
+      return 0.3 * exp(-max(0, y) * 60) + 0.42 * f * exp(-max(0, y) * 95) + 0.03 * sin(2 * a + 9 * y + turn);
+    },
+    trunk = barrel(
+      rings + 1,
+      sides,
+      (i, a) => {
+        const y = -0.012 + (high + 0.012) * (i / rings) ** 1.7,
+          r = thick(y) * (1 + (level > 1 ? 0 : foot(a, y))),
+          c = axis(y);
+        return c.set(c.x + r * sin(a), y, c.z + r * cos(a));
+      },
+      () => (dead ? lin("#a59c90") : [1, 1, 1]),
+      dead ? 24 : young ? 13 : 9,
+    ),
+    clumps = [],
+    n = floor(limbs * [1, 0.72, 0.5][level]);
+  // the outline of the crown, from its lowest limb to its top
+  const shape = (t) => wide * mix(ss(-0.5, 0.4, t), 1, young ? 0.8 : 0) * max(0, 1 - t ** blunt) ** (young ? 0.85 : 0.6);
+  // a limb: it leaves the trunk level or drooping and its end turns up. Limbs near the top climb
+  const limb = (y, a, reach, alive, t) => {
+    const root = axis(y),
+      out = new V3(cos(a), 0, sin(a)),
+      side = new V3(-out.z, 0, out.x),
+      steps = level ? 4 : 7,
+      drop = young ? mix(-0.1, 0.8, t) : mix(-0.42, 0.5, t ** 0.8) + 0.22 * B(),
+      hook = mix(0.5, 0.18, t) * (0.6 + 0.7 * R()),
+      sway = 0.16 * B(),
+      line = Array.from({ length: steps + 1 }, (_, i) => {
+        const u = i / steps;
+        return root
+          .clone()
+          .addScaledVector(out, reach * u)
+          .addScaledVector(up, reach * (drop * u + hook * u ** 3) + (i ? 0.03 * reach * B() : 0))
+          .addScaledVector(side, reach * (sway * sin(3 * u) + (i ? 0.05 * B() : 0)));
+      }),
+      base = min(thick(y) * 0.55, 0.0014 + 0.018 * reach) * (alive ? 1 : 0.8),
+      on = (u) => {
+        const k = min(steps - 1, floor(u * steps));
+        return line[k].clone().lerp(line[k + 1], u * steps - k);
+      };
+    if (level < 2)
+      // it swells where it joins the trunk
       tube(
-        [
-          p,
-          p.clone().addScaledVector(o, 0.012 + l * 0.5),
-          p
-            .clone()
-            .addScaledVector(o, 0.012 + l)
-            .addScaledVector(dir(), 0.006),
-        ],
-        [0.0024, 0.0017, 0.0006],
-        4,
-        snag,
+        [root, ...[1.05, 1.9].map((k) => root.clone().lerp(line[1], min(0.5 * k, (k * thick(y) * steps) / reach))), ...line.slice(1)],
+        [base * 1.9, base * 1.6, base * 1.12, ...line.slice(1).map((_, i) => base * (1 - (i + 1) / steps) ** 0.8 + 0.0005)],
+        level ? 3 : base > 0.002 ? 9 : 6,
+        alive ? twig : grey,
+        dead ? 20 : 4,
       );
+    return { on, out, side, base };
+  };
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.9 * R()) / n,
+      y = low + (0.965 - low) * t ** 0.94,
+      a = i * 2.39996 + 0.9 * B(),
+      // whole sides of an old crown are missing where limbs came down
+      lost = 0.5 + 0.5 * sin(a + 5 * y + turn) * cos(7.3 * y - turn);
+    if (lost < gaps * 1.15 && t < 0.93) continue;
+    const reach = max(0.02, shape(t)) * mix(0.62, 1.12, R() ** 0.8),
+      { on, out, side, base } = limb(y, a, reach, !dead, t),
+      m = max(1, Math.round((level ? [0, 3, 2][level] : 6) * mix(0.55, 1.1, cl(reach / 0.16))));
+    // branchlets grow from the outer part of the limb, to each side in turn, and carry tufts at their ends
+    for (let j = 0; j < m; j++) {
+      const u = j ? mix(young ? 0.25 : 0.4, 0.97, (j - R() * 0.6) / (m - 1 || 1)) : 1,
+        b = on(cl(u)),
+        w = j ? (j % 2 ? 1 : -1) * (0.55 + 0.6 * R()) : 0.2 * B(),
+        l = (0.022 + reach * 0.3 * (1.25 - u)) * (0.7 + 0.6 * R()),
+        g = out
+          .clone()
+          .addScaledVector(side, w)
+          .addScaledVector(up, mix(0.1, 0.5, t) + 0.3 * B())
+          .normalize(),
+        e = b
+          .clone()
+          .addScaledVector(g, l)
+          .addScaledVector(up, 0.3 * l);
+      if (level < 2 && j) {
+        const mid = b.clone().addScaledVector(g, l * 0.55);
+        tube([b, mid, e], [base * 0.4 + 0.0004, base * 0.28 + 0.0003, 0.0005], 3, twig, dead ? 20 : 4);
+      }
+      if (dead) continue;
+      const tufts = [4, 2, 1][level];
+      for (let k = 0; k < tufts; k++) {
+        const d = g
+            .clone()
+            .multiplyScalar(0.55)
+            .addScaledVector(up, 0.55)
+            .addScaledVector(dir(), k ? 0.85 : 0.3)
+            .normalize(),
+          p = b
+            .clone()
+            .lerp(e, k ? mix(0.45, 1, R()) : 1)
+            .addScaledVector(d, k ? 0.012 + 0.016 * R() : 0);
+        if (!level && k > 1) tube([b.clone().lerp(e, 0.6), p], [0.0008, 0.0005], 3, twig, 4);
+        clumps.push({ p, d, o: out });
+      }
+    }
+  }
+  // dead limbs under the crown: a few still long, most of them broken to stubs
+  if (!level)
+    for (let i = 0; i < (young ? 5 : 15); i++) {
+      const y = low * mix(0.3, 1.02, R() ** 0.6),
+        long = R() < 0.3,
+        reach = long ? 0.05 + 0.07 * R() : 0.012 + thick(y) + 0.02 * R(),
+        { on, out, side, base } = limb(y, R() * 2 * PI, reach, false, 0.12);
+      if (long)
+        for (let k = 0; k < 3; k++) {
+          const b = on(0.45 + 0.2 * k);
+          tube(
+            [
+              b,
+              b
+                .clone()
+                .addScaledVector(out, 0.012)
+                .addScaledVector(side, (k % 2 ? 1 : -1) * (0.012 + 0.012 * R()))
+                .addScaledVector(up, 0.012 * B()),
+            ],
+            [base * 0.4, 0.0003],
+            3,
+            grey,
+            20,
+          );
+        }
     }
   const shut = sky(clumps, 0.03),
-    k0 = [0.05, 0.1, 0.22][level];
+    k0 = [0.05, 0.11, 0.22][level] * (young ? 0.8 : 1);
   clumps.forEach((c, i) => {
     const open = exp(-k0 * shut[i]),
       warm = B() * 0.05,
@@ -396,16 +533,16 @@ export function pine(level = 0, seed = 1) {
     if (level === 0) {
       // each tuft is three cards crossed round one twig, so it is round from every side
       for (let j = 0; j < 2; j++) {
-        const g = c.d.clone().addScaledVector(dir(), j ? 1.1 : 0.35).addScaledVector(up, 0.15).normalize(),
+        const g = c.d.clone().addScaledVector(dir(), j ? 1 : 0.35).addScaledVector(up, 0.15).normalize(),
           s = new V3().crossVectors(g, dir()).normalize(),
-          size = 0.036 * (0.8 + 0.4 * R()),
+          size = 0.034 * (0.8 + 0.4 * R()),
           foot = c.p.clone().addScaledVector(g, -size * 0.4);
         for (let k = 0; k < 3; k++) card(SHEET.pine, foot, g, size, light, tint, 1, s.clone().applyAxisAngle(g, (k * PI) / 3));
       }
-      hang(SHEET.pineMass, 0.05, 1, 0.8);
-    } else hang(SHEET.pineMass, level === 1 ? 0.094 : 0.14, 2, 0.8);
+      hang(SHEET.pineMass, 0.046, 1, 0.8);
+    } else hang(SHEET.pineMass, level === 1 ? 0.088 : 0.14, 2, 0.8);
   });
-  return done();
+  return join(trunk, done());
 }
 const mix3 = (a, b, t) => a.map((v, i) => mix(v, b[i], t));
 
@@ -571,56 +708,140 @@ export function bunch(level = 0, seed = 1) {
   return g;
 }
 
-// a fallen, bleached limb about 1 m long
+// a fallen, bleached limb about 1 m long, snapped at its thick end
 export function limb(seed = 1) {
   const { R, B, dir, tube, bend, done } = sprout(seed + 160),
     c = (t) => lin("#a3978a").map((v) => v * (0.75 + 0.4 * t)),
-    line = bend(new V3(-0.5, 0.02, 0), new V3(0.5, 0.05, 0.12 * B()), new V3(0, 0.05, 0.18 * B()), 9);
+    line = bend(new V3(-0.5, 0.02, 0), new V3(0.5, 0.05, 0.12 * B()), new V3(0, 0.05, 0.18 * B()), 11);
+  line.forEach((v, i) => i && v.add(new V3(0, 0.012 * B(), 0.022 * B())));
   tube(
-    line,
-    line.map((_, i) => 0.03 * (1 - i * 0.09)),
+    [line[0].clone().add(new V3(-0.022, 0.012, 0.004)), ...line],
+    [0.003, ...line.map((_, i) => 0.03 * (1 - i * 0.082) * (0.9 + 0.2 * R()))],
     7,
     c,
     12,
   );
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 7; i++) {
     const p = line[2 + i],
-      e = p.clone().add(new V3(0.18 + 0.12 * R(), 0.03 + 0.14 * R(), (i % 2 ? 1 : -1) * (0.08 + 0.16 * R())));
-    tube(bend(p, e, dir().multiplyScalar(0.05), 4), [0.011, 0.009, 0.006, 0.004, 0.001], 4, c, 8);
+      snapped = R() < 0.4,
+      e = p
+        .clone()
+        .add(new V3(0.18 + 0.12 * R(), 0.03 + 0.14 * R(), (i % 2 ? 1 : -1) * (0.08 + 0.16 * R())).multiplyScalar(snapped ? 0.35 : 1)),
+      b = bend(p, e, dir().multiplyScalar(0.05), 4);
+    tube(b, snapped ? [0.012, 0.01, 0.009, 0.008, 0.003] : [0.011, 0.009, 0.006, 0.004, 0.001], 4, c, 8);
+    if (!snapped)
+      for (const k of [2, 3])
+        tube([b[k], b[k].clone().add(new V3(0.05 + 0.05 * R(), 0.05 * B() + 0.01, 0.09 * B()))], [0.004, 0.0008], 3, c, 8);
   }
   return done();
 }
 
-// a dry ponderosa cone, in metres, lying on its side
+// a dry ponderosa cone, in metres, lying on its side. Its scales stand open in two sets of spirals, dark inside, each
+// with a thick pale end
 export function cone(seed = 1) {
-  const { R, tube, done } = sprout(seed + 200),
-    c = lin("#65513f"),
-    at = Array.from({ length: 8 }, (_, i) => new V3(-0.05 + i * 0.0145, 0.028, 0.004 * R()));
-  tube(at, [0.008, 0.03, 0.022, 0.036, 0.024, 0.029, 0.014, 0.003], 7, (t) =>
-    c.map((v) => v * (0.7 + 0.8 * ((t * 7) % 2 < 1 ? 1 : 0.4))),
-  );
-  return done();
+  const { R, B } = sprout(seed + 200),
+    P = [],
+    C = [],
+    I = [],
+    dark = lin("#3a281d"),
+    mid = lin(seed % 2 ? "#89633f" : "#7d6a58"),
+    pale = lin(seed % 2 ? "#c39a6c" : "#ab9a86"),
+    N = 68,
+    L = 0.094,
+    open = seed % 2 ? 1 : 0.8,
+    face = (q, c) => {
+      const o = P.length / 3;
+      q.forEach((v, i) => {
+        P.push(v.x, v.y, v.z);
+        C.push(...c[i]);
+      });
+      I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3);
+    };
+  for (let j = 0; j < N; j++) {
+    const u = (j + 0.5) / N,
+      a = j * 2.39996,
+      out = new V3(0, cos(a), sin(a)),
+      side = new V3(0, -sin(a), cos(a)),
+      // scales at the base bend back, those at the tip close over it
+      tip = mix(-0.35, 1.25, u ** 1.3) + 0.12 * B(),
+      g = out.clone().multiplyScalar(cos(tip)).add(new V3(sin(tip), 0, 0)),
+      lid = new V3(cos(tip), 0, 0).addScaledVector(out, -sin(tip)),
+      l = 0.032 * open * sin(PI * (0.17 + 0.68 * u)) ** 0.8 * (0.92 + 0.16 * R()),
+      w = 0.0125 * sin(PI * (0.2 + 0.62 * u)) ** 0.7,
+      root = new V3(-L / 2 + L * u * 0.86, 0.034, 0).addScaledVector(out, 0.007),
+      end = root.clone().addScaledVector(g, l),
+      at = (b, s, h) => b.clone().addScaledVector(side, s).addScaledVector(lid, h),
+      tone = 0.8 + 0.4 * R(),
+      m = mid.map((v) => v * tone),
+      q = pale.map((v) => v * tone),
+      thick = 0.0042;
+    face([at(root, -w * 0.5, 0), at(root, w * 0.5, 0), at(end, -w, thick), at(end, w, thick)], [dark, dark, m, m]);
+    face([at(end, -w, thick), at(end, w, thick), at(end, -w * 0.5, -thick), at(end, w * 0.5, -thick)], [q, q, m, m]);
+    face([at(end, -w * 0.5, -thick), at(end, w * 0.5, -thick), at(root, -w * 0.4, 0), at(root, w * 0.4, 0)], [m, m, dark, dark]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2).fill(0.0005), 2));
+  g.setAttribute("rind", new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2).fill(1), 2));
+  g.setIndex(I);
+  g.computeVertexNormals();
+  // lean each direction outward, so the light goes round the whole cone and not blade by blade
+  const n = g.attributes.normal;
+  for (let i = 0; i < n.count; i++) {
+    const v = new V3(P[3 * i] * 0.7, P[3 * i + 1] - 0.026, P[3 * i + 2]).normalize();
+    v.multiplyScalar(1.1).add(new V3(n.getX(i), n.getY(i), n.getZ(i))).normalize();
+    n.setXYZ(i, v.x, v.y, v.z);
+  }
+  return g;
 }
 
-// a fallen, bleached log about 1 m long, broken at both ends, with the stubs of its branches
+// a fallen, bleached log about 1 m long, splintered at both ends, with the stubs of its branches
 export function log(seed = 1) {
   const { R, B, dir, tube, bend, done } = sprout(seed + 240),
-    tone = (t) => lin("#b4aa9c").map((v) => v * (0.8 + 0.25 * sin(t * 23 + seed))),
-    line = bend(new V3(-0.5, 0.045, 0), new V3(0.5, 0.04, 0.05 * B()), new V3(0, 0.012 * B(), 0.07 * B()), 9),
-    rad = line.map((_, i) => (0.062 - 0.0028 * i) * (0.9 + 0.2 * R()));
-  tube(
-    [line[0].clone().add(new V3(-0.03, 0.02, 0.01)), ...line, line[9].clone().add(new V3(0.05, 0.012, -0.008))],
-    [0.004, ...rad, 0.004],
-    9,
-    tone,
-  );
-  for (let i = 0; i < 5; i++) {
-    const p = line[1 + i + floor(R() * 3)],
-      out = new V3(0.5 * B() + 0.3, 0.3 + R(), B()).normalize(),
-      e = p.clone().addScaledVector(out, 0.08 + 0.1 * R());
-    tube(bend(p, e, dir().multiplyScalar(0.025), 3), [0.018, 0.012, 0.009, 0.004], 5, tone);
+    wood = lin("#b0a698"),
+    raw = lin("#9c7e5e"),
+    n = 16,
+    sides = 22,
+    line = bend(new V3(-0.5, 0.05, 0), new V3(0.5, 0.044, 0.05 * B()), new V3(0, 0.012 * B(), 0.09 * B()), n - 1),
+    bump = Array.from({ length: n }, () => 0.94 + 0.12 * R()),
+    twist = 6 * R(),
+    split = (k, e) => rnd(k, seed, e) ** 2,
+    // rings from the hollow of one broken end, over its splinters, along the log and into the other end
+    ends = [
+      [0.02, 0.05, 0],
+      [0.38, 0.02, 0.05],
+      [0.74, -0.012, 0.085],
+      [0.97, 0.0, 0.06],
+    ],
+    ring = [
+      ...ends.map((e) => [0, ...e, -1]),
+      ...line.slice(1, -1).map((_, i) => [i + 1, 1, 0, 0, 0]),
+      ...ends.map((e) => [n - 1, ...e, 1]).reverse(),
+    ],
+    body = barrel(
+      ring.length,
+      sides,
+      (i, a, k) => {
+        const [j, r, back, jag, way] = ring[i],
+          c = line[j],
+          w = (0.062 - 0.0014 * j) * bump[j] * r * (1 + 0.07 * sin(2 * a + twist) + 0.05 * sin(5 * a + j * 0.4) + 0.03 * (rnd(k, j, seed) - 0.5));
+        return new V3(c.x + way * (jag * split(k, way + 5) * (seed % 2 ? 1 : 0.7) - back), c.y + w * cos(a), c.z + w * sin(a));
+      },
+      (i, k) => {
+        const [, r, , , way] = ring[i],
+          v = way ? mix(0.35, 1.05, r) * (0.85 + 0.3 * rnd(k, i, seed)) : 0.92 + 0.16 * R();
+        return mix3(wood, raw, way && r < 0.9 ? 0.75 : 0.1).map((q) => q * v);
+      },
+      24,
+    );
+  for (let i = 0; i < 6; i++) {
+    const p = line[2 + i * 2 + floor(R() * 2)],
+      out = new V3(0.5 * B() + 0.35, 0.25 + R(), 1.2 * B()).normalize(),
+      e = p.clone().addScaledVector(out, 0.075 + 0.02 * R() + (R() < 0.3 ? 0.12 * R() : 0));
+    tube(bend(p, e, dir().multiplyScalar(0.015), 3), [0.02, 0.014, 0.011, 0.0065], 6, wood, 20);
   }
-  return done();
+  return join(body, done());
 }
 
 // ---- shading. near = distances over which a plant shrinks away from the camera, sway = how far its top moves
@@ -637,6 +858,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
     s.uniforms.wind = wind;
     s.vertexShader =
       "attribute vec2 rind;varying vec2 vB;varying vec3 vL;uniform float wind;\n" +
+      (bark > 1 ? "varying vec3 vT;\n" : "") +
       s.vertexShader.replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
@@ -646,6 +868,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           vB.y += fract(dot(instanceMatrix[3].xz, vec2(.37, .73))) * 40.;
           vec3 big = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)), ip = instanceMatrix[3].xyz;
           vL = position * big + ip * .37;
+          ${bark > 1 ? "vT = vec3(position.y, big.y, fract(dot(ip.xz, vec2(.173, .291))));" : ""}
           float g = .5 + sin(wind * 1.1 + ip.x * .31 + ip.z * .17) * .6 + sin(wind * 2.7 + ip.x * 1.9 - ip.z * 1.3) * .3 + sin(wind * 5.3 + dot(position, vec3(31., 17., 23.))) * .12;
           vec3 push = vec3(.86, 0., .5) * (g * ${sway.toFixed(4)} * position.y * position.y);
           transformed += (push * mat3(instanceMatrix)) / (big * big) * big.y;
@@ -658,7 +881,7 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
       `varying vec2 vB; varying vec3 vL; uniform sampler2D turn; float leafy = 1., rise = 0.;
       float bh(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
       float bn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(bh(i),bh(i+vec3(1,0,0)),f.x),mix(bh(i+vec3(0,1,0)),bh(i+vec3(1,1,0)),f.x),f.y),mix(mix(bh(i+vec3(0,0,1)),bh(i+vec3(1,0,1)),f.x),mix(bh(i+vec3(0,1,1)),bh(i+vec3(1,1,1)),f.x),f.y),f.z);}
-      ${bark === 3 ? "" : BARK}
+      ${bark > 1 ? "varying vec3 vT;" + BARK + WOOD : BARK}${bark === 2 ? PLATES : ""}
 ` +
       s.fragmentShader
         .replace(
@@ -673,9 +896,9 @@ export function plantMaterial(sheet, { bark = 0, near = "", sway = 0, wind = { v
           `#include <color_fragment>
           ${
             bark === 3
-              ? "if (solid) { float a = bn(vL * 9.), b = bn(vL * vec3(34., 60., 34.)), c = bn(vL * 150.), e = smoothstep(.55, .7, bn(vL * 17. + 4.)); diffuseColor.rgb *= (.55 + .6 * a) * (.62 + .7 * b) * (.7 + .6 * c) * mix(vec3(1.), vec3(.62, .66, .60), e * .7); }"
+              ? "if (solid && vB.x > 40.) diffuseColor.rgb *= timber(vB, rise); else if (solid && vB.x < .5) { float a = bn(vL * 9.), b = bn(vL * vec3(34., 60., 34.)), c = bn(vL * 150.), e = smoothstep(.55, .7, bn(vL * 17. + 4.)); diffuseColor.rgb *= (.55 + .6 * a) * (.62 + .7 * b) * (.7 + .6 * c) * mix(vec3(1.), vec3(.62, .66, .60), e * .7); }"
               : bark === 2
-                ? "if (solid) diffuseColor.rgb *= plates(vB, rise);"
+                ? "if (solid) diffuseColor.rgb *= vB.x > 36. ? timber(vB, rise) : plates(vB, rise);"
                 : bark === 1
                   ? "if (solid) diffuseColor.rgb *= strips(vB, rise);"
                   : "if (vB.x > 0.) { float bare = step(16., vB.x); diffuseColor.rgb *= mix(strips(vB, rise), vec3(1.), .6 * bare); rise *= .3 - .3 * bare; } else leafy = 1.;"
@@ -730,19 +953,6 @@ const BARK = `
         for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),h=b2(i+g,n),r=g+.12+.76*h-f;float d=length(r);if(d<a){b=a;a=d;k=fract(h.x*7.3+h.y*3.7);}else b=min(b,d);}
         return vec2(b-a,k);
       }
-      // ponderosa: flat plates about four times taller than wide, made of thin flakes, between wide dark furrows
-      vec3 plates(vec2 q, out float rise){
-        float n=floor(q.x*.5),old=smoothstep(5.,10.,n);
-        vec2 p=vec2(q.x-2.*n,q.y);p.x*=n;
-        float w=max(fwidth(p.x),fwidth(p.y)*.5),near=1.-smoothstep(.22,.7,w),close=1.-smoothstep(.07,.22,w);
-        p+=vec2(.75,1.3)*(vec2(bw(p*vec2(1.,.45),n),bw(p*vec2(1.,.45)+7.,n))-.5)+vec2(.34,.9)*(vec2(bw(p*vec2(4.,1.7)+3.,4.*n),bw(p*vec2(4.,1.7)+11.,4.*n))-.5);
-        vec2 a=cell(p*vec2(1.,.27),n);
-        float gap=.10+.28*bw(p*vec2(1.,.4)+19.,n),edge=mix(.66,smoothstep(.02,gap,a.x),near),tone=mix(.5,a.y,near),flake=.5,rim=.8,grit=.5;
-        if(close>0.){vec2 b=cell(p*vec2(3.,1.15)+vec2(0.,a.y*31.),3.*n);flake=mix(.5,b.y,close);rim=mix(.8,smoothstep(.0,.2,b.x),close);grit=mix(.5,bw(p*vec2(12.,5.),12.*n),close);}
-        rise=(.024+.004*flake+.003*grit)*edge*mix(.25,1.,old);
-        vec3 top=mix(vec3(.98,.92,.86),vec3(1.40,1.52,1.58),flake*.6+tone*.4)*mix(.8,1.,rim)*(.86+.28*grit);
-        return mix(vec3(.30,.24,.22),top,mix(.45+.55*edge,edge,old))*mix(.82,1.,old);
-      }
       // juniper and sagebrush: long twisted strips of fiber, grey outside and red-brown where they have torn away
       vec3 strips(vec2 q, out float rise){
         float n=floor(q.x*.5);vec2 p=vec2((q.x-2.*n)*n+q.y*.16,q.y);
@@ -755,6 +965,63 @@ const BARK = `
         float lift=edge*(.45+.55*tone);
         rise=(.017*lift+.008*f+.003*g)*min(1.,n/22.);
         return mix(vec3(.72,.50,.40),vec3(1.34,1.36,1.36),clamp(lift*.8+f*.8-.12,0.,1.))*mix(.36,1.,edge)*(.62+.5*f+.36*g);
+      }`;
+// ponderosa bark: large plates between furrows that run from hairline to wide, their faces flaking in thin layers like
+// the contours of a map. Young trees are dark and finely cut. A trunk has 8 or more cells round it, a limb fewer
+const PLATES = `
+      // x: distance to the nearest edge, y: a number for the cell, z: how upright that edge is
+      vec3 crack(vec2 p, float n){
+        vec2 i=floor(p),f=fract(p),m=vec2(9.),o=vec2(9.);float a=99.,b=99.,k=0.;
+        for(int y=-1;y<2;y++)for(int x=-1;x<2;x++){vec2 g=vec2(x,y),h=b2(i+g,n),r=g+.08+.84*h-f;float d=dot(r,r);if(d<a){b=a;o=m;a=d;m=r;k=fract(h.x*7.3+h.y*3.7);}else if(d<b){b=d;o=r;}}
+        vec2 e=o-m;float l=max(1e-3,length(e));
+        return vec3(dot(.5*(o+m),e)/l,k,abs(e.x)/l);
+      }
+      vec3 plates(vec2 q, out float rise){
+        float n=floor(q.x*.5),trunk=step(7.5,n),up=vT.x,age=trunk*smoothstep(6.,13.,vT.y)*step(n,11.);
+        vec2 p=vec2(q.x-2.*n,q.y);p.x*=n;
+        float w=max(fwidth(p.x),fwidth(p.y)*.5),near=1.-smoothstep(.25,.8,w),close=1.-smoothstep(.03,.12,w);
+        vec2 slow=vec2(bw(p*vec2(1.,.3),n),bw(p*vec2(1.,.3)+7.,n));
+        p+=vec2(.5,1.3)*(slow-.5)+vec2(.24,.5)*(vec2(bw(p*vec2(3.,1.1)+3.,3.*n),bw(p*vec2(3.,1.1)+11.,3.*n))-.5);
+        float ragged=near*(.13*(bw(p*vec2(7.,5.),7.*n)-.5)+.07*(bw(p*vec2(17.,13.),17.*n)-.5));
+        // upright furrows are long and wide, the breaks across a plate short and fine
+        vec3 a=crack(p*vec2(1.,.24),n);
+        float vary=smoothstep(.2,.8,bw(p*vec2(1.,.3)+19.,n)),upright=smoothstep(.2,.8,a.z),
+          gap=mix(.05,.36,vary*upright)*mix(1.,.6,smoothstep(.2,.7,up)),
+          edge=mix(1.,smoothstep(-.02-w*.7,gap+.05+w*1.5,a.x+ragged*(.4+upright)),mix(.35,1.,max(upright,.6*vary))),tone=a.y,layer=.5,rim=1.,grit=.5;
+        if(near>0.){
+          vec3 b=crack(p*vec2(3.,1.05)+vec2(0.,5.),3.*n);
+          float fine=mix(.05,.5,smoothstep(.3,.7,slow.y))*mix(.5,1.,b.z);
+          edge*=1.-fine*(1.-smoothstep(-.02,.13+w*2.,b.x+ragged));
+          tone=mix(tone,b.y,.45);
+        }
+        if(close>0.){
+          float f=5.*bw(p*vec2(3.,1.2)+a.y*9.,3.*n)+2.6*bw(p*vec2(8.,3.6)+5.,8.*n),s=fract(f),fw=fwidth(f),t=smoothstep(0.,min(.9,.2+3.*fw),s);
+          layer=mix(.5,(floor(f)+t)/7.6,close);
+          rim=1.-.38*close*(1.-smoothstep(0.,.16+fw,s))*(1.-smoothstep(.3,.8,fw));
+          tone=mix(tone,fract(floor(f)*.37+a.y*3.),.35*close);
+          grit=mix(.5,bw(p*vec2(22.,9.),22.*n),close);
+        }
+        edge=mix(.68,edge,near);tone=mix(.5,tone,near);
+        rise=(mix(.012,.030,age)*edge+.010*layer*edge+.0016*grit)*mix(.3,1.,trunk);
+        if(trunk<.5)return mix(vec3(.5,.46,.44),vec3(1.12,1.1,1.08),edge)*(.8+.4*tone)*rim*(.85+.3*grit);
+        float gray=smoothstep(.45,.8,bw(p*vec2(1.,.4)+31.,n)*.7+.3*tone+.1*(vT.z-.5));
+        vec3 top=mix(vec3(.29,.135,.078),vec3(.45,.27,.145),smoothstep(.1,.9,tone*.5+.35*slow.x+.5*(vT.z-.3)));
+        top=mix(top,vec3(.27,.205,.165),.75*gray);
+        top=mix(top,vec3(.40,.195,.098),.6*smoothstep(.35,.75,up));
+        top=mix(vec3(.155,.105,.078)*(.7+.6*tone),top,age);
+        edge=mix(edge*edge,edge,.35);
+        return mix(vec3(.052,.031,.022),top*rim*(.86+.28*grit),edge)*mix(.94,1.06,layer);
+      }`,
+  // bare wood: silver grain with long checks along it, brown where it has weathered less
+  WOOD = `
+      vec3 timber(vec2 q, out float rise){
+        float n=floor(q.x*.5),k=n<22.?6.:n;vec2 p=vec2((q.x-2.*n)*k,q.y*k/n);n=k;p.x+=p.y*.12;
+        float w=fwidth(p.x),near=1.-smoothstep(.3,1.,w),close=1.-smoothstep(.06,.25,w);
+        p.x+=.8*(bw(vec2(p.x,p.y*.13),n)-.5);
+        float slow=bw(vec2(p.x*1.,p.y*.07)+9.,n),a=mix(.5,bw(vec2(p.x*2.,p.y*.09),2.*n),near),b=mix(.5,bw(vec2(p.x*7.,p.y*.3),7.*n),close),
+          check=near*(1.-smoothstep(.02,.05+.6*w,abs(bw(vec2(p.x*2.,p.y*.05)+3.,2.*n)-.5)))*smoothstep(.45,.7,slow);
+        rise=(.005*a+.0025*b-.012*check)*(n<7.?.2:1.);
+        return mix(vec3(.62,.60,.58),vec3(1.12,1.1,1.07),a*.7+b*.4)*mix(vec3(1.),vec3(1.02,.80,.62),smoothstep(.5,.85,slow))*(1.-.62*check);
       }`;
 // light passes through a leaf to its far side, and a little of it slips through the leaves that shade it
 const LEAFLIGHT = `#include <lights_lambert_pars_fragment>
@@ -795,11 +1062,13 @@ export function seal() {
 // ---- pictures of whole trees for the distance. Needles thinner than a pixel become soft edges in a picture, where the
 // twig sheet would turn them into solid leaves. Each tree is drawn four times too large from eight sides, then reduced.
 const SIDES = 8,
-  WIDE = 512,
-  TALL = 1024,
+  WIDE = 384,
+  TALL = 768,
   FINE = 4;
 // half is how far the tree reaches from its trunk in its own units, slim its width against its height
-export function portraits(renderer, forms, sheet, { bark, half, slim, tall = 20 }) {
+export function portraits(renderer, given, sheet, { bark, half, slim, tall = 20 }) {
+  const forms = [...given];
+  while (forms.length < FORMS) forms.push(pine(0, forms.length + 1));
   const rt = (w, h) =>
       new THREE.WebGLRenderTarget(w, h, {
         generateMipmaps: true,
@@ -863,6 +1132,7 @@ export function portraits(renderer, forms, sheet, { bark, half, slim, tall = 20 
   renderer.autoClear = auto;
   big.dispose();
   copy.dispose();
+  forms.slice(given.length).forEach((g) => g.dispose());
   page.geometry.dispose();
   return { color: out[0], turn: out[1], rows: forms.length, half };
 }
@@ -874,22 +1144,24 @@ export function portraitMesh(pics, list, height, show) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show });
     s.vertexShader =
-      "attribute float row;varying vec2 q0,q1;varying float blend;varying vec3 vS,vF;\n" +
+      "attribute vec2 row;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;\n" +
       s.vertexShader.replace(
         "#include <project_vertex>",
         `vec3 ip = instanceMatrix[3].xyz, F = normalize(vec3(cameraPosition.x - ip.x, 0., cameraPosition.z - ip.z)), S = vec3(F.z, 0., -F.x);
         float wide = length(instanceMatrix[0].xyz), high = length(instanceMatrix[1].xyz),
-          a = (atan(F.z, F.x) + atan(-instanceMatrix[0].z, instanceMatrix[0].x)) / 6.2831853 * ${SIDES}., i = floor(a);
+          // half the trees are mirror pictures of the others
+          a = row.y * (atan(F.z, F.x) + atan(-instanceMatrix[0].z, instanceMatrix[0].x)) / 6.2831853 * ${SIDES}., i = floor(a);
         blend = smoothstep(.45, .55, a - i);
-        vec2 at = vec2(uv.x, (uv.y + row) / ${pics.rows}.);
+        vec2 at = vec2(.5 + (uv.x - .5) * row.y, (uv.y + row.x) / ${pics.rows}.);
+        hand = row.y;
         q0 = vec2((mod(i, ${SIDES}.) + at.x) / ${SIDES}., at.y);
         q1 = vec2((mod(i + 1., ${SIDES}.) + at.x) / ${SIDES}., at.y);
-        vS = S; vF = F;
+        vS = S; vF = F; vP = vec3(position.x * ${(2 * pics.half / 0.24).toFixed(2)}, position.y, 0.);
         vec4 mvPosition = modelViewMatrix * vec4(ip + S * (position.x * wide * ${(2 * pics.half).toFixed(3)}) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
         gl_Position = projectionMatrix * mvPosition;`,
       );
     s.fragmentShader =
-      "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend;varying vec3 vS,vF;float leafy=1.;\n" +
+      "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;float leafy=1.;\n" +
       s.fragmentShader
         .replace(
           "#include <map_fragment>",
@@ -905,23 +1177,32 @@ export function portraitMesh(pics, list, height, show) {
           `vec4 tn = mix(texture2D(turn, q0), texture2D(turn, q1), blend) / px.a;
           vec3 e = tn.xyz * 2. - 1.;
           leafy = tn.a;
-          vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x + vec3(0., e.y, 0.) + vF * e.z));
+          vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x * hand + vec3(0., e.y, 0.) + vF * e.z));
           vec3 nonPerturbedNormal = normal;`,
         )
         .replace("#include <lights_lambert_pars_fragment>", LEAFLIGHT)
-        .replace("#include <lights_fragment_begin>", DAPPLE);
+        .replace(
+          "#include <lights_fragment_begin>",
+          // a picture casts no shade on itself, so the side of the crown away from the sun is dimmed
+          DAPPLE.replace(
+            "getDirectionalLightInfo( directionalLight, directLight );",
+            `getDirectionalLightInfo( directionalLight, directLight );
+            directLight.color *= mix(1., mix(.3, .95, smoothstep(-.7, .8, dot(mat3(viewMatrix) * (vS * vP.x + vec3(0., 1.6 * vP.y - 1., 0.) + vF * sqrt(max(0., 1. - vP.x * vP.x))), directLight.direction))), leafy);`,
+          ),
+        );
   };
   m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half;
   const o = new THREE.InstancedMesh(g, m, list.length),
-    row = new Float32Array(list.length),
+    row = new Float32Array(2 * list.length),
     M = new THREE.Matrix4(),
     Q = new THREE.Quaternion();
   list.forEach((v, i) => {
     o.setMatrixAt(i, M.compose(new V3(v.x, height(v.x, v.z) - v.dip, v.z), Q.setFromAxisAngle(up, v.r), new V3(v.s, v.sy, v.s)));
     o.setColorAt(i, v.c);
-    row[i] = floor(rnd(i, 5, 77) * pics.rows) % pics.rows;
+    row[2 * i] = pineForm(v.sy, i) % pics.rows;
+    row[2 * i + 1] = rnd(i, 8, 77) < 0.5 ? -1 : 1;
   });
-  g.setAttribute("row", new THREE.InstancedBufferAttribute(row, 1));
+  g.setAttribute("row", new THREE.InstancedBufferAttribute(row, 2));
   o.frustumCulled = false;
   return o;
 }
