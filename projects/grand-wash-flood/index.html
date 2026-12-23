@@ -87,6 +87,7 @@
       </div>
       <canvas id="map" role="img" aria-label="Plan of the trail"></canvas>
       <p class="how">Drag to look. Arrow keys or W A S D walk and turn. Click to go there; scroll to move along the trail.</p>
+      <p class="how touch">Drag to look. Tap to go there. Pinch to move along the trail.</p>
       <div class="acts">
         <select id="stop" aria-label="Go to a stop on the trail"></select>
         <button type="button" id="next">Next stop</button>
@@ -103,7 +104,7 @@
       <input id="s" type="range" min="715" max="859" step="0.1" value="715" aria-label="Time of day">
       <details id="about">
         <summary>About this scene</summary>
-        <div>
+        <div tabindex="-1">
           <ul>
             <li>The flood is a scenario, not a measurement. The model uses half the rain that radar estimated. With that much, the road floods while the upper parking area is still dry, as hikers' videos show, and the highway floods too, as reports describe. Near the peak, from about 12:47 to 1:16 p.m., a thin sheet of water also crosses part of the parking area in the model.</li>
             <li>The videos have no clock times, so the scene can't be matched to an exact minute.</li>

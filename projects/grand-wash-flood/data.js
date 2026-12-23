@@ -1,6 +1,6 @@
 // The files are too large for the repository, so they load from the site's Cloudflare R2 bucket.
 // On a local server, add ?local to the address to load the working copies in local/web/ instead.
-export const VERSION = "v2";
+export const VERSION = "v3";
 const local =
   ["localhost", "127.0.0.1"].includes(location.hostname) && new URLSearchParams(location.search).has("local");
 export const BASE = local
