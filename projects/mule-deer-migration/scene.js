@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { closeUp, growParts } from "./close.js";
 import { SUN } from "./land.js";
+import { makeSky } from "./sky.js";
 const EX = 3,
   $ = (s) => document.querySelector(s),
   Q = new URLSearchParams(location.search);
@@ -79,21 +80,8 @@ export async function start(say = () => {}, show = () => {}) {
   ctl.maxDistance = 190;
 
   // sky
-  scene.add(
-    new THREE.Mesh(
-      new THREE.SphereGeometry(500, 32, 24),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        fog: false,
-        uniforms: { h: { value: HAZE }, sunD: { value: SUN } },
-        vertexShader:
-          "varying vec3 d;void main(){d=normalize(position);vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.);gl_Position=p.xyww;}",
-        fragmentShader:
-          "uniform vec3 h,sunD;varying vec3 d;void main(){float e=degrees(asin(clamp(d.y,-1.,1.)));vec3 c=mix(h,vec3(.80,.42,.27),smoothstep(-.5,5.,e)*(1.-smoothstep(5.,18.,e))*.7);c=mix(c,vec3(.045,.05,.13),smoothstep(8.,34.,e));float mu=max(0.,dot(normalize(d),sunD));c+=vec3(1.,.60,.32)*(pow(mu,9.)*.16+pow(mu,160.)*.9);gl_FragColor=vec4(c,1.);\n#include <colorspace_fragment>\ngl_FragColor.rgb+=(fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5)/255.;\n}",
-      }),
-    ),
-  );
+  const sky = makeSky();
+  scene.add(sky.mesh);
 
   // the 2024 map: its picture, the corridor bands it showed, and how much of each is on the ground now
   for (const t of [paperT, bandT]) t.anisotropy = R.capabilities.getMaxAnisotropy();
@@ -151,7 +139,7 @@ export async function start(say = () => {}, show = () => {}) {
         "uniform sampler2D paper,bands;uniform mat3 pm;uniform vec2 span;uniform float old,band;\n" +
         s.fragmentShader.replace(
           "#include <fog_fragment>",
-          "vec2 q=min(vMapUv,1.-vMapUv);float ed=smoothstep(0.,.09,min(q.x*1.5,q.y));gl_FragColor.rgb=mix(fogColor,gl_FragColor.rgb,max(ed,old));if(old>.001){vec3 w=pm*vec3((vMapUv.x-.5)*span.x,(.5-vMapUv.y)*span.y,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(paper,vec2(w.x/w.z,1.-w.y/w.z)).rgb,old);}if(band>.001){vec3 k=smoothstep(.3,.7,texture2D(bands,vMapUv).rgb);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(1.,.96,.45),vec3(1.,.67,.05),k.g),vec3(.91,.31,.03),k.b),k.r*band);}\n#include <fog_fragment>",
+          "vec2 q=min(vMapUv,1.-vMapUv);float ed=smoothstep(0.,.09,min(q.x*1.5,q.y));gl_FragColor.rgb=mix(fogAir(),gl_FragColor.rgb,max(ed,old));if(old>.001){vec3 w=pm*vec3((vMapUv.x-.5)*span.x,(.5-vMapUv.y)*span.y,1.);gl_FragColor.rgb=mix(gl_FragColor.rgb,texture2D(paper,vec2(w.x/w.z,1.-w.y/w.z)).rgb,old);}if(band>.001){vec3 k=smoothstep(.3,.7,texture2D(bands,vMapUv).rgb);gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(mix(vec3(1.,.96,.45),vec3(1.,.67,.05),k.g),vec3(.91,.31,.03),k.b),k.r*band);}\n#include <fog_fragment>",
         );
     };
     const full = g.index,
@@ -170,7 +158,7 @@ export async function start(say = () => {}, show = () => {}) {
     scene.add(new THREE.Mesh(g, m));
     const f = (floor_ = new THREE.Mesh(
       new THREE.CircleGeometry(4000, 64).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ color: HAZE, fog: false }),
+      sky.floor(),
     ));
     f.position.y = 2;
     scene.add(f);
@@ -620,6 +608,8 @@ export async function start(say = () => {}, show = () => {}) {
       world.scale.y = 1;
       EVERY.value = Math.max(0, EVERY.value - dt / 2.8);
     }
+    if (playing) sky.now.value += dt;
+    sky.mesas.value = view === "deer" ? sm(0.6, 1, sq.c) : 0;
     const shown = view === "old" ? sm(0.8, 1, om.u) : 1;
     const [f, t] = when(Math.min(D_, TOT - 0.001));
     NOW.value = t;
@@ -934,7 +924,7 @@ export async function start(say = () => {}, show = () => {}) {
       cam.position.lerpVectors(sq.p0, cam.position.clone(), u);
       ctl.target.lerpVectors(sq.q0, ctl.target.clone(), u);
     }
-    scene.fog.density = 0.0042 + 0.01 * c;
+    scene.fog.density = 0.0042 + 0.026 * c;
     cam.near = Math.max(0.02, Math.min(0.08, r * 0.5));
     cam.updateProjectionMatrix();
   }

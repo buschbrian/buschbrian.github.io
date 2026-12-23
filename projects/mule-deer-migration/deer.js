@@ -144,6 +144,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
       wide: { value: 1 },
       px: { value: 1 / 900 },
       calm: { value: 1 },
+      gloom: { value: 1 }, // the share of the sky that reaches the deer
     };
   const mat = new THREE.ShaderMaterial({
     lights: true,
@@ -219,6 +220,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
       }`,
     fragmentShader: `
       varying vec3 vCol, vSun;
+      uniform float gloom;
       #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
         uniform sampler2DShadow directionalShadowMap[NUM_DIR_LIGHT_SHADOWS];
         varying vec3 vShade;
@@ -232,7 +234,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
           lit = texture(directionalShadowMap[0], vShade);
         #endif
-        gl_FragColor = vec4(vCol * mix(2.6, 1., lit) + vSun * lit, 1.); // in shade the eye opens to the sky
+        gl_FragColor = vec4(vCol * gloom * mix(2.6, 1., lit) + vSun * lit, 1.); // in shade the eye opens to the sky
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
