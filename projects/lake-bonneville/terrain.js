@@ -7,11 +7,12 @@ import * as THREE from "three";
 // close to it. Every square is drawn with the same small patch, so the graphics card gets one
 // mesh, a short list of squares and one draw call. landVertex in shaders.js hides the seams.
 const PATCH = 64; // cells along one side of the patch
-const SMALL = 8.64; // width of the smallest square in km, so a cell is 135 m
-const LEVELS = 9; // the largest square is 8.64 * 2^8 = 2,212 km wide
 const MOST = 1400;
+// small: width of the smallest square in km, so a cell is 135 m. The largest is 8.64 * 2^8 = 2,212 km wide.
+// low and high: how far the ground reaches below and above zero in the scene, in km.
+const WEST = { small: 8.64, levels: 9, low: -7, high: 14 };
 
-export function terrain(material, frame) {
+export function terrain(material, frame, { small, levels, low, high } = WEST) {
   const side = PATCH + 1;
   const corners = new Float32Array(side * side * 3);
   for (let i = 0; i < side * side; i++) corners.set([i % side, Math.floor(i / side), 0], i * 3);
@@ -42,8 +43,8 @@ export function terrain(material, frame) {
     let count = 0;
     function visit(x, z, size, level) {
       if (x > left + width || z > top + height || x + size < left || z + size < top) return;
-      box.min.set(x, raise - 7, z);
-      box.max.set(x + size, raise + 14, z + size);
+      box.min.set(x, raise + low, z);
+      box.max.set(x + size, raise + high, z + size);
       if (!frustum.intersectsBox(box)) return;
       const range = size * reach;
       if (level) {
@@ -60,8 +61,8 @@ export function terrain(material, frame) {
       }
       if (count < MOST) nodes.array.set([x, z, size, range], 4 * count++);
     }
-    const large = SMALL * 2 ** (LEVELS - 1);
-    for (const x of [-large, 0]) for (const z of [-large, 0]) visit(x, z, large, LEVELS - 1);
+    const large = small * 2 ** (levels - 1);
+    for (const x of [-large, 0]) for (const z of [-large, 0]) visit(x, z, large, levels - 1);
     nodes.clearUpdateRanges();
     nodes.addUpdateRange(0, count * 4);
     nodes.needsUpdate = true;

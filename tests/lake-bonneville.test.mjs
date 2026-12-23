@@ -38,3 +38,23 @@ test("Salt Lake City has a water history and Red Rock Pass is on the shore", () 
   assert.ok(city.intervals.every(([a, b]) => a > b));
   assert.equal(lake.probe(-1, 0), null);
 });
+
+test("the drawn flood stays in the valleys below Red Rock Pass", async () => {
+  const { DEEP, floodReach } = await import("../projects/lake-bonneville/flood.js");
+  const route = JSON.parse(readFileSync(new URL("route.json", folder)));
+  const planes = read("route"), size = route.cols * route.rows;
+  const grid = new Uint8Array(size * 2);
+  for (let i = 0; i < size; i++) grid.set([planes[i], planes[size + i]], i * 2);
+  const reach = floodReach(route, grid, lake.dem, cols);
+  let wet = 0, highest = 0;
+  for (let i = 0; i < size; i++) {
+    if (reach[i * 2 + 1] >= 242) continue;
+    wet++;
+    const c = Math.floor((route.left + i % route.cols) / 3), r = Math.floor((route.top + Math.floor(i / route.cols)) / 3);
+    highest = Math.max(highest, lake.dem[r * cols + c] / 10);
+  }
+  const area = wet * .09 ** 2;
+  assert.ok(area > 150 && area < 600, "flood area " + area);
+  // The pass itself was near the level of the lake, 1,552 m, before the flood cut it down.
+  assert.ok(highest < 1552 + DEEP, "highest flooded ground " + highest);
+});
