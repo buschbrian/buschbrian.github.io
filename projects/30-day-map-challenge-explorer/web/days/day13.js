@@ -57,7 +57,7 @@ const GNIS_PLACES = [
 export default async function build(ctx) {
   const { THREE, makeWorld, draped, surf, look, viewOf, json, terrain, realGeo, $ } = ctx;
   const meta = await json(XB + 'assets/explore/day13.json');
-  const raw = new Uint8Array(await (await fetch(XB + 'assets/explore/day13.bin')).arrayBuffer());
+  const raw = new Uint8Array(await ctx.buffer('assets/explore/day13.bin'));
   const { w, h, parks } = meta, n = w * h, SCALE = meta.scale_min;
   const plane = (k) => raw.subarray(k * n, (k + 1) * n);
 

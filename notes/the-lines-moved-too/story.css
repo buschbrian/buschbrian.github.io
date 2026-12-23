@@ -8,7 +8,7 @@
   overflow-x: clip;
 }
 .lm [hidden] { display: none; }
-.lm-story-page .site-header { background: #fff; box-shadow: 0 0 0 100vmax #fff; clip-path: inset(0 -100vmax); border-bottom-color: transparent; }
+.lm-story-page .site-header { background: var(--paper); box-shadow: 0 0 0 100vmax var(--paper); clip-path: inset(0 -100vmax); border-bottom-color: transparent; }
 .lm a:not(.lm-button) { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
 .lm-locked { overflow: hidden; }
 .lm-tip {
@@ -43,7 +43,7 @@
 }
 .lm-button:hover { background: var(--indigo); color: #fff; }
 .lm-button.is-plain { background: transparent; color: var(--cosmic); }
-.lm-button.is-plain:hover { background: #eef5f8; color: var(--cosmic); }
+.lm-button.is-plain:hover { background: var(--fa-sand); color: var(--cosmic); }
 .lm-scene .lm-button { border-color: rgba(255, 255, 255, .5); background: rgba(7, 11, 27, .7); }
 .lm-scene .lm-button:hover { background: #1a2550; }
 .lm-scene :focus-visible { outline-color: #fff; }
@@ -112,7 +112,7 @@
 .lm-controls { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 0 0 22px; }
 .lm-controls fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .lm-controls legend, .lm-field > span { display: block; padding: 0; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
-.lm-options { display: inline-flex; flex-wrap: wrap; border: 1px solid rgba(70, 97, 135, .62); border-radius: 10px; overflow: hidden; }
+.lm-options { display: inline-flex; flex-wrap: wrap; border: 1px solid rgba(20, 42, 66, .55); border-radius: 10px; overflow: hidden; }
 .lm-options label { position: relative; display: inline-flex; flex: 1 1 auto; }
 .lm-options input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .lm-options span { display: flex; flex: 1; align-items: center; justify-content: center; min-height: 44px; padding: 6px 15px; font-size: 14px; color: var(--cosmic); }
@@ -122,7 +122,7 @@
 .lm-options input:disabled + span { color: #6b7586; background: #f3f5f8; }
 .lm-options input:disabled:checked + span { background: #dfe4ec; color: #48536a; }
 .lm-field { min-width: 0; max-width: 100%; }
-.lm-field select { width: 100%; min-height: 46px; max-width: 100%; padding: 6px 12px; font: inherit; font-size: 15px; color: var(--cosmic); background: #fff; border: 1px solid rgba(70, 97, 135, .62); border-radius: 10px; }
+.lm-field select { width: 100%; min-height: 46px; max-width: 100%; padding: 6px 12px; font: inherit; font-size: 15px; color: var(--cosmic); background: #fff; border: 1px solid rgba(20, 42, 66, .55); border-radius: 10px; }
 .lm input[type="range"] { width: 100%; height: 44px; accent-color: var(--cosmic); margin: 0; cursor: pointer; }
 .lm-legend { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 0 0; font-size: 13px; color: var(--body); }
 .lm-legend li { display: flex; align-items: center; gap: 7px; }
@@ -222,7 +222,7 @@
 [data-verdict="open"] .lm-verdict i { background: #596579; }
 
 /* paper call and sources */
-.lm-paper { padding: clamp(28px, 5vw, 60px); border-radius: var(--r); background: #eef3fb; }
+.lm-paper { padding: clamp(28px, 5vw, 60px); border-radius: var(--r); background: var(--fa-sand); }
 .lm-paper p { max-width: 62ch; font-size: 17px; line-height: 1.65; }
 .lm-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 24px; }
 .lm-refs { font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
@@ -252,7 +252,7 @@
 .lm-paper-page { max-width: 1180px; margin: 0 auto; padding: clamp(40px, 6vw, 72px) var(--pad) 100px; }
 .lm-paper-head { max-width: 860px; }
 .lm-paper-head h1 { margin: 20px 0 16px; font-size: clamp(2rem, 4.8vw, 3.3rem); line-height: 1.1; letter-spacing: var(--track-display); text-wrap: balance; }
-.lm-notice { margin: 28px 0; padding: 20px 24px; border-radius: 14px; background: #eef3fb; font-size: 15px; line-height: 1.6; }
+.lm-notice { margin: 28px 0; padding: 20px 24px; border-radius: 14px; background: var(--fa-sand); font-size: 15px; line-height: 1.6; }
 .lm-notice p { margin: 0 0 10px; }
 .lm-notice p:last-child { margin: 0; }
 .lm-paper-grid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); margin-top: 48px; align-items: start; }

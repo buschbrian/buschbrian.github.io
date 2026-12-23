@@ -270,7 +270,7 @@ export default async function build(ctx) {
       if (!nt && d < NEAR_LOAD && loading < 4) {
         const rec = { ready: false, n: NEAR.tiles[t] };
         near.set(t, rec); loading++;
-        fetch(XB + `assets/explore/day14-near/t${t}.bin`).then((r) => r.arrayBuffer()).then((buf) => {
+        ctx.buffer(`assets/explore/day14-near/t${t}.bin`).then((buf) => {
           loading--;
           if (near.get(t) !== rec) return;
           const m = rec.n, g = new THREE.BufferGeometry();

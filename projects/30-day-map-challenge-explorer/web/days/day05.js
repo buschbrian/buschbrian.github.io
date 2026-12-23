@@ -30,7 +30,7 @@ export default async function build(ctx) {
   const [normTex, shadeTex, inNormTex, inShadeTex, inH] = await Promise.all([
     tex(XB + 'assets/explore/day05-norm.jpg'), tex(XB + "assets/explore/day05-shade.webp"),
     tex(XB + 'assets/explore/day05-inset-norm.jpg'), tex(XB + 'assets/explore/day05-inset-shade.png'),
-    fetch(XB + 'assets/explore/day05-inset-h.bin').then((r) => r.arrayBuffer()).then((b) => new Float32Array(b))]);
+    ctx.buffer('assets/explore/day05-inset-h.bin').then((b) => new Float32Array(b))]);
 
   // metres from the grid's south-west corner -> DEM pixel coords (col, row from the north), and heights
   const toPx = (x, y) => [x / cell, rows - y / cell];
@@ -545,7 +545,7 @@ export default async function build(ctx) {
   // per-cell agreement with gdal_viewshed at the posted observer (debug)
   world.validate = async () => {
     goPosted(); compute(true);
-    const bits = new Uint8Array(await (await fetch(XB + 'assets/explore/day05-gdal.bin')).arrayBuffer());
+    const bits = new Uint8Array(await ctx.buffer('assets/explore/day05-gdal.bin'));
     const buf = new Float32Array(cols * rows * 4);
     const tmpRT = new THREE.WebGLRenderTarget(cols, rows, rtOpt(THREE.RGBAFormat));
     passR.uniforms.src.value = visRT.texture; passR.uniforms.srcSize.value.set(cols, rows); passR.uniforms.f.value = 1;

@@ -23,7 +23,7 @@ export default async function build(ctx) {
     return t;
   };
   const [demBuf, normTex, shadeTex] = await Promise.all([
-    fetch(XB + 'assets/explore/day06-dem.bin').then((r) => r.arrayBuffer()),
+    ctx.buffer('assets/explore/day06-dem.bin'),
     loadTex('assets/explore/day06-norm.jpg'),
     loadTex('assets/explore/day06-shade.jpg'),
   ]);

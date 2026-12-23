@@ -132,7 +132,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   const fetchBuffer = async (path) => {
     const response = await fetch(XB + path);
     if (!response.ok) throw new Error(path + " " + response.status);
-    return response.arrayBuffer();
+    const data = await response.arrayBuffer(), [a, b] = new Uint8Array(data, 0, 2);
+    // The .bin files are gzip, to keep the published site small. A file that is not packed also works.
+    return a === 0x1f && b === 0x8b ? new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer() : data;
   };
   async function buffer(path) {
     const lengths = (await parts)[path];
