@@ -55,61 +55,76 @@ export const J = {
 // ---- body volumes: bone, from, to, radii, sideways squash, blend
 export const V = [];
 const put = (b, a, c, ra, rb, zs = 1, k = 0.03) => V.push({ b: B[b], a, c, ra, rb, zs, k });
-put("chest", [0.21, 0.725, 0], [-0.04, 0.722, 0], 0.196, 0.208, 0.68, 0.04);
-put("pelvis", [-0.04, 0.722, 0], [-0.31, 0.775, 0], 0.208, 0.16, 0.7, 0.01);
+put("chest", [0.2, 0.735, 0], [-0.04, 0.724, 0], 0.178, 0.2, 0.62, 0.04);
+put("pelvis", [-0.04, 0.724, 0], [-0.31, 0.775, 0], 0.2, 0.16, 0.7, 0.012);
 for (const s of [1, -1]) {
   put("pelvis", [-0.25, 0.893, 0.054 * s], [-0.29, 0.878, 0.07 * s], 0.026, 0.03, 1, 0.06);
   put("pelvis", [-0.455, 0.85, 0.04 * s], [-0.485, 0.835, 0.042 * s], 0.036, 0.03, 1, 0.03);
-  put("chest", [0.245, 0.885, 0.046 * s], [0.285, 0.72, 0.098 * s], 0.024, 0.03, 0.8, 0.022);
+  put("chest", [0.245, 0.885, 0.046 * s], [0.275, 0.73, 0.086 * s], 0.022, 0.026, 0.8, 0.026);
 }
 put("pelvis", [-0.29, 0.785, 0], [-0.4, 0.765, 0], 0.163, 0.12, 0.82, 0.025);
 put("chest", [0.25, 0.857, 0], [0.02, 0.872, 0], 0.068, 0.064, 0.66, 0.03);
 put("pelvis", [0.02, 0.872, 0], [-0.29, 0.888, 0], 0.064, 0.056, 0.72, 0.012);
-put("chest", [0.236, 0.712, 0], [0.165, 0.618, 0], 0.108, 0.1, 0.78, 0.07);
-put("neck1", [0.285, 0.752, 0], [0.385, 0.88, 0], 0.09, 0.068, 0.72, 0.07);
-put("neck1", [0.27, 0.785, 0], [0.385, 0.895, 0], 0.136, 0.094, 0.62, 0.06);
-put("neck2", [0.385, 0.895, 0], [0.47, 0.99, 0], 0.093, 0.069, 0.68, 0.05);
-put("neck3", [0.47, 0.99, 0], [0.555, 1.075, 0], 0.069, 0.055, 0.76, 0.04);
-put("head", [0.597, 1.112, 0], [0.655, 1.092, 0], 0.06, 0.052, 0.84, 0.03);
-put("head", [0.655, 1.08, 0], [0.782, 1.006, 0], 0.048, 0.0265, 0.76, 0.022);
-put("head", [0.782, 1.006, 0], [0.799, 1.001, 0], 0.0255, 0.02, 0.95, 0.012);
-put("head", [0.615, 1.045, 0], [0.772, 0.982, 0], 0.034, 0.0135, 0.72, 0.017);
+put("chest", [0.236, 0.725, 0], [0.165, 0.635, 0], 0.092, 0.086, 0.74, 0.07);
+put("neck1", [0.285, 0.752, 0], [0.385, 0.88, 0], 0.076, 0.055, 0.74, 0.07);
+put("neck1", [0.27, 0.785, 0], [0.385, 0.895, 0], 0.114, 0.076, 0.68, 0.06);
+put("neck2", [0.385, 0.895, 0], [0.47, 0.99, 0], 0.0755, 0.058, 0.74, 0.05);
+put("neck3", [0.47, 0.99, 0], [0.555, 1.075, 0], 0.058, 0.052, 0.8, 0.04);
+put("head", [0.597, 1.112, 0], [0.645, 1.096, 0], 0.06, 0.05, 0.82, 0.03);
+put("head", [0.65, 1.082, 0], [0.782, 1.008, 0], 0.047, 0.0255, 0.72, 0.022);
+put("head", [0.782, 1.007, 0], [0.797, 1.001, 0], 0.025, 0.02, 0.95, 0.012);
+put("head", [0.615, 1.045, 0], [0.774, 0.981, 0], 0.034, 0.0135, 0.74, 0.017);
 for (const s of [1, -1]) {
-  put("head", [0.612, 1.064, 0.024 * s], [0.668, 1.044, 0.017 * s], 0.039, 0.028, 0.72, 0.03);
-  put("head", [0.636, 1.13, 0.034 * s], [0.676, 1.118, 0.033 * s], 0.0165, 0.012, 1, 0.022);
+  // cheek, brow, root of the ear, wing of the nose, upper lip
+  put("head", [0.605, 1.064, 0.024 * s], [0.665, 1.043, 0.015 * s], 0.039, 0.027, 0.72, 0.03);
+  put("head", [0.634, 1.131, 0.033 * s], [0.674, 1.121, 0.034 * s], 0.0165, 0.0115, 1, 0.02);
   put("head", [0.583, 1.143, 0.036 * s], [0.572, 1.168, 0.052 * s], 0.024, 0.018, 1, 0.02);
+  put("head", [0.786, 1.005, 0.0105 * s], [0.799, 1.003, 0.0105 * s], 0.0155, 0.0125, 1, 0.012);
+  put("head", [0.765, 0.996, 0.012 * s], [0.792, 0.99, 0.0085 * s], 0.0165, 0.0135, 1, 0.012);
 }
 for (const [n, s] of LEGS) {
   const p = (x, y, z) => [x, y, z * s];
+  // muscle ends well above the knee and the hock; below them a bone in front and a tendon behind
   if (n[0] === "F") {
-    put(n + "1", p(0.255, 0.85, 0.064), p(0.294, 0.68, 0.088), 0.042, 0.054, 0.8, 0.05);
-    put(n + "1", p(0.294, 0.68, 0.088), p(0.19, 0.565, 0.09), 0.059, 0.055, 0.8, 0.048);
-    put(n + "2", p(0.187, 0.56, 0.092), p(0.194, 0.368, 0.08), 0.055, 0.0255, 0.85, 0.036);
-    put(n + "2", p(0.196, 0.343, 0.079), p(0.197, 0.314, 0.078), 0.0252, 0.0232, 0.95, 0.024);
-    put(n + "3", p(0.193, 0.308, 0.078), p(0.187, 0.1, 0.076), 0.0205, 0.0172, 0.9, 0.022);
-    put(n + "3", p(0.183, 0.085, 0.076), p(0.19, 0.078, 0.076), 0.0182, 0.0178, 0.95, 0.01);
-    put(n + "4", p(0.19, 0.078, 0.076), p(0.211, 0.036, 0.076), 0.0152, 0.0155, 1, 0.01);
-    put(n + "4", p(0.166, 0.066, 0.087), p(0.162, 0.056, 0.088), 0.0055, 0.004, 1, 0.005);
-    put(n + "4", p(0.166, 0.066, 0.065), p(0.162, 0.056, 0.064), 0.0055, 0.004, 1, 0.005);
-    for (const t of [0.0115, -0.0115])
-      put(n + "4", p(0.207, 0.02, 0.076 + t), p(0.243, 0.0125, 0.076 + t * 0.75), 0.0195, 0.0115, 0.62, 0.004);
+    put(n + "1", p(0.255, 0.85, 0.06), p(0.288, 0.68, 0.08), 0.04, 0.05, 0.8, 0.05);
+    put(n + "1", p(0.288, 0.68, 0.08), p(0.19, 0.565, 0.084), 0.055, 0.05, 0.76, 0.048);
+    put(n + "2", p(0.186, 0.56, 0.086), p(0.196, 0.42, 0.081), 0.049, 0.0245, 0.8, 0.036);
+    put(n + "2", p(0.196, 0.42, 0.081), p(0.198, 0.345, 0.078), 0.0225, 0.0185, 0.88, 0.02);
+    put(n + "2", p(0.202, 0.338, 0.078), p(0.201, 0.312, 0.077), 0.0205, 0.0185, 0.95, 0.012);
+    put(n + "2", p(0.181, 0.346, 0.078), p(0.184, 0.326, 0.077), 0.0095, 0.0085, 0.9, 0.012);
+    put(n + "3", p(0.199, 0.308, 0.077), p(0.192, 0.095, 0.076), 0.0142, 0.0125, 0.92, 0.014);
+    put(n + "3", p(0.183, 0.305, 0.077), p(0.1755, 0.1, 0.076), 0.0072, 0.0074, 0.9, 0.008);
+    put(n + "3", p(0.187, 0.086, 0.076), p(0.19, 0.078, 0.076), 0.0165, 0.016, 0.95, 0.012);
+    put(n + "4", p(0.191, 0.077, 0.076), p(0.212, 0.036, 0.076), 0.013, 0.0142, 1, 0.01);
+    put(n + "4", p(0.174, 0.069, 0.086), p(0.1695, 0.058, 0.087), 0.005, 0.0036, 1, 0.005);
+    put(n + "4", p(0.174, 0.069, 0.066), p(0.1695, 0.058, 0.065), 0.005, 0.0036, 1, 0.005);
+    for (const t of [0.0108, -0.0108]) {
+      put(n + "4", p(0.203, 0.018, 0.076 + t), p(0.246, 0.0085, 0.076 + t * 0.62), 0.0175, 0.0072, 0.6, 0.004);
+      put(n + "4", p(0.214, 0.032, 0.076 + t * 0.8), p(0.232, 0.018, 0.076 + t * 0.75), 0.0125, 0.0095, 0.7, 0.008);
+    }
   } else {
-    put(n + "1", p(-0.335, 0.785, 0.06), p(-0.238, 0.617, 0.084), 0.124, 0.076, 0.66, 0.065);
-    put(n + "1", p(-0.41, 0.745, 0.062), p(-0.31, 0.574, 0.084), 0.1, 0.062, 0.66, 0.06);
-    put(n + "2", p(-0.237, 0.59, 0.086), p(-0.402, 0.4, 0.08), 0.072, 0.0305, 0.7, 0.05);
-    put(n + "2", p(-0.335, 0.548, 0.085), p(-0.453, 0.403, 0.08), 0.043, 0.0175, 0.72, 0.037);
-    put(n + "3", p(-0.458, 0.402, 0.08), p(-0.436, 0.355, 0.08), 0.0215, 0.0255, 0.88, 0.024);
-    put(n + "3", p(-0.43, 0.35, 0.08), p(-0.406, 0.105, 0.078), 0.0212, 0.0166, 0.86, 0.022);
-    put(n + "3", p(-0.41, 0.09, 0.078), p(-0.403, 0.083, 0.078), 0.0186, 0.0182, 0.95, 0.01);
-    put(n + "4", p(-0.403, 0.083, 0.078), p(-0.38, 0.038, 0.078), 0.0154, 0.0157, 1, 0.01);
-    put(n + "4", p(-0.428, 0.07, 0.089), p(-0.432, 0.06, 0.09), 0.0055, 0.004, 1, 0.005);
-    put(n + "4", p(-0.428, 0.07, 0.067), p(-0.432, 0.06, 0.066), 0.0055, 0.004, 1, 0.005);
-    for (const t of [0.0115, -0.0115])
-      put(n + "4", p(-0.384, 0.02, 0.078 + t), p(-0.348, 0.0125, 0.078 + t * 0.75), 0.0195, 0.0115, 0.62, 0.004);
+    put(n + "1", p(-0.335, 0.785, 0.058), p(-0.238, 0.617, 0.08), 0.12, 0.07, 0.64, 0.065);
+    put(n + "1", p(-0.41, 0.745, 0.058), p(-0.31, 0.574, 0.08), 0.096, 0.055, 0.64, 0.06);
+    put(n + "2", p(-0.24, 0.59, 0.082), p(-0.368, 0.44, 0.08), 0.064, 0.0265, 0.68, 0.04);
+    put(n + "2", p(-0.368, 0.44, 0.08), p(-0.432, 0.376, 0.079), 0.0245, 0.019, 0.8, 0.02);
+    put(n + "2", p(-0.33, 0.545, 0.082), p(-0.42, 0.44, 0.08), 0.038, 0.0125, 0.62, 0.03);
+    put(n + "2", p(-0.42, 0.44, 0.08), p(-0.463, 0.404, 0.079), 0.0105, 0.009, 0.8, 0.024);
+    put(n + "3", p(-0.462, 0.404, 0.079), p(-0.444, 0.352, 0.079), 0.0118, 0.0135, 0.9, 0.014);
+    put(n + "3", p(-0.436, 0.372, 0.079), p(-0.427, 0.345, 0.079), 0.021, 0.0195, 0.88, 0.016);
+    put(n + "3", p(-0.424, 0.345, 0.079), p(-0.4, 0.1, 0.078), 0.0155, 0.0128, 0.9, 0.016);
+    put(n + "3", p(-0.442, 0.345, 0.079), p(-0.417, 0.105, 0.078), 0.0078, 0.0076, 0.9, 0.008);
+    put(n + "3", p(-0.407, 0.09, 0.078), p(-0.403, 0.083, 0.078), 0.0168, 0.0162, 0.95, 0.012);
+    put(n + "4", p(-0.402, 0.082, 0.078), p(-0.38, 0.038, 0.078), 0.0132, 0.0142, 1, 0.01);
+    put(n + "4", p(-0.42, 0.072, 0.088), p(-0.424, 0.06, 0.089), 0.005, 0.0036, 1, 0.005);
+    put(n + "4", p(-0.42, 0.072, 0.068), p(-0.424, 0.06, 0.067), 0.005, 0.0036, 1, 0.005);
+    for (const t of [0.0108, -0.0108]) {
+      put(n + "4", p(-0.388, 0.018, 0.078 + t), p(-0.346, 0.0085, 0.078 + t * 0.62), 0.0175, 0.0072, 0.6, 0.004);
+      put(n + "4", p(-0.377, 0.032, 0.078 + t * 0.8), p(-0.36, 0.018, 0.078 + t * 0.75), 0.0125, 0.0095, 0.7, 0.008);
+    }
   }
 }
-put("tail", [-0.5, 0.85, 0], [-0.545, 0.76, 0], 0.021, 0.019, 0.9, 0.02);
-put("tail", [-0.545, 0.76, 0], [-0.556, 0.64, 0], 0.019, 0.013, 0.9, 0.02);
+put("tail", [-0.5, 0.85, 0], [-0.538, 0.77, 0], 0.0165, 0.0135, 0.9, 0.02);
+put("tail", [-0.538, 0.77, 0], [-0.552, 0.65, 0], 0.0135, 0.0095, 0.9, 0.02);
 
 const cone = (v, x, y, z, fat) => {
   // tapered capsule
@@ -129,25 +144,35 @@ const cone = (v, x, y, z, fat) => {
   return (sqrt(ex * ex + ey * ey + ez * ez) - mix(ra, rb, h)) * (zs < 1 ? mix(zs, 1, 0.5) : 1);
 };
 // eyeballs, and the lids that wrap them: points around the opening, then a thin roll of skin between each pair
-export const EYE = { x: 0.657, y: 1.105, z: 0.0335, r: 0.0165 };
+export const EYE = { x: 0.654, y: 1.106, z: 0.0352, r: 0.0178 };
 const LIDS = [];
 {
   const N = 14,
     rim = (i) => {
       const a = (i / N) * 2 * PI,
         up = sin(a) > 0,
-        u = 0.0156 * cos(a),
-        v = (up ? 0.0102 : 0.0082) * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
-        r = EYE.r + 0.0018;
+        u = 0.0178 * cos(a),
+        v = (up ? 0.0128 : 0.0104) * Math.sign(sin(a)) * Math.pow(abs(sin(a)), 1.1) - 0.18 * u,
+        r = EYE.r + 0.0008;
       return [EYE.x + u, EYE.y + v, EYE.z + sqrt(max(1e-6, r * r - u * u - v * v))];
     };
   for (let i = 0; i < N; i++) {
-    const t = i < N / 2 ? 0.0032 : 0.0024;
-    LIDS.push({ a: rim(i), c: rim(i + 1), ra: t, rb: t, zs: 1, k: 0.005 });
+    const t = i < N / 2 ? 0.0024 : 0.0018;
+    LIDS.push({ a: rim(i), c: rim(i + 1), ra: t, rb: t, zs: 1, k: 0.004 });
   }
 }
+// the nose is cut flat in front, grooved down the middle and opened by two nostrils
+const HOLE = { a: [0.809, 1.0055, 0.0098], c: [0.8, 1.0005, 0.0185], ra: 0.0036, rb: 0.0024, zs: 1 },
+  snout = (d, x, y, s) => {
+    const a = (x - 0.8) * 0.864 - (y - 1) * 0.503,
+      e = a - 0.0125,
+      g = abs(d - e);
+    d = max(d, e) + (g < 0.007 ? ((0.007 - g) * (0.007 - g)) / 0.028 : 0) + 0.0011 * exp(-(s * s) / 4e-6) * ss(0, 0.008, a);
+    return max(d, -cone(HOLE, x, y, s, 0));
+  };
 const socket = (d, x, y, z) => {
   const s = abs(z);
+  if (x > 0.775) return snout(d, x, y, s);
   if (abs(x - EYE.x) > 0.045 || abs(y - EYE.y) > 0.045) return d;
   d = max(d, EYE.r - 0.0006 - hypot(x - EYE.x, y - EYE.y, s - EYE.z));
   for (const v of LIDS) {
@@ -171,6 +196,15 @@ const field = (L, x, y, z, fat) => {
   return fat ? d : socket(d, x, y, z);
 };
 
+// ---- the nose pad: a runs out along the muzzle, u up across its face
+export const nose = (x, y, s) => {
+  const a = (x - 0.8) * 0.864 - (y - 1) * 0.503,
+    u = (x - 0.8) * 0.503 + (y - 1) * 0.864,
+    w = u > 0 ? 0.0192 - 0.5 * max(0, u - 0.009) : mix(0.0192, 0.0042, ss(0, -0.015, u));
+  return ss(-0.0015, 0.0015, w - s) * ss(-0.002, 0.002, a - mix(0.006, -0.004, ss(-0.006, 0.016, u))) * ss(-0.022, -0.018, u);
+};
+const headed = (x, y) => ss(0.565, 0.62, x) * ss(0.9, 0.95, y);
+
 // ---- coat colour in rest pose
 const C = (r, g, b) => {
     const c = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace);
@@ -178,21 +212,21 @@ const C = (r, g, b) => {
   },
   cm = (a, b, t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
 const K = {
-  back: C(92, 81, 72),
-  side: C(119, 105, 94),
-  low: C(100, 84, 64),
+  back: C(88, 80, 73),
+  side: C(117, 107, 98),
+  low: C(100, 88, 74),
   pale: C(196, 184, 162),
-  leg: C(134, 116, 98),
-  shin: C(114, 96, 80),
-  white: C(228, 222, 210),
+  leg: C(128, 115, 101),
+  shin: C(108, 95, 82),
+  white: C(234, 230, 221),
   dark: C(62, 53, 45),
   black: C(24, 21, 20),
-  hoof: C(40, 34, 30),
-  face: C(130, 114, 99),
-  crown: C(50, 41, 33),
-  brisket: C(62, 53, 43),
-  tan: C(156, 118, 78),
-  nose: C(24, 21, 21),
+  hoof: C(31, 28, 27),
+  lobe: C(150, 124, 112),
+  face: C(134, 122, 110),
+  crown: C(52, 44, 37),
+  brisket: C(64, 57, 49),
+  tan: C(144, 117, 88),
 };
 function coat(x, y, z, nx, ny, nz) {
   const s = abs(z),
@@ -216,8 +250,8 @@ function coat(x, y, z, nx, ny, nz) {
   const rump =
     ss(-0.3, -0.62, nx + wob * 4) *
     ss(-0.4, -0.445, x) *
-    ss(0.56, 0.66, y + wob) *
-    ss(0.915, 0.86, y) *
+    ss(0.52, 0.62, y + wob) *
+    ss(0.915, 0.87, y) *
     ss(0.125, 0.095, s + wob);
   c = cm(c, K.white, rump);
   fur = mix(fur, 0.012, rump);
@@ -231,22 +265,22 @@ function coat(x, y, z, nx, ny, nz) {
     fur = mix(fur, 0.011, nk);
   }
   c = cm(c, K.white, ss(0.47, 0.54, x) * ss(0.9, 0.97, y) * ss(-0.1, -0.5, ny) * ss(0.06, 0.03, s) * 0.85); // throat patch
-  const hd = ss(0.545, 0.6, x) * ss(0.95, 0.98, y);
+  const hd = headed(x, y);
   if (hd) {
     let h = K.face;
-    h = cm(h, K.crown, ss(0.25, 0.75, ny) * ss(0.05, 0.03, s) * ss(0.735, 0.685, x));
-    h = cm(h, K.back, ss(0.3, 0.8, ny) * ss(0.74, 0.7, x) * ss(0.66, 0.71, x) * 0.5);
-    h = cm(h, K.white, ss(0.0, -0.55, ny) * ss(1.05, 1.0, y - (x - 0.6) * -0.35) * 0.9); // throat and chin
-    h = cm(h, K.white, ss(0.755, 0.782, x) * ss(0.45, -0.2, ny) * 0.85); // the bridge of the nose stays brown
-    const e = hypot(x - 0.657, y - 1.107, (s - 0.045) * 0.6);
-    h = cm(h, K.pale, ss(0.04, 0.03, e) * ss(0.02, 0.026, e) * mix(0.08, 0.42, ss(1.105, 1.118, y)));
-    h = cm(h, K.dark, ss(0.0065, 0.002, abs(y - 1.094 + (x - 0.68) * 0.75)) * ss(0.672, 0.68, x) * ss(0.712, 0.695, x) * 0.8); // tear duct
-    h = cm(h, K.dark, ss(0.0045, 0.0018, abs(y - (0.992 - (x - 0.79) * 0.45))) * ss(0.735, 0.75, x) * 0.75); // mouth
+    const w2 = wob * 0.35;
+    // a dark cap that narrows between the eyes, a brown bridge, and a pale muzzle, chin and throat
+    h = cm(h, K.crown, ss(0.12, 0.5, ny) * ss(0.006, -0.006, s - mix(0.012, 0.043, ss(0.725, 0.645, x)) + w2) * ss(0.735, 0.7, x) * 0.92);
+    h = cm(h, K.side, ss(0.3, 0.8, ny) * ss(0.7, 0.73, x) * 0.5);
+    h = cm(h, K.pale, ss(0.69, 0.75, x + w2) * ss(0.62, 0.2, ny) * 0.75);
+    h = cm(h, K.white, ss(0.0, -0.55, ny) * ss(1.05, 1.0, y - (x - 0.6) * -0.35) * 0.9);
+    h = cm(h, K.white, ss(0.735, 0.772, x + w2) * ss(0.7, 0.3, ny) * 0.9);
+    const e = hypot(x - EYE.x, y - EYE.y - 0.002, (s - 0.045) * 0.6);
+    h = cm(h, K.pale, ss(0.04, 0.029, e) * ss(0.02, 0.026, e) * mix(0.3, 0.62, ss(1.105, 1.118, y)));
+    h = cm(h, K.dark, ss(0.0065, 0.002, abs(y - 1.094 + (x - 0.68) * 0.75)) * ss(0.672, 0.68, x) * ss(0.712, 0.695, x) * 0.5); // tear duct
     c = cm(c, h, hd);
     fur = mix(fur, 0.0028, hd);
-    const ns = ss(0.782, 0.791, x + (y - 1.0) * 0.25) * ss(0.984, 0.99, y);
-    c = cm(c, K.nose, ns);
-    fur *= 1 - ns;
+    fur *= 1 - nose(x, y, s); // deer.js paints the pad itself, pixel by pixel
   }
   const hf = ss(0.04, 0.032, y);
   c = cm(c, K.hoof, hf);
@@ -267,9 +301,9 @@ export function build(cell = 0.008) {
     size = fat
       ? [() => 1, () => 1, () => 1]
       : [
-          (x) => mix(1, 0.37, ss(0.5, 0.58, x)),
-          (y) => mix(mix(0.55, 1, ss(0.4, 0.56, y)), 0.37, ss(0.9, 1.0, y)),
-          (z) => mix(0.5, 1, ss(0.09, 0.14, abs(z))),
+          (x) => mix(mix(1, 0.6, max(ss(0.1, 0.14, x) * ss(0.27, 0.23, x), ss(-0.5, -0.47, x) * ss(-0.33, -0.37, x))), 0.37, ss(0.5, 0.58, x)) * (1 - 0.3 * max(ss(0.62, 0.635, x) * ss(0.69, 0.675, x), ss(0.77, 0.785, x))),
+          (y) => mix(mix(0.55, 1, ss(0.4, 0.56, y)), 0.37, ss(0.9, 1.0, y)) * (1 - 0.3 * max(ss(1.075, 1.09, y) * ss(1.135, 1.122, y), ss(0.975, 0.985, y) * ss(1.025, 1.015, y))),
+          (z) => mix(mix(0.32, 0.5, ss(0.055, 0.07, abs(z))), 1, ss(0.09, 0.14, abs(z))),
         ],
     G = lo.map((v, i) => {
       const o = [v];
@@ -419,6 +453,7 @@ export function build(cell = 0.008) {
     ])
       ao -= w * cl(1 - field(far, x + n0 * r, y + n1 * r, z + n2 * r, fat) / r);
     ao = mix(0.26, 1, cl(ao)) * mix(1, mix(0.6, 1, ss(-0.55, 0.25, n2 * (z < 0 ? -1 : 1))), ss(0.66, 0.48, y));
+    if (x < -0.45 && y > 0.6 && abs(z) < 0.05) ao = max(ao, 0.72); // the root of the tail lies in white hair, not in shade
     const [c, f] = coat(x, y, z, n0, n1, n2);
     col.push(c[0], c[1], c[2]);
     shade_.push(ao);
@@ -461,8 +496,8 @@ export function build(cell = 0.008) {
       return P.length / 3 - 1;
     },
     nrm = Array.from(NR);
-  const EU = 20,
-    EV = 14,
+  const EU = 30,
+    EV = 20,
     A3 = (a) => new THREE.Vector3(...a);
   for (const s of [1, -1]) {
     const ax = A3([-0.2, 0.84, 0.48 * s]).normalize(),
@@ -471,35 +506,36 @@ export function build(cell = 0.008) {
     const sd = new THREE.Vector3().crossVectors(ax, fr),
       base = A3([J.ear[0] - 0.012, J.ear[1] - 0.004, 0.046 * s]);
     const pt = (u, v, o) => {
-      const w = 0.05 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.72) * (1 - 0.12 * u) + 0.004,
+      const w = 0.0525 * Math.pow(sin(PI * Math.pow(cl(u * 0.965 + 0.035), 0.8)), 0.72) * (1 - 0.12 * u) + 0.004,
         cu = mix(2.15, 0.85, ss(0, 0.6, u)),
         a = v * cu,
         R = w / sin(min(cu, PI / 2)),
         r = R + o;
       return base
         .clone()
-        .addScaledVector(ax, 0.218 * u)
+        .addScaledVector(ax, 0.226 * u)
         .addScaledVector(sd, r * sin(a))
         .addScaledVector(fr, R * 0.55 - r * cos(a) + 0.012 * u * u);
     };
     for (const side of [1, -1]) {
-      const o = side > 0 ? 0.0032 : -0.0008,
-        G = [];
+      const G = [];
       for (let i = 0; i <= EU; i++)
         for (let j = 0; j <= EV; j++) {
           const u = i / EU,
             v = (j / EV) * 2 - 1,
-            p = pt(u, v, o),
+            // gristle: thick at the root, and the two skins meet at the rim
+            thick = mix(0.0036, 0.0016, u) * sqrt(max(0, 1 - Math.pow(max(abs(v), ss(0.8, 1, u)), 6))),
+            p = pt(u, v, side > 0 ? thick : -0.0008),
             a = v * mix(2.15, 0.85, ss(0, 0.6, u)),
             n = sd.clone().multiplyScalar(sin(a)).addScaledVector(fr, -cos(a)).multiplyScalar(side);
           const rim = max(ss(0.8, 0.97, abs(v)), ss(0.86, 0.97, u));
           let c =
             side > 0
               ? cm(cm(K.side, K.back, 0.45), K.dark, rim * 0.55)
-              : cm(cm(K.white, K.face, ss(0.25, 0.0, abs(v)) * 0.55 + ss(0.35, 0, u) * 0.4), K.dark, rim * 0.8);
+              : cm(cm(K.white, K.lobe, ss(0.62, 0.1, abs(v)) * 0.6 + ss(0.35, 0, u) * 0.3), K.dark, rim * 0.8);
           const q = side > 0 ? 1 : mix(0.42, 1, ss(0, 0.55, u));
           c = c.map((e) => e * q);
-          G.push(push(p.toArray(), n.toArray(), c, side > 0 ? 0.004 : 0.006, s > 0 ? B.earL : B.earR));
+          G.push(push(p.toArray(), n.toArray(), c, side > 0 ? 0.004 : 0.006, s > 0 ? B.earL : B.earR, -1));
         }
       for (let i = 0; i < EU; i++)
         for (let j = 0; j < EV; j++) {
@@ -549,7 +585,7 @@ export function build(cell = 0.008) {
 const comb = (x, y) => {
   const b = 1 - ss(0.46, 0.6, y),
     n = ss(0.26, 0.4, x) * ss(0.7, 0.8, y),
-    h = ss(0.56, 0.62, x) * ss(0.93, 0.98, y);
+    h = headed(x, y);
   let [u, v] = [mix(-0.86, -0.12, b), mix(-0.42, -1, b)];
   [u, v] = [mix(u, -0.62, n), mix(v, -0.78, n)];
   return [mix(u, -0.95, h), mix(v, 0.45, h)];
@@ -590,18 +626,18 @@ export function hairs(geo, photo, count, seed = 7) {
       K_[4] += (f - K_[4]) * t;
     };
   const kind = (x, y, z, bone, f) => {
-    if (bone === B.earL || bone === B.earR) return f > 0.005 ? set(0.018, 0.3, 0.7, 0.4, 1.6) : set(0.0075, 0.1, 0.7, 0.15, 3.2);
-    if (bone === B.tail) return set(mix(0.016, 0.034, ss(0.74, 0.66, y)), 0.16, 1, 0.5, 3);
+    if (bone === B.earL || bone === B.earR) return f > 0.005 ? set(0.02, 0.24, 0.6, 0.45, 1.6) : set(0.0065, 0.08, 0.6, 0.15, 3.2);
+    if (bone === B.tail) return set(mix(0.014, 0.026, ss(0.74, 0.66, y)), 0.1, 0.85, 0.5, 3);
     const s = abs(z),
       leg = 1 - ss(0.4, 0.58, y),
-      head = ss(0.55, 0.62, x) * ss(0.95, 1.0, y),
+      head = headed(x, y),
       muzzle = ss(0.69, 0.78, x);
-    set(0.029, 0.11, 1.05, 0.5, 1);
-    set(0.036, 0.14, 1.05, 0.55, 1.15, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
-    set(0.035, 0.14, 1.05, 0.52, 1.1, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
-    set(0.026, 0.17, 1.2, 0.45, 1.4, ss(-0.4, -0.46, x) * ss(0.6, 0.7, y) * ss(0.13, 0.1, s));
-    set(0.0075, 0.07, 0.75, 0.12, 2.8, leg);
-    set(mix(0.009, 0.004, muzzle), 0.09, 0.65, 0.12, mix(3.4, 4.8, muzzle), head);
+    set(0.025, 0.1, 0.8, 0.62, 1);
+    set(0.027, 0.12, 0.8, 0.6, 1.15, ss(0.26, 0.4, x) * ss(0.68, 0.8, y) * (1 - head));
+    set(0.029, 0.12, 0.8, 0.6, 1.1, ss(0.2, 0.3, x) * ss(0.86, 0.74, y) * (1 - leg));
+    set(0.026, 0.15, 0.95, 0.5, 1.5, ss(-0.4, -0.46, x) * ss(0.6, 0.7, y) * ss(0.13, 0.1, s));
+    set(0.0065, 0.06, 0.6, 0.15, 2.8, leg);
+    set(mix(0.0085, 0.0035, muzzle), 0.07, 0.55, 0.15, mix(3.4, 4.8, muzzle), head);
     if (head) K_[0] *= mix(0.3, 1, ss(0.016, 0.04, hypot(x - EYE.x, y - EYE.y)));
   };
   const cum = new Float64Array(nt),
@@ -656,10 +692,10 @@ export function hairs(geo, photo, count, seed = 7) {
     uv[2 * i + 1] = v;
   }
   // locks: every hair leans toward the tip of the nearest of a few thousand leaders
-  const cell = 0.026,
+  const cell = 0.019,
     grid = new Map(),
     key = (a, b, c) => (floor(a / cell) + 64) * 65536 + (floor(b / cell) + 8) * 256 + floor(c / cell) + 64,
-    leaders = floor(count / 45),
+    leaders = floor(count / 18),
     lean = new Float32Array(leaders * 4);
   for (let i = 0; i < leaders; i++) {
     const q = key(root[3 * i], root[3 * i + 1], root[3 * i + 2]);
@@ -707,7 +743,7 @@ export function hairs(geo, photo, count, seed = 7) {
     [dx, dy, dz] = [dx - m * nx, dy - m * ny, dz - m * nz];
     const dl = hypot(dx, dy, dz),
       dk = dl > 0.05 ? 1 / dl : 0,
-      len = K_[0] * mix(0.62, 1.12, rnd()) * (guard ? 1.25 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
+      len = K_[0] * mix(0.5, 1.2, rnd()) * (guard ? 1.25 : 1) * mix(0.35, 1, ss(0.001, 0.0022, f)),
       lift = K_[1] * mix(0.6, 1.4, rnd()) * (guard ? 1.35 : 1),
       lk = 4 * max(best, 0);
     let wx = lean[lk] * 0.2 + bell() * 0.05,
@@ -732,16 +768,16 @@ export function hairs(geo, photo, count, seed = 7) {
         ss(-0.545, -0.5, x),
       ao = at(A.ao, 1, 0, u, v, t),
       j = (cl(floor(((1 - y) / 0.768) * 192), 0, 191) * 256 + cl(floor(((x + 0.6) / 1.024) * 256), 0, 255)) * 4,
-      r = mix(at(A.color, 3, 0, u, v, t) * ao, lin(photo[j]) * 1.16 * mix(1, ao, 0.8), pw),
+      r = mix(at(A.color, 3, 0, u, v, t) * ao, lin(photo[j]) * 1.1 * mix(1, ao, 0.8), pw),
       gr = mix(at(A.color, 3, 1, u, v, t) * ao, lin(photo[j + 1]) * 1.06 * mix(1, ao, 0.8), pw),
-      bl = mix(at(A.color, 3, 2, u, v, t) * ao, lin(photo[j + 2]) * 1.0 * mix(1, ao, 0.8), pw),
+      bl = mix(at(A.color, 3, 2, u, v, t) * ao, lin(photo[j + 2]) * 1.04 * mix(1, ao, 0.8), pw),
       grey = r * 0.3 + gr * 0.59 + bl * 0.11,
       // tone runs in streaks along the lie of the coat; one hair hardly differs from the next
       lie = dx * dk * x + dy * dk * y + dz * dk * z,
       across = dy * dk * x - dx * dk * y,
-      long = 1 - 0.7 * max(1 - ss(0.4, 0.58, y), ss(0.55, 0.62, x) * ss(0.95, 1, y)),
-      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.34 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.26,
-      tone = 1 + long * (streak + mix(-0.11, 0.11, lean[lk + 3])) + mix(-0.06, 0.06, rnd()) - (guard ? 0.1 * long : 0);
+      long = 1 - 0.7 * max(1 - ss(0.4, 0.58, y), headed(x, y)),
+      streak = (cloud(lie * 24, across * 85, z * 40) - 0.5) * 0.2 + (cloud(lie * 9, across * 26, z * 14 + 7) - 0.5) * 0.22,
+      tone = 1 + long * (streak + mix(-0.05, 0.05, lean[lk + 3])) + mix(-0.12, 0.12, rnd()) - (guard ? 0.1 * long : 0);
     data[4 * i] = sqrt(cl(mix(grey, r, 0.95))) * 255;
     data[4 * i + 1] = sqrt(cl(mix(grey, gr, 0.95))) * 255;
     data[4 * i + 2] = sqrt(cl(mix(grey, bl, 0.95))) * 255;
@@ -753,6 +789,8 @@ export function hairs(geo, photo, count, seed = 7) {
       bi[4 * i + q] = A.bi[4 * w + q];
       bw[4 * i + q] = Math.round(A.bw[4 * w + q] * 255);
     }
+    // the shares must add up to one, or the hair floats millimetres off the skin
+    bw[4 * i] += 255 - bw[4 * i] - bw[4 * i + 1] - bw[4 * i + 2] - bw[4 * i + 3];
   }
   return { root, tip, nrm, data, size, bi, bw };
 }
