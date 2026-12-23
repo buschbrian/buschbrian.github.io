@@ -129,9 +129,10 @@ const POST_FS = `
 
 // solo: one day's scene on a page of its own, without the hub, the portals to other days, the tours or the index.
 export async function startExplorer(startDay, { solo = false } = {}) {
-  const parts = json(XB + "assets/parts.json");
+  const VERSION = "?v=2";   // change it when a data file changes, so that no browser mixes old and new files
+  const parts = json(XB + "assets/parts.json" + VERSION);
   const fetchBytes = async (path) => {
-    const response = await fetch(XB + path);
+    const response = await fetch(XB + path + VERSION);
     if (!response.ok) throw new Error(path + " " + response.status);
     return response.arrayBuffer();
   };

@@ -110,6 +110,8 @@ def pack(job):
   body = gzip.compress(b"PACK" + len(head).to_bytes(4, "little") + head + b"".join(b for _, b in fields), 9, mtime=0)
   parts = [body[i:i + PART] for i in range(0, len(body), PART)]
   path = assets / name
+  for old in path.parent.glob(path.stem + ".[0-9][0-9].bin"):
+    old.unlink()
   if len(parts) == 1:
     path.write_bytes(body)
   else:
