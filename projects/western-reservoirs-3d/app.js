@@ -141,8 +141,12 @@ function layout() {
     : { left: card.right + 18, right: innerWidth - 30, top: 84, bottom: deck.top - 16 }, options.has("shot") ? [] : [{ l: tools.left, r: tools.right, t: tools.top, b: tools.bottom }]);
 }
 
+// Finish joining the water for the view that is open.
+const settle = () => { if (!isLake()) view.joinTo(GOAL[name]); };
+
 function halt() {
   view.stop();
+  settle();
   const was = busy;
   busy = "";
   about = null;
@@ -176,10 +180,12 @@ async function open(next, { still = false, then } = {}) {
     const r = waterOf(next), ready = lakeOf(next);
     ready.catch(() => {});
     if (!(from in west.lakes) && !still) {
-      if (view.joined()) { const start = view.joined(); await new Promise(done => view.animate(1.2 * start, t => view.join(start * (1 - ease(t))), done)); if (mine !== turn) return false; }
-      const near = view.near(r.i);
-      await moved({ ...near, dist: near.dist * .62 }, 1.7);
+      await view.joinTo(0, 1.2 * view.joined());
       if (mine !== turn) return false;
+      const near = view.near(r.i);
+      const there = await moved({ ...near, dist: near.dist * .62 }, 1.7);
+      if (mine !== turn) return false;
+      if (!there) { settle(); return false; }
     }
     view.veil.classList.add("on");
     try {
@@ -200,6 +206,7 @@ async function open(next, { still = false, then } = {}) {
       get("load").hidden = false;
       get("load").textContent = `${west.lakes[next].name} could not load. Please try again.`;
       setTimeout(() => { get("load").hidden = true; }, 4000);
+      settle();
       view.go(view.home());
       return false;
     } finally { view.veil.classList.remove("on"); }
@@ -219,9 +226,9 @@ async function open(next, { still = false, then } = {}) {
   name = next;
   if (chosen >= 0 && next !== "reservoirs") { chosen = -1; view.select(-1); }
   refresh();
-  const start = view.joined(), to = target();
+  const to = target(), seconds = Math.max(1.6, Math.abs(goal - view.joined()) * 2.6);
   if (still) { view.join(goal); view.place(to); return true; }
-  await moved(to, Math.max(1.6, Math.abs(goal - start) * 2.6), t => view.join(start + (goal - start) * t));
+  await Promise.all([moved(to, seconds), view.joinTo(goal, seconds)]);
   return mine === turn;
 }
 

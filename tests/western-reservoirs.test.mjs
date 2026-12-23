@@ -16,6 +16,7 @@ const { unpack } = await import("../projects/lake-bonneville/model.js");
 
 const read = path => readFileSync(new URL(path, root));
 const data = "projects/western-reservoirs-3d/data/";
+const page = read("projects/western-reservoirs-3d/index.html").toString();
 const day = JSON.parse(read("." + explorer + "assets/explore/day01.json")), scene = JSON.parse(read(data + "scene.json"));
 const { reservoirs, whole, regions, all } = prepare(day);
 const named = name => reservoirs.find(r => r.name === name);
@@ -72,7 +73,7 @@ test("the land of the West unpacks", () => {
 });
 
 // Capacity and area tables: USGS 2018 for Lake Powell and Reclamation 2009 for Lake Mead.
-for (const [name, feet, acreFeet, within] of [["powell", 3700, 25.17e6, .01], ["mead", 1229, 30.17e6, .045]]) {
+for (const [name, feet, acreFeet, within] of [["powell", 3700, 25.17e6, .01], ["mead", 1229, 30.17e6, .025]]) {
   test(name + " holds about what the published table says", () => {
     const info = scene.lakes[name], codes = unpack(gunzipSync(read(data + name + ".gz")), info.cols, info.rows);
     const heights = Float32Array.from(codes, code => metersOf(code, info));
@@ -84,11 +85,15 @@ for (const [name, feet, acreFeet, within] of [["powell", 3700, 25.17e6, .01], ["
     };
     assert.equal(info.full, feet);
     near(measure(full)[0] / acreFeet, 1, within, "full");
-    for (const level of [info.feet[0], info.feet[10], info.full - 20]) {
+    for (const level of [info.dead, info.feet[0], info.feet[10], info.full]) {
       const [volume, acres] = measure(level * FT + info.datum);
       near(curveAt(info.curve, level, 1) / volume, 1, .004, "volume at " + level);
       near(curveAt(info.curve, level, 2) / acres, 1, .02, "acres at " + level);
     }
+    // The page says what September would read against the space above the lowest outlets.
+    const space = curveAt(info.curve, info.full, 1) - curveAt(info.curve, info.dead, 1), usable = Math.round(named(info.name).series[10] / space * 100);
+    assert.ok(page.includes(`${usable}% at ${info.name}`), usable + "% at " + info.name);
+    assert.ok(page.includes(`${(measure(full)[0] / 1e6).toFixed(2)} million`), "full volume on the page");
     assert.equal(info.feet.length, day.months.length);
     for (const level of info.feet) assert.ok(level > info.power && level < info.full);
   });
@@ -97,6 +102,10 @@ for (const [name, feet, acreFeet, within] of [["powell", 3700, 25.17e6, .01], ["
 test("the tour says what the data says", () => {
   const text = STEPS.map(step => step.title + " " + step.text).join(" "), says = words => assert.ok(text.includes(words), words);
   const percent = (item, k) => Math.round(share(item, k) * 100) + "%", { powell } = scene.lakes;
+  says(reservoirs.length + " reservoirs");
+  says(`the ${whole.length} reservoirs with full records`);
+  says(`averages ${Math.round(powell.feet[10]).toLocaleString("en-US")} feet`);
+  says(`Below about ${powell.power.toLocaleString("en-US")} feet`);
   says(`from ${percent(all, 0)} in November to ${percent(all, 6)} in May`);
   assert.equal(Math.max(...all.series), all.series[6]);
   const gains = regions.map(g => [g.series[6] - g.series[0], g.short]).sort((a, b) => b[0] - a[0]);

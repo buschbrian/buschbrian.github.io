@@ -137,7 +137,7 @@ def finish(name, z, cell, full, seed, info):
   lake = reach_of(z, full, seed)
   area = cell * cell
   curve = []
-  for feet in range(info["low"], info["full"] + 1, 5):
+  for feet in [*range(info["low"], info["full"], 5), info["full"]]:
     level = feet * FT + info["datum"]
     deep = np.where(lake, level - z, 0)
     deep = deep[deep > 0]
@@ -222,7 +222,7 @@ def facts():
     spots = [[text, *(round(v) for v in onto.transform(lon, lat)), kind] for text, lat, lon, kind in places[name]]
     lakes[name] |= dict(name=title, places=spots, full=marks[0], power=marks[1], dead=marks[2],
       feet=[round(sum(daily[m]) / len(daily[m]), 1) for m in day["months"]],
-      curve=[row for row in grid["curve"] if row[0] % 10 == 0 or row[0] == marks[0]])
+      curve=[row for row in grid["curve"] if row[0] % 10 == 0 or row[0] in marks])
   rim = json.loads((work / "dem/rim.json").read_text())
   save("scene.json", json.dumps(dict(west=rim, lakes=lakes), separators=(",", ":")).encode())
   print({n: lakes[n]["feet"] for n in lakes})

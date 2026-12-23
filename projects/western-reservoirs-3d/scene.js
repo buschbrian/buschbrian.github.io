@@ -25,8 +25,8 @@ export function stage(root, west, { touched, hovered, chosen }) {
   Object.assign(controls, { maxPolarAngle: 82 * RAD, screenSpacePanning: false, zoomToCursor: true, zoomSpeed: .8, enableDamping: false });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const point = new THREE.Vector3(), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
-  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, queued = 0, motion = 0, pace = 16, sharp = 1, awake = 0, last = 0, labelsOn = true, panels = [];
-  let world, month = west.months.length - 1, joined = 0, selected = -1, pointed = -1;
+  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, queued = 0, motion = 0, joining = 0, pace = 16, sharp = 1, awake = 0, last = 0, labelsOn = true, panels = [];
+  let world, month = west.months.length - 1, joined = 0, goal = 0, selected = -1, pointed = -1;
 
   function texture(bitmap, channels, mips = true) {
     const out = new THREE.Texture(bitmap);
@@ -225,8 +225,8 @@ export function stage(root, west, { touched, hovered, chosen }) {
     return v;
   }
   const rimPoints = west.west.rims.flat().filter((_, i) => i % 5 === 0).map(([x, y]) => [x, -glsl.THICK, -y]);
-  function home(goal = joined) {
-    if (world.name === "west" && goal > 1.5) return { x: middle[0] + 40, y: 60, z: -middle[1], turn: -24, pitch: 27, dist: 1750 * Math.max(1, 1.25 * height / width) };
+  function home(to = goal) {
+    if (world.name === "west" && to > 1.5) return { x: middle[0] + 40, y: 60, z: -middle[1], turn: -24, pitch: 27, dist: 1750 * Math.max(1, 1.25 * height / width) };
     if (world.name === "west") return fit(rimPoints, -24, 38, 1);
     return fit(world.shore.map(([x, z]) => [x, 1, z]), ...world.info.look[width < height ? "tall" : "wide"], 1);
   }
@@ -235,20 +235,58 @@ export function stage(root, west, { touched, hovered, chosen }) {
     return { x, y: y - h * .5, z, turn: v.turn, pitch: clamp(v.pitch, 22, 40), dist: Math.max(h * 5.5, 95) };
   }
 
+  // done hears true at the end, or false when something else took over the camera.
+  let ended = () => {};
   function animate(seconds, step, done = () => {}) {
     stop();
-    if (reduced.matches) { step(1); done(); return draw(); }
+    if (reduced.matches) { step(1); done(true); return draw(); }
+    ended = done;
     const start = performance.now();
     function tick(now) {
       const t = clamp((now - start) / 1000 / seconds);
       motion = t < 1 ? requestAnimationFrame(tick) : 0;
       step(t);
       draw();
-      if (t === 1) done();
+      if (t === 1) { ended = () => {}; done(true); }
     }
     motion = requestAnimationFrame(tick);
   }
-  function stop() { cancelAnimationFrame(motion); motion = 0; }
+  function stop() {
+    const tell = ended;
+    cancelAnimationFrame(motion);
+    motion = 0;
+    ended = () => {};
+    tell(false);
+  }
+  // The water joins on its own clock, so moving the camera never leaves it halfway.
+  let arrive = () => {}, trip = Promise.resolve();
+  function join(value) {
+    cancelAnimationFrame(joining);
+    joining = 0;
+    joined = goal = value;
+    arrange();
+    draw();
+    arrive();
+  }
+  function joinTo(value, seconds = Math.max(1.6, Math.abs(value - joined) * 2.6)) {
+    if (value === goal) return trip;
+    if (reduced.matches) { join(value); return trip = Promise.resolve(); }
+    cancelAnimationFrame(joining);
+    arrive();
+    goal = value;
+    const from = joined, start = performance.now();
+    trip = new Promise(done => { arrive = done; });
+    function tick(now) {
+      const t = clamp((now - start) / 1000 / seconds);
+      if (t === 1) return join(value);
+      joined = from + (value - from) * ease(t);
+      arrange();
+      draw();
+      joining = requestAnimationFrame(tick);
+    }
+    joining = requestAnimationFrame(tick);
+    return trip;
+  }
   const go = (to, seconds = 1.5, also = () => {}, done) => {
     const from = pose();
     animate(seconds, t => { place(between(from, to, ease(t))); also(ease(t)); }, done);
@@ -340,7 +378,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
     queued = 0;
     if (!world) return;
     // A slow computer gets fewer pixels, judged over about a second of steady motion.
-    if (motion && now - last < 250) {
+    if ((motion || joining) && now - last < 250) {
       pace += (now - last - pace) * .06;
       if (pace > 38 && sharp > .45) { sharp *= .75; pace = 16; resize(); }
     }
@@ -397,7 +435,7 @@ export function stage(root, west, { touched, hovered, chosen }) {
     if (event.pointerType === "touch" || event.buttons || hover) return;
     hover = requestAnimationFrame(() => {
       hover = 0;
-      if (!world || motion) return;
+      if (!world || motion || joining) return;
       const hit = pick(event.offsetX, event.offsetY);
       point_(hit?.vessel ?? -1);
       hovered(hit, event.offsetX, event.offsetY);
@@ -449,13 +487,12 @@ export function stage(root, west, { touched, hovered, chosen }) {
     west: () => show(westWorld), lake: lake => show(lake), world: () => world,
     room(space, blocked) { free = space; panels = blocked; resize(); },
     month(value) { month = value; if (world.name === "west") arrange(); for (const lake of Object.values(lakes)) level(lake); wake(); },
-    join(value) { joined = value; arrange(); draw(); },
+    join, joinTo,
     joined: () => joined,
     select(i) { selected = i; arrange(); draw(); },
     labels(on) { labelsOn = on; draw(); },
     sheet(lake, on) { lake.uniforms.uSheet.value = on; draw(); },
     zoom(factor) { const v = pose(); go({ ...v, dist: clamp(v.dist * factor, ...world.limits) }, .35); },
-    moving: () => Boolean(motion),
     colorOf
   };
 }
