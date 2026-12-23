@@ -1,4 +1,4 @@
-// Serves the site on this computer and saves the frames that a film.mjs draws. Lake Bonneville uses it too.
+// Serves the site on this computer and saves the frames that a film.mjs draws. Lake Bonneville and Beneath Japan use it too.
 // node scripts/where-the-plates-went/record.mjs FRAMES_FOLDER [PORT]
 import { createServer } from "node:http";
 import { readFile, writeFile, mkdir } from "node:fs/promises";

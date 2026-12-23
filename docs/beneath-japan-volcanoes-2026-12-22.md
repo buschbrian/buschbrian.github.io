@@ -41,4 +41,4 @@ This note records the decisions and checks behind the eruptions, the volcano car
 ## Not done
 
 - Firefox and Safari were not tested.
-- The films on [the videos page](/projects/beneath-japan/videos/) are older and show none of this.
+- The 30-second film on [the videos page](/projects/beneath-japan/videos/) is older and shows none of this. The overview was replaced later the same day and shows the eruptions. See [its note](beneath-japan-film-2026-12-22.md).

@@ -580,7 +580,7 @@ export function createScene({ canvas, stage, data, small, reduced, onDraw, onMov
   const point = new T.Vector3();
   const api = {
     state, camera, nav, uniforms: q, go, applyCut, chord, cutNormal, setFault, setWave, inset,
-    clock, slipFade, dim, plateOpacity, gone,
+    clock, slipFade, dim, plateOpacity, gone, shakeOn: shake.uShakeOn,
     redraw() { dirty = true; },
     // Show the tsunami at a frame, or put it away for null.
     showWave(frame) {
