@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-day="1">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,7 +26,7 @@
   <script type="module" src="/projects/western-reservoirs-3d/app.js"></script>
 </head>
 <body>
-<main>
+<main id="experience">
   <section id="map" aria-label="3D map">
     <canvas tabindex="0" aria-label="Relief model of the West with a glass cylinder for each reservoir. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
     <div class="labels" aria-hidden="true"></div>
@@ -51,8 +51,8 @@
       <datalist id="names"></datalist>
     </div>
     <div id="story">
-      <h2 id="name"></h2>
-      <p id="text"></p>
+      <h2 id="name">September 2026</h2>
+      <p id="text">405 reservoirs west of the Continental Divide.</p>
     </div>
     <dl id="facts"></dl>
     <svg id="gauge" viewBox="0 0 288 150" role="img" hidden></svg>

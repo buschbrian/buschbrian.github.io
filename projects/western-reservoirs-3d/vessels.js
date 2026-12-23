@@ -39,6 +39,17 @@ export function spread(list, gap = 1.06) {
   return at.map(({ x, y }) => ({ x, y }));
 }
 
+// A cylinder stands on the higher ground under it, and its foot fills the gap on the low side.
+export function seat(ground, x, y, r) {
+  const around = [ground(x, y)];
+  for (let k = 0; k < 36; k++) {
+    const dx = Math.cos(k * Math.PI / 18) * r, dy = Math.sin(k * Math.PI / 18) * r;
+    for (const f of [.3, .55, .8, 1]) around.push(ground(x + dx * f, y + dy * f));
+  }
+  around.sort((a, b) => a - b);
+  return around[Math.floor(around.length * .97)];
+}
+
 const vertex = `
 attribute vec4 aPlace; // center x, base y, center z, radius
 attribute vec3 aFill;  // height, share of the height filled, emphasis

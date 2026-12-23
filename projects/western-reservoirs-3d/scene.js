@@ -4,7 +4,7 @@ import { data2d, heights } from "/projects/lake-bonneville/grids.js";
 import { terrain } from "/projects/lake-bonneville/terrain.js";
 import { FT, valueAt } from "./model.js";
 import * as glsl from "./shaders.js";
-import { ASPECT, colorOf, radiusOf, vessels } from "./vessels.js";
+import { ASPECT, colorOf, radiusOf, seat, vessels } from "./vessels.js";
 
 const RAD = Math.PI / 180;
 const PAPER = [.925, .905, .855];
@@ -51,17 +51,10 @@ export function stage(root, west, { touched, hovered, chosen }) {
     const c = clamp(Math.floor(x - left), 0, cols - 1), r = clamp(Math.floor(top - y), 0, rows - 1);
     return west.ground[r * cols + c] * 5 * glsl.EXAGGERATE / 1000;
   };
-  // A cylinder stands on the higher ground under it, and its foot fills the gap on the low side.
-  const seat = (x, y, r) => {
-    const around = [groundAt(x, y)];
-    for (let k = 0; k < 36; k++) for (const f of [.3, .55, .8, 1]) around.push(groundAt(x + Math.cos(k * 10 * RAD) * r * f, y + Math.sin(k * 10 * RAD) * r * f));
-    around.sort((a, b) => a - b);
-    return around[Math.floor(around.length * .97)];
-  };
-  for (const r of reservoirs) r.seat = seat(r.stand.x, r.stand.y, r.r);
-  for (const g of regions) g.seat = seat(...g.at, radiusOf(g.cap)) + 1;
+  for (const r of reservoirs) r.seat = seat(groundAt, r.stand.x, r.stand.y, r.r);
+  for (const g of regions) g.seat = seat(groundAt, ...g.at, radiusOf(g.cap)) + 1;
   const middle = [-330, 60];
-  const middleSeat = seat(...middle, radiusOf(west.all.cap)) + 1;
+  const middleSeat = seat(groundAt, ...middle, radiusOf(west.all.cap)) + 1;
 
   function buildWest() {
     const scene = new THREE.Scene();

@@ -20,7 +20,7 @@ const TOURS = [
       },
       {
         day: 1,
-        caption: "Watch the water level shift in each tube across the West, where tube width shows reservoir capacity and the fill marks the share of capacity stored.",
+        caption: "Each glass cylinder holds what one reservoir can hold, and the water in it is what was stored that month.",
       },
     ],
   },
