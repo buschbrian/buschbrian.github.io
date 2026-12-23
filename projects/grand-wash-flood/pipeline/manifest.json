@@ -1,9 +1,17 @@
 {
- "version": "v1",
+ "version": "v2",
  "web": {
   "data/billow.bin": [
    746496,
    "04405cbc4c0889fec3882d7ebc2a7229b0e90bf7959fa9436b08297f24789f8f"
+  ],
+  "data/cars.bin.gz": [
+   928862,
+   "9a77c0e230041fbd0317a6fd38014f382d7663bc9930ef6ca61f7ce3bc5f3974"
+  ],
+  "data/cars.webp": [
+   155792,
+   "f62dc706d6613199c4166f1270227871332dc8a295608888d383ba643dbc9d9c"
   ],
   "data/depth_NP01.bin": [
    1881600,
@@ -36,6 +44,10 @@
   "data/lot_plan.png": [
    75520,
    "240cc8905207f147e5de1993245bd8eb83bf81e006bdfa9a5aca8283e982d95e"
+  ],
+  "data/lot_runoff.json.gz": [
+   90733,
+   "0c1e0bc022e8531c9cdac4ec3e17fa9c0494b9db983788f0cffe93d8586da935"
   ],
   "data/lot_walls.webp": [
    708956,
@@ -72,6 +84,10 @@
   "data/near_ao.bin": [
    505461,
    "1510123f9138234a091554340f86f3371e1154d18f68af63788b352544e1b834"
+  ],
+  "data/near_runoff.json.gz": [
+   37854,
+   "1242ac5db4e435d3e0e1063fdb1987761e1f035a6bf9bde510a016e0d9a18bd2"
   ],
   "data/near_z.bin": [
    1010922,
@@ -125,6 +141,26 @@
    1387739,
    "7ccb08525d46520a6d00262f4f73483b3569cc6cbc2908da069f033290d1c2f8"
   ],
+  "tex/ground_chips.webp": [
+   953368,
+   "5cdd57f762a1de81af33011dded5b8d10b3056e23b379d2ef3688ebecd2220b6"
+  ],
+  "tex/ground_cobbles.webp": [
+   563272,
+   "8b63fe9829c264eec95bde312275f93d78ad5c9945d55d06e933eb32b9bb7f4c"
+  ],
+  "tex/ground_mud.webp": [
+   685916,
+   "d32dddd3e1577bc9b4954c42dc07f8c2eb9642f1fe88c8951a858951fb96880d"
+  ],
+  "tex/ground_shards.webp": [
+   843044,
+   "e03f1c21374c9ade1851a3db0b0d38a04635de962606b02732d846287b42579e"
+  ],
+  "tex/rock_cliff_side.jpg": [
+   375311,
+   "c67a132e0803ff55e042f15044c1d7543237c9ace297decd5cc5e7255c36f1da"
+  ],
   "tex/rock_face_03_diff.jpg": [
    927082,
    "ea48e0e47ad42c8bd312476178b1248ec66f0eb19156a26a1c222f2a40caaf2d"
@@ -132,6 +168,22 @@
   "tex/rock_face_03_nor_gl.jpg": [
    1146788,
    "c6423169583f31715cf0636954bad524e806848a5f2861fcea6794275f726ff0"
+  ],
+  "tex/rock_marble_cliff_03.jpg": [
+   374055,
+   "a898e77e1c69224304e3685a46f29869508fc3ebce4ae11130c84074bad68d95"
+  ],
+  "tex/rock_marble_cliff_04.jpg": [
+   416137,
+   "06f96af5e75cd7683c41cdc869d3562f6f3ced78be92c84f0ead04a3b7a522a9"
+  ],
+  "tex/rock_marble_cliff_05.jpg": [
+   382786,
+   "fb67a6b804f091f4d90ea21f34b4d254110892be949a86613305cefe43e20a87"
+  ],
+  "tex/rock_rock_surface.jpg": [
+   413792,
+   "e0d9ea7293e5cb59986391f4ed7964716e9d19c239bc9c4f68b31c3cc7d1820a"
   ],
   "tex/rocky_trail_diff.jpg": [
    1076180,
@@ -186,6 +238,10 @@
   "work-model": [
    238058460,
    "eacbc7165ec0c1b5461f0af0fe738bfbf34fd675868436948b68640c47c266e2"
+  ],
+  "source-vehicles": [
+   18157918,
+   "4753313627659f4110ac307fd75f93c7ac8db383487b4b4c7cc20c774836a29d"
   ]
  }
 }

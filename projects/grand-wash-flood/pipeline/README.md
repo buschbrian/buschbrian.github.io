@@ -4,7 +4,7 @@ The page's code is in `projects/grand-wash-flood/`. The data is too large for Gi
 
 | What | Where | Size | Sign-in |
 |---|---|---|---|
-| Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v1/`, public | 61 MB | No |
+| Page data (`web/`) | `buschbrian-portfolio-assets/grand-wash-flood/v2/`, public | 67 MB | No |
 | Source data and model results (`source/`, `work/`) | `grand-wash-flood-work`, private | 1.3 GB | `npx wrangler login` |
 
 `manifest.json` lists every file with its size and checksum, and `bucket.py` moves the files.
