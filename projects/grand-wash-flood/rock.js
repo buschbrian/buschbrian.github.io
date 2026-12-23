@@ -132,7 +132,7 @@ vec3 rockFace(vec3 p,vec3 n,float dist){
   ${
     trail
       ? // seen edge-on, joints and grain are finer than a pixel. They are drawn wider and softer there, or they break up into dots
-        `float face=abs(det)/max(length(sx)*length(sy),1e-9),pj=px/clamp(face*1.6,.12,1.);{float k=mix(2.1,1.15,smoothstep(.2,.75,face));dx*=k;dy*=k;}`
+        `float face=abs(det)/max(length(sx)*length(sy),1e-9),pj=px/clamp(face*1.6,.12,1.);{float k=mix(1.8,1.1,smoothstep(.2,.7,face));dx*=k;dy*=k;}`
       : "float pj=px;"
   }
   vec2 j1=rkJoint(p,n,vec2(.97,.24),11.,3.,pj),j2=rkJoint(p,n,vec2(-.42,.91),15.,8.,pj);float crack=max(j1.x,j2.x);

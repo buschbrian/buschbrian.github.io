@@ -68,10 +68,10 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     far
       ? `vec3 aer=texture2D(aerial,vec2((gp.x-(${X0}.))/${NX * TS}.,1.-(${Y1}.-gp.y)/${NY * TS}.)).rgb*vec3(1.12,.95,.82)*1.12;
   float in_=step(max(abs(gp.x-${X0 + (NX * TS) / 2}.)-${(NX * TS) / 2 - 2}.,abs(gp.y-${Y1 - (NY * TS) / 2}.)-${(NY * TS) / 2 - 2}.),0.);
-  vec3 bare=mix(vec3(.52,.37,.27),vec3(.42,.22,.15),smoothstep(.35,.65,gn(gp*.004)*.6+gn(gp*.017)*.4));aer=mix(bare,aer,in_);
+  vec3 bare=mix(vec3(.52,.38,.29),vec3(.43,.27,.20),smoothstep(.35,.65,gn(gp*.004)*.6+gn(gp*.017)*.4));aer=mix(bare,aer,in_);
   flo=aer;wall=mix(wall,aer*1.15,.35);`
       : `if(steep<.99){vec2 fa=vec2(0.),fb=fa;float out_=smoothstep(.30,.85,up+.35*(gn(gp*.5)-.5)+.25*(gn(gp*.13+4.)-.5));
-    if(out_<.99){flo=washBed(gp,.22+.78*vLay.g,vLay.b*.28,gg,fa)*mix(vec3(.96,.87,.78),vec3(.95,.90,.82),nav)*(1.-.22*rill)*mix(1.,.56+.84*dtH,.75*smoothstep(40.,8.,dist));}
+    if(out_<.99){flo=washBed(gp,.06+.94*vLay.g*vLay.g,vLay.b*.28,gg,fa)*mix(vec3(.96,.87,.78),vec3(.95,.90,.82),nav)*(1.-.22*rill)*mix(1.,.56+.84*dtH,.75*smoothstep(40.,8.,dist));}
     if(out_>.01)flo=mix(flo,slopeSoil(vW,nn,rill,.9-.35*nav,gg,fb)*mix(vec3(1.08,1.14,1.08),vec3(1.24,1.60,1.52),nav),out_);f2=mix(fa,fb,out_)*(1.-steep)*1.35;
     // banks cut by earlier floods show their layers of sand and gravel
     float bank=smoothstep(.05,.20,1.-nn.z)*smoothstep(.12,.4,up)*smoothstep(3.4,2.,up);if(bank>.01){float k=vW.z*6.5+gn(gp*.35)*2.2;flo*=mix(vec3(1.),mix(vec3(.60,.54,.50),vec3(1.16,1.10,1.04),smoothstep(.25,.7,gn(vec2(k,gn(gp*.12)*4.))*.7+gn(vec2(k*3.3,gn(gp*.9)*2.))*.3)),bank);}}`
@@ -86,7 +86,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
   // light: the open sky this place sees, the glow between the walls, and what little sun comes through
   vec3 bend=rkN*steep+vec3(f2,0.),n2=normalize(nn+bend);float o=mix(1.,rkO,steep),E=vE*clamp(1.+(dot(n2,vS)-dot(nn,vS))/max(dot(nn,vS),.40),.35,1.6)*o;
   vec3 sky=skyL+sunL*max(dot(n2,sunD),0.)*smoothstep(.1,.5,vE);
-  vec3 light=sky*E*vec3(1.42,1.36,1.27)+skyL*vec3(.62,.41,.27)*(.24*(1.-vE)+.03)*(.35+.65*o)*(1.-.35*uWet);
+  vec3 light=sky*E*(1.-.14*vE*vE)*vec3(1.42,1.36,1.27)+skyL*vec3(.62,.41,.27)*(.24*(1.-vE)+.03)*(.35+.65*o)*(1.-.35*uWet);
   vec3 c=col*light*.31831;
   vec3 V=normalize(vec3(eye.x,-eye.z,eye.y));rkGlint*=smoothstep(.34,.10,nn.z)*.5;c+=rockSheen(n2,V,vec3(0.,0.,1.),skyL*.31831*min(1.,vE*1.6))*steep;
   float fl=damp*(1.-steep);c+=skyL*.31831*fl*.10*pow(1.-clamp(dot(n2,V),0.,1.),4.)*vE;
@@ -266,7 +266,7 @@ void main(){vec3 nn=normalize(vNo),eye=cameraPosition-vec3(vW.x,vW.z,-vW.y);floa
     // pale stone from the Navajo, redder where only the older beds stand over the wash
     hue = (k, s, x, y) => {
       const c = tint(k, s, 0.45 + 0.5 * sm(-700, -100, x)).multiplyScalar(dim(x, y));
-      return c.lerp(gray.setRGB(c.g * 1.32, c.g, c.g * 0.74), 0.6 * sm(-400, 100, x));
+      return c.lerp(gray.setRGB(c.g * 1.5, c.g * 1.18, c.g * 0.92), 0.65 * sm(-400, 100, x));
     },
     bar = (x, y) => gnj(x * 0.11 + 3, y * 0.13) * 0.6 + gnj(x * 0.4, y * 0.4 + 7) * 0.4,
     groups = [];
