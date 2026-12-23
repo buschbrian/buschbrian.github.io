@@ -62,8 +62,8 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
           "#include <color_fragment>\nfloat pad=0.,fz=vF>.0015?1.:0.;vec3 n0=normalize(vN0);" +
             "float h1=mix(hr(vR,n0,4.5),strand(vR,n0,16.),.65),h2=mix(hr(vR+.37,n0,11.),strand(vR+.37,n0,34.),.75);" +
             "float side=smoothstep(.42,.74,abs(n0.z))*(1.-smoothstep(.875,.925,vR.y))*step(0.,n0.z*vR.z+.002),reg=(1.-smoothstep(.215,.350,vR.x+smoothstep(.62,.9,vR.y)*.02))*smoothstep(.38,.48,vR.y)*smoothstep(-.545,-.50,vR.x)*fz;" +
-            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;" +
-            "vec3 own=diffuseColor.rgb*mix(1.,(.62+.76*h1)*(.72+.56*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*vec3(1.10,1.06,1.04)*mix(1.,vA,.8)*(.70+.60*h2),pw);" +
+            "vec2 cu=vec2((vR.x+.6)/1.024,1.-(1.-vR.y)/.768);vec3 ph=mix(texture2D(coatM,cu).rgb,textureLod(coatM,cu,5.).rgb,.5+.2*smoothstep(-.22,-.12,vR.x)*(1.-smoothstep(.16,.24,vR.x)));float pw=side*reg;ph=mix(dot(ph,vec3(.3,.59,.11))*vec3(1.12,.985,.92),ph,.3);" +
+            "vec3 own=diffuseColor.rgb*mix(1.,(.62+.76*h1)*(.72+.56*h2),fz)*vA;diffuseColor.rgb=mix(own,ph*1.08*mix(1.,vA,.8)*(.70+.60*h2),pw);" +
             "diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.3,.59,.11))),diffuseColor.rgb,.95)*mix(1.,.72,fz);" +
             FACE +
             "diffuseColor.rgb*=vT.x*mix(vec3(1.),vec3(1.05,1.,.94),vT.y);\n",
@@ -78,7 +78,7 @@ export function deerMaterial(rig, tex, { rim = "#ffc48a" } = {}) {
         )
         .replace(
           "#include <lights_fragment_end>",
-          "#include <lights_fragment_end>\n{float up=(vec4(normal,0.)*viewMatrix).y,deep=mix(1.,mix(.5,1.,smoothstep(-.75,.45,up)),step(vK,1.5));vec3 amb=reflectedLight.indirectDiffuse;reflectedLight.indirectDiffuse=mix(vec3(dot(amb,vec3(.3,.59,.11))),amb,.25)*vec3(1.02,1.,.93)*deep;reflectedLight.directDiffuse*=mix(.72,1.,deep);float hit=dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.01);reflectedLight.indirectDiffuse*=mix(2.,1.,smoothstep(0.,.18,hit));}\n",
+          "#include <lights_fragment_end>\n{float up=(vec4(normal,0.)*viewMatrix).y,deep=mix(1.,mix(.5,1.,smoothstep(-.75,.45,up)),step(vK,1.5));vec3 amb=reflectedLight.indirectDiffuse;reflectedLight.indirectDiffuse=mix(vec3(dot(amb,vec3(.3,.59,.11))),amb,.4)*vec3(1.09,1.,.83)*deep;if(vK<.5){vec3 sheen=reflectedLight.indirectSpecular;reflectedLight.indirectSpecular=dot(sheen,vec3(.3,.59,.11))*vec3(.55,.5,.44)*deep;}reflectedLight.directDiffuse*=mix(.72,1.,deep);float hit=dot(reflectedLight.directDiffuse,vec3(.33))/(dot(diffuseColor.rgb,vec3(.33))+.01);reflectedLight.indirectDiffuse*=mix(2.,1.,smoothstep(0.,.18,hit));}\n",
         )
         .replace(
           "#include <opaque_fragment>",
@@ -195,7 +195,7 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
         vec3 col = vec3(0.); vSun = vec3(0.);
         #if NUM_HEMI_LIGHTS > 0
           col += base * mix(hemisphereLights[0].groundColor, hemisphereLights[0].skyColor, .5 + .5 * dot(N, hemisphereLights[0].direction)) * .34;
-          col = mix(vec3(dot(col, vec3(.3, .59, .11))), col, .25) * vec3(1.02, 1., .93) * deep; // the sky is violet, the coat is not
+          col = mix(vec3(dot(col, vec3(.3, .59, .11))), col, .4) * vec3(1.09, 1., .83) * deep; // the sky is violet, the coat is not
         #endif
         #if NUM_DIR_LIGHTS > 0
           vec3 L = directionalLights[0].direction, S = directionalLights[0].color, H = normalize(L + V);
@@ -250,9 +250,10 @@ export function furMesh({ root, tip, nrm, data, size, bi, bw }, rig, from) {
   m.pose = (row, pixels = 900, view = 1 / 900, most = 1, scale = 1) => {
     U.pal.value.set(rig.data.subarray(row * rig.width * 4, (row + 1) * rig.width * 4));
     // far away, fewer and wider hairs cover the same skin
-    const part = Math.min(cl(pixels / 620, 0.12, 1), most);
+    // a cap on the hairs only suits a deer some way off: close up, few and wide hairs read as specks on bare skin
+    const part = Math.min(cl(pixels / 620, 0.12, 1), Math.max(most, ss(140, 620, pixels)));
     g.instanceCount = floor(count * part);
-    U.wide.value = scale / sqrt(part);
+    U.wide.value = scale * Math.min(2.4, 1 / sqrt(part));
     U.px.value = view;
     U.calm.value = mix(0.35, 1, ss(250, 1100, pixels));
   };
