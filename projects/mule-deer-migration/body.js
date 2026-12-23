@@ -210,8 +210,8 @@ const snout = (d, x, y, s) => {
       g = abs(d - e);
     return max(d, e) + (g < 0.007 ? ((0.007 - g) * (0.007 - g)) / 0.028 : 0) + 0.0011 * exp(-(s * s) / 4e-6) * ss(0, 0.008, a);
   };
-const further = (x) => own.long * ss(0.66, 0.76, x), // how much longer the muzzle is here than a deer's
-  socket = (d, x, y, z) => {
+const further = (x) => own.long * ss(0.66, 0.76, x); // how much longer the muzzle is here than a deer's
+const socket = (d, x, y, z) => {
   const s = abs(z),
     { EYE, LIDS } = own;
   if (x > 0.775) return snout(d, x - 0.864 * further(x), y + 0.503 * further(x), s);
@@ -990,15 +990,18 @@ export function hairs(geo, photo, count, seed = 7) {
 
 export function make({ cell, count, photo }, as = DEER) {
   own = as;
-  const geo = build(cell),
-    hair = count ? hairs(geo, photo, count) : null;
-  if (hair) hair.mus = muscles(hair.root);
-  own = DEER;
-  return {
-    index: geo.index.array,
-    skin: Object.entries(geo.attributes).map(([name, a]) => [name, a.array, a.itemSize]),
-    hair,
-  };
+  try {
+    const geo = build(cell),
+      hair = count ? hairs(geo, photo, count) : null;
+    if (hair) hair.mus = muscles(hair.root);
+    return {
+      index: geo.index.array,
+      skin: Object.entries(geo.attributes).map(([name, a]) => [name, a.array, a.itemSize]),
+      hair,
+    };
+  } finally {
+    own = DEER;
+  }
 }
 export const serve = (as) => {
   if (typeof document === "undefined" && typeof postMessage === "function")

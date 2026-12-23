@@ -35,7 +35,7 @@ put("neck1", [0.272, 0.79, 0], [0.392, 0.892, 0], 0.135, 0.1, 0.62, 0.06);
 put("neck1", [0.225, 0.888, 0], [0.392, 0.948, 0], 0.045, 0.044, 0.75, 0.07);
 put("neck2", [0.392, 0.892, 0], [0.478, 0.985, 0], 0.1, 0.077, 0.66, 0.05);
 put("neck3", [0.478, 0.985, 0], [0.56, 1.072, 0], 0.077, 0.066, 0.74, 0.04);
-put("neck3", [0.515, 0.97, 0], [0.59, 1.044, 0], 0.066, 0.05, 0.7, 0.05);
+put("neck3", [0.515, 0.97, 0], [0.6, 1.042, 0], 0.066, 0.055, 0.7, 0.06);
 const LONG = 0.034, // how much longer the muzzle is than the doe's, and a point on her muzzle moved out by that
   SLIM = 0.8, // a wider nose is painted as the doe's, drawn in by this
   tip = (x, y, z = 0) => [x + 0.864 * LONG, y - 0.503 * LONG, z];
@@ -50,17 +50,18 @@ for (const s of [1, -1]) {
   put("head", [0.63, 1.118, 0.039 * s], [0.668, 1.111, 0.041 * s], 0.0155, 0.011, 1, 0.026);
   put("head", [0.64, 1.083, 0.041 * s], [0.668, 1.078, 0.039 * s], 0.016, 0.0135, 1, 0.022);
   put("head", [0.668, 1.066, 0.034 * s], [0.735, 1.035, 0.024 * s], 0.0135, 0.01, 1, 0.022);
-  put("head", [0.583, 1.14, 0.04 * s], [0.57, 1.162, 0.058 * s], 0.026, 0.02, 1, 0.022);
+  put("head", [0.583, 1.14, 0.04 * s], [0.572, 1.158, 0.056 * s], 0.024, 0.014, 1, 0.026);
   put("head", tip(0.785, 1.005, 0.012 * s), tip(0.799, 1.003, 0.012 * s), 0.0175, 0.014, 1, 0.013);
   put("head", tip(0.763, 0.996, 0.0135 * s), tip(0.792, 0.99, 0.01 * s), 0.0185, 0.0152, 1, 0.013);
 }
 // the doe's legs, sturdier; the hooves are raised by what they gain, so they still stand on the ground
-const thick = (y) => (y < 0.04 ? 1.16 : mix(1.27, 1.22, ss(0.36, 0.58, y)) + 0.2 * ss(0.29, 0.32, y) * ss(0.41, 0.36, y));
+const thick = (y) => (y < 0.04 ? 1.16 : mix(1.36, 1.3, ss(0.36, 0.58, y)) + 0.16 * ss(0.29, 0.32, y) * ss(0.41, 0.36, y));
 for (const v of DOE.filter((v) => v.b >= B.FL1 || BONES[v.b].startsWith("blade"))) {
   if (v.b < B.FL1 && v.a[1] !== 0.83) continue; // of the shoulder blade, only the muscle over the arm
   const toe = BONES[v.b].endsWith("4"),
     sole = v.a[1] < 0.02,
-    [ra, rb] = [v.ra * (sole ? 1.02 : thick(v.a[1])), v.rb * (sole ? 1.5 : thick(v.c[1]))],
+    claw = v.ra === 0.005,
+    [ra, rb] = [v.ra * (sole ? 1.02 : claw ? 1.1 : thick(v.a[1])), v.rb * (sole ? 1.5 : claw ? 1.1 : thick(v.c[1]))],
     at = ([x, y, z], r, r0) => [x, y < 0.04 ? y + r - r0 : y, Math.sign(z) * (0.077 + (abs(z) - 0.077) * (toe ? 1.3 : 1) + 0.014 * ss(0.5, 0.66, y))];
   V.push({ ...v, a: at(v.a, ra, v.ra), c: at(v.c, rb, v.rb), ra, rb, link: v.link + 1000 });
 }
@@ -75,7 +76,7 @@ const K = {
   belly: C(52, 42, 35),
   nape: C(86, 70, 57),
   mane: C(45, 34, 27),
-  leg: C(55, 45, 38),
+  leg: C(61, 50, 42),
   hock: C(100, 87, 73),
   rump: C(208, 188, 152),
   tail: C(168, 138, 102),
@@ -117,7 +118,7 @@ function coat(x, y, z, nx, ny) {
   c = cm(c, K.edge, ss(0.05, 0.004, e) * ss(-0.03, -0.01, e) * down * mix(0.7, 0.12, ss(0.7, 0.86, y)));
   c = cm(c, K.rump, ss(0.006, -0.012, e) * down);
   if (x < -0.476 && s < 0.03 && y > 0.75) c = cm(c, K.tail, ss(0.03, 0.022, s) * ss(0.88, 0.85, y) * 0.85);
-  const nk = ss(-0.012, 0.012, ahead(x, y) + wob * 0.7) * ss(0.56, 0.6, y);
+  const nk = ss(-0.012, 0.012, ahead(x, y) + wob * 0.9 + (cloud(x * 26, y * 26, z * 26) - 0.5) * 0.036) * ss(0.56, 0.6, y);
   if (nk) {
     c = cm(c, cm(K.nape, K.mane, throat(x, y + wob)).map((q) => q * (1 + 0.3 * blot)), nk);
     fur = mix(fur, 0.012, nk);
@@ -158,7 +159,7 @@ export const ELK = {
   V,
   EYE: EYES,
   LIDS: lids(EYES),
-  EARS: { ...EARS, long: 0.142, wide: 0.036, point: 0.74, torn: 0, tone: C(104, 90, 77), ax: [-0.26, 0.66, 0.66] },
+  EARS: { ...EARS, long: 0.136, wide: 0.036, point: 0.66, torn: 0, tone: C(104, 90, 77), ax: [-0.24, 0.66, 0.68], fr: [0.55, 0.05, 0.8] },
   K,
   WORN: [],
   BURRS: [],
