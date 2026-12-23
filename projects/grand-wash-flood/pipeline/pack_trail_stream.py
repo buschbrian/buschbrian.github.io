@@ -13,7 +13,7 @@
 from paths import O
 import numpy as np, json, gzip
 from numba import njit
-from scipy.ndimage import binary_dilation, gaussian_filter, distance_transform_edt, map_coordinates
+from scipy.ndimage import binary_dilation, gaussian_filter, distance_transform_edt, label, map_coordinates
 from scipy.sparse import coo_matrix
 from scipy.sparse.linalg import spsolve
 
@@ -159,7 +159,7 @@ print("largest change to an arrival: %.2f minutes earlier; nodes on the other si
     (come - flat)[ever].max(), (np.ceil(flat[ever] / STEP - 1e-6) != np.round(come[ever] / STEP)).sum()))
 
 
-# 1 in the tongue that comes first, 0 where the water only spreads sideways later as it rises
+# 1 in the tongue that comes first, 0 where the water only spreads sideways later as it rises. r: nodes to look around
 @njit(cache=True)
 def first(u, on, s, r):
     h, w_ = u.shape
@@ -176,7 +176,7 @@ def first(u, on, s, r):
     return o
 
 
-lead = first(flat, ever, along, 6)
+lead = first(flat, ever, along, 4)
 tongue = soft(lead, ever, 0.8) * ever
 lead = lead > 0.4
 pace = 1 / (soft(slow(flat, lead, along, 12), lead, 3) + 2e-3)
@@ -184,8 +184,77 @@ pace = 1 / (soft(slow(flat, lead, along, 12), lead, 3) + 2e-3)
 near = tuple(distance_transform_edt(~ever, return_indices=True)[1])
 flat, pace = flat[near], np.clip(pace, 10, 500)[near]
 
-# where the river's water has given way to the wash's
-mud = np.zeros((ny, nx))
+# where the river's water has given way to the wash's: carry a dye with the model's current, second by second. Water from the wash is 1, and
+# the water in the river before the flood and all that follows it from upstream is 0. The culvert under Highway 24 is not in the saved currents,
+# so its two outlets give off wash water from the minute the flood reaches its upstream end
+@njit(cache=True)
+def dye(c, D, U, V, times, mix, outs, start):
+    F, h, w_ = D.shape
+    o = np.full((h, w_), 9999.0)
+    ks = [(j, i) for j in range(1, h - 1) for i in range(1, w_ - 1) if D[:, j, i].max() > 0.05]
+    for f in range(F - 1):
+        n = int((times[f + 1] - times[f]) * 60)
+        for q in range(n):
+            k = q / n
+            if times[f] + k * (times[f + 1] - times[f]) > start:
+                for j, i in outs:
+                    c[j, i] = 1
+            old = c.copy()
+            for j, i in ks:
+                if (1 - k) * D[f, j, i] + k * D[f + 1, j, i] < 0.05:  # a dry bank takes the color of the water beside it
+                    s = m = 0.0
+                    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                        if (1 - k) * D[f, j + dj, i + di] + k * D[f + 1, j + dj, i + di] > 0.05:
+                            s += old[j + dj, i + di]
+                            m += 1
+                    if m:
+                        c[j, i] = s / m
+                    if c[j, i] > 0.5 and o[j, i] > 9000:
+                        o[j, i] = times[f] + (q + 1) / 60
+                    continue
+                x = i - ((1 - k) * U[f, j, i] + k * U[f + 1, j, i]) / 2
+                y = j + ((1 - k) * V[f, j, i] + k * V[f + 1, j, i]) / 2
+                a, b = int(np.floor(x)), int(np.floor(y))
+                t = e = 0.0
+                for dj, di, g in ((0, 0, (1 - x + a) * (1 - y + b)), (0, 1, (x - a) * (1 - y + b)), (1, 0, (1 - x + a) * (y - b)), (1, 1, (x - a) * (y - b))):
+                    v, u = b + dj, a + di
+                    if 0 <= v < h and 0 <= u < w_ and (1 - k) * D[f, v, u] + k * D[f + 1, v, u] > 0.03:
+                        t += g * old[v, u]
+                        e += g
+                if e > 1e-3:
+                    r = t / e
+                    s = m = 0.0
+                    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                        if (1 - k) * D[f, j + dj, i + di] + k * D[f + 1, j + dj, i + di] > 0.05:
+                            s += old[j + dj, i + di]
+                            m += 1
+                    c[j, i] = r + mix * (s / m - r) if m else r
+                if c[j, i] > 0.5 and o[j, i] > 9000:
+                    o[j, i] = times[f] + (q + 1) / 60
+    o[:, 0], o[:, -1] = o[:, 1], o[:, -2]
+    o[0], o[-1] = o[1], o[-2]
+    return o
+
+
+river = on & (D[0] > 0.03) & (come < 1)
+y, x = np.nonzero(river)
+zone = (slice(max(y.min() - 60, 0), y.max() + 60), slice(max(x.min() - 60, 0), x.max() + 60))
+mud = np.full((ny, nx), 715.0)
+spot = lambda e, v: ((Y1 - v) / 2 - zone[0].start, (e - X0) / 2 - zone[1].start)
+j, i = np.mgrid[: zone[0].stop - zone[0].start, : zone[1].stop - zone[1].start]
+outs = np.argwhere(np.minimum(*(np.hypot(j - b, i - a) for b, a in (spot(1161.0, 929.4), spot(1166.0, 923.1)))) < 1.6)
+b, a = (int(round(q)) for q in spot(1152, 914))
+start = float(come[zone][b - 2 : b + 3, a - 2 : a + 3].min())
+print("wash water reaches the culvert at minute", start)
+# the river's own: all it reaches before that, and its banks
+parts = label(on & ((come < start) | river), np.ones((3, 3)))[0]
+own = (distance_transform_edt(~np.isin(parts, np.unique(parts[river]))) < 5)[zone]
+mud[zone] = np.minimum(dye(np.where(own, 0.0, 1.0), D[:, zone[0], zone[1]], U[:, zone[0], zone[1]], V[:, zone[0], zone[1]], times.astype("f8"), 0.05, outs, start), 865)
+mud[zone] = np.where(own, mud[zone], 715)
+wets = on & (D.max(0) > 0.15)  # thinner films take the color of the nearest deeper water
+mud = np.where(river | wets, mud, mud[tuple(distance_transform_edt(~(river | wets), return_indices=True)[1])])
+b = mud[river]
+print("river nodes %d, of these brown by the end %d, from minute %.1f, half of those by %.1f" % (river.sum(), (b < 865).sum(), b.min(), np.median(b[b < 865])))
 
 # the skyline
 hz = []
@@ -239,3 +308,7 @@ out = np.array([len(h)], "<u4").tobytes() + h + b"".join(body)
 open(O + "trail_stream.bin.gz", "wb").write(gzip.compress(out, 9, mtime=0))
 p = pace[lead & (top > 0.5)]
 print("tiles", n, "patches", len(patches), "nodes", on.sum(), "edge pace m/s", np.percentile(p / 60, [10, 50, 90]).round(2), "bytes", len(gzip.compress(out, 9)))
+if "map" in __import__("sys").argv:
+    from PIL import Image
+    a = np.where((river | wets)[zone], (mud[zone] - 715) / 150 * 255, 0).astype("u1")
+    Image.fromarray(np.dstack([a, np.where(river[zone], 200, 0).astype("u1"), np.where((river | wets)[zone], 90, 0).astype("u1")])).resize((a.shape[1] * 3, a.shape[0] * 3), 0).save("local/mud.png")

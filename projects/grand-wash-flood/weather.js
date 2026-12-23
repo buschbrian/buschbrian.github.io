@@ -102,14 +102,16 @@ export async function makeWeather(NOISE, U, times) {
     light = { value: new THREE.Color() },
     wet = [];
 
-  // rain for one scene. depth: how far off the three veils hang, in meters. lean: how far the wind pushes a drop per meter it falls
-  function rain(S, { depth, lean, zoom = { value: 1 } }) {
+  // rain for one scene. depth: how far off the three veils hang, in meters. lean: how far the wind pushes a drop per meter it falls.
+  // foot: the height of the eye, for someone standing on the ground: the veils thin out below it, so no line shows where they meet the ground
+  function rain(S, { depth, lean, foot = 0, zoom = { value: 1 } }) {
     const uniforms = {
         time: U.time,
         much,
         zoom,
         light,
         lean: { value: lean },
+        foot: { value: foot },
         depth: { value: new THREE.Vector3(...depth) },
         px: { value: 0.001 },
       },
@@ -135,11 +137,11 @@ export async function makeWeather(NOISE, U, times) {
             "attribute float n;uniform vec3 depth;varying vec3 w;varying float z;void main(){z=n>1.5?depth.z:n>.5?depth.y:depth.x;vec4 p=vec4(position.x/projectionMatrix[0][0]*z,position.y/projectionMatrix[1][1]*z,-z,1.);w=transpose(mat3(viewMatrix))*p.xyz;gl_Position=projectionMatrix*p;}",
           fragmentShader:
             NOISE +
-            `uniform float time,much,lean,px;uniform vec3 light;varying vec3 w;varying float z;void main(){float az=atan(w.x,-w.z),h=w.y/length(w.xz)*z,x=az*z-h*lean,f=1./(z*px*2.6);
+            `uniform float time,much,lean,foot,px;uniform vec3 light;varying vec3 w;varying float z;void main(){float az=atan(w.x,-w.z),h=w.y/length(w.xz)*z,x=az*z-h*lean,f=1./(z*px*2.6);
             // gusts carry denser curtains past; inside them the drops blur into fine short streaks
             float gust=gn(vec2(x/(z*.22)+time*.30+z,h/(z*.55)+time*.10))*.65+gn(vec2(x/(z*.07)+time*.6,h/(z*.25)+time*.25+z))*.35;gust=smoothstep(.22,.80,gust);
             float fine=smoothstep(.60,.95,gn(vec2(x*f,(h+time*9.)*f*.085+z)))+.7*smoothstep(.62,.95,gn(vec2(x*f*.61+7.,(h+time*8.)*f*.05)));
-            gl_FragColor=vec4(light,much*(.02+.09*gust+fine*(.05+.13*gust)));
+            gl_FragColor=vec4(light,much*(.02+.09*gust+fine*(.05+.13*gust))*(foot>0.?smoothstep(-foot,foot*1.5,h):1.));
             #include <colorspace_fragment>
             }`,
         }),

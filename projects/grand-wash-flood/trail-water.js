@@ -109,23 +109,27 @@ export async function makeTrailWater({ R, S, T, U: G, weather, AN }) {
       px: { value: 0.001 },
     };
   weather?.sky(S);
-  weather?.rain(S, { depth: [13, 42, 120], lean: 0.14 });
+  weather?.rain(S, { depth: [13, 42, 120], lean: 0.14, foot: 1.7 });
 
   const HEAD = `#define TRAIL
 const float rise=1.25;
 ${T.GLSL}
 uniform sampler2D flT,wyT,wT;uniform vec2 span;
-// L level, bed, d depth, V the current along the stream and Vc across it, back: meters behind the tip of the flood, tip: how deep it is there
+// L level, bed, d depth, V the current along the stream and Vc across it, back: meters behind the tip of the flood, mud: minutes since brown water came
 struct Flood{float L,bed,d,V,Vc,back,mud;vec4 st;};
 Flood flood(vec2 p){Flood w;vec2 f;vec2 s=trSlot(p,f)-1.;w.L=-99.;w.bed=0.;w.d=-99.;w.V=w.Vc=0.;w.back=1e3;w.mud=1.;w.st=vec4(0.,0.,1.,0.);if(s.y<-.5||s.x<-.5)return w;
   vec2 u=(vec2(mod(s.y,${F.cols}.),floor(s.y/${F.cols}.))*${N}.+.5+f*${N - 1}.)/vec2(${F.cols * N}.,${F.rows * N}.);
   w.bed=texture2D(trZ,trZuv(s.x,f)).r;vec4 a=texture2D(trA,u),b=texture2D(trB,u),g=texture2D(flT,u),y=texture2D(wyT,u);
+  // arrival between nodes leans to the earlier ones, so a first trickle one node wide is not cut up by banks that flood much later
+  {vec2 e=(vec2(mod(s.y,${F.cols}.),floor(s.y/${F.cols}.)))*${N}.+f*${N - 1}.,r=fract(e);ivec2 i=ivec2(e);vec4 A=vec4((1.-r.x)*(1.-r.y),r.x*(1.-r.y),(1.-r.x)*r.y,r.x*r.y);vec2 q0=texelFetch(flT,i,0).zw,q1=texelFetch(flT,i+ivec2(1,0),0).zw,q2=texelFetch(flT,i+ivec2(0,1),0).zw,q3=texelFetch(flT,i+ivec2(1,1),0).zw;vec4 C=vec4(q0.x,q1.x,q2.x,q3.x),K=C+1e4*step(A,vec4(1e-4));A*=exp(-(C-min(min(K.x,K.y),min(K.z,K.w)))/.7);g.zw=vec2(dot(A,C),dot(A,vec4(q0.y,q1.y,q2.y,q3.y)))/dot(A,vec4(1.));}
   w.st=vec4(g.xy,normalize(y.rg*2.-1.004+1e-4));float since=trM-g.z+.03*(texture2D(wT,g.xy/vec2(17.,11.)).b*2.-1.)*step(g.z,trM+.2),db=b.x-w.bed;vec2 c=mix(a.yz,b.yz,trK);w.L=mix(a.x,b.x,trK);w.back=since*g.w;
   // the first water comes as a tongue: nothing before it arrives, then as deep as the model's next saved state allows. Its tip is steep, but
   // never deeper than that
   float tongue=clamp(y.a*2.-1.02,0.,1.);w.back=mix(60.,w.back,step(.3,tongue));
-  if(g.z>span.x-.4&&tongue>.02){float up=w.bed+max(max(db,0.)*clamp(since/max(span.y-g.z,.05),0.,1.),min(max(db,0.),.11)*(1.-exp(-max(w.back,0.)/.55)));if(since<0.)up=w.bed-.02-.3*min(-since*4.,1.);w.L=mix(w.L,since<0.?min(w.L,up):max(w.L,up),smoothstep(.02,.35,tongue));c=mix(b.yz,c,smoothstep(-.4,.4,span.x-g.z));}
-  w.d=y.a<.49?-9.:w.L-w.bed;w.V=dot(c,w.st.zw);w.Vc=dot(c,vec2(-w.st.w,w.st.z));w.mud=smoothstep(-1.2,1.8,trM-(y.b*150.+715.));return w;}
+  if(g.z>span.x-.4&&tongue>.02){float up=w.bed+(db<0.?db:max(db*clamp(since/max(span.y-g.z,.05),0.,1.),min(db,.11)*(1.-exp(-max(w.back,0.)/.55))));if(since<0.)up=w.bed-.02-.3*min(-since*4.,1.);w.L=mix(w.L,since<0.?min(w.L,up):max(w.L,up),smoothstep(.02,.35,tongue));c=mix(b.yz,c,smoothstep(-.4,.4,span.x-g.z));}
+  // the first water is a hand deep and the model's levels are 2 m apart: a film up to 3 cm carries it over bumps between them
+  w.L=max(w.L,w.bed+.03*smoothstep(0.,.8,w.back)*smoothstep(.3,.5,tongue)*smoothstep(-.14,-.02,w.L-w.bed)*step(g.z,trM));
+  w.d=y.a<.49?-9.:w.L-w.bed;w.V=dot(c,w.st.zw);w.Vc=dot(c,vec2(-w.st.w,w.st.z));w.mud=trM-(y.b*150.+715.);return w;}
 `.replace(
     "Flood flood(",
     `vec2 trZuv(float s,vec2 f){return (vec2(mod(s,${ceil(sqrt(T.J.tiles.length))}.),floor(s/${ceil(sqrt(T.J.tiles.length))}.))*${T.G}.+.5+f*${T.G - 1}.)/vec2(${ceil(sqrt(T.J.tiles.length)) * T.G}.,${ceil(T.J.tiles.length / ceil(sqrt(T.J.tiles.length))) * T.G}.);}\nFlood flood(`,
@@ -133,6 +137,8 @@ Flood flood(vec2 p){Flood w;vec2 f;vec2 s=trSlot(p,f)-1.;w.L=-99.;w.bed=0.;w.d=-
   // the churning roll at the tip: froth and sticks pushed ahead, a hand high
   // short chop that rides the current, over the long waves of water.js
   const CHOP = `uniform sampler2D smT;float chop(vec2 q,vec2 vel,float d){float T=2.2,ph=time/T+lowN(q/41.)*.35,a=fract(ph),b=fract(ph+.5),w=1.-abs(2.*a-1.),A=length(vel);vec2 S=vec2(9.1,6.1),o=q-vel*(a-.5)*T,k=q-vel*(b-.5)*T;return (w*textureLod(smT,o/S+floor(ph)*.31,1.).b+(1.-w)*textureLod(smT,k/S+floor(ph+.5)*.43+.2,1.).b-.5)*min(.10*A,.5)*smoothstep(.05,.5,d);}\n`;
+  // the two culvert boxes under Highway 24: where each comes out, and the way it points
+  const JETS = `float jets(vec2 p){vec2 a=p-vec2(1163.5,926.2);if(dot(a,a)>400.)return 0.;const vec2 o=vec2(.74,.67);float j=0.;for(int i=0;i<2;i++){vec2 e=p-(i==0?vec2(1161.,929.4):vec2(1166.,923.1));float x=dot(e,o),y=dot(e,vec2(-o.y,o.x))/(.8+.16*max(x,0.));j=max(j,smoothstep(-1.2,.4,x)*exp(-max(x,0.)/5.5)*exp(-y*y));}return j*smoothstep(728.,742.,trM);}\n`;
   const ROLL = `float roll(Flood w,float t){if(w.back<0.||w.back>14.)return 0.;float n=lowN(vec2(w.st.x/9.-t*.21,w.st.y/5.))*.5+lowN(vec2(w.st.y/3.1,w.st.x/7.+t*.13))*.5;return min(.10,.7*max(w.d,0.))*exp(-pow((w.back-1.3)/1.5,2.))*(1.+1.4*n);}\n`;
   const m = new THREE.ShaderMaterial({
     transparent: true,
@@ -142,6 +148,7 @@ Flood flood(vec2 p){Flood w;vec2 f;vec2 s=trSlot(p,f)-1.;w.L=-99.;w.bed=0.;w.d=-
       WAVES +
       ROLL +
       CHOP +
+      JETS +
       `attribute vec3 at;varying vec3 vP;varying vec4 vS,vM,vK;
 void main(){
   // the corners of the finer squares slide onto the coarser ones before the patch changes size, so no step or gap shows
@@ -154,6 +161,7 @@ void main(){
     // rock close by on either side, where the current shears and foam gathers, and the bed falling away ahead
     float ls=trGround(p+s*1.7)-w.L,rs=trGround(p-s*1.7)-w.L,by=smoothstep(-.25,.9,max(ls,rs))*smoothstep(.1,.4,d),on=trGround(p+w.st.zw*1.4),up=trGround(p-w.st.zw*1.4),wall=smoothstep(-.1,1.1,on-w.L)*smoothstep(1.,3.2,V)*smoothstep(.15,.6,d),drop=smoothstep(.22,.55,(up-on)/2.8)*smoothstep(.6,2.,V)*smoothstep(1.4,.5,d);
     h+=wall*.13*sin(time*2.1+w.st.x*.55+w.st.y*.3)+by*.05*sin(time*2.7+w.st.x*1.1+4.*lowN(w.st.xy/23.));h*=1.-.8*drop;q*=1.-.8*drop;
+    float jet=jets(p);h+=jet*(.16+.14*sin(time*3.1+w.st.x*.9)+.10*sin(time*4.7+w.st.y*1.3))*smoothstep(.1,.6,d);drop=max(drop,jet*.85*smoothstep(.05,.3,d));
     float r=roll(w,time);h+=r;Flood v=w;v.back+=.4;q.x-=(roll(v,time)-r)/.4*.7;
     h*=fade;vM=vec4(h,q*mix(.5,1.,fade),V);vK=vec4(b0,max(wall,by),V/sqrt(9.81*max(d,.08)),drop);y+=h;}
   vP=vec3(p.x,y,-p.y);gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);}`,
@@ -173,10 +181,12 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   #define RIDE(X,S,O) ((texture2D(X,oa/(S)+ja+O)*wa+texture2D(X,ob/(S)+jb+O)*wb)*2.-1.)
   vec4 big=RIDE(smT,vec2(11.,7.7),0.),mid=RIDE(smT,vec2(4.7,3.4),.3),line=RIDE(smT,vec2(31.,4.6),.13),fine=RIDE(wT,vec2(2.3,1.3),.7),held=texture2D(smT,(q-vec2(time*.5+.25*sin(time*.8+q.y*.6),0.))/vec2(7.9,12.)+.61)*2.-1.,small=RIDE(smT,vec2(1.9,1.5),.45);
   vec4 lace=RIDE(wT,vec2(3.7,1.15),.21);
+  // brown water folds into the river's own along a ragged line
+  w.mud=smoothstep(-1.5,2.5,w.mud+(mid.b*.7+big.b*1.1)*even*min(fwidth(w.mud)/max(length(fwidth(p)),1e-3),40.));
   float close=smoothstep(34.,7.,z),F=abs(vK.z);
   // boils: slick domes that well up where the water is deep, spread and drift off
   float slick=0.,rim=0.;vec2 heave=vec2(0.);{vec2 c=(q-vec2(time*V*.0+time*2.2,0.))/vec2(7.3,5.7),i=floor(c);c-=i;float n=wh(dot(i,vec2(1.,57.))),life=fract(time/6.+n*9.),r=mix(.07,.38,sqrt(life));vec2 e=c-.5-.16*(vec2(wh(n*7.1),wh(n*3.7))-.5);float l=length(e)+.05*big.b+.02*mid.b,on=step(.38,n)*sin(3.14159*life)*smoothstep(.5,1.1,d)*smoothstep(.8,2.,A);slick=on*smoothstep(r,r*.72,l);rim=on*exp(-pow((l-r)/.03,2.));heave=normalize(e+1e-4)*(-.16*slick*l/r-.20*rim);}
-  float tip=smoothstep(11.,1.,w.back)*step(0.,w.back),drop=vK.w,shoal=1.-smoothstep(.30,.95,d),busy=smoothstep(.2,3.2,A)*(.50+.65*smoothstep(.55,1.1,F))*(1.-.75*slick),riffle=smoothstep(.55,1.,F)*shoal*smoothstep(.03,.15,d);
+  float tip=smoothstep(11.,1.,w.back)*step(0.,w.back),lip=exp(-max(w.back,0.)/1.5)*step(0.,w.back),drop=vK.w,shoal=1.-smoothstep(.30,.95,d),busy=smoothstep(.2,3.2,A)*(.50+.65*smoothstep(.55,1.1,F))*(1.-.75*slick),riffle=smoothstep(.55,1.,F)*shoal*smoothstep(.03,.15,d);
   vec2 g=vM.yz*1.1+heave*.8+((big.rg*.22+mid.rg*.25+small.rg*.34*close)*even+held.rg*.09)*(busy+.16)+held.rg*vec2(.22,.10)*riffle+fine.rg*even*(.05+.10*busy+.12*(riffle+vK.x+vK.y*.5)+.30*tip)*close;
   vec2 wg=f*g.x+c2*g.y;vec3 n=normalize(vec3(-wg.x,1.,wg.y));
   // light: the open sky above, less of it between high walls, and red light off the walls
@@ -190,9 +200,9 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   vec3 c=mud*light;
   // foam: on breaking crests, along the walls and shallows, in long lines down the current, over drops, and thick at the tip of the flood
   float net=.5+(mid.b*.30+small.b*.26+line.b*.16+lace.a*.10)*even,lines=smoothstep(.35,1.,line.a*even)*smoothstep(-.4,.5,mid.b+big.b)*smoothstep(.7,2.4,A),shore=exp(-pow((d-.10)/.09,2.))*smoothstep(.2,1.4,A);
-  float amount=clamp(vK.x*.62*smoothstep(-.02,.20,vM.x+.08)+lines*.62+vK.y*(.40+.25*held.b)+shore*.5+rim*.22+riffle*.46*smoothstep(-.2,.8,held.b)+tip*(.75+.25*big.b)+drop*(.55+.35*line.b),0.,1.)*mix(.35,1.,w.mud);
-  float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));float bub=mix(.76,.58,tip)+mix(.24,.50,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);
-  c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*(.7-.5*tip))*vec3(1.10,.95,.80)*mix(1.,.80,tip)*bub*light*1.06,foam*mix(.82,.92,tip));
+  float amount=clamp(vK.x*.62*smoothstep(-.02,.20,vM.x+.08)+lines*.62+vK.y*(.40+.25*held.b)+shore*.5+rim*.22+riffle*.46*smoothstep(-.2,.8,held.b)+tip*(.62+.25*big.b)+lip*.6+drop*(.72+.35*line.b),0.,1.)*mix(.35,1.,w.mud);
+  float foam=smoothstep(.98-amount,1.32-amount,net)*smoothstep(0.,.25,amount);foam*=mix(1.,smoothstep(-.75,.25,fine.a*even+foam-.3),.75*mix(.4,1.,close));float bub=mix(.76,.70,tip)+mix(.24,.42,tip)*smoothstep(-.6,.7,fine.b*1.2+.5*small.b);
+  c=mix(c,mix(${rgb(MUD.froth)},${rgb(MUD.foam)},foam*(.7-.5*tip))*vec3(1.08,.93,.88)*bub*light*1.06,foam*mix(.82,.94,tip));
   // the sky lies on the water in soft patches, never as hard glints: rough water blurs what it mirrors
   float nv=max(dot(n,v),.02),fr=(.035+.40*pow(1.-nv,3.2))*(1.-foam*.75);vec3 r=reflect(-v,n);r.y=abs(r.y);vec2 to=normalize(r.xz*vec2(1.,-1.)+1e-4);float sk=skyl(to),blur=.12+.10*smoothstep(4.,40.,z),up=smoothstep(-blur,blur*1.3,r.y-sk*.8);
   // wet walls in the water: near black with pale upright strips, which the waves break into short streaks
@@ -322,6 +332,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
   let clock = 0,
     tips = [],
     wet = [],
+    room = 0,
     seen = [1e9, 0, 0];
   // where wood can start: along the tip if it is within 90 m, and on open water all round
   function survey(x, y) {
@@ -334,10 +345,12 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
           const n = node(b.x + a, b.y + c);
           if (!n || n.come > now) continue;
           const back = (now - n.come) * n.pace;
-          if (n.tongue > 0.3 && back < 9 && n.pace < 400) tips.push([b.x + a, b.y + c]);
+          if (n.tongue > 0.3 && back < 12 && n.pace < 400) T.depthAt(b.x + a, b.y + c) > 0.03 && tips.push([b.x + a, b.y + c]);
           else if ((a + c) % 4 === 0 && T.depthAt(b.x + a, b.y + c) > 0.3) wet.push([b.x + a, b.y + c]);
         }
     }
+    // a wide, deep edge carries a raft of it, a trickle only a few sticks
+    room = tips.reduce((q, [a, c]) => q + min(T.depthAt(a, c), 0.4) * 16, 0) + wet.length;
     seen = [x, y, now];
   }
   function drift(dt, cam) {
@@ -352,7 +365,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
     for (const b of bits) {
       if (b.age < 0) {
         const from = tips.length && (b.i % 4 || !wet.length) ? tips : wet;
-        if (!from.length) {
+        if (!from.length || (rnd(b.i, b.j, 77) * bits.length) / 2 > room) {
           b.o.setMatrixAt(b.i, mat.makeScale(0, 0, 0));
           b.o.instanceMatrix.needsUpdate = true;
           continue;
@@ -383,7 +396,7 @@ void main(){vec2 p=vec2(vP.x,-vP.z);Flood w=flood(p);float d=w.d,V=w.V,A=abs(V);
         b.y += (v * b.lag + n.u * sway) * dt;
         b.turn += (b.spin * (front ? 1.6 * sin(clock * 1.3 + b.i) : 1) + 0.55 * sin(2 * (Math.atan2(n.v, n.u) - b.turn)) * min(1, l / 2) * (b.j === 2 ? 0.2 : 1)) * dt;
         b.age += dt;
-        k = min(1, b.age / 0.8);
+        k = min(1, b.age / 0.8) * cl(T.depthAt(b.x, b.y) / 0.05 + (b.j === 2 ? 0.6 : 0.2));
         if (!front && (T.depthAt(b.x, b.y) < 0.12 || (l < 0.12 && b.age > 6))) b.age = -1;
       }
       b.o.setMatrixAt(
