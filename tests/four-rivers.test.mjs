@@ -6,12 +6,12 @@ import { gunzipSync } from "node:zlib";
 
 const root = new URL("../", import.meta.url);
 registerHooks({ resolve: (name, context, next) => next(name.startsWith("/projects/") ? new URL("." + name, root).href : name, context) });
-const { acresAt, decode, FT, fromKey, toKey } = await import("../projects/four-rivers-3d/model.js");
-const { rivers } = await import("../projects/four-rivers-3d/rivers.js");
+const { acresAt, decode, FT, fromKey, toKey } = await import("../projects/four-rivers/model.js");
+const { rivers } = await import("../projects/four-rivers/rivers.js");
 const bonneville = await import("../projects/lake-bonneville/model.js");
 
 const read = path => readFileSync(new URL(path, root));
-const data = "projects/four-rivers-3d/data/";
+const data = "projects/four-rivers/data/";
 const facts = JSON.parse(read(data + "rivers.json"));
 // Miles, fall in feet and winding, as printed on the Day 26 posters.
 const posters = { sevier: [34, 72, 2.26], musselshell: [27, 117, 2.53], sacramento: [20, 37, 1.84], snake: [30, 193, 2.41] };

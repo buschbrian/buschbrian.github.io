@@ -119,4 +119,5 @@ dialog :focus-visible { outline-color: #b2401f; }
   #trip { top: auto; bottom: 218px; font-size: 14px; }
   .flying #card { visibility: hidden; }
 }
+@media (max-width: 360px) { #rivers button { font-size: 12.5px; padding: 0 3px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

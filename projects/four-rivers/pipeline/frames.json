@@ -1,0 +1,92 @@
+{
+  "sevier": {
+    "name": "Sevier River",
+    "epsg": 26912,
+    "box": [
+      375090,
+      4362450,
+      394780,
+      4379440
+    ],
+    "basins": [
+      "16030005"
+    ],
+    "tiles": [
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x37y437_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x37y438_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x38y437_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x38y438_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x39y437_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_Southern_B1_2018/TIFF/USGS_one_meter_x39y438_UT_Southern_B1_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_StatewideCenSouth_2020_A20/TIFF/USGS_1M_12_x37y437_UT_StatewideCenSouth_2020_A20.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_StatewideCenSouth_2020_A20/TIFF/USGS_1M_12_x37y438_UT_StatewideCenSouth_2020_A20.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_StatewideCenSouth_2020_A20/TIFF/USGS_1M_12_x38y438_UT_StatewideCenSouth_2020_A20.tif",
+      "StagedProducts/Elevation/1m/Projects/UT_StatewideCenSouth_2020_A20/TIFF/USGS_1M_12_x39y438_UT_StatewideCenSouth_2020_A20.tif"
+    ]
+  },
+  "musselshell": {
+    "name": "Musselshell River",
+    "epsg": 26913,
+    "box": [
+      274540,
+      5212550,
+      280130,
+      5229800
+    ],
+    "basins": [
+      "10040205"
+    ],
+    "tiles": [
+      "StagedProducts/Elevation/1m/Projects/MT_Statewide_Phase4_B22/TIFF/USGS_1M_13_x27y522_MT_Statewide_Phase4_B22.tif",
+      "StagedProducts/Elevation/1m/Projects/MT_Statewide_Phase4_B22/TIFF/USGS_1M_13_x27y523_MT_Statewide_Phase4_B22.tif",
+      "StagedProducts/Elevation/1m/Projects/MT_Statewide_Phase4_B22/TIFF/USGS_1M_13_x28y522_MT_Statewide_Phase4_B22.tif",
+      "StagedProducts/Elevation/1m/Projects/MT_Statewide_Phase4_B22/TIFF/USGS_1M_13_x28y523_MT_Statewide_Phase4_B22.tif"
+    ]
+  },
+  "sacramento": {
+    "name": "Sacramento River",
+    "epsg": 26910,
+    "box": [
+      583800,
+      4382000,
+      593980,
+      4399260
+    ],
+    "basins": [
+      "18020104",
+      "18020157"
+    ],
+    "tiles": [
+      "StagedProducts/Elevation/1m/Projects/CA_NoCAL_Wildfires_B2_2018/TIFF/USGS_1m_x58y439_CA_NoCAL_Wildfires_B2_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/CA_NoCAL_Wildfires_B2_2018/TIFF/USGS_1m_x58y440_CA_NoCAL_Wildfires_B2_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/CA_NoCAL_Wildfires_B2_2018/TIFF/USGS_1m_x59y439_CA_NoCAL_Wildfires_B2_2018.tif",
+      "StagedProducts/Elevation/1m/Projects/CA_NoCAL_Wildfires_B2_2018/TIFF/USGS_1m_x59y440_CA_NoCAL_Wildfires_B2_2018.tif"
+    ]
+  },
+  "snake": {
+    "name": "Little Snake River",
+    "epsg": 26913,
+    "box": [
+      260580,
+      4539040,
+      280270,
+      4548490
+    ],
+    "basins": [
+      "14050003"
+    ],
+    "tiles": [
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x26y454_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x26y455_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x27y454_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x27y455_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x28y454_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/CO_NorthwestCO_2020_D20/TIFF/USGS_1M_13_x28y455_CO_NorthwestCO_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/WY_SouthCentral_2020_D20/TIFF/USGS_1M_13_x26y455_WY_SouthCentral_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/WY_SouthCentral_2020_D20/TIFF/USGS_1M_13_x27y455_WY_SouthCentral_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/WY_SouthCentral_2020_D20/TIFF/USGS_1M_13_x28y455_WY_SouthCentral_2020_D20.tif",
+      "StagedProducts/Elevation/1m/Projects/WY_Southeast_D24/TIFF/USGS_1M_13_x27y455_WY_Southeast_D24.tif",
+      "StagedProducts/Elevation/1m/Projects/WY_Southeast_D24/TIFF/USGS_1M_13_x28y455_WY_Southeast_D24.tif"
+    ]
+  }
+}

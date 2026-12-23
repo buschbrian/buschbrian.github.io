@@ -3,7 +3,18 @@
 // arm or bay it joins, so the water here follows walls, causeways and diked ponds, not just a contour. A finer terrain
 // patch (200 m vertices, 40 m shading) replaces the West's 2 km mesh over the basin.
 
+import { unpack } from '/projects/lake-bonneville/model.js';
+import { halves } from '/projects/lake-bonneville/grids.js';
+
 const FT = 0.3048;
+
+// The elevation grid is stored as in the Lake Bonneville map: 5 cm steps up to 16 m above the datum, where a lake
+// could stand, and half meters above that.
+function elevations(buffer, w, h) {
+  const codes = unpack(new Uint8Array(buffer), w, h), out = new Float32Array(codes.length);
+  for (let i = 0; i < out.length; i++) out[i] = codes[i] < 320 ? codes[i] * 0.05 : 16 + (codes[i] - 320) * 0.5;
+  return halves(out);
+}
 
 // The recap terrain's Albers (GRS80), forward, for the labels: Snyder, Map Projections (1987), eqs. 14-12 to 14-15.
 function albers(proj) {
@@ -43,7 +54,7 @@ export default async function build(ctx) {
   // ---- textures: elevation (half float, metres NAVD 88 less M.demDatum) and the flood's first step and region ----
   if (M.demDatum === undefined || M.mesh.x0 === undefined) throw new Error('day08 assets predate the registration fix; rerun src/explore_prep_day08.py');
   const DATUM = M.demDatum;
-  const demTex = new THREE.DataTexture(new Uint16Array(demBuf), G.w, G.h, THREE.RedFormat, THREE.HalfFloatType);
+  const demTex = new THREE.DataTexture(elevations(demBuf, G.w, G.h), G.w, G.h, THREE.RedFormat, THREE.HalfFloatType);
   demTex.magFilter = demTex.minFilter = THREE.LinearFilter; demTex.needsUpdate = true;
   const f3 = new Uint8Array(floodBuf), rg = new Uint8Array(G.w * G.h * 2);
   for (let i = 0, n = G.w * G.h; i < n; i++) { rg[2 * i] = f3[3 * i]; rg[2 * i + 1] = f3[3 * i + 1] | (f3[3 * i + 2] << 4); }
@@ -113,6 +124,12 @@ export default async function build(ctx) {
       float a = wetCell((i + vec2(0.5, 0.5)) * texel, southFt), b = wetCell((i + vec2(1.5, 0.5)) * texel, southFt);
       float c = wetCell((i + vec2(0.5, 1.5)) * texel, southFt), d = wetCell((i + vec2(1.5, 1.5)) * texel, southFt);
       return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    // The flood decides which cells are wet. Inside them and one cell beyond, the drawn shore follows the ground at the
+    // same half-foot step, so it is not a staircase of 40 m cells.
+    float nearWet(vec2 uv, float southFt) {
+      return max(wetCell(uv, southFt), max(max(wetCell(uv + vec2(texel.x, 0.0), southFt), wetCell(uv - vec2(texel.x, 0.0), southFt)),
+        max(wetCell(uv + vec2(0.0, texel.y), southFt), wetCell(uv - vec2(0.0, texel.y), southFt))));
     }
     float bedDepth(vec2 uv, float southFt, float reg) { return levelFt(southFt, reg) * ${FT} - elev(uv); }`;
   const patchMat = new THREE.ShaderMaterial({
@@ -185,17 +202,25 @@ export default async function build(ctx) {
         float cov = wetCov(uv, S);
         float aa = clamp(fwidth(cov), 0.05, 0.5);
         float edgeA = smoothstep(0.5 - aa, 0.5 + aa, cov);
+        float top = levelFt(base + stepOf(S) * stepFt, cellOf(uv).y == 1.0 ? 1.0 : 2.0) * 0.3048 - elev(uv);
+        float slope = max(fwidth(top), 0.02);
+        // Walls and dikes hold water back where the ground alone would not, so a dry cell needs a wet neighbor.
+        edgeA = max(edgeA * smoothstep(-0.35, -0.05, top), nearWet(uv, S) * smoothstep(-0.5, 0.5, top / slope));
         if (edgeA < 0.01) discard;
         vec3 c0 = cellOf(uv);
         float d = max(bedDepth(uv, S, c0.y), 0.0);           // depth for shading only
         bool before = wetCell(uv, todayS) > 0.5;
         // each water keeps the card's hue, from a light shallow tint to a deep one as the bed falls away
         vec3 sh, dp;
-        if (!before) { sh = vec3(0.30, 0.66, 0.95); dp = vec3(0.05, 0.27, 0.70); }          // water back
-        else if (c0.y == 1.0) { sh = vec3(0.62, 0.52, 0.72); dp = vec3(0.30, 0.21, 0.42); } // North Arm
-        else { sh = vec3(0.52, 0.64, 0.74); dp = vec3(0.18, 0.28, 0.42); }                  // South Arm and bays
+        if (!before) { sh = vec3(0.36, 0.74, 0.86); dp = vec3(0.04, 0.30, 0.62); }          // water back
+        else if (c0.y == 1.0) { sh = vec3(0.74, 0.56, 0.72); dp = vec3(0.34, 0.16, 0.38); } // North Arm
+        else { sh = vec3(0.46, 0.68, 0.72); dp = vec3(0.07, 0.24, 0.40); }                  // South Arm and bays
         float k = 1.0 - exp(-d / 3.0);
         vec3 col = mix(sh, dp, k);
+        // the lake bed shows through as faint relief, so drowned bars and shelves can be read
+        float bx = elev(uv + vec2(texel.x * 2.0, 0.0)) - elev(uv - vec2(texel.x * 2.0, 0.0));
+        float by = elev(uv + vec2(0.0, texel.y * 2.0)) - elev(uv - vec2(0.0, texel.y * 2.0));
+        col *= 1.0 + clamp((bx + by * 0.5) * 0.22, -0.16, 0.16);
         // gentle wind ripples, a slope field from two drifting octaves, calmed once a pixel outgrows them
         float pxKm = length(fwidth(vW.xz));
         float calm = 1.0 - smoothstep(0.02, 0.2, pxKm);
@@ -266,6 +291,7 @@ export default async function build(ctx) {
     }
     boxes.length = 0;
     for (const t of tags) {
+      if (!t.w) { t.el.style.display = 'block'; t.w = t.el.offsetWidth; t.h = t.el.offsetHeight; t.el.style.display = t.shown ? 'block' : 'none'; }   // the page was hidden when this layer was attached
       _v.copy(t.p).project(camera);
       let show = !(_v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05), x0 = 0, y0 = 0;
       if (show) {
@@ -360,7 +386,10 @@ export default async function build(ctx) {
     ['4,205 ft', 4205.0, 'Top of healthy range'],
     ['Record high', M.gauge.high[1], `${mon(highD)}, record high`],
   ];
-  world.view = viewOf(new THREE.Vector3(-44, surf(HV, -44, -118), -118), 165, 0.78);
+  // On a wide window the panel covers the right side, so the camera looks to the right of the lake.
+  const aside = innerWidth > 900 ? 17 : 0;
+  world.view = viewOf(new THREE.Vector3(-44 + aside, surf(HV, -44, -118), -118), 172, 0.86);
+  world.dof = false;   // blur hides the shoreline, which is the subject
   world.minDist = 2; world.maxDist = 1500;
   // Play: the level follows the monthly record, interpolated between months, while the camera eases over two seconds
   // onto the whole lake and then drifts slowly round it; any drag or zoom hands the camera back.
@@ -445,8 +474,8 @@ export default async function build(ctx) {
     <div class="row" style="justify-content:space-between"><span><b id="d08-area"></b><br><span id="d08-area-km" style="opacity:.7"></span></span><span style="text-align:right"><b id="d08-vol"></b><br><span id="d08-vol-km" style="opacity:.7"></span></span></div>
     <div id="d08-delta" style="color:#ffc79a"></div>
     <div style="font-size:11px;opacity:.65">Modeled area and volume from the 20 m flood, interpolated between half-foot steps.</div>
-    <div class="row"><span class="sw" style="background:#a493bd"></span>North Arm today <span class="sw" style="background:#8fa6bd;margin-left:8px"></span>South Arm today</div>
-    <div class="row"><span class="sw" style="background:#4596e3"></span>Water back <span class="sw" style="background:#cfdcea;margin-left:8px"></span>Ground up to 4,205 ft
+    <div class="row"><span class="sw" style="background:#af91b7"></span>North Arm today <span class="sw" style="background:#729cb5;margin-left:8px"></span>South Arm today</div>
+    <div class="row"><span class="sw" style="background:#75b3d8"></span>Water back <span class="sw" style="background:#a4abb7;margin-left:8px"></span>Ground up to 4,205 ft
       <button id="d08-wash" style="padding:2px 6px;margin-left:auto">${common.wash.value ? 'Hide' : 'Show'}</button></div>
     <div class="hint">Levels are in NGVD 29 ft. The North Arm stays 0.3 ft below the South Arm (today’s gap), as on the card. Water floods each arm and bay at 20 m in half-foot steps. Causeways, rail, and dikes act as walls, and diked ponds stay dry. The shoreline shows the step at or below the chosen level. The posted 10 m map gives +474 sq mi and +5.7 million acre-ft at 4,198 ft. Terrain uses 3x vertical exaggeration. This view shows a shoreline at a stated level, not a forecast.</div>
     <div class="credit">USGS topobathymetric model and area–volume tables (Root, 2023); USGS gauges 10010000 and 10010100; © OpenStreetMap contributors (walls); Great Salt Lake Strike Team (healthy range).</div>`;

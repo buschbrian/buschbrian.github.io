@@ -139,7 +139,9 @@ function tip(spot, x, y) {
 // Tell the scene which part of the window no panel covers.
 function layout() {
   const card = get("card").getBoundingClientRect(), deck = get("deck").getBoundingClientRect(), wide = innerWidth > 900;
-  view.room({ left: wide ? card.right + 30 : 26, right: innerWidth - (wide ? 90 : 34), top: wide ? 92 : card.bottom + 26, bottom: deck.top - 26 });
+  view.room({ left: wide ? card.right + 30 : 26, right: innerWidth - (wide ? 90 : innerWidth > 420 ? 34 : 70), top: wide ? 92 : card.bottom + 26, bottom: deck.top - 26 });
+  // On a phone the zoom buttons go below the card, whose height depends on the river.
+  document.querySelector(".tools").style.top = innerWidth > 420 ? "" : `${card.bottom + 10}px`;
 }
 
 async function start() {
