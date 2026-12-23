@@ -146,7 +146,7 @@ def read(tag):
 if __name__ == "__main__":
     first, *rest = [read(t) for t in sys.argv[1:]]
     slim = [dict(run=r["run"], culvertOpen=r["culvertOpen"], averaging=r["averaging"], places=[{k: p[k] for k in ("id", "arrives", "peak", "peakAt", "speed")} | ({"wetMost": p["wetMost"]} if "wetMost" in p else {}) for p in r["places"]], road={k: {a: b for a, b in v.items() if a not in ("every5", "depth")} for k, v in r["road"].items()}, flow={k: v for k, v in r["flow"].items() if not isinstance(v, (list, dict))}) for r in rest]
-    note = "All modelled, not measured. Heights are meters above 1600 m, depths meters, speeds meters a second, flows cubic meters a second. Lists run every 5 minutes from 12:00 to 2:20 p.m."
+    note = "All modeled, not measured. Heights are meters above 1600 m, depths meters, speeds meters a second, flows cubic meters a second. Lists run every 5 minutes from 12:00 to 2:20 p.m."
     raw = json.dumps(dict(note=note, times=EVERY5.tolist(), **first, tests=slim), separators=(",", ":"))
     open(O + "trail_facts.json", "w").write(raw)
     print("bytes", len(raw))
