@@ -137,7 +137,7 @@ void main() {
 }`;
 
 export const landFragment = info => common(info) + `
-uniform sampler2D uPlane, uDetail, uLightBasin, uLightRing, uLightWest, uRoute, uShadow;
+uniform sampler2D uPlane, uDetail, uLightBasin, uLightRing, uLightWest, uRoute, uFlood, uShadow;
 uniform float uTime, uPeak, uSpill, uLines, uToday, uShadowOn, uBow;
 uniform vec4 uOld;  // lake planes of the four named shorelines
 uniform vec4 uSeen; // 1 when the lake has already left that shoreline
@@ -288,13 +288,20 @@ void main() {
       foam += noised((at - vec2(b * 5., 0.) + 31.) / 1.7).x * (1. - abs(2. * b - 1.));
       foam = foam * .65 + .35 * noised((at - vec2(uTime * 4., 0.)) / .62).x;
       foam = mix(foam, .45, smoothstep(.12, .45, pixel / .62)); // too small to see from far away
-      float front = smoothstep(along - .05, along + .03, uSpill * 1.35);
-      float body = max(smoothstep(.16, .40, wide) * front, smoothstep(.62, .86, wide) * .85); // a thin line shows the way first
-      vec3 flood = mix(${paint(0x3f9aa8)}, ${paint(0x1c5c86)}, smoothstep(.4, .95, wide));
-      flood = mix(flood, ${paint(0xeaf6f2)}, smoothstep(.52, .86, foam) * .72 * front);
-      flood = mix(flood, ${paint(0xf6fbf8)}, (1. - smoothstep(.02, .09, uSpill * 1.35 - along)) * front * .8);
-      flood = mix(flood, ${paint(0xe5f3ee)}, (1. - smoothstep(.30, .60, wide)) * .55);
-      color = mix(color, flood * (.62 + .55 * light), body * (wet ? 1. - smoothstep(-.75, .75, over / edge) : 1.));
+      // The wave arrives, fills the valley and starts to drain while the lake is still falling.
+      vec2 low = textureLod(uFlood, r, at_).rg;
+      float ahead = uSpill * 1.35 - low.r, front = smoothstep(-.02, .03, ahead);
+      float stage = smoothstep(-.02, .16, ahead) * (1. - .45 * smoothstep(.45, 1.1, ahead)) * smoothstep(0., .05, 1. - low.r);
+      float under = stage * .95 - low.g, bank = clamp(fwidth(low.g), .004, .06); // the edge of the frame has no true slope
+      float fills = front * smoothstep(-.5, .8, under / bank);
+      float line = max(smoothstep(.16, .40, wide) * smoothstep(along - .05, along + .03, uSpill * 1.35), smoothstep(.62, .86, wide) * .85); // a thin line shows the way first
+      float body = max(line, fills);
+      vec3 flood = mix(${paint(0x5fa9ad)}, ${paint(0x1c5c86)}, smoothstep(0., .62, max(under, smoothstep(.55, .95, wide) * .5)));
+      flood = mix(flood, ${paint(0xeaf6f2)}, smoothstep(.55, .88, foam) * mix(.26, .72, smoothstep(.35, .8, wide)) * front);
+      flood = mix(flood, ${paint(0xf6fbf8)}, (1. - smoothstep(.0, .06, ahead)) * front * .8);
+      flood = mix(flood, ${paint(0xf0f8f3)}, (1. - smoothstep(.4, 2.2, abs(under) / bank)) * fills * .6);
+      flood = mix(flood, ${paint(0xe5f3ee)}, (1. - smoothstep(.30, .60, wide)) * .55 * (1. - fills));
+      color = mix(color, flood * (.68 + .46 * light), body * (wet ? 1. - smoothstep(-.75, .75, over / edge) : 1.));
     }
   }
 
