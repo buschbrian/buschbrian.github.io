@@ -19,7 +19,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 - **Evening light.** The sun is 21 degrees up at the stops and 28 in the ground image, from the same direction. At 17 degrees, tree shadow covered the lead deer at the junipers.
 - **Walk.** `gait.js` works out each leg from the ground under it. We found no published walking measurements for deer, so stride timing and joint ranges were compared with studies of sheep, goats, horses, cattle and giraffes. Some of those were read only as abstracts or search excerpts. The hip still swings through about 41 degrees, more than the 16 to 32 degrees given for sheep, horses and cattle. Tests hold hoof slides under 2 cm for one deer, walking and stopping. In the scene, where the deer also turn, the largest slide measured over a whole step was 7.3 cm.
 - **three.js.** The scene uses the copy in `projects/30-day-map-challenge-explorer/three/`. Do not add a second copy.
-- **Film.** The film is silent, 91 seconds long and 20 MB at 1600 by 900. It was made again on December 23 with the rebuilt scene and the crossing. The three seconds that show the first version of the scene come from the earlier film, because that version is not kept. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
+- **Film.** The film is silent, 91 seconds long and 20 MB at 1600 by 900. It was made again on December 23 with the rebuilt scene, the crossing, the new deer and the small figures on the map. The three seconds that show the first version of the scene come from the earlier film, because that version is not kept. Moving grass needs a higher bit rate than the other films. The 1920 by 1080 copy for social posts is not in the repository.
 
 ## Results of the checks
 
@@ -30,7 +30,7 @@ This note records the decisions and checks behind [the 3D scene](/projects/mule-
 | Film | 2,731 frames |
 | Widths | No sideways scroll at 320, 500, 768, 1024 and 1440 pixels. No real phone was tested. |
 | Speed before the lidar version | About 18 to 28 frames a second at the stops at 1440 by 810 on Intel Iris Xe graphics, with other programs running. No other graphics card was tested. |
-| Speed now | 6 to 9 ms a frame at 1512 by 860 on an Apple M6, and 10 to 15 ms at 2646 by 1505. Not tested on slower graphics. |
+| Speed now | 6 to 10 ms a frame at the stops and about 4 ms on the map, at 1512 by 860 on an Apple M6. A later run on the same laptop, while it was busier, took 11 to 22 ms at the stops. The version before the new deer took 11 to 21 ms in that same run. At 2646 by 1505, that run took 20 to 35 ms. Not tested on slower graphics. |
 | Opening before the lidar version | About 8.5 seconds on the same laptop from a local server, with other programs running |
 
 ## Rebuild
