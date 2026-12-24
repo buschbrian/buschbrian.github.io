@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="22">
+<html lang="en" data-day="22">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="A 3D view of map distortion in Utah. Compare the draft 2022 state plane zones with other coordinate systems through a lens.">
-  <meta name="theme-color" content="#0b0f1c">
+  <meta name="description" content="Every map projection is a sheet of paper near a curved Earth. See five of Utah's in 3D, from one sheet to 79, and how far each one is from the ground.">
+  <meta name="theme-color" content="#f1e7d6">
   <title>79 ways to flatten Utah in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
@@ -14,43 +14,67 @@
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/flatten-utah-3d/">
   <meta property="og:title" content="79 ways to flatten Utah in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="A 3D view of map distortion in Utah. Compare the draft 2022 state plane zones with other coordinate systems through a lens.">
+  <meta property="og:description" content="Every map projection is a sheet of paper near a curved Earth. See five of Utah's in 3D, from one sheet to 79, and how far each one is from the ground.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/flatten-utah-3d.jpg">
-  <meta property="og:image:alt" content="The 79 draft state plane zones of Utah in 3D. A round lens shows the distortion of a second coordinate system.">
+  <meta property="og:image:alt" content="Utah in 3D with one sheet of paper through it. The high middle of the state stands above the paper and the deserts lie below it.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/flatten-utah-3d/">
-  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/flatten-utah-3d/paper.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/flatten-utah-3d/app.js"></script>
 </head>
 <body>
-<main id="intro">
-  <picture>
-    <source type="image/webp" srcset="/assets/images/r/flatten-utah-3d-480.webp 480w, /assets/images/r/flatten-utah-3d-960.webp 960w, /assets/images/r/flatten-utah-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/flatten-utah-3d.jpg" alt="The 79 draft state plane zones of Utah in 3D. A round lens shows the distortion of a second coordinate system." width="1440" height="900">
-  </picture>
-  <div id="intro-copy">
-    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+<main id="experience">
+  <section id="map" aria-label="3D map of Utah and its map projections">
+    <canvas tabindex="0" aria-label="Utah in 3D with sheets of paper through it. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom. Home resets the view."></canvas>
+    <div class="labels" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div class="end"><a href="/notes/79-ways-to-flatten-utah/">Day 22 posters</a><button type="button" id="about">About the data</button></div>
+  </header>
+  <section id="card" aria-label="About this view">
     <h1>79 ways to flatten Utah</h1>
-    <p>A flat map makes some distances longer and some shorter. This scene shows that change in feet per mile for the 79 draft zones of the State Plane Coordinate System of 2022. Move the lens to compare another coordinate system.</p>
-    <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
-      <a href="/notes/79-ways-to-flatten-utah/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
-    </div>
-    <p class="hint">The scene downloads about 10 MB. It works best on a computer with a graphics card.</p>
-    <p id="status" role="status"></p>
+    <p id="text" aria-live="polite">The Earth curves and paper does not.</p>
+    <p id="score"><strong id="share"></strong><span id="of"></span></p>
+    <div id="key"><span class="ends"><span>Map mile too short</span><span>too long</span></span><div id="ramp" aria-hidden="true"></div><div id="steps" aria-hidden="true"></div><small>feet per mile</small></div>
+    <div id="find" hidden><label for="zone">Go to a zone</label><select id="zone"></select></div>
+  </section>
+  <div class="tools" role="group" aria-label="View">
+    <button type="button" id="in" aria-label="Zoom in">+</button>
+    <button type="button" id="out" aria-label="Zoom out">−</button>
+    <button type="button" id="reset" aria-label="Reset view">↺</button>
   </div>
+  <div class="switches">
+    <button type="button" id="curve" aria-pressed="true">Curve of the Earth</button>
+    <button type="button" id="cut" aria-pressed="false">Cut it open</button>
+    <div id="cut-at" hidden><label for="where-cut">Slide the cut north or south</label><input id="where-cut" type="range" min="10" max="960" value="420"></div>
+  </div>
+  <section id="deck" aria-label="Coordinate systems">
+    <div id="systems" role="group" aria-label="Sheets of paper"></div>
+    <button type="button" id="play">Play the story</button>
+  </section>
+  <div id="tip" hidden></div>
+  <p id="load" role="status">Loading Utah…</p>
+  <noscript><p>This map needs JavaScript. <a href="/notes/79-ways-to-flatten-utah/">The Day 22 posters show the same zones.</a></p></noscript>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/79-ways-to-flatten-utah/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
-</div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of my <a href="/notes/79-ways-to-flatten-utah/">Day 22 posters</a> for the 2026 30 Day Map Challenge. The posters colored Utah by how long a mapped mile is. This scene shows why.</p>
+  <h3>What the paper is</h3>
+  <p>A projection stretches distances by an amount that changes from place to place, and height above sea level shrinks them again when they are brought down to the map. At one height the two cancel, and a mile on the ground is a mile on the map. The paper is drawn at that height. It is a picture of the error, worked out from each projection’s scale factor, and not how a projection is built.</p>
+  <p>Every 3,960 feet or so between the paper and the ground adds one foot per mile. When the ground is above the paper, a mapped mile comes out short. When it is below, the mile comes out long.</p>
+  <h3>What is stretched</h3>
+  <p>Heights, the curve of the Earth and the paper are all drawn 12 times too tall, so they still fit each other. Close views of a zone use 4 or 7 times. With the curve on, each sheet is straight in one direction, because a sheet can roll but not stretch. With it off, the ground lies flat and the paper takes the curve.</p>
+  <h3>Why some sheets lean</h3>
+  <p>A sheet is level only along the line it is built on. Many of the 79 zones put that line far outside the zone. The one over Boulder Mountain uses the 34th parallel, in Arizona, so its paper climbs about 72 meters per kilometer to the north. The ground there climbs about 65.</p>
+  <h3>Limits</h3>
+  <p>The 2022 zones are a draft on a reference frame that is not in use yet. The comparison uses only the projections, so the frame does not change it. The colors come from ground averaged over 200 meters, and the shares and ranges from a 1-kilometer grid with 400-meter ground, as on the posters. Real peaks and canyon floors go a little further. The sheets meet the zone outlines within about 200 meters.</p>
+  <h3>Sources</h3>
+  <p>The National Geodetic Survey and the State of Utah designed the 2022 zones. The zone shapes and definitions come from the <a href="https://gis.utah.gov/products/sgid/cadastre/spcs2022/">Utah Geospatial Resource Center</a> and the <a href="https://beta.ngs.noaa.gov/SPCS/">National Geodetic Survey</a>. The 1983 zones follow county lines from the same state data, which also has the lakes. Elevation comes from the USGS 3D Elevation Program. I worked through the data and the page with Claude.</p>
+</dialog>
 </body>
 </html>
