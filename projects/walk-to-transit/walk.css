@@ -159,3 +159,6 @@ h2.none { color: var(--rose); }
   #scale { display: none; }
   #play { grid-column: 4; grid-row: 1; }
 }
+@media (max-width: 760px) and (max-height: 520px) {
+  #ticks span:nth-child(even) { visibility: hidden; }
+}

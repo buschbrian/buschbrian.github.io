@@ -164,7 +164,7 @@ export function stage(root, { picked, hovered }) {
     look(x, y, distance, { turn = -18, tilt = 47, time = 0 } = {}) {
       const target = new THREE.Vector3(x / M, 0, H - y / M), a = turn * RAD, t = tilt * RAD;
       const from = target.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)).multiplyScalar(distance));
-      if (!time) { controls.target.copy(target); camera.position.copy(from); controls.update(); return api.draw(); }
+      if (!time) { flight = null; controls.target.copy(target); camera.position.copy(from); controls.update(); return api.draw(); }
       flight = { start: performance.now(), time, a: [camera.position.clone(), controls.target.clone()], b: [from, target] };
       api.draw();
     },

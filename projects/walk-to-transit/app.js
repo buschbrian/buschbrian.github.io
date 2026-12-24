@@ -21,9 +21,19 @@ const stopName = name => name.replace(/\s*\(([NSEW]B)\)\s*$/, (_, side) => `, ${
 const phone = () => innerWidth <= 760 && innerHeight > 520, SHOWN = () => phone() || innerHeight <= 520 ? 1 : innerHeight <= 800 ? 3 : 4;
 const click = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
 // Sunrise was about 7:05 am and sunset about 5:20 pm in early November.
-const night = s => { const h = s / 3600, step = (a, b) => ease(Math.min(1, Math.max(0, (h - a) / (b - a)))); return 1 - step(6.5, 7.4) + step(16.9, 18); };
+// The clock never rests between .46 and .56, where the ground is a middle gray that hides the streets.
+const night = s => {
+  const h = s / 3600, step = (a, b) => ease(Math.min(1, Math.max(0, (h - a) / (b - a)))), v = 1 - step(6.5, 7.4) + step(16.9, 18);
+  return v <= .46 || v >= .56 ? v : v < .51 ? .46 : .56;
+};
 
 const wide = () => 175 * Math.max(1, 1.25 / (innerWidth / innerHeight)); // units away to see the whole city
+const needed = () => state.spot ? map.fit(18) : wide();
+let framed = 1;
+function frame(time = 0) {
+  const { size } = data.ground, { x, y } = state.spot ?? { x: size[0] * .5, y: size[1] * .47 };
+  map.look(x, y, framed = needed(), { time: reduced.matches ? 0 : time });
+}
 // The light moves toward the hour at a steady pace, so a jump on the clock is a short sunset and not a flash.
 let light = 0, lighting = 0;
 function dusk() {
@@ -103,7 +113,7 @@ function start(spot, { fly = false, name = "" } = {}) {
   for (const b of document.querySelectorAll("#starts button")) b.setAttribute("aria-pressed", b.textContent === name);
   $("#door").hidden = false; $("#hint").textContent = `${click} any street to start somewhere else.`;
   fit();
-  if (fly) map.look(spot.x, spot.y, map.fit(18), { time: reduced.matches ? 0 : 1500 });
+  if (fly) frame(1500); else framed = needed();
   const reached = m => state.reach.filter(r => r[1] <= m).length;
   const say = m => {
     const had = reached(state.walked);
@@ -132,7 +142,7 @@ function clear() {
   for (const b of document.querySelectorAll("#starts button")) b.setAttribute("aria-pressed", false);
   $("#door").hidden = true; $("#hint").textContent = `${click} any street to start a walk.`; document.body.classList.remove("walking");
   fit();
-  map.look(data.ground.size[0] * .5, data.ground.size[1] * .47, wide(), { time: reduced.matches ? 0 : 1200 });
+  frame(1200);
 }
 
 // The open part of the window, between the panels.
@@ -182,14 +192,11 @@ async function open() {
   map.labels([{ name: "start", text: "Start", kind: "start", x: 0, y: 0, show: false, up: .3 },
     { name: "half", text: "Half a mile", kind: "half", x: 0, y: 0, show: false }, ...LABELS.map(([text, x, y, kind]) => ({ name: text, text, x, y, kind }))]);
   fit();
-  let shape = innerWidth / innerHeight;
   addEventListener("resize", () => {
-    const now = innerWidth / innerHeight, turned = Math.max(now / shape, shape / now) > 1.15; // not for a phone's address bar
     if (state.spot) list();
     fit();
-    if (!turned) return;
-    shape = now;
-    if (state.spot) map.look(state.spot.x, state.spot.y, map.fit(18)); else map.look(data.ground.size[0] * .5, data.ground.size[1] * .47, wide());
+    const now = needed();
+    if (Math.max(now / framed, framed / now) > 1.12) frame(); // the circle has that much room to spare, so a phone's address bar moves nothing
   });
   chart(); show();
   for (const [name, x, y] of STARTS) {
@@ -205,7 +212,7 @@ async function open() {
   });
   $("#city").addEventListener("click", clear);
   $("#more").addEventListener("click", () => { state.all = !state.all; list(); });
-  map.look(ground.size[0] * .5, ground.size[1] * .47, wide());
+  frame();
   document.body.classList.add("ready"); $("#load").hidden = true;
   $("#hint").textContent = `${click} any street to start a walk.`;
   const [name, x, y] = STARTS[0];
