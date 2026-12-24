@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="6">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="W. H. Holmes’s 1882 view of Zion, redrawn in 3D from elevation data of the U.S. Geological Survey (USGS) 3D Elevation Program.">
-  <meta name="theme-color" content="#0b0f1c">
-  <title>Holmes’s Zion, redrawn from 3DEP in 3D | Brian Busch, GISP</title>
+  <meta name="description" content="W. H. Holmes’s 1882 view of Zion as a place to look around in: a pen-and-ink landscape drawn live from lidar and elevation data, next to the original plate.">
+  <meta name="theme-color" content="#fdecc3">
+  <title>Holmes’s 1882 Zion in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
@@ -13,44 +13,74 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/holmes-zion-3d/">
-  <meta property="og:title" content="Holmes’s Zion, redrawn from 3DEP in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="W. H. Holmes’s 1882 view of Zion, redrawn in 3D from elevation data of the U.S. Geological Survey (USGS) 3D Elevation Program.">
+  <meta property="og:title" content="Holmes’s 1882 Zion in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="W. H. Holmes’s 1882 view of Zion as a place to look around in: a pen-and-ink landscape drawn live from lidar and elevation data, next to the original plate.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/holmes-zion-3d.jpg">
-  <meta property="og:image:alt" content="The West Temple and the towers of Zion in an ink drawing style, made from 3D terrain.">
+  <meta property="og:image:alt" content="A wide pen-and-ink view of Zion on tan paper, with junipers in front and the West Temple beyond, drawn from lidar and elevation data.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/holmes-zion-3d/">
-  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
-  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <link rel="stylesheet" href="/projects/holmes-zion-3d/plate.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js" } }</script>
 </head>
 <body>
-<main id="intro">
-  <picture>
-    <source type="image/webp" srcset="/assets/images/r/holmes-zion-3d-480.webp 480w, /assets/images/r/holmes-zion-3d-960.webp 960w, /assets/images/r/holmes-zion-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/holmes-zion-3d.jpg" alt="The West Temple and the towers of Zion in an ink drawing style, made from 3D terrain." width="1440" height="900">
-  </picture>
-  <div id="intro-copy">
-    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
-    <h1>Holmes’s Zion, redrawn from 3DEP</h1>
-    <p>W. H. Holmes’s panorama of Zion was published in 1882. This scene draws the same view from elevation data of the USGS 3D Elevation Program (3DEP). Change the drawing style, or compare the scene with the 1882 plate.</p>
-    <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
-      <a href="/notes/holmes-zion-panorama/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
+<main>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div class="end"><a href="/notes/holmes-zion-panorama/">Day 6 map</a><button type="button" id="about">About the drawing</button></div>
+  </header>
+  <section id="picture" aria-label="The drawing">
+    <div id="view">
+      <canvas tabindex="0" aria-label="A pen-and-ink view of Zion in 3D. Arrow keys turn the view. Shift and arrows move it. Plus and minus zoom."></canvas>
+      <div class="labels" aria-hidden="true"></div>
+      <div id="split" role="slider" tabindex="0" aria-label="Where the two pictures meet" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span id="left"></span><i aria-hidden="true">↔</i><span id="right"></span></div>
+      <p id="load" role="status">Loading the terrain…</p>
     </div>
-    <p class="hint">The scene downloads about 11 MB. It works best on a computer with a graphics card.</p>
-    <p id="status" role="status"></p>
-  </div>
+    <div class="tools" role="group" aria-label="View">
+      <button type="button" id="in" aria-label="Zoom in">+</button>
+      <button type="button" id="out" aria-label="Zoom out">−</button>
+      <button type="button" id="reset" aria-label="Back to this view">↺</button>
+    </div>
+  </section>
+  <section id="sheet" aria-label="Controls">
+    <div id="words">
+      <h1>The Temples and Towers of the Virgin</h1>
+      <p id="text" aria-live="polite">W. H. Holmes drew this view from a ridge south of the Virgin River for an atlas published in 1882. This version is drawn live from lidar and elevation data, so you can turn around in it or fly into it.</p>
+    </div>
+    <div id="where">
+      <h2>Go to</h2>
+      <div id="places" class="group" role="group" aria-label="Places"></div>
+    </div>
+    <div>
+      <h2>Compare with</h2>
+      <div class="group" role="group" aria-label="Compare the drawing">
+        <button type="button" id="plate" aria-pressed="false">The 1882 plate</button>
+        <button type="button" id="today" aria-pressed="false">Today’s colors</button>
+        <button type="button" id="skyline" aria-pressed="false">Holmes’s skyline</button>
+      </div>
+      <div class="row"><span id="tall">Heights</span><div class="group" role="group" aria-labelledby="tall">
+        <button type="button" data-lift="1.25" aria-pressed="true">Holmes, 1.25×</button>
+        <button type="button" data-lift="1" aria-pressed="false">True</button>
+      </div></div>
+    </div>
+    <div>
+      <h2><label for="sun">Sun</label> <output id="hour" for="sun"></output></h2>
+      <input id="sun" type="range" min="6.5" max="17.5" step=".05" value="9.5">
+      <div class="row"><span id="layers">Print</span><div class="group" role="group" aria-labelledby="layers">
+        <button type="button" data-stone="0" aria-pressed="true">Ink</button>
+        <button type="button" data-stone="1" aria-pressed="true">Dark tint</button>
+        <button type="button" data-stone="2" aria-pressed="true">Pale tint</button>
+        <button type="button" id="again" class="plain">Draw it again</button>
+      </div></div>
+    </div>
+  </section>
+  <noscript><p>This scene needs JavaScript. <a href="/notes/holmes-zion-panorama/">The Day 6 map shows the same view.</a></p></noscript>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/holmes-zion-panorama/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
-</div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the drawing</h2>
+</dialog>
+<script type="module" src="/projects/holmes-zion-3d/app.js"></script>
 </body>
 </html>
