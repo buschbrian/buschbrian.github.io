@@ -568,7 +568,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
   let panelHoverDay = null;
   hub.cards = days.map((d) => d.mesh);
-  hub.view = viewOf(new THREE.Vector3(0, 20, -15), 1050, 0.32);
+  // on a wide screen the cards stand left of center, clear of the list of live days
+  const aside = THREE.MathUtils.clamp(1050 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect - 260, 0, 190);
+  hub.view = viewOf(new THREE.Vector3(0, 20, -15).addScaledVector(RIGHT, aside), 1050, 0.32);
   hub.title = { kicker: 'The American West, mostly Utah', name: 'Thirty days, thirty maps', note: '' };
   hub.panel = () => `<h4>Live days</h4>${LIVE.map((n) => { const d = days[n - 1]; return `<button type="button" class="row hub-live" data-day="${n}"><span class="sw" style="background:#ffc79a"></span><span>${String(n).padStart(2, '0')} · ${d.title}</span></button>`; }).join('')}
     <div class="credit">Terrain: USGS 3DEP, 3x vertical · Water: Natural Earth · Made with Three.js</div>`;
