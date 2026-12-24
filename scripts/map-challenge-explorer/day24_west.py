@@ -1,7 +1,8 @@
 """The land, lakes and seas below Utah for Day 24, and the downloads that both scripts share. Run day24_streams.py.
 
 Sources: NHDPlus V2 and the Watershed Boundary Dataset from the USGS water data service, USGS 3DEP 1 arc-second,
-NOAA ETOPO 2022 (land and sea floor), and Natural Earth 1:10m for the rivers and lakes of Mexico and Canada.
+NOAA ETOPO 2022 (land and sea floor), Natural Earth 1:10m for the rivers and lakes of Mexico and Canada, and the
+Freshwater Atlas of British Columbia for the Similkameen (Open Government Licence - British Columbia).
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -26,6 +27,7 @@ CRS = "+proj=aea +lat_0=40 +lon_0=-112 +lat_1=34 +lat_2=46 +datum=NAD83 +units=m
 API = "https://api.water.usgs.gov/fabric/pygeoapi/collections/"
 DEM = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n{0}w{1}/USGS_1_n{0}w{1}.tif"
 ETOPO = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N{}W{}_surface.tif"
+ATLAS = "https://openmaps.gov.bc.ca/geo/pub/ows"
 EARTH = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_{}.zip"
 FIELDS = ("comid,gnis_name,lengthkm,ftype,wbareacomi,streamorde,hydroseq,levelpathi,pathlength,terminalpa,divergence,"
           "dnhydroseq,vpuid,totma,pathtimema,maxelevsmo,minelevsmo,qa_ma,qe_ma,ve_ma")
@@ -35,11 +37,12 @@ LOW = (-345_000, -312_000, 2030, 1840, 300)
 COLORADO, COLUMBIA = 720000024, 50001315  # the terminal paths of the two rivers that leave Utah for a sea
 # large lakes without a name in NHDPlus, and those with the name of a bay or a slough
 UNNAMED = {22071698: "Lake Mead", 21318615: "San Carlos Lake", 120052904: "Theodore Roosevelt Lake", 23171013: "Lake Walcott",
+           120049589: "Franklin D. Roosevelt Lake",
            22886855: "Lake Koocanusa", 22886851: "Lake Koocanusa"}
 RENAME = {"Moran Lake": "Jackson Lake", "Harrison Slough": "Coeur d'Alene Lake", "Devils Punch Bowl": "Banks Lake", "The Narrows": "Blackfoot Reservoir",
           "Casey Pond": "Lake Wallula", "Cove Arm Lake": "C.J. Strike Reservoir", "Bishop Lake": "Island Park Reservoir", "Lost Lake": "Topock Marsh",
           "Lake Hayden": "Hayden Lake", "McDonald, Lake": "Lake McDonald", "Willamette Falls Hydroelectric Power Reservoir": ""}
-FULL = {"Lake Powell": 1127.8, "Lake Mead": 371.9}  # m: 3,700 and 1,220 ft
+FULL = {"Lake Powell": 1127.8, "Lake Mead": 371.9, "Franklin D. Roosevelt Lake": 393.2}  # m: 3,700, 1,220 and 1,290 ft
 # from the end of the Natural Earth line down the tidal channel that ETOPO 2022 shows, to open water
 MOUTH = [(-114.96, 31.91), (-114.90, 31.873), (-114.85, 31.862), (-114.812, 31.82), (-114.815, 31.76), (-114.79, 31.68), (-114.77, 31.56)]
 
@@ -101,6 +104,22 @@ def earth(folder, name, spat=("-125", "30", "-104", "53"), clip=False):
   return [((f["properties"].get("name") or "").strip(), g) for f in json.loads(text)["features"] for g in shapely.get_parts(project(shape(f["geometry"])))]
 
 
+def similkameen(raw):
+  """The Similkameen and the two rivers that come to it from the United States, from their upper ends down."""
+  names = ("Similkameen River", "Pasayten River", "Ashnola River")
+  query = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": "pub:WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP", "outputFormat": "application/json",
+           "srsName": "EPSG:4326", "propertyName": "GNIS_NAME,DOWNSTREAM_ROUTE_MEASURE,GEOMETRY", "CQL_FILTER": f"GNIS_NAME IN {names} AND BLUE_LINE_KEY=WATERSHED_KEY"}
+
+  def get():
+    with urllib.request.urlopen(ATLAS + "?" + urllib.parse.urlencode(query), timeout=120) as r:
+      return json.load(r)
+
+  parts = sorted(keep(raw / "similkameen.json", get)["features"], key=lambda f: f["properties"]["DOWNSTREAM_ROUTE_MEASURE"])
+  for name in names:
+    up = [shapely.get_coordinates(project(shape(f["geometry"]))) for f in parts if f["properties"]["GNIS_NAME"] == name]
+    yield name, shapely.LineString(np.concatenate(up)[::-1]).simplify(60)
+
+
 def west_ground(folder):
   wide = warp(folder, "wide750", [ETOPO.format(n, w) for n in (60, 45, 30) for w in (135, 120, 105)], WIDE, 750)
   low = warp(folder, "low150", [DEM.format(n, w) for n in range(32, 39) for w in range(108, 118)], LOW, 150)
@@ -114,12 +133,13 @@ def tributaries(raw):
 
 
 def waters(raw, reaches):
-  """The lakes of 15 km2 and more in the West, those of 1 km2 and more on the lower Colorado, and all water on the two main ways."""
+  """The lakes of 15 km2 and more in the West, those of 1 km2 and more on the lower Colorado, and all water on the Colorado,
+  the Columbia, and the Snake from the Raft River down."""
   big = pages(raw, "west-lakes", "nhdwaterbody", bbox="-125,31,-105,50", filter="areasqkm>=15")
   low = pages(raw, "low-lakes", "nhdwaterbody", bbox="-116.2,31.9,-108.7,37.4", filter="areasqkm>=1")
   at = {int(f["properties"]["hydroseq"]): f["properties"] for f in reaches}
   ids = set()
-  for river, vpu in (("Colorado River", "14"), ("Raft River", "17")):
+  for river, vpu in (("Colorado River", "14"), ("Raft River", "17"), ("Columbia River", "17")):
     p = max((p for p in at.values() if p["gnis_name"] == river and str(p["vpuid"])[:2] == vpu), key=lambda p: p["pathlength"])
     while p:
       ids.add(int(p["wbareacomi"] or 0))
@@ -157,7 +177,7 @@ def abroad(rivers, border, seaward):
   north = shapely.LineString(np.column_stack(to_xy.transform(np.linspace(-125, -113, 200), np.full(200, 49.0))))
   half = shapely.Polygon([*north.coords, (0, 1_500_000), (-1_500_000, 1_500_000)])
   canada = [(f"{name} River" if name != "Okanogan" else "Okanagan River", part) for name, g in rivers
-            if name in ("Columbia", "Kootenay", "Duncan", "Lardeau", "Slocan", "Similkameen", "Okanogan", "Kettle", "Elk", "Pend Orielle")
+            if name in ("Columbia", "Kootenay", "Duncan", "Lardeau", "Slocan", "Okanogan", "Kettle", "Elk", "Pend Orielle")
             for part in shapely.get_parts(shapely.intersection(g, half)) if part.geom_type == "LineString" and part.length > 2000]
   return colorado, [(name.replace("Orielle", "Oreille"), g) for name, g in canada]
 

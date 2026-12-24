@@ -14,12 +14,12 @@ const END = { gulf: "the Gulf of California", pacific: "the Pacific Ocean", gsl:
 const RIVERS = ["Green River", "Colorado River", "San Juan River", "Sevier River", "Bear River", "Weber River", "Provo River", "Virgin River", "Escalante River",
   "Raft River", "Price River", "San Rafael River", "Dirty Devil River", "Duchesne River", "White River", "Jordan River", "Beaver River", "Paria River", "Fremont River"];
 // rivers past the state line, and from how far (km) their names show
-const OUTER = { "Colorado River": 9000, "Snake River": 9000, "Columbia River": 9000, "Gila River": 1700, "Little Colorado River": 1100, "Salmon River": 1500, "Clearwater River": 1100,
+const OUTER = { "Colorado River": 13000, "Snake River": 13000, "Columbia River": 13000, "Gila River": 1700, "Little Colorado River": 1100, "Salmon River": 1500, "Clearwater River": 1100,
   "Willamette River": 1500, "Yakima River": 1100, "Gunnison River": 900, "Yampa River": 900, "Dolores River": 700, "Salt River": 900, "Verde River": 800, "Bill Williams River": 700,
   "Pend Oreille River": 1100, "Spokane River": 900, "Deschutes River": 1100, "John Day River": 1100, "Owyhee River": 1100, "Boise River": 900, "Payette River": 800, "Kootenay River": 1300 };
-const LAKES = { "Great Salt Lake": 9000, "Lake Powell": 9000, "Lake Mead": 9000, "Sevier Lake": 1000, "Utah Lake": 1000, "Bear Lake": 700, "Flaming Gorge Reservoir": 900, "Strawberry Reservoir": 420 };
+const LAKES = { "Great Salt Lake": 13000, "Lake Powell": 13000, "Lake Mead": 13000, "Sevier Lake": 1000, "Utah Lake": 1000, "Bear Lake": 700, "Flaming Gorge Reservoir": 900, "Strawberry Reservoir": 420 };
 const PLACES = [   // name, x and y in km, from how far it shows
-  ["Gulf of California", -155, -1065, 9000], ["Pacific Ocean", -1200, 260, 9000], ["Grand Canyon", -31, -426, 1500], ["Hells Canyon", -366, 614, 1300], ["Columbia River Gorge", -746, 676, 900],
+  ["Gulf of California", -155, -1065, 13000], ["Pacific Ocean", -1200, 260, 13000], ["Grand Canyon", -31, -426, 1500], ["Hells Canyon", -366, 614, 1300], ["Columbia River Gorge", -746, 676, 900],
   ["Colorado River Delta", -284, -863, 900], ["Las Vegas", -282, -422, 500], ["Phoenix", -7, -729, 900], ["Yuma", -246, -810, 500], ["Boise", -338, 411, 900], ["Portland", -831, 665, 900]];
 const DAMS = [["Glen Canyon Dam", 45.8, -341.5], ["Hoover Dam", -246, -440.5], ["Davis Dam", -233.6, -531.9], ["Parker Dam", -196.9, -633], ["Imperial Dam", -231.1, -788.8], ["Morelos Dam", -256.4, -807.7],
   ["Flaming Gorge Dam", 216, 105.2], ["American Falls Dam", -71.5, 310.6], ["Minidoka Dam", -121.1, 299], ["Brownlee Dam", -386.3, 550.2], ["Hells Canyon Dam", -368.4, 594.6], ["Lower Granite Dam", -415.8, 755.1],
@@ -40,7 +40,7 @@ export default async function build(ctx) {
   const [COUNT, NAME, TOP, BOTTOM] = Array.from({ length: 4 }, () => take(Uint16Array)), kind = take(Uint8Array);
   const DEST = kind.map((k) => k & 7), IN = kind.map((k) => k >> 3 & 1), ABROAD = kind.map((k) => k >> 4), DOWN = Int32Array.from(step, (d, i) => i + d < 0 ? -1 : i + d);
 
-  const world = makeWorld({ id: 24, sky: "night", fog: 0.00042, dof: false });
+  const world = makeWorld({ id: 24, sky: "night", fog: 0.00042, dof: false, openSea: true });
   // where the two rivers come to the sea, with the light that they bring
   const mouths = ["gulf", "pacific"].map((k) => {
     const d = order.indexOf(k); let v = 0, end = -1;
@@ -52,8 +52,8 @@ export default async function build(ctx) {
   // the view from which places (x, y, x, y, ... in km) fill the part of the screen that the panel and the title leave free
   const eye = new THREE.PerspectiveCamera();
   function frame(spots, pitch, room = 1) {
-    const W = innerWidth, Hs = innerHeight, side = W > 720, panel = side ? Math.min(362, W * 0.42) : 0;
-    const free = side ? [36, 84, W - panel - 24, Hs - 40] : [14, Math.max(Hs * 0.25, 205), W - 14, Hs * 0.58];
+    const W = innerWidth, Hs = innerHeight, side = W > 720, panel = side ? 362 : 0;
+    const free = side ? [36, 84, W - panel - 24, Hs - 40] : [14, Math.max(Hs * 0.25, 218), W - 14, Hs * 0.58];
     const mid = new THREE.Vector3(), p = new THREE.Vector3(), n = spots.length / 2;
     for (let i = 0; i < spots.length; i += 2) mid.add(p.set(spots[i], 0, -spots[i + 1]));
     mid.divideScalar(n);
@@ -70,7 +70,7 @@ export default async function build(ctx) {
       }
       const size = 2 * far * Math.tan(eye.fov * Math.PI / 360) / Hs;   // km for a pixel at the middle
       mid.addScaledVector(ctx.RIGHT, ((x0 + x1) - (free[0] + free[2])) / 2 * size).addScaledVector(ctx.FWD, -((y0 + y1) - (free[1] + free[3])) / 2 * size / Math.sin(pitch));
-      far = Math.min(8500, Math.max(60, far * Math.max((x1 - x0) / (free[2] - free[0]), (y1 - y0) / (free[3] - free[1])) * room));
+      far = Math.min(12000, Math.max(60, far * Math.max((x1 - x0) / (free[2] - free[0]), (y1 - y0) / (free[3] - free[1])) * room));
     }
     return view;
   }
@@ -80,7 +80,8 @@ export default async function build(ctx) {
     powell: [[28, -345, 145, -230, 125, -325, 60, -280], 0.72], mead: [[-268, -440, -158, -395, -225, -385, -240, -475], 0.72], hells: [[-395, 470, -330, 560, -440, 740, -290, 650], 0.72] };
   const viewAt = (name) => frame(...VIEWS[name]);
   Object.defineProperty(world, "view", { get: () => viewAt("system"), enumerable: true });
-  world.maxDist = 9000;
+  // a narrow screen needs a view from far away, so the sky and the last thing drawn are farther still
+  world.maxDist = 13000; world.far = 30000; world.sky.scale.setScalar(2);
 
   // a dam is a short white line across its river
   const dams = DAMS.map(([, x, y]) => {
@@ -436,7 +437,7 @@ export default async function build(ctx) {
     if (h.sea) return `<b>${M.names[h.sea]}</b><br>${M.share[h.sea]}% of Utah's stream miles drain here`;
     if (h.hit) {
       const r = h.hit.reach, k = order[DEST[r]], km = left[h.hit.v] + (left[h.hit.v + 1] - left[h.hit.v]) * h.hit.t;
-      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>${miles(km)} river miles to ${END[k]}${ABROAD[r] ? "<br>in Mexico, usually dry" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
+      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>${miles(km)} river miles to ${END[k]}${ABROAD[r] ? DEST[r] ? "<br>in Canada" : "<br>in Mexico, usually dry" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
     }
     if (h.lake) {
       const k = order[h.lake.dest];
@@ -496,7 +497,7 @@ export default async function build(ctx) {
       ${order.map((k, i) => `<button type="button" class="row d24-dest" id="d24-dest-${i}" data-i="${i}" aria-pressed="${iso === i}" style="opacity:${iso < 0 || iso === i ? 1 : 0.45}"><span class="sw" style="background:${M.colors[k]}"></span><span style="flex:1"><b>${M.names[k]}</b><br><span style="opacity:.7" id="d24-count-${i}">${tally ? `${fmt(tally.by[i])} of ${fmt(tally.n)} drops` : M.via[k]}</span></span><span class="big" style="font-size:22px;color:${M.colors[k]}">${M.share[k]}%</span></button>`).join("")}
       <div class="row"><button id="d24-flow" type="button" class="${flowOn ? "on" : ""}" aria-pressed="${flowOn}">Flow ${flowOn ? "on" : "off"}</button>${iso >= 0 ? '<button id="d24-all" type="button">All destinations</button>' : ""}</div>
       <div class="hint">Color shows where the water ends. Width shows mean annual flow. The dimmer lines carry water from other states to the same seas. Choose a destination to show only its streams. The rain falls evenly over the state, so its count follows land area. The speed on the screen is not real. Heights are 3x.</div>
-      <div class="credit">Streams: USGS and EPA NHDPlus V2. Basins: USGS and NRCS WBD. Terrain: USGS 3DEP and NOAA ETOPO 2022. Rivers and lakes in Mexico and Canada: Natural Earth. Lakes: USGS NHD, some through UGRC. Great Salt Lake is at 4,205 ft. Lake Powell and Lake Mead are full.</div>`;
+      <div class="credit">Streams: USGS and EPA NHDPlus V2. Basins: USGS and NRCS WBD. Terrain: USGS 3DEP and NOAA ETOPO 2022. Rivers and lakes in Mexico and Canada: Natural Earth, and the Freshwater Atlas of British Columbia (Open Government Licence – British Columbia). Lakes: USGS NHD, some through UGRC. Great Salt Lake is at 4,205 ft. Lake Powell and Lake Mead are full.</div>`;
   const GO = [["The whole system", "system"], ["Utah", "utah"], ["Lake Powell", "powell"], ["Lake Mead", "mead"], ["Gulf of California", "gulf"], ["Hells Canyon", "hells"], ["Pacific Ocean", "pacific"]];
 
   // the Bear River from its first reach in Utah to Great Salt Lake

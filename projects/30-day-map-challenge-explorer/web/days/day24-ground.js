@@ -45,8 +45,9 @@ const FRAGMENT = `
   varying vec3 vW;
   vec2 uvIn(vec4 b) { vec2 p = (vW.xz - b.xy) / (b.zw - b.xy); return vec2(p.x, 1.0 - p.y); }
   float inner(vec4 b) { vec2 d = min(vW.xz - b.xy, b.zw - vW.xz); return min(d.x, d.y); }
+  float rim(float to, float reach, float px) { return exp(-abs(to) / clamp(px * 0.9, 70.0, reach * 0.24)) * smoothstep(reach, reach * 0.6, abs(to)); }
   void main() {
-    float inFine = inner(fineBox), inLow = inner(lowBox), inWide = inner(wideBox);
+    float inFine = inner(fineBox), inLow = inner(lowBox), kFine = 0.0, kLow = 0.0;   // k: how far this layer has taken over from the one below it
     #if LAYER < 2
     if (inFine > 2.0) discard;
     #endif
@@ -56,21 +57,23 @@ const FRAGMENT = `
     // the slope and openness of the ground, and the distance to a shore in meters, positive in the water
     vec3 light = texture2D(wideLight, uvIn(wideBox)).rgb, wide = texture2D(wideWater, uvIn(wideBox)).rgb;
     float px = max(fwidth(vW.x) + fwidth(vW.z), 0.001) * 500.0;   // m on the ground under a pixel
-    float shore = (wide.r * 255.0 / 254.0 - 0.5) * 6000.0, reach = 3000.0, near = 0.0, sea = smoothstep(0.35, 0.65, min(wide.g, wide.b));
+    px = min(px, 2900.0);   // less than the 3,000 m where the distance to a shore stops
+    float shore = (wide.r * 255.0 / 254.0 - 0.5) * 6000.0, near = 0.0, sea = smoothstep(0.35, 0.65, min(wide.g, wide.b));
     #if LAYER > 0
-    light = mix(light, texture2D(lowLight, uvIn(lowBox)).rgb, smoothstep(0.0, ${EDGE}.0, inLow));
+    kLow = smoothstep(0.0, ${EDGE}.0, inLow);
+    light = mix(light, texture2D(lowLight, uvIn(lowBox)).rgb, kLow);
     near = (texture2D(lowWater, uvIn(lowBox)).r * 255.0 / 254.0 - 0.5) * 1200.0;
     #endif
     #if LAYER > 1
-    light = mix(light, texture2D(fineLight, uvIn(fineBox)).rgb, smoothstep(0.0, ${EDGE}.0, inFine));
-    near = (texture2D(fineWater, uvIn(fineBox)).r * 255.0 / 254.0 - 0.5) * 1200.0;
+    kFine = smoothstep(0.0, ${EDGE}.0, inFine);
+    light = mix(light, texture2D(fineLight, uvIn(fineBox)).rgb, kFine);
+    near = mix(near, (texture2D(fineWater, uvIn(fineBox)).r * 255.0 / 254.0 - 0.5) * 1200.0, min(kFine / max(kLow, 0.001), 1.0));
     vec4 utah = texture2D(tintTex, uvIn(fineBox));
     #else
     vec4 utah = vec4(0.0);
     #endif
-    #if LAYER > 0
-    if (px < 500.0) { shore = near; reach = 600.0; }   // the fine shores do not say how far the land goes on, so they are for near views
-    #endif
+    // the fine shores do not say how far the land goes on, so they are for near views
+    float close = max(kFine, kLow) * smoothstep(500.0, 260.0, px);
     light = light * 2.0 - 1.0;
     vec2 basin = vec2(wide.g * (1.0 - wide.b), wide.b * (1.0 - wide.g));
     float drains = min(basin.x + basin.y, 1.0), open = light.z;
@@ -90,19 +93,16 @@ const FRAGMENT = `
     // contours every 100 m, stronger every 500 m, that come in near the ground
     float h = vW.y / 0.3, dh = max(fwidth(h), 1e-4), line = 1.0 - smoothstep(0.0, 1.3, abs(fract(h - 0.5) - 0.5) / dh), major = 1.0 - smoothstep(0.0, 1.3, abs(fract(h / 5.0 - 0.5) - 0.5) * 5.0 / dh);
     #if LAYER > 0
-    col += col * (0.35 * line + 0.5 * major) * smoothstep(0.45, 0.15, dh) * (1.0 - smoothstep(60.0, 200.0, d));
+    col += col * (0.35 * line + 0.5 * major) * smoothstep(0.45, 0.15, dh) * (1.0 - smoothstep(60.0, 200.0, d)) * max(kFine, kLow);
     #endif
 
     float graze = pow(1.0 - max(toEye.y / d, 0.0), 4.0);
     // a lake: dark with a lit shore near the eye, a bright shape from far away
-    float water = smoothstep(-px, px, shore) * (1.0 - sea);
-    #if LAYER > 1
-    vec3 glow = utah.rgb;
-    #else
-    vec3 glow = mix(vec3(0.42, 0.50, 0.58), tint, drains);
-    #endif
+    float water = mix(smoothstep(-px, px, shore), smoothstep(-px, px, near), close) * (1.0 - sea);
+    float edge = mix(rim(shore, 3000.0, px), rim(near, 600.0, px), close);
+    vec3 glow = mix(mix(vec3(0.42, 0.50, 0.58), tint, drains), utah.rgb, kFine);
     vec3 lake = vec3(0.004, 0.008, 0.013) + glow * (0.030 + 0.10 * graze + 0.55 * away) + fogColor * graze * 0.8;
-    col = mix(col, lake, water) + glow * 0.34 * exp(-abs(shore) / clamp(px * 0.9, 70.0, reach * 0.24)) * (1.0 - sea);
+    col = mix(col, lake, water) + glow * 0.34 * edge * (1.0 - sea);
     #if LAYER == 0
     float depth = max(-vW.y, 0.0) / 0.003, m = depth / 500.0, dm = max(fwidth(m), 1e-4);
     if (sea > 0.0) {
@@ -120,7 +120,8 @@ const FRAGMENT = `
     col += vec3(0.10, 0.20, 0.25) * exp(-abs(shore) / clamp(px * 1.2, 350.0, 900.0)) * smoothstep(0.02, 0.5, min(wide.g, wide.b));
     #endif
     float fog = 1.0 - exp(-d * d * fogDensity * fogDensity);
-    gl_FragColor = vec4(mix(col, fogColor, max(fog, 1.0 - smoothstep(0.0, 160.0, inWide))), 1.0);
+    vec2 west = smoothstep(vec2(0.0), vec2(420.0, 160.0), vW.xz - wideBox.xy), east = smoothstep(vec2(0.0), vec2(420.0, 330.0), wideBox.zw - vW.xz);   // the map ends softly
+    gl_FragColor = vec4(mix(fogColor, col, (1.0 - fog) * west.x * west.y * east.x * east.y), 1.0);
   }`;
 
 const NAMES = ["wide", "low", "fine"];
@@ -172,7 +173,7 @@ export function makeGround(ctx, world, meta, { heights, light, water, basins, mo
   });
   for (const o of world.scene.children) {
     if (o.material?.map === ctx.reliefTex) o.visible = false;           // the explorer's own West
-    if (o.geometry?.type === "PlaneGeometry") o.position.y = -20;       // the plane around it, now below the sea floor
+    if (o.geometry?.type === "PlaneGeometry") o.position.y = -20;   // the plane around it, now below the sea floor
   }
 
   const dots = [], tris = [];
@@ -188,6 +189,7 @@ export function makeGround(ctx, world, meta, { heights, light, water, basins, mo
     l.at = new THREE.InstancedBufferAttribute(new Float32Array(4 * ROOM), 4); l.at.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute("at", l.at);
     const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, defines: { LAYER: i },
+      polygonOffset: i < 2, polygonOffsetFactor: 2 * (2 - i), polygonOffsetUnits: 4 * (2 - i),   // where two layers overlap, the finer one shows
       uniforms: { ...uniforms, own: shape[`${NAMES[i]}H`], ownAt: shape[`${NAMES[i]}At`] } }));
     mesh.frustumCulled = false; mesh.renderOrder = -i; world.scene.add(mesh);
   });

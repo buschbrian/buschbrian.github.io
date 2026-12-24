@@ -82,12 +82,21 @@ test("both rivers come to the sea, by the reservoirs on their way", async () => 
 test("each part of a river starts where the one above it ends", async () => {
   const xy = new Float32Array(await open("streams")), first = [0];
   for (let i = 0; i < N; i++) first.push(first[i] + count[i]);
-  for (const river of ["Green River", "Raft River", "Bear River"]) {
-    const list = way(farthest(river));
-    for (let k = 1; k < list.length; k++) {
-      const a = 2 * (first[list[k - 1] + 1] - 1), b = 2 * first[list[k]], gap = Math.hypot(xy[a] - xy[b], xy[a + 1] - xy[b + 1]);
-      assert.ok(gap < 1, `${river}: ${gap} km`);
-    }
+  for (let i = 0; i < N; i++) {
+    const j = down(i), a = 2 * (first[i + 1] - 1), b = 2 * first[j];
+    if (j < 0 || ["City Creek", "Emigration Creek"].some(s => named(i, s))) continue;   // these two go under Salt Lake City in pipes
+    const gap = Math.hypot(xy[a] - xy[b], xy[a + 1] - xy[b + 1]);
+    assert.ok(gap < 1, `${M.streamNames[name[i]]}, reach ${i}: ${gap} km`);
+  }
+});
+
+test("the rivers that leave the United States go through Canada and come back", () => {
+  for (const river of ["Kootenai River", "Pend Oreille River", "Myers Creek", "Pasayten River", "Ashnola River"]) {
+    let i = -1;
+    for (let k = 0; k < N; k++) if (named(k, river) && !abroad(k) && (i < 0 || path[k] > path[i])) i = k;
+    const list = way(i), last = list.at(-1);
+    assert.ok(list.some(k => abroad(k)), river);
+    assert.ok(named(last, "Columbia River") && path[last] === 0, river);
   }
 });
 
