@@ -21,6 +21,7 @@ The first rebuild fixed Lake Powell, but it left the rest of the way bare. Lake 
 - **The seas have a floor.** ETOPO 2022 gives the shelves, the canyons off the Columbia and the deep Pacific. The shore is the 0 m line where the sea touches it, so Death Valley, the Salton Sea and the Sacramento delta stay dry.
 - **Canada.** The Columbia starts in British Columbia, outside NHDPlus. Most of the lines there come from Natural Earth. They have no flow data, so their width is only a rough guide, and the scene gives no flow for them. A press does nothing on a line that only comes from Canada. Four rivers leave the United States and come back or join the Columbia: the Kootenai, the Pend Oreille, the Kettle and the Similkameen. A drop follows them through Canada, and that part counts in the river miles. The Similkameen, the Pasayten and the Ashnola come from the Freshwater Atlas of British Columbia, because Natural Earth has only a part of them.
 - **Canals on the way of a stream.** Some streams in Utah, such as Chalk Creek near Fillmore, go on by a canal in NHDPlus. The scene draws those canals, so a drop does not jump over the gap. They do not count in the shares, and rain does not run to them over land.
+- **Creeks in pipes.** City Creek and Emigration Creek go to the Jordan River under Salt Lake City, and NHDPlus leaves those parts out. The scene follows the lines of Salt Lake County Flood Control: City Creek along North Temple, and Emigration Creek along 1300 South. The Jordan River is cut in two where each one comes in. The pipes do not count in the shares.
 - **The paths across Great Salt Lake and Sevier Lake are still left out.** They draw as fans, as the note says. Streams stop at the shore.
 - **Rain.** A press lets a drop fall. It runs down a grid of 300 m cells to a stream, then down the streams to the end. The panel gives the names, the river miles, the heights and the travel time. The camera can go with the drop.
 - **Two measures.** The large percentages are shares of stream length, as on the posted map. The rain falls evenly over the state, so its count follows land area. The panel says so, because the numbers differ: desert sinks have 18 percent of the stream length and 23 percent of the land.
@@ -40,7 +41,8 @@ The first rebuild fixed Lake Powell, but it left the rest of the way bare. Lake 
 | The Colorado passes Lakes Powell, Mead, Mohave and Havasu and ends at sea level in the Gulf | Yes |
 | The Raft River's water passes Brownlee, Hells Canyon and Lake Umatilla and ends at sea level in the Pacific | Yes |
 | Every reach runs to one end, in one color, without a loop | Yes |
-| Each reach starts within 1 km of the end of the one above it | Yes, but not for City Creek and Emigration Creek, which go under Salt Lake City in pipes |
+| Each reach starts within 1 km of the end of the one above it | Yes |
+| Safari on an iPhone 17e in Apple's simulator: views, one ride, and the way to the Great Salt Lake map | Works, but the simulator does not show the speed of a real phone |
 | Every cell of the runoff grid gets to a stream, an end lake or a sink | Yes |
 | Download on its own page | 20 MB |
 
@@ -49,7 +51,7 @@ The first rebuild fixed Lake Powell, but it left the rest of the way bare. Lake 
 ## Limits
 
 - The travel time is the sum of the NHDPlus times at mean annual speed. The model gives about 230 days for Lake Powell, whatever the lake holds now.
-- "Every stream" means the NHDPlus V2 network without pipelines, the side channels where a stream divides, and the canals that no stream needs to go on.
+- "Every stream" means the NHDPlus V2 network without most pipelines, the side channels where a stream divides, and the canals that no stream needs to go on.
 - Hells Canyon and the rest of the Columbia basin have the coarse ground, so narrow canyons look wider than they are.
 - The way over land follows cells of 300 m. It misses small ditches, roads and storm drains.
 - The scene shows where the land sends the water. People take much of it out on the way, as the note says.

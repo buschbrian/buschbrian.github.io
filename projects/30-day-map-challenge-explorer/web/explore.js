@@ -608,7 +608,21 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   // ---------------- camera, controls, rendering ----------------
   const controls = new OrbitControls(cam, renderer.domElement);
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  ctx.openDay = solo ? (n) => location.assign(`${XB}?day=${n}`) : openDay;
+  // Opens another day at the place where a stream comes in. From a page of its own that is a new page, so the place waits
+  // in the tab until the explorer reads it.
+  const ARRIVAL = "explorer-arrival";
+  ctx.followStream = (n, point) => {
+    if (!solo) return openDay(n, (world) => world.arriveFromStream(point));
+    try { sessionStorage.setItem(ARRIVAL, JSON.stringify({ day: n, point })); } catch { /* the day then opens without its marker */ }
+    location.assign(`${XB}?day=${n}`);
+  };
+  function arrival(n) {
+    try {
+      const a = JSON.parse(sessionStorage.getItem(ARRIVAL));
+      sessionStorage.removeItem(ARRIVAL);
+      return a?.day === n ? (world) => world.arriveFromStream?.(a.point) : undefined;
+    } catch { return undefined; }
+  }
   ctx.flyTo = flyTo;
   ctx.showLens = () => { if (!lensOn) toggleLens(); };
   ctx.reducedMotion = reducedMotion;
@@ -1329,7 +1343,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
 
   // ---------------- loop ----------------
   if (worlds[startDay] || builders[startDay]) {
-    try { active = await ensureWorld(startDay); setPose(active.view); active.enter(); } catch (error) { if (solo) throw error; active = hub; }
+    try { active = await ensureWorld(startDay); setPose(arrival(startDay)?.(active) ?? active.view); active.enter(); } catch (error) { if (solo) throw error; active = hub; }
   } else if (solo) throw new Error(`day ${startDay} has no scene`);
   showHud(active);
   if (active === hub && days[startDay - 1]) { setPose(days[startDay - 1].shot); visit(startDay); }

@@ -29,7 +29,7 @@ from scipy.spatial import cKDTree
 import shapely
 from shapely.geometry import shape
 
-from day24_west import (COLORADO, COLUMBIA, DEM, FIELDS, FULL, LOW, RENAME, UNNAMED, WIDE, abroad, basins, below_utah, earth, level_of, light_map, pages,
+from day24_west import (COLORADO, COLUMBIA, DEM, FIELDS, FULL, LOW, RENAME, UNNAMED, WIDE, abroad, basins, below_utah, buried, earth, level_of, light_map, pages,
                         project, shore_map, similkameen, to_xy, tributaries, warp, waters, west_ground)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -141,19 +141,94 @@ def network(reaches, gsl, sevier, utah):
   return dict(line=line, dest=dest, flow=flow, down=down, drop=drop, link=link, inside=inside, in_utah=in_utah, names=names, **num)
 
 
-def over_canada(net, canada):
-  """The ways through Canada of the rivers that leave the United States and come back, or join one that does."""
-  lines = [shapely.segmentize(g, 500) for _, g in canada]
+def web(lines, step, join):
+  """The points of lines, the line of each point, and a graph where the end of a line joins the nearest other one."""
+  lines = [shapely.segmentize(g, step) for g in lines]
   xy = np.concatenate([shapely.get_coordinates(g) for g in lines])
   part = np.repeat(np.arange(len(lines)), shapely.get_num_coordinates(lines))
   a = np.flatnonzero(part[1:] == part[:-1])
-  b, ends_ = a + 1, np.flatnonzero(np.r_[True, part[1:] != part[:-1]] | np.r_[part[1:] != part[:-1], True])
-  for i in ends_:  # each end joins the nearest other line
+  b, new = a + 1, part[1:] != part[:-1]
+  for i in np.flatnonzero(np.r_[True, new] | np.r_[new, True]):
     others = np.flatnonzero(part != part[i])
     j = others[np.argmin(np.hypot(*(xy[others] - xy[i]).T))]
-    if np.hypot(*(xy[j] - xy[i])) < 8000:
+    if np.hypot(*(xy[j] - xy[i])) < join:
       a, b = np.r_[a, i], np.r_[b, j]
-  graph = coo_array((np.hypot(*(xy[a] - xy[b]).T) + 1, (a, b)), (len(xy), len(xy))).tocsr()
+  return xy, part, coo_array((np.hypot(*(xy[a] - xy[b]).T) + step / 500, (a, b)), (len(xy), len(xy))).tocsr()
+
+
+def trace(graph, s, t):
+  """The points of the shortest way from s to t, or None."""
+  far, before = dijkstra(graph, directed=False, indices=s, return_predecessors=True)
+  if not np.isfinite(far[t]):
+    return None
+  way = [t]
+  while way[-1] != s:
+    way.append(before[way[-1]])
+  return way[::-1]
+
+
+def lengthen(net, more):
+  """Adds km to the way of some reaches, and so to that of all reaches above them."""
+  more = more.copy()
+  for i in np.argsort(net["hydroseq"]):  # from the sea up
+    if net["down"][i] >= 0:
+      more[i] += more[net["down"][i]]
+  net["pathlength"] += more
+
+
+def append(net, i, **changes):
+  """A copy of reach i with some other values. Gives its number."""
+  for key, values in net.items():
+    if key == "names":
+      values.append(changes.get("names", values[i]))
+      continue
+    grown = np.empty(len(values) + 1, values.dtype)
+    grown[:-1], grown[-1] = values, changes.get(key, values[i])
+    net[key] = grown
+  return len(net["line"]) - 1
+
+
+def underground(net, pipes):
+  """The ways of City Creek and Emigration Creek to the Jordan River, which NHDPlus leaves open."""
+  net["pipe"] = np.zeros(len(net["line"]), bool)
+  for creek, lines in pipes.items():
+    i = next(i for i in np.flatnonzero(net["down"] >= 0) if net["names"][i] == creek and net["names"][net["down"][i]] == "Jordan River"
+             and shapely.distance(shapely.get_point(net["line"][i], -1), shapely.get_point(net["line"][net["down"][i]], 0)) > 3000)
+    jordan = [j for j in np.flatnonzero(~net["drop"]) if net["names"][j] == "Jordan River"]
+    xy, _, graph = web(lines, 50, 60)
+    s = int(np.argmin(np.hypot(*(xy - shapely.get_coordinates(net["line"][i])[-1]).T)))
+    (_, near), away = shapely.STRtree(net["line"][jordan]).query_nearest(shapely.points(xy), return_distance=True, all_matches=False)
+    t = int(np.argmin(away))
+    j = jordan[near[t]]
+    way = trace(graph, s, t)
+    assert way and away[t] < 400, creek
+    # the river is cut in two where the pipe comes in
+    whole = net["line"][j]
+    at = whole.project(shapely.Point(xy[t]))
+    share, spot = at / whole.length, whole.interpolate(at)
+    c = shapely.get_coordinates(whole)
+    place = np.array([whole.project(shapely.Point(p)) for p in c])
+    here, height = shapely.get_coordinates(spot), net["maxelevsmo"][j] + (net["minelevsmo"][j] - net["maxelevsmo"][j]) * share
+    km, days = net["lengthkm"][j], net["totma"][j]
+    lower = append(net, j, line=shapely.LineString(np.vstack([here, c[place > at + 1]])), lengthkm=km * (1 - share), totma=days * (1 - share) if days >= 0 else days,
+                   maxelevsmo=height, hydroseq=net["hydroseq"][j] - .25)
+    for key, value in {"line": shapely.LineString(np.vstack([c[place < at - 1], here])), "lengthkm": km * share, "totma": days * share if days >= 0 else days, "minelevsmo": height,
+                       "pathlength": net["pathlength"][j] + km * (1 - share), "down": lower}.items():
+      net[key][j] = value
+    pipe = shapely.LineString(np.vstack([shapely.get_coordinates(net["line"][i])[-1], xy[way], here]))
+    entry = net["pathlength"][lower] + net["lengthkm"][lower]
+    n = append(net, i, line=pipe, lengthkm=pipe.length / 1000, pathlength=entry, down=lower, totma=-9999, maxelevsmo=net["minelevsmo"][i], minelevsmo=min(height, net["minelevsmo"][i]),
+               hydroseq=net["hydroseq"][i] - .25, link=True, inside=False, pipe=True)
+    print("under Salt Lake City:", creek, round(pipe.length / 1000, 2), "km, to the Jordan River", round(entry, 1), "km from the end")
+    more = np.zeros(len(net["line"]))
+    more[i] = entry + pipe.length / 1000 - net["pathlength"][i]
+    net["down"][i] = n
+    lengthen(net, more)
+
+
+def over_canada(net, canada):
+  """The ways through Canada of the rivers that leave the United States and come back, or join one that does."""
+  xy, part, graph = web([g for _, g in canada], 500, 8000)
   tree = cKDTree(xy)
   for i in np.flatnonzero((net["terminalpa"] == COLUMBIA) & (net["down"] >= 0) & ~net["drop"]):
     j = net["down"][i]
@@ -161,14 +236,10 @@ def over_canada(net, canada):
     if np.hypot(*(start - stop)) < 8000 or min(start[1], stop[1]) < 990_000:
       continue
     (from_a, to_a), (s, t) = tree.query([start, stop])
-    far, before = dijkstra(graph, directed=False, indices=s, return_predecessors=True)
-    if max(from_a, to_a) > 8000 or not np.isfinite(far[t]):
+    way = trace(graph, s, t)
+    if max(from_a, to_a) > 8000 or not way:
       print("no way through Canada:", net["names"][i], round(from_a), round(to_a))
       continue
-    way = [t]
-    while way[-1] != s:
-      way.append(before[way[-1]])
-    way = way[::-1]
     names = [canada[part[v]][0] for v in way]
     for k in range(1, len(way)):  # a short step over another line keeps its name
       if names[k] != names[k - 1] and (k + 6 >= len(way) or names[k + 6] != names[k]):
@@ -191,10 +262,7 @@ def go_abroad(net, rivers, more, wide):
   ways, longer = list(over_canada(net, canada)), np.zeros(len(net["line"]))
   for i, _, pieces in ways:
     longer[i] = sum(g.length for _, g in pieces) / 1000
-  for i in np.argsort(net["hydroseq"]):  # from the sea up
-    if net["down"][i] >= 0:
-      longer[i] += longer[net["down"][i]]
-  net["pathlength"] += longer
+  lengthen(net, longer)
 
   def height(p):
     r, c = int((WIDE[1] - p[1]) / 750), int((p[0] - WIDE[0]) / 750)
@@ -234,7 +302,7 @@ def go_abroad(net, rivers, more, wide):
     lines.append(g)
     left.append(path)
   m = len(new)
-  put = {"line": np.array([r["line"] for r in new], object), "dest": [r["dest"] for r in new], "flow": [r["flow"] for r in new], "down": [r.get("down", -1) for r in new], "drop": [False] * m, "link": [False] * m,
+  put = {"line": np.array([r["line"] for r in new], object), "dest": [r["dest"] for r in new], "flow": [r["flow"] for r in new], "down": [r.get("down", -1) for r in new], "drop": [False] * m, "link": [False] * m, "pipe": [False] * m,
          "inside": [False] * m, "in_utah": [False] * m, "hydroseq": [0] * m, "levelpathi": [r["level"] for r in new], "terminalpa": [COLORADO] + [COLUMBIA] * (m - 1), "streamorde": [9] * m,
          "pathlength": [r["path"] for r in new], "lengthkm": [r["line"].length / 1000 for r in new], "totma": [-9999] * m,
          "maxelevsmo": [r["top"] * 100 for r in new], "minelevsmo": [r["bottom"] * 100 for r in new], "qa_ma": [r["flow"] for r in new], "qe_ma": [r["flow"] for r in new]}
@@ -393,6 +461,7 @@ def main(folder):
   net = network(reaches, gsl, sevier, project(shape(json.loads(OUTLINE.read_text())["features"][0]["geometry"])))
   wide, low = west_ground(folder)
   raw = folder / "raw"
+  underground(net, buried(raw))
   go_abroad(net, earth(folder, "rivers_lake_centerlines") + earth(folder, "rivers_north_america"), list(similkameen(raw)), wide)
   line, dest, flow, down, inside = (net[k] for k in ("line", "dest", "flow", "down", "inside"))
 
@@ -469,7 +538,7 @@ def main(folder):
   write("streams", np.concatenate(points).astype("<f4"))
   write("reaches", (after - np.arange(len(k))).astype("<f4"), flow[k].round(1).astype("<f4"), net["pathlength"][k].round(1).astype("<f4"),
         net["lengthkm"][k].astype("<f4"), days.astype("<f4"), np.array([len(p) for p in points], "<u2"),
-        np.array([number[net["names"][i]] for i in k], "<u2"), top.round().astype("<u2"), bottom.round().astype("<u2"), (dest[k] + 8 * net["in_utah"][k] + 16 * net["abroad"][k]).astype("u1"))
+        np.array([number[net["names"][i]] for i in k], "<u2"), top.round().astype("<u2"), bottom.round().astype("<u2"), (dest[k] + 8 * net["in_utah"][k] + 16 * net["abroad"][k] + 32 * net["pipe"][k]).astype("u1"))
   write("heights", np.round(z / 2).astype("<u2"))
   write("runoff", way)
   write("basins", (smooth + 8 * ~state)[::2, ::2].astype("u1"))  # 8 is added outside Utah

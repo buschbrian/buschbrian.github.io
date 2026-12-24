@@ -1,8 +1,9 @@
 """The land, lakes and seas below Utah for Day 24, and the downloads that both scripts share. Run day24_streams.py.
 
 Sources: NHDPlus V2 and the Watershed Boundary Dataset from the USGS water data service, USGS 3DEP 1 arc-second,
-NOAA ETOPO 2022 (land and sea floor), Natural Earth 1:10m for the rivers and lakes of Mexico and Canada, and the
-Freshwater Atlas of British Columbia for the Similkameen (Open Government Licence - British Columbia).
+NOAA ETOPO 2022 (land and sea floor), Natural Earth 1:10m for the rivers and lakes of Mexico and Canada, the
+Freshwater Atlas of British Columbia for the Similkameen (Open Government Licence - British Columbia), and Salt Lake
+County Flood Control Engineering for the creeks in pipes under Salt Lake City.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
@@ -28,6 +29,7 @@ API = "https://api.water.usgs.gov/fabric/pygeoapi/collections/"
 DEM = "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n{0}w{1}/USGS_1_n{0}w{1}.tif"
 ETOPO = "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/data/15s/15s_surface_elev_gtif/ETOPO_2022_v1_15s_N{}W{}_surface.tif"
 ATLAS = "https://openmaps.gov.bc.ca/geo/pub/ows"
+COUNTY = "https://services1.arcgis.com/DJP723NX3ukQ2LtF/arcgis/rest/services/FCE_External_HostedWebLayers/FeatureServer/9/query"
 EARTH = "https://naciscdn.org/naturalearth/10m/physical/ne_10m_{}.zip"
 FIELDS = ("comid,gnis_name,lengthkm,ftype,wbareacomi,streamorde,hydroseq,levelpathi,pathlength,terminalpa,divergence,"
           "dnhydroseq,vpuid,totma,pathtimema,maxelevsmo,minelevsmo,qa_ma,qe_ma,ve_ma")
@@ -54,11 +56,15 @@ def project(g):
 
 
 # ---- downloads ----
+def fetch(url, query):
+  with urllib.request.urlopen(url + "?" + urllib.parse.urlencode(query), timeout=120) as r:
+    return json.load(r)
+
+
 def ask(collection, **query):
   for wait in (2, 5, 8, 11, 0):
     try:
-      with urllib.request.urlopen(f"{API}{collection}/items?" + urllib.parse.urlencode({"f": "json", **query}), timeout=120) as r:
-        return json.load(r)
+      return fetch(f"{API}{collection}/items", {"f": "json", **query})
     except OSError as error:
       last = error
       time.sleep(wait)
@@ -110,14 +116,18 @@ def similkameen(raw):
   query = {"service": "WFS", "version": "2.0.0", "request": "GetFeature", "typeNames": "pub:WHSE_BASEMAPPING.FWA_STREAM_NETWORKS_SP", "outputFormat": "application/json",
            "srsName": "EPSG:4326", "propertyName": "GNIS_NAME,DOWNSTREAM_ROUTE_MEASURE,GEOMETRY", "CQL_FILTER": f"GNIS_NAME IN {names} AND BLUE_LINE_KEY=WATERSHED_KEY"}
 
-  def get():
-    with urllib.request.urlopen(ATLAS + "?" + urllib.parse.urlencode(query), timeout=120) as r:
-      return json.load(r)
-
-  parts = sorted(keep(raw / "similkameen.json", get)["features"], key=lambda f: f["properties"]["DOWNSTREAM_ROUTE_MEASURE"])
+  parts = sorted(keep(raw / "similkameen.json", lambda: fetch(ATLAS, query))["features"], key=lambda f: f["properties"]["DOWNSTREAM_ROUTE_MEASURE"])
   for name in names:
     up = [shapely.get_coordinates(project(shape(f["geometry"]))) for f in parts if f["properties"]["GNIS_NAME"] == name]
     yield name, shapely.LineString(np.concatenate(up)[::-1]).simplify(60)
+
+
+def buried(raw):
+  """The creeks that go to the Jordan River in pipes under Salt Lake City: for each, the lines that its water follows."""
+  ways = {"City Creek": ["City Creek"], "Emigration Creek": ["Emigration Creek", "1300 South Drain"]}
+  query = {"where": "name IN ('City Creek','Emigration Creek','1300 South Drain')", "outSR": "4326", "outFields": "name", "f": "geojson"}
+  found = keep(raw / "salt-lake-city-pipes.json", lambda: fetch(COUNTY, query))["features"]
+  return {creek: [g for f in found if f["properties"]["name"] in names for g in shapely.get_parts(project(shape(f["geometry"])))] for creek, names in ways.items()}
 
 
 def west_ground(folder):

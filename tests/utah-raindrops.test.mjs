@@ -15,7 +15,7 @@ let at = 0;
 const take = (Type) => { const a = new Type(reaches, at, N); at += a.byteLength; return a; };
 const [step, flow, path, length, days] = Array.from({ length: 5 }, () => take(Float32Array));
 const [count, name, top, bottom] = Array.from({ length: 4 }, () => take(Uint16Array)), kind = take(Uint8Array);
-const dest = i => M.order[kind[i] & 7], inUtah = i => kind[i] >> 3 & 1, abroad = i => kind[i] >> 4, down = i => i + step[i] < 0 ? -1 : i + step[i];
+const dest = i => M.order[kind[i] & 7], inUtah = i => kind[i] >> 3 & 1, abroad = i => kind[i] >> 4 & 1, pipe = i => kind[i] >> 5, down = i => i + step[i] < 0 ? -1 : i + step[i];
 const named = (i, text) => M.streamNames[name[i]] === text;
 const way = i => { const list = []; for (; i >= 0; i = down(i)) { assert.ok(list.length < N, "a loop"); list.push(i); } return list; };
 const farthest = text => { let best = -1; for (let i = 0; i < N; i++) if (named(i, text) && inUtah(i) && (best < 0 || path[i] > path[best])) best = i; return best; };
@@ -84,9 +84,17 @@ test("each part of a river starts where the one above it ends", async () => {
   for (let i = 0; i < N; i++) first.push(first[i] + count[i]);
   for (let i = 0; i < N; i++) {
     const j = down(i), a = 2 * (first[i + 1] - 1), b = 2 * first[j];
-    if (j < 0 || ["City Creek", "Emigration Creek"].some(s => named(i, s))) continue;   // these two go under Salt Lake City in pipes
+    if (j < 0) continue;
     const gap = Math.hypot(xy[a] - xy[b], xy[a + 1] - xy[b + 1]);
     assert.ok(gap < 1, `${M.streamNames[name[i]]}, reach ${i}: ${gap} km`);
+  }
+});
+
+test("City Creek and Emigration Creek go to the Jordan River in their pipes", () => {
+  for (const creek of ["City Creek", "Emigration Creek"]) {
+    const i = kind.findIndex((_, k) => pipe(k) && named(k, creek)), j = down(i);
+    assert.ok(i >= 0 && named(j, "Jordan River") && length[i] > 3 && length[i] < 12, `${creek}: ${length[i]} km`);
+    assert.ok(Math.abs(path[i] - path[j] - length[j]) < .2, `${creek}: ${path[i]} km, but the river there is at ${path[j] + length[j]} km`);
   }
 });
 

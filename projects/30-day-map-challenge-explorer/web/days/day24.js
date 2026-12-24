@@ -38,7 +38,7 @@ export default async function build(ctx) {
   const take = (Type) => { const a = new Type(reaches, at, N); at += a.byteLength; return a; };
   const [step, FLOW, PATH, LEN, DAYS] = Array.from({ length: 5 }, () => take(Float32Array));
   const [COUNT, NAME, TOP, BOTTOM] = Array.from({ length: 4 }, () => take(Uint16Array)), kind = take(Uint8Array);
-  const DEST = kind.map((k) => k & 7), IN = kind.map((k) => k >> 3 & 1), ABROAD = kind.map((k) => k >> 4), DOWN = Int32Array.from(step, (d, i) => i + d < 0 ? -1 : i + d);
+  const DEST = kind.map((k) => k & 7), IN = kind.map((k) => k >> 3 & 1), ABROAD = kind.map((k) => k >> 4 & 1), PIPE = kind.map((k) => k >> 5), DOWN = Int32Array.from(step, (d, i) => i + d < 0 ? -1 : i + d);
 
   const world = makeWorld({ id: 24, sky: "night", fog: 0.00042, dof: false, openSea: true });
   // where the two rivers come to the sea, with the light that they bring
@@ -437,7 +437,7 @@ export default async function build(ctx) {
     if (h.sea) return `<b>${M.names[h.sea]}</b><br>${M.share[h.sea]}% of Utah's stream miles drain here`;
     if (h.hit) {
       const r = h.hit.reach, k = order[DEST[r]], km = left[h.hit.v] + (left[h.hit.v + 1] - left[h.hit.v]) * h.hit.t;
-      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>${ABROAD[r] && DEST[r] ? "" : `mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>`}${miles(km)} river miles to ${END[k]}${ABROAD[r] ? DEST[r] ? "<br>in Canada" : "<br>in Mexico, usually dry" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
+      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>${ABROAD[r] && DEST[r] ? "" : `mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>`}${miles(km)} river miles to ${END[k]}${ABROAD[r] ? DEST[r] ? "<br>in Canada" : "<br>in Mexico, usually dry" : ""}${PIPE[r] ? "<br>in a pipe under Salt Lake City" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
     }
     if (h.lake) {
       const k = order[h.lake.dest];
@@ -497,7 +497,7 @@ export default async function build(ctx) {
       ${order.map((k, i) => `<button type="button" class="row d24-dest" id="d24-dest-${i}" data-i="${i}" aria-pressed="${iso === i}" style="opacity:${iso < 0 || iso === i ? 1 : 0.45}"><span class="sw" style="background:${M.colors[k]}"></span><span style="flex:1"><b>${M.names[k]}</b><br><span style="opacity:.7" id="d24-count-${i}">${tally ? `${fmt(tally.by[i])} of ${fmt(tally.n)} drops` : M.via[k]}</span></span><span class="big" style="font-size:22px;color:${M.colors[k]}">${M.share[k]}%</span></button>`).join("")}
       <div class="row"><button id="d24-flow" type="button" class="${flowOn ? "on" : ""}" aria-pressed="${flowOn}">Flow ${flowOn ? "on" : "off"}</button>${iso >= 0 ? '<button id="d24-all" type="button">All destinations</button>' : ""}</div>
       <div class="hint">Color shows where the water ends. Width shows mean annual flow. The dimmer lines carry water from other states to the same seas. Choose a destination to show only its streams. The rain falls evenly over the state, so its count follows land area. The speed on the screen is not real. Heights are 3x.</div>
-      <div class="credit">Streams: USGS and EPA NHDPlus V2. Basins: USGS and NRCS WBD. Terrain: USGS 3DEP and NOAA ETOPO 2022. Rivers and lakes in Mexico and Canada: Natural Earth, and the Freshwater Atlas of British Columbia (Open Government Licence – British Columbia). Lakes: USGS NHD, some through UGRC. Great Salt Lake is at 4,205 ft. Lake Powell and Lake Mead are full.</div>`;
+      <div class="credit">Streams: USGS and EPA NHDPlus V2. Basins: USGS and NRCS WBD. Terrain: USGS 3DEP and NOAA ETOPO 2022. Rivers and lakes in Mexico and Canada: Natural Earth, and the Freshwater Atlas of British Columbia (Open Government Licence – British Columbia). Pipes under Salt Lake City: Salt Lake County. Lakes: USGS NHD, some through UGRC. Great Salt Lake is at 4,205 ft. Lake Powell and Lake Mead are full.</div>`;
   const GO = [["The whole system", "system"], ["Utah", "utah"], ["Lake Powell", "powell"], ["Lake Mead", "mead"], ["Gulf of California", "gulf"], ["Hells Canyon", "hells"], ["Pacific Ocean", "pacific"]];
 
   // the Bear River from its first reach in Utah to Great Salt Lake
@@ -510,7 +510,7 @@ export default async function build(ctx) {
     on("d24-bear", () => { const v = starts[bear]; fall(XY[2 * v], -XY[2 * v + 1], { reach: bear, v, t: 0, d: 0 }); ctx.flyTo(wholeWay()); });
     for (const el of document.querySelectorAll(".d24-go")) el.onclick = () => { stopRide(); ctx.flyTo(viewAt(GO[el.dataset.i][1]), 2.6); };
     on("d24-ride", () => { if (ride) stopRide(); else { startRide(); ctx.renderPanel(); } });
-    on("d24-lake", () => { const inlet = drop.end; ctx.openDay(8, (day) => day.arriveFromStream(inlet)); });
+    on("d24-lake", () => { const inlet = drop.end; ctx.followStream(8, inlet); });
     on("d24-clear", letGo);
     for (const el of document.querySelectorAll(".d24-dest")) el.onclick = () => { const i = +el.dataset.i; iso = iso === i ? -1 : i; if (drop) letGo(); else { paint(); ctx.renderPanel(); } };
     on("d24-flow", () => { flowOn = !flowOn; ctx.renderPanel(); });
