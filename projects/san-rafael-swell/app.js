@@ -38,16 +38,24 @@ function finish() {
   clearInterval(timer);
   get("play").textContent = "Play the story";
 }
-// Stop the story and any layer on its way back. Color, height and the camera finish on their own.
-function halt() {
+function pause() {
   view.stop("time");
-  view.stop("layer");
   if (playing) finish();
+}
+// Stop the story and any layer on its way back. The caller sets a new time, so nothing stays halfway.
+function halt() {
+  pause();
+  view.stop("layer");
 }
 // Move the camera to a view that is worked out again when the window changes size.
 function frame(make, seconds) {
   framed = make;
-  if (seconds) view.go(make(), seconds); else { view.stop("view"); view.place(make()); }
+  // Fit the block at the height it is changing to.
+  const lift = view.uniforms.uLift, now = lift.value;
+  lift.value = picked();
+  const to = make();
+  lift.value = now;
+  if (seconds) view.go(to, seconds); else { view.stop("view"); view.place(to); }
 }
 function play() {
   if (playing) return halt();
@@ -91,6 +99,8 @@ function setCut(value) {
   get("cut-at").hidden = !on;
   if (on) get("where-cut").value = Math.round(value * 1000);
 }
+const picked = () => +document.querySelector("#scale [aria-pressed='true']").dataset.lift;
+const placeView = () => place.view ? view.spot(place) : view.home();
 const mark = factor => document.querySelectorAll("#scale button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.lift === factor)));
 // The layers are thin next to the width of the Swell, so the cut opens with more height and gives it back later.
 function closeCut() {
@@ -98,23 +108,16 @@ function closeCut() {
   setCut(null);
   layout();
   scale(liftBefore);
+  if (framed) frame(placeView, 1.6);
 }
 function toggleCut() {
-  halt();
+  pause();
   if (cut !== null) return closeCut();
-  const lift = view.uniforms.uLift;
-  liftBefore = +document.querySelector("#scale [aria-pressed='true']").dataset.lift;
+  liftBefore = picked();
   setCut(.02);
   layout();
-  const cutView = () => {
-    const now = lift.value;
-    lift.value = 4;
-    const v = view.home(24, 22, .36);
-    lift.value = now;
-    return v;
-  };
-  frame(cutView, 2.4);
   scale(4, 2.4);
+  frame(() => view.home(24, 22, .36), 2.4);
   view.animate("cut", 2.4, t => setCut(.02 + .34 * ease(t)));
 }
 function tone(elevation) {
@@ -141,8 +144,7 @@ function visit(id, quick) {
     strip.scrollLeft = b.offsetLeft - strip.offsetLeft - (strip.clientWidth - b.offsetWidth) / 2;
   });
   layout();
-  const here = place;
-  frame(() => here.view ? view.spot(here) : view.home(), quick ? 0 : 2.2);
+  frame(placeView, quick ? 0 : 2.2);
   history.replaceState(null, "", place === PLACES[0] ? location.pathname : "?place=" + place.id);
 }
 
@@ -195,7 +197,7 @@ function column() {
 async function start() {
   data = await load();
   await new Promise(requestAnimationFrame);
-  view = stage(get("map"), data, { small: small.matches, hovered: tip, touched: () => { framed = null; get("tip").hidden = true; } });
+  view = stage(get("map"), data, { small: small.matches, hovered: tip, touched: () => { get("tip").hidden = true; }, moved: () => { framed = null; }, whole: () => frame(() => view.home(), 2.2) });
   column();
   for (const p of PLACES) {
     const button = make("button", { type: "button", textContent: p.name });
@@ -219,6 +221,7 @@ async function start() {
   get("about").onclick = () => get("details").showModal();
   get("close").onclick = () => get("details").close();
   addEventListener("resize", () => {
+    get("tip").hidden = true;
     layout();
     if (framed) frame(framed);
   });

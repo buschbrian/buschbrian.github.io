@@ -40,13 +40,17 @@ test("today is the real ground and restored rock never cuts into it", () => {
 });
 
 test("the layer under the pointer matches the ground while the rock is flat or half bent", () => {
-  // After about 1.65 the real plateau, with younger rock on it, starts to show.
-  for (const time of [.3, .6, .99, 1.5]) {
+  for (const time of [.3, .6, .99, 1.5, 1.7, 1.8, 1.9, 2]) {
+    let count = 0;
     const state = stateAt(time, info.thickness);
     for (const [x, y] of spots.slice(0, 200)) {
+      // From about 1.65 the real plateau, with younger rock on it, stands above the restored rock.
+      if (state.real && swell.ground(x, y).h > at({ ...state, real: 0 }, x, y)) continue;
+      count++;
       const k = swell.layerAt(at(state, x, y) - 2, x, y, state.bend), top = Math.ceil(state.layer);
       assert.ok(k <= top && k >= top - 2, `layer ${k} on top at ${time}, expected about ${top}`);
     }
+    assert.ok(count > 120, `only ${count} spots at ${time}`);
   }
 });
 

@@ -50,8 +50,8 @@ export function model(grids) {
     if (!spot) return null;
     const low = Math.floor(state.layer), part = state.layer - low;
     const at = set => part ? surface(set, low, x, y) * (1 - part) + surface(set, low + 1, x, y) * part : surface(set, low, x, y);
-    const folded = at(tops), worn = Math.max(spot.h, Math.min(folded, PLANE + (spot.h - PLANE) * state.wear));
-    const whole = state.bend < 1 ? at(flat) * (1 - state.bend) + folded * state.bend : folded;
+    const whole = state.bend < 1 ? at(flat) * (1 - state.bend) + at(tops) * state.bend : at(tops);
+    const worn = Math.max(spot.h, Math.min(whole, PLANE + (spot.h - PLANE) * state.wear));
     return state.real < 1 ? whole * (1 - state.real) + worn * state.real : worn;
   }
   // The group at height h, where the rock is bent all the way or only partly.

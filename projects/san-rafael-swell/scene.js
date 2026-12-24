@@ -18,7 +18,7 @@ function thin(values, cols, rows, Type) {
   return [out, w, h];
 }
 
-export function stage(root, data, { touched, hovered, small }) {
+export function stage(root, data, { touched, moved, whole, hovered, small }) {
   const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels"), { info } = data;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 600), scene = new THREE.Scene();
@@ -292,7 +292,14 @@ export function stage(root, data, { touched, hovered, small }) {
     draw();
   }
   new ResizeObserver(resize).observe(root);
-  controls.addEventListener("start", () => { stop("view"); touched(); });
+  let held;
+  controls.addEventListener("start", () => { stop("view"); touched(); held = pose(); });
+  // A tap for a tip can shift the view by a hair. Only a real move gives up the fitted view.
+  controls.addEventListener("end", () => {
+    const v = pose();
+    if (Math.abs(v.turn - held.turn) > 1.5 || Math.abs(v.pitch - held.pitch) > 1.5 || Math.abs(v.dist / held.dist - 1) > .01 || Math.hypot(v.x - held.x, v.z - held.z) > v.dist * .01) moved();
+  });
+  canvas.addEventListener("wheel", moved, { passive: true });
   controls.addEventListener("change", draw);
   let hover = 0, pressed;
   canvas.addEventListener("pointermove", event => {
@@ -313,7 +320,8 @@ export function stage(root, data, { touched, hovered, small }) {
     event.preventDefault();
     stop("view");
     touched();
-    if (event.key === "Home") return go(home());
+    if (event.key === "Home") return whole();
+    moved();
     const v = pose();
     if (event.shiftKey && (turn || tip)) {
       const a = v.turn * RAD, across = (turn || 0) / 60 * v.dist, ahead = (tip || 0) / 40 * v.dist;
