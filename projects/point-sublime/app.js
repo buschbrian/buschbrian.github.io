@@ -15,6 +15,8 @@ const clock = h => { const m = Math.round(h * 60), at = Math.floor(m / 60); retu
 const POINTS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 const compass = b => POINTS[Math.round(b / 45) % 8];
 const FIRST = 83, SPAN = 260; // bearings that the strip covers
+// Degrees along the strip. Bearings behind the viewer count as the nearer end.
+const along = b => Math.min(SPAN, Math.max(0, (b - FIRST + 410) % 360 - 50));
 
 function fail(error) {
   console.error(error);
@@ -39,18 +41,19 @@ try {
     bearing = (pose.turn % 360 + 360) % 360;
     $("window").style.left = ((bearing - across / 2 - FIRST) / SPAN) * 100 + "%";
     $("window").style.width = across / SPAN * 100 + "%";
-    $("strip").setAttribute("aria-valuenow", Math.round(bearing));
+    $("strip").setAttribute("aria-valuenow", Math.round(FIRST + along(bearing)));
     $("strip").setAttribute("aria-valuetext", `${Math.round(bearing)} degrees, ${compass(bearing)}`);
     const now = onRim() ? facing()?.id : here;
     for (const b of buttons) b.setAttribute("aria-current", b.dataset.id === now);
   }
-  const facing = () => SHEETS[sheets.findIndex(([left, right]) => bearing >= left - 3 && bearing < right)];
+  const facing = () => SHEETS[sheets.findIndex(([left, right]) => bearing >= left - 5 && bearing < right + 4)];
   // After a turn by hand, the text and the light follow the sheet in view.
   function follow() {
-    const sheet = onRim() && facing();
+    if (!onRim()) return;
+    const sheet = facing();
+    $("text").textContent = sheet?.text ?? "The three sheets leave out this side, toward the plateau behind the point.";
     if (!sheet || sheet.id === here) return;
     here = sheet.id;
-    $("text").textContent = sheet.text;
     if (!chosen) shift(sheet.hour);
   }
   let view = null;
@@ -64,7 +67,11 @@ try {
     here = p.id;
     // The sheets only fit the view from the rim, so going elsewhere also calls off sheets that are still loading.
     if (!onRim() && wanted === "sheets") wanted = side;
-    if (!onRim() && side === "sheets") compare(null);
+    if (!onRim() && side === "sheets") {
+      const later = wanted === "today";
+      compare(null);
+      if (later) choose("today");
+    }
     view.go(() => target(p), seconds);
     $("text").textContent = p.text;
     if (p.hour && !chosen) shift(p.hour);
@@ -90,8 +97,8 @@ try {
   strip.onpointerdown = e => { strip.setPointerCapture(e.pointerId); point(e); };
   strip.onpointermove = e => { if (strip.hasPointerCapture(e.pointerId) && onRim()) point(e); };
   strip.onkeydown = e => {
-    const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -45, PageUp: 45 }[e.key];
-    if (by) { face((bearing + by + 360) % 360); e.preventDefault(); }
+    const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -45, PageUp: 45, Home: -SPAN, End: SPAN }[e.key];
+    if (by) { face(FIRST + Math.min(SPAN, Math.max(0, along(bearing) + by))); e.preventDefault(); }
   };
   for (const e of [strip, root.querySelector("canvas")]) for (const type of ["pointerup", "keyup"]) e.addEventListener(type, () => requestAnimationFrame(() => requestAnimationFrame(follow)));
 

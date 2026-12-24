@@ -30,17 +30,19 @@ test("the summits have about their published heights", () => {
 });
 
 test("the summits stand on the sheets where the page says they do", () => {
-  // Columns on the 4,800 px scans, as in scripts/holmes-viewpoints/marks.py, turned into bearings by the fit in scene.json.
-  const boxes = [[196, 4615], [226, 4615], [153, 4620]], off = [];
-  for (const [sheet, name, column] of [[0, "Dragon Head", 413], [0, "Isis Temple", 2140], [0, "Osiris Temple", 3053], [0, "Humphreys Peak", 3936], [0, "Kendrick Peak", 4298], [1, "Sitgreaves Mountain", 432], [1, "Marsh Butte", 907],
-    [1, "Pollux Temple", 2520], [1, "Scorpion Ridge", 3218], [2, "Mount Huethawali", 1140], [2, "Mount Trumbull", 1862], [2, "Fossil Mountain", 749], [2, "Fan Island", 2722]]) {
-    const [left, right] = info.sheets[sheet], [from, to] = boxes[sheet], { x, y, z } = place(name), seen = (land.sight(x, y, z).bearing + 360) % 360;
-    off.push([Math.abs(left + (right - left) * (column - from) / (to - from) - seen), name]);
+  // Columns and rows on the 4,800 px scans, as in scripts/holmes-viewpoints/marks.py, turned into angles by the fit in scene.json.
+  const boxes = [[196, 150, 4615, 2680], [226, 150, 4615, 2658], [153, 140, 4620, 2675]], off = [], up = [];
+  for (const [sheet, name, column, row] of [[0, "Dragon Head", 413, 632], [0, "Isis Temple", 2140, 681], [0, "Osiris Temple", 3053, 746], [0, "Humphreys Peak", 3936, 606], [0, "Kendrick Peak", 4298, 605], [1, "Sitgreaves Mountain", 432, 607], [1, "Marsh Butte", 907, 970],
+    [1, "Pollux Temple", 2520, 731], [1, "Scorpion Ridge", 3218, 1070], [2, "Mount Huethawali", 1140, 695], [2, "Mount Trumbull", 1862, 592], [2, "Fossil Mountain", 749, 683], [2, "Fan Island", 2722, 835]]) {
+    const [left, right, high, low] = info.sheets[sheet], [from, top, to, end] = boxes[sheet], { x, y, z } = place(name), seen = land.sight(x, y, z);
+    off.push([Math.abs(left + (right - left) * (column - from) / (to - from) - (seen.bearing + 360) % 360), name]);
+    up.push([Math.abs(high + (low - high) * (row - top) / (end - top) - seen.angle), name]);
   }
-  off.sort((a, b) => b[0] - a[0]);
+  for (const list of [off, up]) list.sort((a, b) => b[0] - a[0]);
   assert.equal(off[0][1], "Isis Temple");
   assert.ok(off[0][0] > 1.5 && off[0][0] < 2, `${off[0]}`);
   assert.ok(off[1][0] < 1 && off[6][0] < .25, `${off}`);
+  assert.ok(up[0][0] < 1 && up[6][0] < .25, `${up}`);
 });
 
 test("the sheets run around the horizon, with one gap", () => {
@@ -64,6 +66,42 @@ test("the rock layers lie in order and have likely thicknesses", () => {
   assert.ok(land.heightAt(x, y) < bottom(count - 1, x, y));
   const drop = (info.station.ground - land.heightAt(x, y)) / FT;
   assert.ok(drop > 4900 && drop < 5300, `${drop}`);
+});
+
+test("the rock layers meet where the geologic map shows contacts", () => {
+  // Six points picked at random on each contact of USGS map I-2688: x and y in meters from the viewpoint, in the order of the layers.
+  const contacts = [
+    [[11111, 2214], [-259, 12414], [9786, 15689], [1621, 13064], [12521, -6356], [15561, 15794]],
+    [[11366, 3899], [-15969, -9116], [-694, -3321], [16711, 1864], [951, -6636], [6251, -3946]],
+    [[-14294, -7971], [-2549, 10224], [1196, 14949], [-4354, 10519], [-164, -3851], [14411, 2164]],
+    [[14871, 15294], [2096, 13369], [-20134, -1201], [691, 11804], [-8809, -8826], [-14169, -7866]],
+    [[20196, 21479], [18706, -911], [10191, -3136], [-19734, -3621], [15746, 15479], [-1664, -6031]],
+    [[10211, 14004], [10801, 7414], [9066, -1741], [-18734, 199], [11336, 5159], [-844, -411]],
+    [[6666, 3129], [-2189, 11014], [20701, 19904], [-3069, -7206], [-20254, -5521], [-3789, -10886]],
+    [[1156, 219], [17921, 5644], [-3814, 7699], [18096, 13579], [-2334, 1719], [921, 694]],
+    [[13466, 9569], [-514, 2009], [16151, 13844], [5756, 13309], [3986, 4039], [20211, 18504]],
+    [[-5704, 3119], [-5244, -6051], [13476, 10229], [-3109, 5504], [-10909, -7206], [12146, 7529]]
+  ];
+  const off = contacts.flatMap((list, k) => list.map(([x, y]) => Math.abs(land.heightAt(x, y) - bottom(k, x, y)))).sort((a, b) => a - b);
+  assert.ok(off[30] < 30 && off[48] < 60, `${off.map(Math.round)}`);
+});
+
+test("the colors of the rock keep their order", () => {
+  const light = info.inks.map(tones => tones.map(([r, g, b]) => r + g + b));
+  for (const [shade, cliff, slope] of light) assert.ok(shade < cliff && cliff < slope);
+  // On the sheets the rim is the palest and the cliffs of the Supai and Redwall are the darkest.
+  const cliffs = light.map(l => l[1]), slopes = light.map(l => l[2]);
+  assert.equal(slopes.indexOf(Math.max(...slopes)), 0);
+  assert.ok([5, 6].includes(cliffs.indexOf(Math.min(...cliffs))));
+});
+
+test("the pictures are there and have the right shape", async () => {
+  // Width and height from the header of a lossy WebP file.
+  for (const [name, wide, high] of [["sheets", 2400, 4080], ["strip", 2080, 112], ["today", 3072, 3072]]) {
+    const file = await readFile(new URL(`data/${name}.webp`, base));
+    assert.equal(file.toString("latin1", 8, 16), "WEBPVP8 ", name);
+    assert.deepEqual([file.readUInt16LE(26) & 16383, file.readUInt16LE(28) & 16383], [wide, high], name);
+  }
 });
 
 test("the text states the right numbers", () => {

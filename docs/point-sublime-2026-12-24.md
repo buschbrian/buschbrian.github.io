@@ -23,7 +23,7 @@ This note records the decisions and checks behind [the Point Sublime scene](/pro
 | Shiva Temple and Isis Temple | Within 40 feet of their published heights |
 | The Zion page before and after the shared code changed | One view identical, another within 4 of 255 in every pixel |
 
-`tests/point-sublime.test.mjs` checks the heights, the fit of the sheets, the order of the rock layers, the numbers in the text and the joins between grids. No real phone or slow computer has been tried.
+`tests/point-sublime.test.mjs` checks the heights, the fit of the sheets both ways, the order of the rock layers and 60 points on their contacts, the order of the colors, the pictures, the numbers in the text and the joins between grids. No real phone or slow computer has been tried.
 
 ## Rebuild
 
