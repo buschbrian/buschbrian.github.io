@@ -9,6 +9,7 @@ const RAD = Math.PI / 180;
 const PAPER = [.925, .905, .855];
 const STACK = .8; // from this height for its width, a window shows more with one lake above the other
 export const FAR = 1600;
+const NEAR = 130; // a close-up on a phone is seen from about twice as far as on a wide window
 export const ease = t => t * t * (3 - 2 * t);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
@@ -256,11 +257,11 @@ export function stage(root, { touched, hovered }) {
       seen(label, Boolean(spot) && !(dist < 80 && hidden(lake, label.x, y + .05, label.z)) && put(label, spot[0], spot[1] - (label.kind === "water" || far ? 0 : 7), taken));
     };
     // In a close-up the towns come first, then the years, then the other names.
-    const early = label => dist < 60 && label.kind === "town";
+    const early = label => dist < NEAR && label.kind === "town";
     for (const lake of Object.values(lakes)) for (const label of lake.tags) if (early(label)) name(lake, label);
     for (const lake of Object.values(lakes)) {
       // The year of each line, along a slope that the place picks out.
-      const close = lake.close, on = labelsOn && close?.slope && lake.uniforms.uFineOn.value > .6 && !playing && dist < 60;
+      const close = lake.close, on = labelsOn && close?.slope && lake.uniforms.uFineOn.value > .6 && !playing && dist < NEAR;
       let k = 0;
       if (on) {
         for (const { x, z, year } of yearsOn(lake)) {
