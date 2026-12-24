@@ -12,6 +12,13 @@ async function open() {
   } catch (error) {
     failed = true;
     console.error(error);
+    // A scene that had opened leaves its controls behind, so trying again starts the page over.
+    if (!$("experience").hidden) {
+      const again = new URL(location.href);
+      again.searchParams.set("open", "");
+      launch.removeEventListener("click", open);
+      launch.addEventListener("click", () => location.replace(again));
+    }
     $("experience").hidden = true;
     $("intro").hidden = false;
     status.textContent = "Part of the scene did not load. It may help to check the connection and try again.";

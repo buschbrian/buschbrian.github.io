@@ -91,6 +91,7 @@ export async function createScene(canvas, onBytes) {
   let loading = 0, wanted = null;
   const world = { renderer, scene, camera, river, shared, mesh, solid, near, stats: {}, onPart: null };
   function stream(k) {
+    if (!world.full) return;   // the parts would lie on top of the rough copy
     wanted = k;
     const here = k * river.info.step / mesh.chunk;
     for (const p of parts.filter((p) => Math.abs(p + 0.5 - here) < 4.6).sort((a, b) => Math.abs(a + 0.5 - here) - Math.abs(b + 0.5 - here))) {
