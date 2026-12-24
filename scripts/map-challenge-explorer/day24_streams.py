@@ -22,7 +22,7 @@ import numpy as np
 from PIL import Image
 from rasterio.features import rasterize, shapes, sieve
 from rasterio.transform import from_origin
-from scipy.ndimage import gaussian_filter, label
+from scipy.ndimage import gaussian_filter, label, minimum_filter
 from scipy.sparse import coo_array
 from scipy.sparse.csgraph import dijkstra
 from scipy.spatial import cKDTree
@@ -449,6 +449,43 @@ def west_lakes(raw, folder, water, lakes, levels, dem, low, wide, gsl):
   return out
 
 
+def settle(top, bottom, after, line, group, boxes):
+  """The heights of the reaches, from the terrain where NHDPlus has none, or one far above the ground.
+
+  NHDPlus gives all of some closed networks the height of their highest divide."""
+  start, end = np.full(len(line), np.nan), np.full(len(line), np.nan)
+  for z, (west, north, *_), cell in boxes:
+    low = minimum_filter(z, 3)
+    for out, at in ((start, 0), (end, -1)):
+      p = shapely.get_coordinates(shapely.get_point(line, at))
+      r, c = ((north - p[:, 1]) / cell).astype(int), ((p[:, 0] - west) / cell).astype(int)
+      m = np.isnan(out) & (p[:, 0] > west) & (p[:, 1] < north) & (r < z.shape[0]) & (c < z.shape[1])
+      out[m] = low[r[m], c[m]]
+  # on the two rivers to the sea, a height far above the ground is that of a full reservoir
+  high = ((top - start > 100) | (bottom - end > 100)) & ~np.isin(group, [COLORADO, COLUMBIA])
+  # the rest of a flat network goes with its worst part
+  flat = {(g, round(t)) for g, t, b, h in zip(group, top, bottom, high) if h and t == b}
+  bad = high | np.array([t == b and (g, round(t)) in flat for g, t, b in zip(group, top, bottom)]) | (top <= 0) & (start > 20)
+  print("heights from the terrain:", int(bad.sum()), "reaches")
+  depth = np.full(len(line), -1)
+  for i in range(len(line)):
+    way = []
+    while i >= 0 and depth[i] < 0:
+      way.append(i)
+      i = after[i]
+    for n, j in enumerate(reversed(way)):
+      depth[j] = n + (depth[i] + 1 if i >= 0 else 0)
+  for i in np.argsort(depth, kind="stable"):  # from the end up, so that no water runs uphill
+    if bad[i]:
+      # the lower end of a pipe is at the river, and its height is right
+      bottom[i] = min(bottom[i], end[i]) if bottom[i] > 0 else end[i]
+      top[i] = start[i]
+    if after[i] >= 0:
+      bottom[i] = max(bottom[i], top[after[i]])
+    top[i] = max(top[i], bottom[i])
+  return top, bottom
+
+
 def main(folder):
   reaches, water, dem = download(folder)
   border = np.array(json.loads(OUTLINE.read_text())["features"][0]["geometry"]["coordinates"][0])
@@ -522,11 +559,7 @@ def main(folder):
   number = {n: i for i, n in enumerate(names)}
   days = np.where(net["totma"][k] < 0, net["lengthkm"][k] / 26.3, net["totma"][k])  # 1 ft/s where the model has no speed
   top, bottom = np.maximum(net["maxelevsmo"][k] / 100, 0), np.maximum(net["minelevsmo"][k] / 100, 0)
-  for _ in range(60):  # a reach without a height takes the height of the one below it
-    m = (top <= 0) & (after >= 0)
-    bottom[m] = np.maximum(bottom[m], top[after[m]])
-    top[m] = np.maximum(top[m], bottom[m])
-  top = np.maximum(top, bottom)
+  top, bottom = settle(top, bottom, after, line[k], net["terminalpa"][k], [(dem, (WEST, NORTH), 150), (low, LOW, 150), (wide, WIDE, 750)])
 
   smooth, between = divides(place, utah)
   out = folder / "plain/explore"

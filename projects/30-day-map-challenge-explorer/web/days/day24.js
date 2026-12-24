@@ -191,7 +191,7 @@ export default async function build(ctx) {
   };
 
   function follow(x, z, hit) {
-    const land = hit ? { pts: [x, z], hit, dest: DEST[hit.reach] } : overLand(x, z), pts = land.pts, on = pts.slice(pts.length / 2).fill(-1), vertex = on.slice(), list = [];
+    const land = hit ? { pts: [x, z], hit, dest: DEST[hit.reach] } : overLand(x, z), pts = land.pts, dry = pts.length / 2, on = pts.slice(dry).fill(-1), vertex = on.slice(), list = [];
     if (land.hit) {
       let v = land.hit.v + 1;
       for (let r = land.hit.reach; r >= 0; r = DOWN[r], v = r >= 0 ? starts[r] : 0) {
@@ -211,7 +211,7 @@ export default async function build(ctx) {
     for (const r of list) { const s = M.streamNames[NAME[r]]; if (s && names.at(-1) !== s) names.push(s); }
     const endReach = list.at(-1), days = list.reduce((s, r, i) => s + DAYS[r] * (i ? 1 : share), 0);
     return { x, z, pts, on, cum, up, reaches: list, dest: land.dest, names, miles: inStream * MILE, days, all: cum[n - 1],
-      land: cum[Math.max(0, on.findIndex((r) => r >= 0))] || (list.length ? 0 : cum[n - 1]), start: start ? nameOf(start.reach) : "", end: list.length ? { x: pts[2 * n - 2], y: -pts[2 * n - 1], name: nameOf(endReach) } : null };
+      land: cum[dry - 1], start: start ? nameOf(start.reach) : "", end: list.length ? { x: pts[2 * n - 2], y: -pts[2 * n - 1], name: nameOf(endReach) } : null };
   }
   const nameOf = (r) => M.streamNames[NAME[r]] || "an unnamed stream";
   const cap = (s) => s[0].toUpperCase() + s.slice(1);

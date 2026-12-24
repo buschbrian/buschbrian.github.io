@@ -37,6 +37,7 @@ test("every stream runs to one end, in one color, and gets no farther from it", 
     assert.ok(j < N && j !== i);
     if (j < 0) continue;
     assert.equal(dest(j), dest(i));
+    assert.ok(top[j] <= bottom[i] + 1, `${i}: water runs uphill, from ${bottom[i]} to ${top[j]} m`);
     assert.ok(path[j] <= path[i] + .2, `${i}: ${path[i]} to ${path[j]} km`);
   }
   for (let i = 0; i < N; i += 7) way(i);
@@ -94,6 +95,7 @@ test("City Creek and Emigration Creek go to the Jordan River in their pipes", ()
   for (const creek of ["City Creek", "Emigration Creek"]) {
     const i = kind.findIndex((_, k) => pipe(k) && named(k, creek)), j = down(i);
     assert.ok(i >= 0 && named(j, "Jordan River") && length[i] > 3 && length[i] < 12, `${creek}: ${length[i]} km`);
+    assert.ok(top[i] > 1290 && top[i] < 1450, `${creek}: ${top[i]} m where the pipe starts`);
     assert.ok(Math.abs(path[i] - path[j] - length[j]) < .2, `${creek}: ${path[i]} km, but the river there is at ${path[j] + length[j]} km`);
   }
 });
