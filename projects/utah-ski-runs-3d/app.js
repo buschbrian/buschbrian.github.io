@@ -121,7 +121,7 @@ async function open(slug, seconds = 2) {
   turnNow = Math.atan2(east, north) * 180 / Math.PI;
   view.sets.lifts.set(resort.lifts.map(({ line }) => ({ points: walk(line).map(([x, y]) => [x, y, top(x, y) + 9]), look: () => [.25, .27, .33, 1] })));
   view.clearTags();
-  for (const [name, x, y, z] of resort.peaks) view.label(`${name} ${whole.format(z * FT)} ft`, x, y, top(x, y) + 6, "peak");
+  for (const [name, x, y, z] of resort.peaks) if (/[a-z]/i.test(name)) view.label(`${name} ${whole.format(z * FT)} ft`, x, y, top(x, y) + 6, "peak");
   for (const { name, line } of resort.lifts) if (name) { const [x, y] = top(...line[0]) > top(...line.at(-1)) ? line[0] : line.at(-1); view.label(name, x, y, top(x, y) + 8, "lift"); }
   finder();
   say();
