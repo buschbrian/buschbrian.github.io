@@ -39,12 +39,23 @@ const SHADER = {
       vec2 uv = (vW.xz - rect.xy) / rect.zw;
       vec2 sn = texture2D(slopes, uv).rg * 2.0 - 1.0;
       vec3 n = normalize(vec3(sn.x, sqrt(max(1.0 - dot(sn, sn), 0.0004)), sn.y));
+      float steep = smoothstep(0.78, 0.5, n.y), stand = 1.0;
+      // At a rim, wall or top is read from the face under this pixel. Colors and glow kept by map position would hang
+      // over the lip in teeth, since a whole cliff is only a meter or two wide on the map.
+      if (detail > 0.5) {
+        float fy = abs(normalize(cross(dFdx(vW), dFdy(vW))).y);
+        steep = smoothstep(0.68, 0.44, fy);
+        stand = smoothstep(0.55, 0.66, fy);
+        vec2 sw = textureLod(slopes, uv, 2.0).rg * 2.0 - 1.0;
+        vec3 flatN = normalize(vec3(sn.x * 0.5, max(n.y, 0.85), sn.y * 0.5));
+        vec3 wallN = normalize(vec3(sw.x, 0.25, sw.y));
+        n = normalize(mix(mix(n, flatN, smoothstep(0.78, 0.55, n.y)), wallN, steep));
+      }
       vec3 ground = texture2D(photo, uv).rgb;
       float lum = dot(ground, vec3(0.3, 0.6, 0.1));
       ground = mix(vec3(lum), ground, 1.2) * vec3(1.08, 0.96, 0.87);
 
       // Aerial photographs see almost nothing of a cliff, so the rock on the walls is drawn: level beds and joints.
-      float steep = smoothstep(0.78, 0.5, n.y);
       float m = vW.y * 1000.0;
       vec2 along = vW.xz * 1000.0;
       float bed = noise(vec2(m / 14.0, dot(along, vec2(0.0011, 0.0009))));
@@ -74,8 +85,8 @@ const SHADER = {
         float d = textureLod(drops, uv + dx * o.x + dy * o.y, 0.0).r * 255.0;
         if (d >= minDrop) { fire += ember(d); cover += 1.0; }
       }
-      fire /= float(k * k);
-      cover /= float(k * k);
+      fire *= stand / float(k * k);
+      cover *= stand / float(k * k);
       float dist = distance(cameraPosition, vW);
       float close = mix(0.22, 1.0, smoothstep(0.03, 1.2, dist));
       c = mix(c, c * 0.3, cover * close) + fire * close * mix(0.95, 2.1, mapness) * (0.75 + 0.6 * smoothstep(0.0, 0.3, lum));
@@ -157,6 +168,15 @@ export default async function build(ctx) {
     return { slopes, drops, color };
   }
 
+  // For drawing only: the middle height of the nine around a point, which takes single cells off a rim and leaves the
+  // cliff where it is. Drops are still measured on the grid as published.
+  const nine = new Float64Array(9);
+  function evened(g, x, z) {
+    for (let i = 0; i < 9; i++) nine[i] = g.at(x + (i % 3 - 1) * g.step, z + (Math.floor(i / 3) - 1) * g.step);
+    nine.sort();
+    return nine[4] - g.at(x, z);
+  }
+
   // One level as tiles with a point every `spacing` meters. Finer levels hang a short skirt over the seam.
   function mesh(l, ground, spacing, tiles, skirt, rectOfDrop) {
     const g = l.grid, t = textures(l);
@@ -176,12 +196,15 @@ export default async function build(ctx) {
       const pos = new Float32Array((nc * nr + 2 * (nc + nr)) * 3), index = [];
       const put = (k, c, r, sink) => {
         const x = g.left + c * dx, z = g.top + r * dz;
-        pos.set([x / 1000, (ground.at(x, z) - sink) / 1000, z / 1000], k * 3);
+        const even = g.step === 1 ? evened(g, x, z) * g.weight(x, z) : 0;
+        pos.set([x / 1000, (ground.at(x, z) + even - sink) / 1000, z / 1000], k * 3);
       };
       for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) put(r * nc + c, c0 + c, r0 + r, 0);
       for (let r = 0; r < nr - 1; r++) for (let c = 0; c < nc - 1; c++) {
         const a = r * nc + c, b = a + nc;
-        index.push(a, b, a + 1, a + 1, b, b + 1);
+        // Split each square between the two corners closest in height, so a cliff that crosses the grid stays straight.
+        if (Math.abs(pos[a * 3 + 1] - pos[b * 3 + 4]) < Math.abs(pos[b * 3 + 1] - pos[a * 3 + 4])) index.push(a, b, b + 1, a, b + 1, a + 1);
+        else index.push(a, b, a + 1, a + 1, b, b + 1);
       }
       if (skirt) {
         let k = nc * nr;
