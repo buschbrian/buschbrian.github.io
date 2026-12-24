@@ -80,6 +80,7 @@ test("Maps and models link back to the articles that describe them", () => {
     ["/projects/wasatch-avalanches/", "/notes/wasatch-avalanche-paths/"],
     ["/projects/great-salt-lake-sculpture/", "/notes/great-salt-lake-1847-to-2025/"],
     ["/projects/where-utah-gets-dark/", "/notes/where-utah-gets-dark/"],
+    ["/projects/drought-block/", "/notes/drought-in-western-basins/"],
     ["/projects/wildfire-starts/", "/notes/utah-wildfire-starts-by-cause/"],
     ["/atlas/#white-rim", "/notes/white-rim-sunrise-skyline/"],
     ["/atlas/#canyon-overlook", "/notes/canyon-overlook-trail-viewshed/"],

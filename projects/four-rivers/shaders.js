@@ -6,7 +6,7 @@ export const KNEE = 30, REST = 55; // m
 export const press = h => h < KNEE ? h : KNEE + REST * (1 - Math.exp(-(h - KNEE) / 220));
 const n = value => Number(value).toFixed(5);
 
-const shared = `
+export const shared = `
 uniform sampler2D uAbove, uRiver, uJoin;
 uniform vec4 uFrame;  // x and z of the northwest corner, then the size, in km
 uniform vec4 uCoarse; // cells of the river grid, then its cell size in km and the middle of its range in m

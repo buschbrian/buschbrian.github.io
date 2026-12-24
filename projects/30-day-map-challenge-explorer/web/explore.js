@@ -23,7 +23,7 @@ const SCALE = {
 let LIVE = [1, 20, 21, 24];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
 // module is skipped, and its card stays a card.
-const MODULE_DAYS = [5, 6, 8, 13, 14, 20, 21, 22, 24, 25];
+const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 28];
 const WARM = new THREE.Color('#ffc79a');
 
 const $ = (id) => document.getElementById(id);
@@ -568,7 +568,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
   let panelHoverDay = null;
   hub.cards = days.map((d) => d.mesh);
-  hub.view = viewOf(new THREE.Vector3(0, 20, -15), 1050, 0.32);
+  // on a wide screen the cards stand left of center, clear of the list of live days
+  const aside = THREE.MathUtils.clamp(1050 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect - 260, 0, 190);
+  hub.view = viewOf(new THREE.Vector3(0, 20, -15).addScaledVector(RIGHT, aside), 1050, 0.32);
   hub.title = { kicker: 'The American West, mostly Utah', name: 'Thirty days, thirty maps', note: '' };
   hub.panel = () => `<h4>Live days</h4>${LIVE.map((n) => { const d = days[n - 1]; return `<button type="button" class="row hub-live" data-day="${n}"><span class="sw" style="background:#ffc79a"></span><span>${String(n).padStart(2, '0')} · ${d.title}</span></button>`; }).join('')}
     <div class="credit">Terrain: USGS 3DEP, 3x vertical · Water: Natural Earth · Made with Three.js</div>`;
@@ -643,7 +645,6 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       <div style="height:10px;border-radius:5px;background:linear-gradient(90deg, ${ramp})"></div>
       <div class="row" style="justify-content:space-between"><span>Empty</span><span>Full</span></div>
       <div class="hint">The volume of each cylinder is a reservoir's capacity. Hover one for its numbers.</div>
-      <div class="hint"><a href="/projects/western-reservoirs-3d/">Open the full scene</a> for river regions, Lake Powell and Lake Mead.</div>
       <div class="credit">Data: nine public reservoir providers, as pinned for the Western Water Dashboard figure (snapshot Oct 31, 2026). ${fmt(res.length)} reservoirs.</div>`;
     w01.bind = () => {
       $('d01-slider').oninput = (e) => { w01.stop(); w01.setMonth(+e.target.value); };
@@ -687,7 +688,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     hub.portals.push(p); allPortals.push(p);
   });
   beaconGeo.attributes.aLive.needsUpdate = true;
-  hub.title.note = `Lit cards are portals: Days ${LIVE.slice(0, -1).join(', ')} and ${LIVE.at(-1)}. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
+  hub.title.note = `The ${LIVE.length} lit cards are portals. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
   dress(1, w01);
 
   // ---------------- camera, controls, rendering ----------------
@@ -771,6 +772,28 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (worlds[p.day.day]) link(p, worlds[p.day.day], worlds[p.day.day].view, p.fit);   // the rest link once built
   }
 
+  // Only the last few worlds keep their buffers and textures on the graphics card. Three.js sends the others again
+  // from memory when they are next drawn.
+  const KEEP = 4, onCard = [];
+  const shared = new Set([...tilesReal, ...tilesFlat, realGeo, reliefTex, normTex, rimTex, dummy]);
+  function release(w) {
+    const drop = (x) => { if (x && !shared.has(x) && !x.isRenderTargetTexture) x.dispose(); };
+    w.scene.traverse((o) => {
+      drop(o.geometry);
+      if (o.isInstancedMesh) o.dispose();
+      for (const m of [o.material ?? []].flat()) {
+        for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u?.value)].flat()) if (v?.isTexture) drop(v);
+      }
+    });
+  }
+  function drawn(w) {
+    if (w === hub || onCard[0] === w) return;
+    const i = onCard.indexOf(w);
+    if (i >= 0) onCard.splice(i, 1);
+    onCard.unshift(w);
+    if (onCard.length > KEEP) release(onCard.splice(onCard.findLastIndex((v) => v !== active), 1)[0]);
+  }
+
   // Fat-line widths are given in CSS pixels, so their resolution is the target's size in CSS pixels.
   // (Fat lines need no resolution from here: LineSegments2.onBeforeRender sets it to the canvas size on every draw.)
   function renderWorld(w, camera, target, wpx, hpx) {
@@ -782,6 +805,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (flight) near = minNear;   // flying up to and through a card: never clip it before the crossing
     near = Math.max(near, minNear);
     if (Math.abs(camera.near - near) > near * 0.02 || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+    drawn(w);
     if (w.beforeRender) w.beforeRender(camera, renderer, wpx, hpx);
     w.sky.position.copy(camera.position);
     renderer.setRenderTarget(target);
@@ -797,6 +821,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     pcam.updateProjectionMatrix();
     oblique(pcam, _fw.set(0, 0, -1).applyQuaternion(p.A.q), p.A.p);
     for (const q of allPortals) { q.mat.uniforms.view.value = dummy; q.mat.uniforms.linked.value = 0; }
+    drawn(w);
     if (w.beforeRender) w.beforeRender(pcam, renderer, rtPortal.width, rtPortal.height);
     w.sky.position.copy(pcam.position);
     renderer.setRenderTarget(rtPortal);
@@ -990,7 +1015,8 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   function renderPanel() {
     const panel = $("panel");
     const focusId = panel.contains(document.activeElement) ? document.activeElement.id : "";
-    panel.innerHTML = active.panel?.() ?? "";
+    const full = active.day?.full;
+    panel.innerHTML = (active.panel?.() ?? "") + (full && !solo ? `<a class="full-scene" href="${full}">Open the full scene</a>` : "");
     active.bind?.();
     if (focusId) $(focusId)?.focus({ preventScroll: true });
   }
@@ -1014,7 +1040,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     $('labels').innerHTML = '';
     $('labels').className = 'hud ' + (w.labelTone ?? '');
     $('experience').classList.toggle('paper-hud', w.hudTone === 'paper');
-    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = undefined; }
+    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = l._x = undefined; }
     nav.innerHTML = '';
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };
     if (solo) btn('Reset view', () => flyTo(w.view, 1.2));
@@ -1454,6 +1480,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     // labels, nearest first; one that would overlap a label already placed waits (approximate boxes, 7 px per character)
     if (active.labels.length) {
       const far = active.labelRange ?? 260, placed = [];
+      const name = $("title").getBoundingClientRect();   // no label prints through the title
       for (const l of active.labels) { l._d = cam.position.distanceTo(l.p); }
       const order = active.labels.slice().sort((a, b) => (a.prio ?? 0) - (b.prio ?? 0) || a._d - b._d);
       for (const l of order) {
@@ -1461,6 +1488,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         const x = Math.round((tmp.x + 1) / 2 * innerWidth), y = Math.round((1 - tmp.y) / 2 * innerHeight);
         const w = (l.text.length * 7 + 8) / 2;
         let show = !flight && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && l._d < (l.maxDist ?? far);
+        if (show && x + w > name.left && x - w < name.right && y > name.top && y - 18 < name.bottom) show = false;
         if (show && placed.some((b) => Math.abs(b.x - x) < b.w + w && Math.abs(b.y - y) < 15)) show = false;
         if (show) placed.push({ x, y, w });
         if (show !== l._show) { l.el.style.display = show ? 'block' : 'none'; l._show = show; }
