@@ -70,6 +70,13 @@ export async function start(onStep) {
   $("classes").innerHTML = [1, 2, 3, 4].map((c) => `<button type="button" data-class="${c}" aria-pressed="false" aria-label="${CLASSES[c]}, ${WORDS[c]} drought${c < 4 ? ", or worse" : ""}"><i style="background: linear-gradient(90deg, ${INKS.slice(c).map((ink, i, l) => `${ink} ${i / l.length * 100}% ${(i + 1) / l.length * 100}%`).join(", ")})"></i>${CLASSES[c]}${c < 4 ? "+" : ""}</button>`).join("");
   for (const b of $("classes").querySelectorAll("button")) b.addEventListener("click", () => { setClass(Number(b.dataset.class)); share(); });
 
+  // On a small screen the panel folds down to its title and the class buttons, so the block gets the room.
+  const more = $("panel-more"), panel = $("panel");
+  function fold(on) { panel.classList.toggle("folded", on); more.textContent = on ? "More" : "Less"; more.setAttribute("aria-expanded", String(!on)); }
+  more.addEventListener("click", () => fold(!panel.classList.contains("folded")));
+  fold(matchMedia("(max-width: 900px)").matches);
+  matchMedia("(max-width: 900px)").addEventListener("change", (e) => fold(e.matches));
+
   function read() {
     const w = drawn, s = shares.west(cls, w);
     $("time").value = w;
@@ -82,8 +89,10 @@ export async function start(onStep) {
 
   // The share of land through time, behind the slider.
   function drawBars() {
-    const svg = $("bars"), w = max(60, svg.clientWidth), h = svg.clientHeight || 46, foot = h > 38 ? 13 : 0, x = (i) => (8 + i / LAST * (w - 16)).toFixed(1), y = (v) => ((h - foot) * (1 - v / 100)).toFixed(1);
+    const svg = $("bars"), w = max(60, svg.clientWidth), h = svg.clientHeight || 64, foot = h > 38 ? 13 : 0, x = (i) => (8 + i / LAST * (w - 16)).toFixed(1), y = (v) => ((h - foot) * (1 - v / 100)).toFixed(1);
     let html = "";
+    const { mass } = VIEWS[view];
+    if (mass) { const a = Number(x(at(mass.first))), b = Number(x(at(mass.last))); html += `<rect class="span" x="${a}" y="0" width="${(b - a).toFixed(1)}" height="${h - foot}"/>`; }
     for (let c = cls; c < 5; c++) {
       let d = `M${x(0)} ${y(0)}`;
       for (let i = 0; i <= LAST; i += 2) d += `L${x(i)} ${y(shares.west(c, i))}`;
@@ -92,22 +101,25 @@ export async function start(onStep) {
     html += `<path d="M${x(0)} ${y(0)}H${x(LAST)}" stroke="#2a2017" stroke-opacity=".5"/>`;
     if (foot) for (let year = 2000; year <= 2025; year += 5) html += `<text x="${x(max(0, at(`${year}-01-04`)))}" y="${h - 1}" text-anchor="${year === 2000 ? "start" : "middle"}">${year}</text>`;
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-    svg.innerHTML = `${html}<path id="needle" stroke="#2a2017" stroke-width="1.5"/>`;
+    svg.innerHTML = `${html}<rect id="later" y="0" height="${h - foot}"/><path id="needle"/><circle id="knob" r="5.5"/>`;
     needle();
   }
-  function needle() { const n = $("needle"); if (!n) return; const w = max(60, $("bars").clientWidth), h = $("bars").clientHeight, x = (8 + drawn / LAST * (w - 16)).toFixed(1); n.setAttribute("d", `M${x} 0V${h > 38 ? h - 13 : h}`); }
+  function needle() { const n = $("needle"); if (!n) return; const w = max(60, $("bars").clientWidth), h = $("bars").clientHeight, x = (8 + drawn / LAST * (w - 16)).toFixed(1); const foot = h > 38 ? h - 13 : h; n.setAttribute("d", `M${x} 0V${foot}`); $("later").setAttribute("x", x); $("later").setAttribute("width", max(0, w - 8 - x)); $("knob").setAttribute("cx", x); $("knob").setAttribute("cy", foot); }
 
   // Moving the camera around the block.
   const wide = () => canvas.clientWidth > 900;
+  let lift = 0;
   function shift() {
     const w = canvas.clientWidth;
     world.view.x = root.classList.contains("shot") ? -0.17 : wide() ? 165 / w : 0;
-    world.view.y = root.classList.contains("shot") ? 0 : wide() ? 0.045 : 0.15;
+    const h = canvas.clientHeight, top = $("top").getBoundingClientRect().bottom, foot = panel.getBoundingClientRect().top;
+    lift = root.classList.contains("shot") ? 0 : wide() ? 0.055 : clamp(0.5 - (top + foot) / 2 / h, 0, 0.3); // the middle of the space between the buttons and the panel
+    if (world.view.y === 0 || reduce.matches) world.view.y = lift;
     wake();
   }
   function eye([bearing, up, far, share]) {
     const target = new THREE.Vector3(0, share * size.y, 0), w = canvas.clientWidth, h = canvas.clientHeight, room = wide() && !root.classList.contains("shot") ? (w - 330) / h : w / h;
-    const d = far * max(1, 1.12 / max(0.3, room)) ** 0.95, a = bearing * RAD, e = up * RAD;
+    const d = far * max(1, (wide() ? 1.12 : 1) / max(0.3, room)) ** 0.95, a = bearing * RAD, e = up * RAD;
     return { target, position: new THREE.Vector3(target.x + sin(a) * cos(e) * d, target.y + sin(e) * d, target.z - cos(a) * cos(e) * d) };
   }
   const polar = (p, t) => { const v = p.clone().sub(t), d = v.length(); return { d, up: Math.asin(clamp(v.y / d, -1, 1)), a: Math.atan2(v.x, -v.z) }; };
@@ -133,7 +145,8 @@ export async function start(onStep) {
     nav = createNavControls(camera, canvas, {
       bounds: new THREE.Box3(new THREE.Vector3(-130, 0, -160), new THREE.Vector3(130, size.y * 1.2, 160)),
       pick: (ray) => { const r = canvas.getBoundingClientRect(), p = ray.ray.at(1, new THREE.Vector3()).project(camera); return hit((p.x + 1) / 2 * r.width, (1 - p.y) / 2 * r.height); },
-      fallbackDepth: () => camera.position.distanceTo(nav.controls.target), minAhead: 8, floor: () => 0, clearance: 2, minPolar: 0.02, maxPolar: PI / 2 - 0.01,
+      fallbackDepth: () => camera.position.distanceTo(nav.controls.target), minAhead: 8, floor: () => 0, clearance: 2, minPolar: PI / 2 + 0.01, maxPolar: PI - 0.02, // the angle of the line of sight from straight up, so the view stays level or looks down
+
       home: () => eye(VIEWS[view].from),
       label: `3D block of weekly drought maps. ${VIEWS[view].name}. Arrow keys move, Home resets the view.`,
     });
@@ -152,6 +165,12 @@ export async function start(onStep) {
   $("play").addEventListener("click", () => { if (!playing && week >= LAST) setWeek(0); setPlay(!playing); });
   $("time").addEventListener("input", () => { slide = null; if (playing) setPlay(false); setWeek(Number($("time").value)); });
   $("time").addEventListener("change", () => share());
+  $("time").addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = $("time").getBoundingClientRect(), w = round(clamp((e.clientX - r.left - 8) / (r.width - 16)) * LAST);
+    tip(`<b>${date(facts, w, SHORT)}</b><br>${pct(shares.west(cls, w))} at ${CLASSES[cls]}${cls < 4 ? " or worse" : ""}`, e.clientX - 16, r.top);
+  });
+  $("time").addEventListener("pointerleave", hideTip);
 
   $("nav").innerHTML = Object.entries(VIEWS).map(([k, v]) => `<button type="button" data-go="${k}" aria-pressed="false">${v.nav}</button>`).join("");
   for (const b of $("nav").querySelectorAll("button")) b.addEventListener("click", () => go(b.dataset.go));
@@ -163,7 +182,8 @@ export async function start(onStep) {
     for (const b of $("nav").querySelectorAll("button")) { b.setAttribute("aria-pressed", String(b.dataset.go === name)); if (b.dataset.go === name) $("nav").scrollLeft = b.offsetLeft - $("nav").offsetLeft - 40; }
     $("view-name").textContent = v.name;
     $("view-text").innerHTML = v.text;
-    $("panel").scrollTop = 0;
+    panel.scrollTop = 0;
+    if (!o.quiet) panel.classList.remove("core-open");
     if (!o.quiet) { $("view-name").focus({ preventScroll: true }); say(v.name); }
     setClass(o.cls ?? v.cls);
     const to = o.week ?? v.week;
@@ -196,16 +216,21 @@ export async function start(onStep) {
     sample = x === null ? null : { x, y, city, list: coreOf(data.weeks, x, y), basin: data.basinAt(x, y) - 1 };
     $("core-body").hidden = $("core-close").hidden = !sample;
     $("core-hint").hidden = Boolean(sample);
+    panel.classList.toggle("core-open", Boolean(sample)); // the story steps aside so the whole core fits
+    if (sample) { panel.scrollTop = 0; if (nav) fold(false); hideTip(); }
     if (!city) $("core-city").value = "";
     if (!sample) { $("core-name").textContent = "Core sample"; kit.setCore(null); share(); wake(); return; }
     const [px, pz] = kit.place(x * 2 + 1, y * 2 + 1), basin = facts.basins[sample.basin], r = runsOf(sample.list, 2), r3 = runsOf(sample.list, 3);
     kit.setCore(sample.list, px, pz);
     $("core-name").textContent = city || (basin ? basinName(basin.name) : "Core sample");
     const span = (q) => (q.longest ? `${q.longest} weeks` : "none");
-    $("core-facts").innerHTML = `${city && basin ? `<dt>Basin</dt><dd>${basin.name}</dd>` : ""}<dt>Weeks at D2 or worse</dt><dd>${pct(r.share)}</dd><dt>Weeks at D3 or worse</dt><dd>${pct(r3.share)}</dd><dt>Longest run at D2 or worse</dt><dd>${span(r)}</dd>${r.longest ? `<dt>From</dt><dd>${date(facts, r.from, SHORT)}</dd><dt>To</dt><dd>${r.to === LAST ? "still going" : date(facts, r.to, SHORT)}</dd>` : ""}`;
+    $("core-facts").innerHTML = `${city && basin ? `<dt>Basin</dt><dd>${basin.name}</dd>` : ""}<dt>Weeks at D2 or worse</dt><dd>${pct(r.share)}</dd><dt>Weeks at D3 or worse</dt><dd>${pct(r3.share)}</dd><dt>Longest run at D2 or worse</dt><dd>${span(r)}</dd>${r.longest ? `<dd class="dates">${date(facts, r.from, SHORT)} to ${r.to === LAST ? "now, still going" : date(facts, r.to, SHORT)}</dd>` : ""}`;
     $("core-chart").setAttribute("aria-label", `Drought class at this place in every week, one row for each year from 2026 at the top to 2000 at the bottom. ${pct(r.share)} of weeks were at D2 or worse. The longest run was ${span(r)}.`);
     drawCore();
-    if (nav) $("core").scrollIntoView({ block: "nearest" });
+    if (!wide()) panel.scrollTop = $("core").offsetTop; // a small panel opens at the core itself
+    flag.el.hidden = false;
+    flag.el.textContent = city || "Core sample";
+    flag.wide = flag.el.offsetWidth;
     share();
     wake();
   }
@@ -268,6 +293,8 @@ export async function start(onStep) {
   canvas.addEventListener("pointerup", (e) => {
     if (!press || hypot(e.clientX - press.x, e.clientY - press.y) > 6 || performance.now() - press.t > 400 || flight) return;
     const r = canvas.getBoundingClientRect(), p = hit(e.clientX - r.left, e.clientY - r.top);
+    const near = spots.find((t) => t.on && Math.abs(e.clientX - r.left - t.on[0]) < t.wide / 2 && e.clientY - r.top > t.on[1] - 30 && e.clientY - r.top < t.on[1] + 10);
+    if (near) { const [x, y] = facts.cities[near.name].map((v) => floor(v / 2)); $("core-city").value = near.name; drill(x, y, near.name); return; }
     if (p) { const [x, y] = cellOf(p); drill(x, y); }
   });
   canvas.addEventListener("wheel", hideTip, { passive: true });
@@ -275,15 +302,15 @@ export async function start(onStep) {
   // Labels: cities on the cut face, years beside the block.
   const tag = (kind, html) => { const el = document.createElement("span"); el.className = kind; el.innerHTML = html; labels.append(el); const t = { el, wide: el.offsetWidth }; el.hidden = true; return t; };
   const show = (t, x, y, on, side = 0) => { t.el.hidden = !on; if (on) t.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(${side < 0 ? "-100%" : side > 0 ? "0" : "-50%"}, ${side ? "-50%" : "-100%"})`; };
-  const spots = ["Seattle", "Portland", "Boise", "Salt Lake City", "Reno", "Los Angeles", "Phoenix", "Las Vegas", "Spokane", "Sacramento", "Grand Junction", "Fresno", "Tucson"].map((n) => ({ ...tag("city", n), at: kit.place(...facts.cities[n]) }));
-  const years = Array.from({ length: 6 }, (_, i) => ({ ...tag("date", String(2000 + i * 5)), y: max(0, kit.heightOf((Date.UTC(2000 + i * 5, 0, 1) - Date.parse(facts.first)) / 604800000)) })), cut = tag("cut", "");
+  const spots = ["Seattle", "Portland", "Boise", "Salt Lake City", "Reno", "Los Angeles", "Phoenix", "Las Vegas", "Spokane", "Sacramento", "Grand Junction", "Fresno", "Tucson"].map((n) => ({ ...tag("city", n), name: n, at: kit.place(...facts.cities[n]) }));
+  const years = Array.from({ length: 6 }, (_, i) => ({ ...tag("date", String(2000 + i * 5)), y: max(0, kit.heightOf((Date.UTC(2000 + i * 5, 0, 1) - Date.parse(facts.first)) / 604800000)) })), cut = tag("cut", ""), flag = tag("city flag", ""), span = tag("mass", "");
   const v3 = new THREE.Vector3();
   function project(x, y, z) { v3.set(x, y, z).project(camera); return [(v3.x + 1) / 2 * canvas.clientWidth, (1 - v3.y) / 2 * canvas.clientHeight, v3.z < 1]; }
   const hull = data.lines.ring.flat().map((p) => kit.place(...p));
   function placeLabels() {
-    const w = canvas.clientWidth, h = canvas.clientHeight, used = [], high = kit.uniforms.uCut.value;
+    const w = canvas.clientWidth, h = canvas.clientHeight, used = [], floor_ = min($("clock").getBoundingClientRect().top, wide() ? Infinity : panel.getBoundingClientRect().top) - 8, high = kit.uniforms.uCut.value;
     const free = (x, y, a, b) => { const box = [x - a, y - b, x + a, y + b]; if (used.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) return false; used.push(box); return true; };
-    const roof = $("top").getBoundingClientRect().bottom, inside = (x, y, tall = 10) => x > 20 && x < w - 20 && y - tall > roof && y < h - 104;
+    const roof = $("top").getBoundingClientRect().bottom, inside = (x, y, tall = 10) => x > 20 && x < w - 20 && y - tall > roof && y < floor_;
     // The years stand beside the block's leftmost outline.
     let left = null;
     for (const [x, z] of hull) { const [px, , ok] = project(x, 0, z); if (ok && (!left || px < left[0])) left = [px, x, z]; }
@@ -294,8 +321,18 @@ export async function start(onStep) {
       show(cut, cx, y, ok && cx < x && inside(cx - cut.wide / 2, y) && free(cx - cut.wide / 2, y, cut.wide / 2 + 4, 10), -1);
       for (const t of years) { const [a, b, on] = project(left[1], t.y, left[2]), c = max(a - 12, t.wide + 8); show(t, c, b, on && t.y <= high && inside(c - 16, b) && free(c - t.wide / 2, b, t.wide / 2 + 4, 9), -1); }
     }
+    // A line beside the years marks how long the mass in the text lasts, up to the cut.
+    const { mass } = VIEWS[view], low = mass ? kit.heightOf(at(mass.first)) : Infinity;
+    span.el.hidden = !left || low >= high;
+    if (!span.el.hidden) {
+      const [ax, ay] = project(left[1], low, left[2]), [bx, by] = project(left[1], min(high, kit.heightOf(at(mass.last) + 1)), left[2]);
+      span.el.hidden = min(ax, bx) < 60; // at the edge of the screen the years take this place
+      span.el.style.height = `${hypot(ax - bx, ay - by).toFixed(1)}px`;
+      span.el.style.transform = `translate(${(bx - 8).toFixed(1)}px, ${by.toFixed(1)}px) rotate(${Math.atan2(bx - ax, ay - by).toFixed(4)}rad)`;
+    }
+    if (sample) { const [x, y, ok] = project(...((p) => [p[0], high, p[1]])(kit.place(sample.x * 2 + 1, sample.y * 2 + 1))); show(flag, x, y - 6, ok && inside(x, y, 26) && free(x, y - 12, flag.wide / 2 + 4, 13)); } else flag.el.hidden = true;
     const steep = camera.position.y - high > 0.2 * camera.position.distanceTo(nav?.controls.target ?? v3);
-    for (const t of spots) { const [x, y, ok] = project(t.at[0], high, t.at[1]); show(t, x, y - 6, steep && ok && inside(x, y, 26) && free(x, y - 12, t.wide / 2 + 6, 11)); }
+    for (const t of spots) { const [x, y, ok] = project(t.at[0], high, t.at[1]); const on = steep && ok && t.name !== sample?.city && inside(x, y, 26) && free(x, y - 12, t.wide / 2 + 3, 13); show(t, x, y - 6, on); t.on = on ? [x, y] : null; }
   }
 
   // The clock: quick, plain frames while something moves, then finer ones that build up while it is still.
@@ -313,6 +350,7 @@ export async function start(onStep) {
     if (flight) stepFlight(dt); else nav?.update();
     if (slide) { slide.t = min(1, slide.t + dt / slide.seconds); setWeek(slide.from + (slide.to - slide.from) * ease(slide.t)); if (slide.t >= 1) { slide = null; share(); } }
     if (playing) { setWeek(week + dt * 34); if (week >= LAST) setPlay(false); }
+    if (Math.abs(lift - world.view.y) > 0.0005) { world.view.y += (lift - world.view.y) * (1 - exp(-dt * 9)); wake(); }
     if (shown !== cls) { shown = reduce.matches || Math.abs(cls - shown) < 0.01 ? cls : shown + (cls - shown) * (1 - exp(-dt * 7)); kit.setClass(shown); wake(); }
     const moves = t < still;
     if (moves) {
@@ -339,6 +377,14 @@ export async function start(onStep) {
     if (e.key === "[" || e.key === "]") { setWeek(round(week) + (e.key === "]" ? 1 : -1) * (e.shiftKey ? 52 : 1)); share(); }
   });
   new ResizeObserver(() => { shift(); drawBars(); if (!flight && !nav?.busy) wake(); }).observe(canvas);
+  new ResizeObserver(shift).observe(panel);
+
+  // How to move, until the first touch.
+  const howto = $("howto"), quiet = () => { howto.classList.add("gone"); };
+  howto.textContent = matchMedia("(pointer: coarse)").matches ? "Drag, pinch or tap the block" : "Drag to turn · Scroll to zoom · Click for a core sample";
+  howto.hidden = false;
+  for (const kind of ["pointerdown", "wheel", "keydown"]) root.addEventListener(kind, quiet, { once: true, passive: true });
+  setTimeout(quiet, 12000);
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); location.reload(); });
 
   // Opening state, from the address when it has one.

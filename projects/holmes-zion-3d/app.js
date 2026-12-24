@@ -74,8 +74,14 @@ try {
     if (side === "plate" && here !== "crest") go("crest");
     slide(share < .05 || share > .95 ? .5 : share);
   }
-  $("plate").onclick = () => compare(side === "plate" ? null : "plate").catch(fail);
-  $("today").onclick = () => compare(side === "today" ? null : "today").catch(fail);
+  const choose = name => compare(wanted !== name ? name : side === name ? null : side).catch(error => {
+    console.error(error);
+    if (wanted !== name) return;
+    wanted = side;
+    $("text").textContent = "That picture did not load. The rest of the page still works.";
+  });
+  $("plate").onclick = () => choose("plate");
+  $("today").onclick = () => choose("today");
   const split = $("split");
   split.onpointerdown = e => { split.setPointerCapture(e.pointerId); };
   split.onpointermove = e => { if (split.hasPointerCapture(e.pointerId)) { const box = root.getBoundingClientRect(); slide((e.clientX - box.left) / box.width); } };
@@ -105,6 +111,6 @@ try {
   $("load").hidden = true;
   document.body.classList.add("ready");
   if (ask.has("place")) go(ask.get("place"), .01); else { go("crest", .01); if (!ask.has("shot")) view.begin(); }
-  if (ask.has("compare")) compare(ask.get("compare")).catch(fail);
+  if (ask.has("compare")) choose(ask.get("compare"));
   window.scene = view;
 } catch (error) { fail(error); }

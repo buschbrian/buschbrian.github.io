@@ -41,6 +41,7 @@
     </div>
     <p class="hint">The scene is about 4 MB. It works best on a computer with a graphics card.</p>
     <p id="status" role="status"></p>
+    <progress id="loading" max="1" value="0" aria-label="Loading the scene" hidden></progress>
     <noscript><p>The 3D scene needs JavaScript.</p></noscript>
   </div>
 </main>
@@ -52,10 +53,11 @@
     <div id="nav" role="group" aria-label="View"></div>
   </div>
   <section id="panel" class="hud" aria-label="About this view">
-    <h2 id="view-name" tabindex="-1">27 years of maps</h2>
+    <div id="panel-head"><h2 id="view-name" tabindex="-1">27 years of maps</h2><button type="button" id="panel-more" aria-expanded="true" aria-controls="view-text class-note core about-open">Less</button></div>
     <div id="view-text"></div>
     <div id="classes" role="group" aria-label="Show drought at this class or worse"></div>
     <p class="hint" id="class-note"></p>
+    <p class="hint" id="dry-note"><i></i>Yellow on the top map is D0, abnormally dry. It is not drought.</p>
     <div id="core">
       <div id="core-head"><h3 id="core-name">Core sample</h3><button type="button" id="core-close" hidden>Remove</button></div>
       <p class="hint" id="core-hint">Click the block, or pick a city, to drill down through all the years.</p>
@@ -69,6 +71,7 @@
     </div>
     <button type="button" id="about-open">About this scene</button>
   </section>
+  <p id="howto" class="hud" hidden></p>
   <div id="clock" class="hud" role="group" aria-label="Time">
     <button type="button" id="play" aria-label="Play"></button>
     <div id="track">
@@ -81,6 +84,12 @@
   <p id="say" class="visually-hidden" role="status"></p>
   <dialog id="about" aria-labelledby="about-title">
     <div class="dialog-header"><h2 id="about-title">About this scene</h2><button type="button" id="about-close">Close</button></div>
+    <h3>Getting around</h3>
+    <ul>
+      <li>Drag to turn the block and scroll or pinch to zoom. The buttons for each period also bring the view back.</li>
+      <li>Click a city or any place on the block for its core sample. Drag along the chart at the bottom to move the cut.</li>
+      <li>On a keyboard, <kbd>1</kbd> to <kbd>4</kbd> change the class, <kbd>Space</kbd> plays and pauses, <kbd>[</kbd> and <kbd>]</kbd> step one week, or a year with <kbd>Shift</kbd>, and <kbd>Home</kbd> resets the view.</li>
+    </ul>
     <h3>How it is made</h3>
     <ul>
       <li>The Drought Monitor's authors draw its lines by hand each week from many indicators and local reports. This scene uses all 1,407 weekly maps from January 4, 2000 through December 15, 2026, clipped to the 75 drainage basins of the posted Day 3 map.</li>

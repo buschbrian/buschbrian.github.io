@@ -276,8 +276,8 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
       pose = t === 1 ? { ...to } : v;
     }, span > 1 ? seconds : Math.min(1, seconds), () => { fly = null; draw(); });
   }
-  // A touch just after the start of a flight does not stop it. Later it does, and the view stays where it is.
-  const free = () => { if (fly && flown < .02) return false; stop(fly); fly = null; return true; };
+  // A touch stops a flight where it is, but not on the way to the crest or while the view is still rolled out.
+  const free = () => { if (fly && (at === "crest" || flown < .2)) return false; stop(fly); fly = null; return true; };
   const home = () => pose.bend > .5 && Math.hypot(pose.x, pose.z) < 1;
   function turn(dx, dy) {
     if (!free()) return;
@@ -300,7 +300,7 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
   function zoom(factor) {
     if (!free()) return;
     if (home()) { pose = { ...pose, bend: 1, half: clamp(pose.half * factor, 3, crest().half * 1.15) }; return draw(); }
-    const dist = clamp(pose.dist * factor, 120, 30000), d = direction(pose), k = pose.dist - dist;
+    const dist = clamp(pose.dist * factor, Math.min(120, pose.dist), 30000), d = direction(pose), k = pose.dist - dist;
     pose = settle({ ...pose, bend: 0, dist, x: pose.x + d[0] * k, y: pose.y + d[1] * k, z: pose.z + d[2] * k });
     draw();
   }
@@ -351,7 +351,8 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
   }
   const p = pressed.uniforms;
   setSun(hour);
-  new ResizeObserver(() => { const still = at === "crest" && pose.bend === 1 && !fly; resize(); if (still) { pose = crest(); draw(); } }).observe(root);
+  // A view that has been turned or zoomed by hand stays as it is.
+  new ResizeObserver(() => { const c = crest(), still = !fly && ["x", "z", "turn", "pitch", "half", "bend"].every(k => Math.abs(pose[k] - c[k]) < .001); resize(); if (still) { pose = crest(); draw(); } }).observe(root);
   resize();
   pose = crest();
   canvas.addEventListener("webglcontextlost", () => root.dispatchEvent(new Event("lost")));
