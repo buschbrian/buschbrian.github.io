@@ -361,6 +361,10 @@ export default async function build(ctx) {
     opened = true;
     if (reducedMotion.matches) showAll(); else { sweep = 0; setBand(FROM); }
   };
+  world.tour = () => {
+    if (sweep >= 0) return;
+    if (reducedMotion.matches) { uniforms.lit.value = 1; setBand(7000); } else { sweep = 0; setBand(FROM); }
+  };
   world.stop = finish;
   world.leave = () => {
     finish();

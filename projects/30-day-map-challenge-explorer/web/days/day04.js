@@ -186,6 +186,7 @@ export default async function build(ctx) {
     setDay(0); setPlaying(true); wait = 0.5;
   };
   world.stop = () => { if (playing) setPlaying(false); };
+  world.tour = () => { show.fill(true); world.pickRev++; choose(); };
   world.leave = () => { unpick(); if (playing) { playing = false; setDay(LAST); } };
   world.update = (dt) => {
     for (let c = 0; c < 2; c++) {
@@ -210,10 +211,10 @@ export default async function build(ctx) {
       const fwd = new THREE.Vector3(Math.sin(AZ), 0, -Math.cos(AZ)), right = new THREE.Vector3(Math.cos(AZ), 0, Math.sin(AZ));
       const dir = fwd.clone().multiplyScalar(-Math.cos(PITCH)).setY(Math.sin(PITCH));
       const up = new THREE.Vector3().crossVectors(dir, right);
-      const [cx, cz] = place(32768, 32768);
+      const [cx, cz] = place(32768, 32768), tall = aspect < 1;   // on a tall window the panel sits below the block, not beside it
       const L = new THREE.Vector3(cx, 88, cz)
-        .addScaledVector(right, phone ? -30 : 70 * dist / 1100)
-        .addScaledVector(up, phone ? -0.07 * 2 * t * dist : 0);
+        .addScaledVector(right, tall ? -30 : 70 * dist / 1100)
+        .addScaledVector(up, tall ? -0.07 * 2 * t * dist : 0);
       return { look: L, pos: L.clone().addScaledVector(dir, dist) };
     },
   });

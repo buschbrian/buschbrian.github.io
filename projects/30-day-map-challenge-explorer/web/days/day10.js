@@ -234,7 +234,7 @@ export default async function build(ctx) {
 
   // ---- the two camera poses: the map from above, then the block from the south ----
   const narrow = innerWidth < 760, aspect = innerWidth / innerHeight;
-  const fit = Math.max(narrow ? 0.86 / aspect : 1.55 / aspect, 1);
+  const fit = Math.max(narrow ? 0.96 / aspect : 1.55 / aspect, 1);
   const pose = (azimuth, pitch, dist, look) => {
     const a = azimuth * Math.PI / 180, p = pitch * Math.PI / 180;
     return { azimuth, pitch, dist, look, pos: new THREE.Vector3(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)).multiplyScalar(dist).add(look) };

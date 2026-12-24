@@ -24,9 +24,9 @@ Each day has one main idea and links to its full scene. The link comes from `ful
 - **Day 19.** The full scene colors the ground by plants. The rock bands here are new: five dipping surfaces fitted to Utah Geological Survey and National Park Service maps through Macrostrat (CC BY 4.0). They match the mapped bedrock in 78% of cells and are within one band in 99.8%.
 - **Day 28.** The glow starts at a drop of 164 feet, as on the posted map. The whole map uses 20 m cells, and a chosen edge uses 1 m lidar. The drawn rim is smoothed a little, but the drops are measured on the grid before smoothing.
 - **Graphics memory.** Only the last four days seen keep their buffers and textures on the graphics card. Three.js sends the others again when they are next drawn.
-- **Labels.** A day opened a second time could leave its labels in the top left corner. The labels are now placed again.
+- **Labels.** A day opened a second time could leave its labels in the top left corner. The labels are now placed again. Labels also stay clear of the title.
 - **Opening view.** The cards stand left of center on a wide screen, so the longer list of live days does not cover them.
-- **Tours.** "Dry years" and "Sound, smell, feeling" are new. Two older tours have one more stop each.
+- **Tours.** "Dry years" and "Sound, smell, feeling" are new. Two older tours have one more stop each. A new day returns to the state its caption describes, whatever an earlier visit left there.
 
 ## Limits
 

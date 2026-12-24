@@ -318,6 +318,12 @@ export default async function build(ctx) {
       // the portal from the West is aimed at the first river's frame
       if (name !== "sevier") ctx.flyTo(world.view, 1.2);
     },
+    async tour() {
+      if (rise && name === "sevier") return;
+      await open("sevier");
+      setWater(0);
+      climb(5, 5);
+    },
     leave() {
       inside = false;
       halt();

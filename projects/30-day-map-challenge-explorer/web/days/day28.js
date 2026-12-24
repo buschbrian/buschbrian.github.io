@@ -509,6 +509,11 @@ export default async function build(ctx) {
     overviewLabels(!!region);
     renderPanel();
   };
+  world.tour = () => {
+    line = 164;
+    shared.minDrop.value = line * FOOT;
+    renderPanel();
+  };
   world.leave = () => { isActive = false; endFlight(); };
   world.stop = () => { endFlight(); };
   world.update = (dt) => { if (isActive && flight) advance(dt); };

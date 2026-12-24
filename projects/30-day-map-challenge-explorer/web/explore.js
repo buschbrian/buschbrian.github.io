@@ -1480,6 +1480,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     // labels, nearest first; one that would overlap a label already placed waits (approximate boxes, 7 px per character)
     if (active.labels.length) {
       const far = active.labelRange ?? 260, placed = [];
+      const name = $("title").getBoundingClientRect();   // no label prints through the title
       for (const l of active.labels) { l._d = cam.position.distanceTo(l.p); }
       const order = active.labels.slice().sort((a, b) => (a.prio ?? 0) - (b.prio ?? 0) || a._d - b._d);
       for (const l of order) {
@@ -1487,6 +1488,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         const x = Math.round((tmp.x + 1) / 2 * innerWidth), y = Math.round((1 - tmp.y) / 2 * innerHeight);
         const w = (l.text.length * 7 + 8) / 2;
         let show = !flight && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && l._d < (l.maxDist ?? far);
+        if (show && x + w > name.left && x - w < name.right && y > name.top && y - 18 < name.bottom) show = false;
         if (show && placed.some((b) => Math.abs(b.x - x) < b.w + w && Math.abs(b.y - y) < 15)) show = false;
         if (show) placed.push({ x, y, w });
         if (show !== l._show) { l.el.style.display = show ? 'block' : 'none'; l._show = show; }

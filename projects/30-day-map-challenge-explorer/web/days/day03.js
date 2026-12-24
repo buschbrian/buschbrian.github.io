@@ -38,7 +38,7 @@ export default async function build(ctx) {
   const years = [2000, 2005, 2010, 2015, 2020, 2025].map((y) => ({ text: String(y), p: new THREE.Vector3(), w: Math.max(0, weekOfYear(y)), prio: 1 }));
   const cities = ["Seattle", "Portland", "Boise", "Salt Lake City", "Reno", "Los Angeles", "Phoenix"].map((n) => { const [x, z] = kit.place(...facts.cities[n]); return { text: n, p: new THREE.Vector3(x, 0, z), prio: 2 }; });
   world.labels = [...years, ...cities];
-  world.labelRange = 1200;
+  world.labelRange = 3000;
 
   let cls = 2, shown = 2, week = LAST, drawn = -1, playing = false, fresh = true;
   const pct = (n) => `${n > 0 && n < 0.95 ? n.toFixed(1) : Math.round(n)}%`, name = () => `${M.CLASSES[cls]}${cls < 4 ? " or worse" : ""}`;
@@ -129,10 +129,20 @@ export default async function build(ctx) {
   };
 
   // On a narrow screen the block starts farther back, in the space between the title and the panel.
-  const narrow = innerWidth < 0.8 * innerHeight, far = narrow ? 900 : 430, turn = 207 * Math.PI / 180, up = 20 * Math.PI / 180;
-  const look = new THREE.Vector3(0, size.y * (narrow ? 0.36 : 0.40), 0);
-  world.view = { look, pos: new THREE.Vector3(Math.sin(turn) * Math.cos(up) * far, look.y + Math.sin(up) * far, -Math.cos(turn) * Math.cos(up) * far) };
-  Object.assign(world, { near: 0.5, far: 20000, minDist: 20, maxDist: 1200 });
+  const turn = 207 * Math.PI / 180, up = 20 * Math.PI / 180;
+  Object.defineProperty(world, "view", { get() {
+    const narrow = innerWidth < 0.8 * innerHeight;
+    let far = narrow ? 900 : 430, y = size.y * (narrow ? 0.36 : 0.40);
+    if (innerWidth <= 720) {
+      // the button rows end at 183 px once the world is open, which a direct link has not measured yet
+      const top = 183 + 64, bottom = innerHeight * 0.64 - 20;
+      const tall = size.y * Math.cos(up) + size.z * Math.sin(up), px = Math.max(90, bottom - top);
+      far = Math.max(900, tall * innerHeight / px / (2 * Math.tan(17 * Math.PI / 180)));
+      y = size.y / 2 - (innerHeight - top - bottom) / 2 * tall / px / Math.cos(up);
+    }
+    return { look: new THREE.Vector3(0, y, 0), pos: new THREE.Vector3(Math.sin(turn) * Math.cos(up) * far, y + Math.sin(up) * far, -Math.cos(turn) * Math.cos(up) * far) };
+  } });
+  Object.assign(world, { near: 0.5, far: 20000, minDist: 20, maxDist: 2000 });
   kit.setClass(cls);
   setWeek(LAST);
   return world;

@@ -116,7 +116,7 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
   #title .name { font-size: 16px; margin-top: 3px; }
   #title .note { display: none; }
   #panel { left: 12px; right: 12px; bottom: 12px; width: auto; max-height: 36vh; padding: 10px 12px; }
-  #caption { top: auto; bottom: calc(36vh + 24px); font-size: 13.5px; }
+  #caption { top: auto; bottom: calc(36vh + 42px); left: 12px; right: 12px; transform: none; max-width: none; padding: 8px 12px; font-size: 13px; line-height: 1.35; }
   #index .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

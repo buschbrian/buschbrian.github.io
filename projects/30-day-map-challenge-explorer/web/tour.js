@@ -81,7 +81,7 @@ const TOURS = [
       },
       {
         day: 19,
-        caption: "The lit band climbs 200 feet at a time from Kanab to Bryce Canyon, and the plants and their smells change with it.",
+        caption: "The lit band is 200 feet of the climb from Kanab to Bryce Canyon. The plants and their smells change from one band to the next.",
       },
       {
         day: 28,
@@ -256,6 +256,9 @@ export function createTours(api) {
           holdRemaining = HOLD_MS;
           const arrived = await travelToDay(step.day, token);
           if (!arrived || token !== runToken) return;
+          // an earlier visit may have left the day in another state than the caption describes
+          await api.active()?.tour?.();
+          if (token !== runToken) return;
         } else {
           const settled = await waitUntilSettled(token);
           if (!settled || token !== runToken) return;

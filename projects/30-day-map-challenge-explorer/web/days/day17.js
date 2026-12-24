@@ -360,11 +360,12 @@ export default async function build(ctx) {
     get view() {
       // wide screens see the creek run left to right, as in the posted maps; narrow ones look up the canyon
       const tall = innerWidth / innerHeight < 0.9;
-      const bearing = (tall ? 48 : 336) * Math.PI / 180, pitch = tall ? 0.9 : 0.72, dist = tall ? 11.5 : 5.6;
+      const squeeze = Math.max(0, 1.6 * innerHeight / innerWidth - 1);   // the panel covers more of a squarer window
+      const bearing = (tall ? 48 : 336) * Math.PI / 180, pitch = tall ? 0.9 : 0.72, dist = tall ? 11.5 : 5.6 * (1 + 1.2 * squeeze);
       const fwd = new THREE.Vector3(Math.sin(bearing), 0, -Math.cos(bearing));
       const look = V(2850, 5150);
       if (tall) look.addScaledVector(fwd, 0.15);
-      else look.addScaledVector(new THREE.Vector3(Math.cos(bearing), 0, Math.sin(bearing)), 0.35);
+      else look.addScaledVector(new THREE.Vector3(Math.cos(bearing), 0, Math.sin(bearing)), 0.35 + 1.5 * squeeze).addScaledVector(fwd, -3 * squeeze);
       const pos = look.clone().addScaledVector(fwd, -dist * Math.cos(pitch));
       pos.y += dist * Math.sin(pitch);
       return { look, pos };

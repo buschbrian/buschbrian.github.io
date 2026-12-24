@@ -301,9 +301,9 @@ export default async function build(ctx) {
   // ---- camera views: fit a box into the part of the window the title and panel leave free ----
   const probe = new THREE.PerspectiveCamera(34, 1, 0.5, 4000);
   function fit(box, pitch) {
-    const W = innerWidth, H = innerHeight, phone = W <= 720;
+    const W = innerWidth, H = innerHeight, phone = W <= 720, tall = W < H;
     // free rectangle in pixels: left, top, right, bottom
-    const [l, t, r, b] = phone ? [8, Math.min(250, H * 0.3), W - 8, H * 0.64 - 20] : [30, 80, W - 372, H - 140];
+    const [l, t, r, b] = phone ? [8, Math.min(250, H * 0.3), W - 8, H * 0.64 - 20] : tall ? [24, 110, W - 24, H - 400] : [30, 80, W - 372, H - 140];
     probe.aspect = W / H;
     probe.updateProjectionMatrix();
     const center = box.getCenter(new THREE.Vector3()), dir = new THREE.Vector3(0, Math.sin(pitch), Math.cos(pitch));
@@ -424,6 +424,7 @@ export default async function build(ctx) {
       for (const b of parks) $("d11-" + b.code).onclick = () => ctx.flyTo(fit(boxOf(b), 0.7));
     },
     enter() {},
+    tour() { setMode(2); },
     leave() { mark(null); },
     stop() {},
     update(dt) {
