@@ -7,7 +7,7 @@ import { plantWash } from "./ground.js";
 import { seal, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "./slope.js";
-import { DATA as D, BASE, buffer, get } from "./data.js";
+import { BASE, HOME, get, layers, packed, swap } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrail } from "./trail.js";
 import { clockText, deep } from "./trail-map.js";
@@ -26,28 +26,40 @@ const cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   },
   lerp = (a, b, t) => a + (b - a) * t;
 const $ = (id) => document.getElementById(id);
-const bin = (f, T) => buffer(f).then((b) => new T(b)),
-  loader = new THREE.TextureLoader(),
-  load = (u) => loader.loadAsync(u);
-const meta = await get("meta.json").then((r) => r.json());
-const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, DIRT_T, ...scans] = await Promise.all([
-  bin("near_z.bin", Uint16Array),
-  bin("near_ao.bin", Uint8Array),
-  bin("far_z.bin", Float32Array),
-  bin("far_ao.bin", Uint8Array),
-  bin("level.bin", Uint16Array),
-  bin("flow.bin", Float32Array),
-  bin("depth_NP01.bin", Float32Array),
-  bin("depth_NP11.bin", Float32Array),
-  load(D + "photo_NP01.webp"),
-  load(D + "photo_NP11.webp"),
-  load(D + "naip.jpg"),
+const loader = new THREE.TextureLoader(),
+  // small pictures from the site first, then the sharp ones from the bucket (sharpen, at the end)
+  small = (f) => loader.loadAsync(HOME + f.replace(/.*\/|\.\w+$/g, "") + ".webp"),
+  large = (f) => loader.loadAsync(BASE + f),
+  PHOTOS = ["data/photo_NP01.webp", "data/photo_NP11.webp", "data/naip.jpg"],
+  scans = (load) =>
+    Promise.all(
+      ["rock_face_03", "worn_rock_natural_01", "rocky_trail", "gravelly_sand"]
+        .flatMap((n) => [n + "_diff", n + "_nor_gl"])
+        .map((n) => load("tex/" + n + ".jpg")),
+    );
+const meta = await fetch(HOME + "canyon.json").then((r) => {
+    if (!r.ok) throw new Error("canyon.json did not load");
+    return r.json();
+  }),
+  N = meta.near,
+  F = meta.far,
+  W = meta.water;
+const [nz, na, fz, fa, lev, flow, d0, d1, p0, p1, naip, sheet, DIRT_T, ROCKS, STACK] = await Promise.all([
+  packed("near_z", N.nx),
+  packed("near_ao", N.nx, Uint8Array),
+  packed("far_z", F.nx).then((a) => Float32Array.from(a, (v) => v / 100 + F.low)),
+  packed("far_ao", F.nx, Uint8Array),
+  packed("level", W.nx * W.ny),
+  packed("flow", W.nx).then((a) => Float32Array.from(a, (v) => v / 30000 - 1)),
+  ...["NP01", "NP11"].map((n) =>
+    packed("depth_" + n, meta.photos[n].w).then((a) => Float32Array.from(a, (v) => Math.exp(v / 7000))),
+  ),
+  ...PHOTOS.map(small),
   twigSheet(),
-  groundSheets((f) => load(BASE + "tex/" + f)),
-  ...["rock_face_03", "worn_rock_natural_01", "rocky_trail", "gravelly_sand"].flatMap((n) => [
-    load(BASE + "tex/" + n + "_diff.jpg"),
-    load(BASE + "tex/" + n + "_nor_gl.jpg"),
-  ]),
+  groundSheets(small),
+  rockScans(small),
+  // the eight scanned rock pictures go into one stack, because a shader can only hold 16 separate pictures
+  scans(small).then(layers),
 ]);
 const R = new THREE.WebGLRenderer({
   antialias: true,
@@ -64,40 +76,14 @@ const S = new THREE.Scene(),
   cam = new THREE.PerspectiveCamera(40, 1, 0.15, 9000),
   ctl = new OrbitControls(cam, R.domElement);
 S.fog = new THREE.FogExp2(0xb8bcc4, 0.0002);
-const N = meta.near,
-  F = meta.far,
-  W = meta.water,
-  AN = R.capabilities.getMaxAnisotropy();
+const AN = R.capabilities.getMaxAnisotropy();
 for (const t of [p0, p1, naip]) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = AN;
 }
-const ROCKS = await rockScans(BASE, AN),
-  HERE = [1000, 800]; // from this view's frame to the trailhead's, for the height in the rock beds
-// the eight scanned rock pictures go into one stack, because a shader can only hold 16 separate pictures
-const STACK = (() => {
-  const n = 1024,
-    c = document.createElement("canvas");
-  c.width = c.height = n;
-  const x = c.getContext("2d", { willReadFrequently: true }),
-    d = new Uint8Array(n * n * 4 * scans.length);
-  scans.forEach((t, i) => {
-    x.save();
-    x.translate(0, n);
-    x.scale(1, -1);
-    x.drawImage(t.image, 0, 0, n, n);
-    x.restore();
-    d.set(x.getImageData(0, 0, n, n).data, i * n * n * 4);
-  });
-  const t = new THREE.DataArrayTexture(d, n, n, scans.length);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  t.magFilter = THREE.LinearFilter;
-  t.generateMipmaps = true;
-  t.anisotropy = AN;
-  t.needsUpdate = true;
-  return { value: t };
-})();
+ROCKS.value.anisotropy = min(8, AN);
+STACK.value.anisotropy = AN;
+const HERE = [1000, 800]; // from this view's frame to the trailhead's, for the height in the rock beds
 const ROCK =
   "uniform highp sampler2DArray stack;vec3 scan(float i,vec2 u){vec3 c=texture(stack,vec3(u,i)).rgb;return mod(i,2.)<.5?pow(c,vec3(2.2)):c;}vec3 tri(float i,vec3 p,vec3 w){return scan(i,p.yz)*w.x+scan(i,p.xz)*w.y+scan(i,p.xy)*w.z;}\n";
 const PH = [meta.photos.NP01, meta.photos.NP11],
@@ -1054,4 +1040,20 @@ const dbg = (window.dbg = {
   frames: 0,
   gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL),
 });
-if (["storm", "lot", "trail"].includes(Q.get("view"))) show(Q.get("view"));
+const opened = ["storm", "lot", "trail"].includes(Q.get("view")) ? show(Q.get("view")) : new Promise((go) => setTimeout(go, 300));
+// the sharp pictures, one set after the other so that each is a short pause. A set that does not load leaves the small one
+async function sharpen() {
+  for (const [old, next] of [
+    [STACK.value, () => scans(large).then(layers)],
+    [ROCKS.value, () => rockScans(large)],
+    [DIRT_T.value, () => groundSheets(large)],
+    ...[p0, p1, naip].map((t, i) => [t, () => large(PHOTOS[i])]),
+  ])
+    await next().then(
+      (t) => swap(old, t.value ?? t),
+      (err) => console.warn("A sharp picture did not load", err),
+    );
+  dbg.sharp = true;
+}
+if (Q.has("shot")) await sharpen();
+else opened.then(sharpen);

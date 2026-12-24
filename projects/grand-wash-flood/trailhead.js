@@ -8,7 +8,7 @@ import { plantLot } from "./ground.js";
 import { seal } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { loadVehicles, makeVehicle, footprints, canyonLight } from "./vehicles.js";
-import { DATA as D, buffer, unzip } from "./data.js";
+import { DATA as D, buffer, get, unzip } from "./data.js";
 import { rockShader, SOAK } from "./rock.js";
 import { makeWater } from "./water.js";
 import { makeWaterfall } from "./waterfall.js";
@@ -21,11 +21,11 @@ const { min, max, hypot, floor, sin, cos, PI } = Math,
   },
   lerp = (a, b, t) => a + (b - a) * t;
 export async function makeTrailhead(K) {
-  const { R, Q, U: U0, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN } = K,
-    G = meta.lot;
+  const { R, Q, U: U0, STACK, ROCK, ROCKS, NOISE, DIRT_T, sheet, weather, meta, wind, AN } = K;
   loadVehicles(); // starts early; the cars wait for it below
   const img = (f) => new THREE.TextureLoader().loadAsync(D + f);
-  const [mb, wb, zb, fz, fa, plan, aerial] = await Promise.all([
+  const [G, mb, wb, zb, fz, fa, plan, aerial] = await Promise.all([
+    get("meta.json").then(async (r) => (await r.json()).lot),
     unzip("lot_mesh.bin.gz"),
     unzip("lot_water.bin.gz"),
     unzip("lot_z.bin.gz"),
