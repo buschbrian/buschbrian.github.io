@@ -159,8 +159,8 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   const buffer = (path) => claim(XB + path, () => getBuffer(path));
   const askEarly = (path) => {
     const wait = path.endsWith(".json") ? getJson(XB + path) : getBuffer(path);
-    wait.catch(() => {});   // the day itself reports a failure
     early.set(XB + path, wait);
+    wait.catch(() => early.delete(XB + path));   // the day then asks again, and reports a failure itself
   };
   // A picture opens from a small copy ("name-small.webp"). The sharp one replaces it once the scene is on screen.
   const loader = new THREE.TextureLoader();
@@ -182,9 +182,15 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   async function sharpen() {
     if (sharpening) return;
     sharpening = true;
-    while (unsharp.length) await unsharp.pop()().catch((e) => console.warn("A sharp picture did not load:", e));   // the newest day first
+    const missed = [];
+    while (unsharp.length) {
+      const next = unsharp.pop();   // the newest day first
+      await next().catch((e) => { missed.push(next); console.warn("A sharp picture did not load:", e); });
+    }
+    unsharp.push(...missed);   // asked for again when another day opens or the connection returns
     sharpening = false;
   }
+  addEventListener("online", sharpen);
 
   const dayModules = Promise.all(MODULE_DAYS.filter((n) => !solo || n === startDay).map(async (n) => {
     try {
