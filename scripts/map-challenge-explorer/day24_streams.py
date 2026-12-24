@@ -7,40 +7,33 @@ day24.json into the explorer's assets, and the plain arrays into FOLDER/plain. T
 
   python pack.py FOLDER/plain
 
-Needs numpy, scipy, shapely, pyproj, rasterio, numba, pillow, and gdalbuildvrt and gdalwarp.
+Needs numpy, scipy, shapely, pyproj, rasterio, numba, contourpy, pillow, and the GDAL command line tools.
 Sources: NHDPlus V2 from the USGS water data service (streams, flows, lakes), USGS 3DEP 1 arc-second (terrain), the
-Great Salt Lake shore at 4,205 ft and the Sevier Lake outline of the posted map, in day24_lakes.json.
+Great Salt Lake shore at 4,205 ft and the Sevier Lake outline of the posted map, in day24_lakes.json. day24_west.py
+prepares the land, lakes and seas below Utah, and names the sources for them.
 """
-from concurrent.futures import ThreadPoolExecutor
 import heapq
 import json
 from pathlib import Path
-import subprocess
 import sys
-import time
-import urllib.parse
-import urllib.request
 
 import numba
 import numpy as np
 from PIL import Image
-from pyproj import Transformer
-import rasterio
 from rasterio.features import rasterize, shapes, sieve
 from rasterio.transform import from_origin
 from scipy.ndimage import gaussian_filter, label
 import shapely
 from shapely.geometry import shape
 
+from day24_west import (COLORADO, COLUMBIA, DEM, FIELDS, FULL, LOW, RENAME, UNNAMED, WIDE, abroad, basins, below_utah, earth, level_of, light_map, pages,
+                        project, shore_map, to_xy, tributaries, warp, waters, west_ground)
+
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "projects/30-day-map-challenge-explorer/assets/explore"
 OUTLINE = ROOT / "assets/data/day-4-utah-outline.geojson"
-CRS = "+proj=aea +lat_0=40 +lon_0=-112 +lat_1=34 +lat_2=46 +datum=NAD83 +units=m +no_defs"
 WEST, NORTH, COLS, ROWS, CELL = -210_000, 255_000, 1680, 2060, 300  # m, the runoff grid; the light is at half of it
-API = "https://api.water.usgs.gov/fabric/pygeoapi/collections/"
 BOX = "-114.35,36.7,-108.75,42.3"
-FIELDS = ("comid,gnis_name,lengthkm,ftype,wbareacomi,streamorde,hydroseq,levelpathi,pathlength,terminalpa,divergence,"
-          "dnhydroseq,vpuid,totma,pathtimema,maxelevsmo,minelevsmo,qa_ma,qe_ma,ve_ma")
 PLACES = {  # in the order of the posted map: name, rivers, color
   "gulf": ("Gulf of California", "by the Green, San Juan and Colorado", "#4fa3e0"),
   "pacific": ("Pacific Ocean", "by the Raft, Snake and Columbia", "#5fc98c"),
@@ -51,43 +44,10 @@ PLACES = {  # in the order of the posted map: name, rivers, color
 ORDER = list(PLACES)
 PUBLISHED = {"gulf": 56.1, "pacific": 0.6, "gsl": 12.3, "sevier": 13.3, "closed": 17.7}  # percent of stream length, from the note
 NOT_LAKES = {"Great Salt Lake", "Kennecott Tailings Pond Number One", "North Bay", "Mud Lake", "Dike Lake"}
-FULL_POWELL = 1127.8  # m, 3,700 ft
-
-to_xy = Transformer.from_crs(4269, CRS, always_xy=True)
-
-
-def project(g):
-  return shapely.transform(shapely.force_2d(g), lambda c: np.column_stack(to_xy.transform(c[:, 0], c[:, 1])))
+ABROAD = {"Columbia River": 60_000, "Kootenay River": 12_000, "Pend Oreille River": 26_000}  # cfs, only for the width of the lines in Canada
 
 
 # ---- downloads ----
-def ask(collection, **query):
-  for wait in (2, 5, 8, 11, 0):
-    try:
-      with urllib.request.urlopen(f"{API}{collection}/items?" + urllib.parse.urlencode({"f": "json", **query}), timeout=120) as r:
-        return json.load(r)
-    except OSError as error:
-      last = error
-      time.sleep(wait)
-  raise last
-
-
-def pages(folder, tag, collection, **query):
-  """Every page of a query, 1,000 records each. A page that is already in the folder is kept."""
-  count = ask(collection, resulttype="hits", **query)["numberMatched"]
-
-  def page(offset):
-    path = folder / f"{tag}-{offset:06d}.json"
-    if not path.exists():
-      part = path.with_suffix(".tmp")
-      part.write_text(json.dumps(ask(collection, limit=1000, offset=offset, **query)))
-      part.rename(path)
-    return json.loads(path.read_text())["features"]
-
-  with ThreadPoolExecutor(5) as pool:
-    return [f for part in pool.map(page, range(0, count, 1000)) for f in part]
-
-
 def download(folder):
   raw = folder / "raw"
   raw.mkdir(parents=True, exist_ok=True)
@@ -100,17 +60,9 @@ def download(folder):
                if f["properties"]["gnis_name"] in ("Snake River", "Columbia River") and f["properties"]["streamorde"] >= 7}:
     reaches += pages(raw, f"path{path}", flow, levelpathi=path, properties=FIELDS)
   water = pages(raw, "water", "nhdwaterbody", bbox=BOX, properties="comid,gnis_name,areasqkm,ftype")
-  tif = folder / "utah150.tif"
-  if not tif.exists():
-    tiles = [f"/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/1/TIFF/current/n{n}w{w}/USGS_1_n{n}w{w}.tif"
-             for n in range(37, 44) for w in range(109, 116)]
-    subprocess.run(["gdalbuildvrt", "-q", folder / "utah.vrt", *tiles], check=True)
-    part = folder / "utah150.part.tif"
-    subprocess.run(["gdalwarp", "-q", "-overwrite", "-multi", "-wo", "NUM_THREADS=4", "-wm", "1000", "-t_srs", CRS, "-te", str(WEST), str(NORTH - ROWS * CELL),
-                    str(WEST + COLS * CELL), str(NORTH), "-tr", "150", "150", "-r", "average", "-ot", "Float32", "-co", "COMPRESS=DEFLATE",
-                    folder / "utah.vrt", part], check=True)
-    part.rename(tif)
-  return list({f["properties"]["comid"]: f for f in reaches}.values()), water, rasterio.open(tif).read(1)
+  dem = warp(folder, "utah150", [DEM.format(n, w) for n in range(37, 44) for w in range(109, 116)], (WEST, NORTH, COLS, ROWS, CELL), 150)
+  reaches += tributaries(raw)
+  return list({f["properties"]["comid"]: f for f in reaches}.values()), water, dem
 
 
 # ---- the network ----
@@ -148,7 +100,7 @@ def network(reaches, gsl, sevier, utah):
   kept = [f for f, k in zip(reaches, keep) if k]
   dest = dest[keep]
   num = {k: np.array([-9999 if f["properties"][k] is None else f["properties"][k] for f in kept], "f8") for k in
-         ("hydroseq", "levelpathi", "pathlength", "lengthkm", "totma", "maxelevsmo", "minelevsmo", "qa_ma", "qe_ma")}
+         ("hydroseq", "levelpathi", "terminalpa", "streamorde", "pathlength", "lengthkm", "totma", "maxelevsmo", "minelevsmo", "qa_ma", "qe_ma")}
   line = project(np.array([shapely.force_2d(shape(f["geometry"])) for f in kept]))
   line = np.array([shapely.line_merge(g) if g.geom_type == "MultiLineString" else g for g in line], object)
   assert all(g.geom_type == "LineString" for g in line)
@@ -181,6 +133,53 @@ def network(reaches, gsl, sevier, utah):
   assert all(abs(share[k] - PUBLISHED[k]) < 0.1 for k in ORDER), "the shares are not the published ones"
   names = [(f["properties"]["gnis_name"] or "").strip() for f in kept]
   return dict(line=line, dest=dest, flow=flow, down=down, drop=drop, inside=inside, names=names, **num)
+
+
+def go_abroad(net, rivers, wide):
+  """Adds the Colorado in Mexico, so that its water comes to the Gulf, and the lines of the Columbia basin in Canada."""
+  end = int(np.flatnonzero((net["terminalpa"] == COLORADO) & (net["hydroseq"] == COLORADO))[0])
+  colorado, canada = abroad(rivers, shapely.get_coordinates(net["line"][end])[-1], shapely.Point(to_xy.transform(-114.8, 31.6)))
+  km = colorado.length / 1000
+  net["pathlength"][net["terminalpa"] == COLORADO] += km
+  print("the Colorado in Mexico:", round(km, 1), "km")
+
+  def height(p):
+    r, c = int((WIDE[1] - p[1]) / 750), int((p[0] - WIDE[0]) / 750)
+    return float(max(0, wide[r - 2:r + 3, c - 2:c + 3].min()))
+
+  new = [dict(name="Colorado River", line=colorado, flow=net["flow"][end], path=0, top=net["minelevsmo"][end] / 100, bottom=0, dest=ORDER.index("gulf"), level=net["levelpathi"][end])]
+  known = np.flatnonzero((net["terminalpa"] == COLUMBIA) & ~net["drop"])
+  lines, left, start = list(net["line"][known]), list(net["pathlength"][known]), len(known)
+  waiting = []
+  for name, g in canada:
+    c = shapely.get_coordinates(g)
+    first, last = height(c[0]), height(c[-1])
+    flat = abs(first - last) < 12  # a lake or a reservoir, so the height does not say which way it runs
+    waiting += [(name, turned, max(first, last), min(first, last), flat, g) for turned, ok in ((g, flat or first > last), (shapely.reverse(g), flat or first < last)) if ok]
+  while waiting:  # the line whose lower end is nearest to the river that is already there comes next
+    tree = shapely.STRtree(lines)
+    foot = [shapely.get_point(w[1], -1) for w in waiting]
+    (_, near), distance = tree.query_nearest(foot, return_distance=True, all_matches=False)
+    k = int(np.argmin(distance + np.array([10_000 * (w[4] and j < start) for w, j in zip(waiting, near)])))
+    (name, g, top, bottom, _, same), j = waiting[k], near[k]
+    waiting = [w for w in waiting if w[5] is not same]
+    if distance[k] > 8000:
+      print("left out:", name, round(distance[k] / 1000), "km from the rest")
+      continue
+    path = left[j] + (lines[j].length - lines[j].project(foot[k])) / 1000
+    new.append(dict(name=name, line=g, flow=ABROAD.get(name, 3000), path=path, top=top, bottom=bottom, dest=ORDER.index("pacific"), level=-len(new)))
+    lines.append(g)
+    left.append(path)
+  n, m = len(net["line"]), len(new)
+  put = {"line": np.array([r["line"] for r in new], object), "dest": [r["dest"] for r in new], "flow": [r["flow"] for r in new], "down": [-1] * m, "drop": [False] * m,
+         "inside": [False] * m, "hydroseq": [0] * m, "levelpathi": [r["level"] for r in new], "terminalpa": [COLORADO] + [COLUMBIA] * (m - 1), "streamorde": [9] * m,
+         "pathlength": [r["path"] for r in new], "lengthkm": [r["line"].length / 1000 for r in new], "totma": [-9999] * m,
+         "maxelevsmo": [r["top"] * 100 for r in new], "minelevsmo": [r["bottom"] * 100 for r in new], "qa_ma": [r["flow"] for r in new], "qe_ma": [r["flow"] for r in new]}
+  for key, values in put.items():
+    net[key] = np.concatenate([net[key], np.asarray(values, net[key].dtype)])
+  net["names"] += [r["name"] for r in new]
+  net["down"][end] = n
+  net["abroad"] = np.arange(n + m) >= n
 
 
 # ---- the runoff ----
@@ -263,28 +262,13 @@ def runoff(z, streams, lake, dest):
 
 # ---- pictures ----
 def pictures(dem, lakes, levels, folder):
-  """Light: the slope of the ground at 3x height, and how far it stands above the land around it. Lakes: distance to the shore."""
-  z, at = dem.copy(), from_origin(WEST, NORTH, 150, 150)
-  ids = rasterize([(g, i + 1) for i, g in enumerate(lakes.values())], z.shape, transform=at, dtype="u1")
+  z, box = dem.copy(), (WEST, NORTH, COLS, ROWS, CELL)
+  ids = rasterize([(g, i + 1) for i, g in enumerate(lakes.values())], z.shape, transform=from_origin(WEST, NORTH, 150, 150), dtype="u1")
   for i, (name, level) in enumerate(zip(lakes, levels)):
     if name != "Sevier Lake":
       z[ids == i + 1] = level
-  down, right = np.gradient(z, 150.)
-  long = np.sqrt((3 * right) ** 2 + 1 + (3 * down) ** 2)
-  above = sum(np.tanh((z - gaussian_filter(z, size)) / height) / 2 for size, height in ((8, 140), (40, 420)))
-  light = np.stack([-3 * right / long, -3 * down / long, above], -1) / 2 + .5
-  image = Image.fromarray(np.round(light * 255).clip(0, 255).astype("u1"))
-  image.save(folder / "day24-ground.webp", quality=82, method=6)
-  image.resize((z.shape[1] // 4, z.shape[0] // 4), Image.BOX).save(folder / "day24-ground-small.webp", quality=82, method=6)
-
-  sides = [np.stack([c[:-1], c[1:]], 1) for g in lakes.values() for ring in shapely.get_rings(shapely.get_parts(g)) for c in [shapely.get_coordinates(ring)]]
-  tree = shapely.STRtree(shapely.linestrings(np.concatenate(sides)))
-  shore = shapely.buffer(shapely.simplify(shapely.union_all(list(lakes.values())).boundary, 50), 650, quad_segs=2)
-  r, c = np.nonzero(rasterize([(shore, 1)], z.shape, transform=at, dtype="u1"))
-  (i, _), distance = tree.query_nearest(shapely.points(WEST + (c + .5) * 150, NORTH - (r + .5) * 150), return_distance=True, all_matches=False)
-  signed = np.where(ids > 0, 600., -600.)
-  signed[r[i], c[i]] = np.where(ids[r[i], c[i]] > 0, 1, -1) * distance
-  Image.fromarray(np.round((signed.clip(-600, 600) / 1200 + .5) * 254).astype("u1")).save(folder / "day24-lakes.webp", lossless=True, quality=100, method=6)
+  light_map(z, 150, ((8, 140), (40, 420)), folder / "day24-ground.webp")
+  Image.fromarray(shore_map(list(lakes.values()), box, 150, 600)).save(folder / "day24-lakes.webp", lossless=True, quality=100, method=6)
 
 
 # ---- the divides ----
@@ -304,6 +288,35 @@ def divides(place, utah):
   return smooth, [(soften(g) / 1000).round(2).ravel().tolist() for g in shapely.get_parts(lines) if g.length > 3000]
 
 
+def west_lakes(raw, folder, water, lakes, levels, dem, low, wide, gsl):
+  """Every lake of the two boxes below Utah: name, area and level in m. The lakes of the Utah map come first."""
+  out = [(name, g, None if name == "Sevier Lake" else level) for (name, g), level in zip(lakes.items(), levels)]
+  tree, bay = shapely.STRtree(list(lakes.values())), gsl.buffer(12_000)
+  boxes = [(low, LOW, 150), (dem, (WEST, NORTH, COLS, ROWS, CELL), 150), (wide, WIDE, 750)]
+  more = {}
+  for f in water:
+    p = f["properties"]
+    if p["ftype"] not in ("LakePond", "Reservoir", "StreamRiver"):
+      continue
+    name, g = UNNAMED.get(int(p["comid"]), (p["gnis_name"] or "").strip()), shapely.make_valid(project(shape(f["geometry"])))
+    spot, name = shapely.point_on_surface(g), RENAME.get(name, name)
+    if name == "Great Salt Lake" or name in lakes or len(tree.query(spot, "within")) or not name and bay.contains(spot):
+      continue
+    key = p["comid"] if not name or p["ftype"] == "StreamRiver" else name
+    more[key] = (name, shapely.union_all([more[key][1], g]) if key in more and more[key][1].distance(g) < 20_000 else g, p["ftype"] == "StreamRiver")
+  known = shapely.STRtree([g for _, g, _ in more.values()])
+  north = [(name, g) for source in ("lakes", "lakes_north_america") for name, g in earth(folder, source) if shapely.centroid(g).y > 1_000_000 and g.area > 1.5e7]
+  for i, (name, g) in enumerate(north):
+    if not len(known.query(g, "intersects")):
+      more[f"north {i}"] = (name, g, False)
+  for name, g, river in more.values():
+    spot = shapely.point_on_surface(max(shapely.get_parts(g), key=shapely.area))
+    z, box, cell = next((b for b in boxes if b[1][0] < spot.x < b[1][0] + b[1][2] * b[1][4] and b[1][1] > spot.y > b[1][1] - b[1][3] * b[1][4]), boxes[-1])
+    inside = box[0] < spot.x < box[0] + box[2] * box[4] and box[1] > spot.y > box[1] - box[3] * box[4]
+    out.append((name, g, None if river or not inside else FULL.get(name) or level_of(g, z, box, cell)))
+  return out
+
+
 def main(folder):
   reaches, water, dem = download(folder)
   border = np.array(json.loads(OUTLINE.read_text())["features"][0]["geometry"]["coordinates"][0])
@@ -314,6 +327,9 @@ def main(folder):
   gsl, sevier = (shapely.make_valid(shapely.union_all([shapely.make_valid(shapely.Polygon(np.reshape(p[0], (-1, 2)) * 1000, [np.reshape(h, (-1, 2)) * 1000 for h in p[1:]]))
                                                        for p in given[k]])) for k in ("Great Salt Lake", "Sevier Lake"))
   net = network(reaches, gsl, sevier, project(shape(json.loads(OUTLINE.read_text())["features"][0]["geometry"])))
+  wide, low = west_ground(folder)
+  raw = folder / "raw"
+  go_abroad(net, earth(folder, "rivers_lake_centerlines") + earth(folder, "rivers_north_america"), wide)
   line, dest, flow, down, inside = (net[k] for k in ("line", "dest", "flow", "down", "inside"))
 
   lakes, around = {"Great Salt Lake": gsl, "Sevier Lake": sevier}, utah.buffer(30_000)
@@ -331,7 +347,7 @@ def main(folder):
   lake = rasterize([(g, i + 1) for i, g in enumerate(lakes.values())], size, transform=at, dtype="u1")
   levels = [float(np.median(z[lake == i + 1])) for i in range(len(lakes))]
   levels[0] = 1281.7  # 4,205 ft
-  levels[list(lakes).index("Lake Powell")] = FULL_POWELL
+  levels[list(lakes).index("Lake Powell")] = FULL["Lake Powell"]
   for i, name in enumerate(lakes):
     if name != "Sevier Lake":
       z[lake == i + 1] = levels[i]
@@ -340,14 +356,15 @@ def main(folder):
   here = here[shapely.intersects(shapely.box(WEST, NORTH - ROWS * CELL, WEST + COLS * CELL, NORTH), line[here])]
   bed = net["minelevsmo"] / 100
   rivers = [(line[i], float(bed[i])) for i in here if flow[i] >= 500 and bed[i] > 0]
-  low = rasterize(rivers, size, transform=at, dtype="f4", all_touched=True, fill=9999)
-  z = np.minimum(z, np.where(lake > 0, 9999, low)).astype("f4")
+  cut = rasterize(rivers, size, transform=at, dtype="f4", all_touched=True, fill=9999)
+  z = np.minimum(z, np.where(lake > 0, 9999, cut)).astype("f4")
   streams = rasterize([(line[i], int(i) + 1) for i in here], size, transform=at, dtype="i4")
   way, to, place, far = runoff(z, streams, lake, dest)
   state = rasterize([(utah, 1)], size, transform=at, dtype="u1") > 0
   print("area of Utah:", {k: round(100 * float((place[state] == i).mean()), 1) for i, k in enumerate(ORDER)}, "median steps to a stream", np.median(far[state]))
 
-  # the page gets the reaches in Utah, those that take water from it, all that lie below, and the larger ones around
+  # the page gets the reaches in Utah, those that take water from it, all that lie below, the larger ones around, and
+  # the rest of the two rivers that leave for a sea: stream order 5 and up, and order 4 where it has some flow
   need = inside.copy()
   need[np.unique(to[state & (to > 0)]) - 1] = True
   stack = list(np.flatnonzero(need))
@@ -358,12 +375,15 @@ def main(folder):
       stack.append(j)
   near = np.zeros(len(line), bool)
   near[here] = True
-  k = np.flatnonzero(need | near & (flow >= 30))
+  system = np.isin(net["terminalpa"], [COLORADO, COLUMBIA]) & ((net["streamorde"] >= 5) | (net["streamorde"] == 4) & (flow >= 5)) & ~net["drop"]
+  k = np.flatnonzero(need | near & (flow >= 30) | system | net["abroad"])
   k = k[np.lexsort((-net["hydroseq"][k], net["levelpathi"][k]))]
   new = np.full(len(line), -1)
   new[k] = np.arange(len(k))
   after = np.where(down[k] >= 0, new[down[k]], -1)
-  points = [np.round(shapely.get_coordinates(g) / 10) / 100 for g in shapely.simplify(line[k], 35)]
+  utah_box, low_box = (shapely.box(w, n - r * s, w + c * s, n) for w, n, c, r, s in ((WEST, NORTH, COLS, ROWS, CELL), LOW))
+  slack = np.where(shapely.intersects(utah_box, line[k]), 35, np.where(shapely.intersects(low_box, line[k]), 50, 140))
+  points = [np.round(shapely.get_coordinates(g) / 10) / 100 for g in shapely.simplify(line[k], slack)]
   names = ["", *sorted({net["names"][i] for i in k} - {""})]
   number = {n: i for i, n in enumerate(names)}
   days = np.where(net["totma"][k] < 0, net["lengthkm"][k] / 26.3, net["totma"][k])  # 1 ft/s where the model has no speed
@@ -384,7 +404,7 @@ def main(folder):
   write("streams", np.concatenate(points).astype("<f4"))
   write("reaches", (after - np.arange(len(k))).astype("<f4"), flow[k].round(1).astype("<f4"), net["pathlength"][k].round(1).astype("<f4"),
         net["lengthkm"][k].astype("<f4"), days.astype("<f4"), np.array([len(p) for p in points], "<u2"),
-        np.array([number[net["names"][i]] for i in k], "<u2"), top.round().astype("<u2"), bottom.round().astype("<u2"), (dest[k] + 8 * inside[k]).astype("u1"))
+        np.array([number[net["names"][i]] for i in k], "<u2"), top.round().astype("<u2"), bottom.round().astype("<u2"), (dest[k] + 8 * inside[k] + 16 * net["abroad"][k]).astype("u1"))
   write("heights", np.round(z / 2).astype("<u2"))
   write("runoff", way)
   write("basins", (smooth + 8 * ~state)[::2, ::2].astype("u1"))  # 8 is added outside Utah
@@ -394,8 +414,19 @@ def main(folder):
     big = max(shapely.get_parts(g), key=lambda q: q.area)
     x, y = (big.representative_point() if name == "Lake Powell" else shapely.Point(shapely.maximum_inscribed_circle(big).coords[0])).coords[0]
     about.append({"name": name, "km2": round(g.area / 1e6, 1), "m": round(levels[i], 1), "at": [round(x / 1000, 1), round(y / 1000, 1)],
-                  "dest": int(np.bincount(place[lake == i + 1], minlength=5).argmax())})
-  meta = {"grid": {"x0": WEST / 1000, "y1": NORTH / 1000, "cols": COLS, "rows": ROWS, "km": CELL / 1000, "step": 2}, "reaches": len(k), "vertices": sum(map(len, points)),
+                  "dest": int(np.bincount(place[lake == i + 1], minlength=5).argmax()), "box": [round(v / 1000, 1) for v in g.bounds]})
+  west = west_lakes(raw, folder, waters(raw, reaches), lakes, levels, dem, low, wide, gsl)
+  areas = basins(raw)
+  for name, g, level in west[len(lakes):]:
+    c = shapely.Point(shapely.maximum_inscribed_circle(max(shapely.get_parts(g), key=shapely.area)).coords[0])
+    side = next((d for d, b in zip(("gulf", "pacific"), areas) if b.contains(c)), None)
+    if name and level is not None and side and g.area >= (3e6 if low_box.contains(c) else 1e7):
+      about.append({"name": name, "km2": round(g.area / 1e6, 1), "m": round(level, 1), "at": [round(c.x / 1000, 1), round(c.y / 1000, 1)], "dest": ORDER.index(side),
+                    "box": [round(v / 1000, 1) for v in g.bounds]})
+  big = [i for i in np.argsort(flow, kind="stable") if flow[i] >= 500 and bed[i] > 0 and not net["drop"][i] and not net["abroad"][i]]
+  below_utah(folder, ASSETS, write, wide, low, west, [(line[i], float(bed[i])) for i in big])
+  box = lambda b: {"x0": b[0] / 1000, "y1": b[1] / 1000, "cols": b[2], "rows": b[3], "km": b[4] / 1000}
+  meta = {"wide": box(WIDE) | {"step": 4, "low": -6000}, "low": box(LOW) | {"step": 2, "low": -100}, "grid": {"x0": WEST / 1000, "y1": NORTH / 1000, "cols": COLS, "rows": ROWS, "km": CELL / 1000, "step": 2}, "reaches": len(k), "vertices": sum(map(len, points)),
           "order": ORDER, "names": {k: v[0] for k, v in PLACES.items()}, "via": {k: v[1] for k, v in PLACES.items()}, "colors": {k: v[2] for k, v in PLACES.items()},
           "share": {k: round(v) for k, v in PUBLISHED.items()}, "lakes": about, "outline": (outline / 1000).round(2).ravel().tolist(), "divides": between, "streamNames": names}
   (ASSETS / "day24.json").write_text(json.dumps(meta, separators=(",", ":"), ensure_ascii=False))

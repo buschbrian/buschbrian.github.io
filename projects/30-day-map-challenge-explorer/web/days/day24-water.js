@@ -76,35 +76,39 @@ export function makeStreams(ctx, world, ground, { order, starts, counts, xy, lef
   let n = 0, k = 0;
   for (const b of bins.values()) n += (b.levels[0].length + b.levels[1].length) / 3;
   const STRIDE = 9, data = new Float32Array(n * STRIDE), buffer = new THREE.InstancedInterleavedBuffer(data, STRIDE);
-  const uniforms = { ...ground.shape, style: { value: style }, lakeTex: ground.uniforms.lakeTex, fineSize: ground.uniforms.fineSize,
+  const { wideWater, lowWater, fineWater, wideBox, lowBox, fineBox } = ground.uniforms;
+  const uniforms = { style: { value: style }, wideWater, lowWater, fineWater, wideBox, lowBox, fineBox,
     res: { value: new THREE.Vector2() }, near: { value: 0.3 }, ratio: { value: 1 }, time: { value: 0 }, flow: { value: 1 }, wet: { value: 0 },
     fogDensity: ground.uniforms.fogDensity };
   const material = glow(THREE, { uniforms, vertexShader: `
     ${RIBBON}
     attribute vec3 a, b, c;   // both ends; km still to go at each, and the line
-    uniform sampler2D style, lakeTex; uniform vec4 fineAt; uniform vec2 fineSize; uniform float ratio;
-    varying vec3 vC; varying float vLeft, vKeep;
+    uniform sampler2D style, wideWater, lowWater, fineWater; uniform vec4 wideBox, lowBox, fineBox; uniform float ratio;
+    varying vec3 vC; varying float vLeft, vKeep, vLong;
+    vec2 uvIn(vec4 b) { vec2 p = (a.xz - b.xy) / (b.zw - b.xy); return vec2(p.x, 1.0 - p.y); }
+    bool within(vec2 p) { return all(greaterThan(p, vec2(0.0))) && all(lessThan(p, vec2(1.0))); }
     void main() {
       int id = int(c.z + 0.5);
       vec4 s = texelFetch(style, ivec2(id % ${W}, id / ${W}), 0);
       float far = distance(cameraPosition, position.x < 0.5 ? a : b);
       float width = s.a * clamp(pow(430.0 / far, 0.55), 0.5, 5.0);
       width = min(width, 3.0 + 0.3 * width);
-      vec2 uv = (a.xz - fineAt.xy) / fineAt.z / fineSize;
-      float under = all(greaterThan(uv, vec2(0.0))) && all(lessThan(uv, vec2(1.0))) ? smoothstep(0.5, 0.56, textureLod(lakeTex, vec2(uv.x, 1.0 - uv.y), 0.0).r) : 0.0;
+      vec2 p = uvIn(fineBox), q = uvIn(lowBox);
+      float wet = within(p) ? textureLod(fineWater, p, 0.0).r : within(q) ? textureLod(lowWater, q, 0.0).r : textureLod(wideWater, uvIn(wideBox), 0.0).r;
+      float under = smoothstep(0.5, 0.56, wet) * smoothstep(1400.0, 500.0, far);
       vC = s.rgb * min(width, 1.0) * mix(1.0, 0.5, under);
       vLeft = position.x < 0.5 ? c.x : c.y;
-      vKeep = smoothstep(260.0, 90.0, far);
+      vKeep = smoothstep(260.0, 90.0, far); vLong = smoothstep(7500.0, 3300.0, far);   // a pulse shorter than a few pixels would be a row of dots
       ribbon(a, b, max(width, 1.0) * ratio);
     }`, fragmentShader: `
     ${EDGE}
-    varying vec3 vC; varying float vLeft, vKeep; uniform float time, flow, wet;
+    varying vec3 vC; varying float vLeft, vKeep, vLong; uniform float time, flow, wet;
     // a pulse has a sharp front and a long tail, and it runs toward the end of the water
     float pulse(float km, float speed) { float x = fract(vLeft / km + time * speed / km); return exp(-x * 5.0) * smoothstep(0.0, 0.03, x); }
     void main() {
       float on = ribbon();
       if (on < 0.004) discard;
-      float p = vLeft < 0.0 ? 0.0 : flow * (pulse(46.0, 11.0) + 0.8 * vKeep * pulse(7.3, 3.4)) + wet;
+      float p = vLeft < 0.0 ? 0.0 : flow * (mix(0.2, pulse(46.0, 11.0), vLong) + 0.8 * vKeep * pulse(7.3, 3.4)) + wet;
       gl_FragColor = vec4(vC * (vLeft < 0.0 ? 1.0 : 0.62 + 1.5 * p) * on, 1.0);
     }` });
   const tiles = [...bins.values()].map((b) => ({ ...b, meshes: b.levels.map((list) => {
@@ -155,7 +159,10 @@ export function makeDrops(ctx, world, ground, streams, room) {
     ${EDGE}
     varying vec3 vC;
     void main() { float on = ribbon(); if (on < 0.004) discard; gl_FragColor = vec4(vC * on, 1.0); }` }));
-  mesh.frustumCulled = false; mesh.renderOrder = 3; world.scene.add(mesh);
+  // where a canyon rim hides a drop, it still shows, but dim
+  const hidden = new THREE.Mesh(g, mesh.material.clone());
+  Object.assign(hidden.material, { uniforms: mesh.material.uniforms, depthFunc: THREE.GreaterDepth, fragmentShader: mesh.material.fragmentShader.replace("vC * on", "vC * on * 0.4") });
+  for (const m of [mesh, hidden]) { m.frustumCulled = false; m.renderOrder = 3; world.scene.add(m); }
   let n = 0;
   return {
     clear() { n = 0; },
@@ -164,7 +171,7 @@ export function makeDrops(ctx, world, ground, streams, room) {
       data.set([ax, az, ay, as, bx, bz, by, bs, color.r * k, color.g * k, color.b * k, width], n++ * 12);
     },
     send() {
-      g.instanceCount = n; mesh.visible = n > 0;
+      g.instanceCount = n; mesh.visible = hidden.visible = n > 0;
       buffer.clearUpdateRanges(); buffer.addUpdateRange(0, n * 12); buffer.needsUpdate = true;
     },
   };

@@ -106,6 +106,8 @@ def recipe(name, data):
       return grid(data, "u2", cols)
     a = np.frombuffer(data, "u1").reshape(-1, 1)
     return len(a), None, [field(a, "u1", delta=False)]
+  if name in ("explore/day24-wide.bin", "explore/day24-low.bin"):
+    return grid(data, "u2", read("explore/day24.json")[name[14:-4]]["cols"])
   if name == "explore/day24-streams.bin":
     a = np.frombuffer(data, "<f4").reshape(-1, 2)
     return len(a), None, [field(a, "f4", .01)]
