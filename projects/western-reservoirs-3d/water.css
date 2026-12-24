@@ -136,7 +136,9 @@ dialog thead th { font-weight: 600; }
   #text { font-size: 13.5px; line-height: 1.4; }
   dl { margin-top: 8px; }
   dl div { padding: 3px 0; }
-  #key, #gauge { margin-top: 9px; }
+  #basis { margin-top: 6px; font-size: 12px; line-height: 1.3; }
+  #key, #gauge { margin-top: 8px; }
+  #gauge { height: 132px; }
   #sheet { margin-top: 8px; }
 }
 @media (max-width: 900px) {
@@ -173,5 +175,6 @@ dialog thead th { font-weight: 600; }
   .labels .tank { font-size: 12.5px; }
 }
 @media (max-width: 900px) and (min-width: 601px) { dl { grid-template-columns: repeat(5, auto); } }
+@media (max-width: 380px) { #card { max-height: 47svh; } }
 @media (max-width: 600px) { .in-regions #facts { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
