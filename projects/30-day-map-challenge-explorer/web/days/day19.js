@@ -1,7 +1,7 @@
 // Day 19, Smell: the Grand Staircase from Kanab to Bryce Canyon as one cut block, with a 200-foot elevation band
 // that finds the plants, and their scents, at one height. The block, plant groups and plates are those of
 // /projects/scent-strata/ (in kilometres, 4x vertical as there; +x runs north-northeast). The rock is the card's layer
-// cake: one dipping surface per contact, fitted to the geologic maps by assets/explore/day19-rock.py.
+// cake: one dipping surface per contact, fitted to the geologic maps by scripts/map-challenge-explorer/day19_rock.py.
 
 const SCENE = "/projects/scent-strata/";
 const W = 797, H = 250, CW = 2390, CH = 750, CELL = 0.12;

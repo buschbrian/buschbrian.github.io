@@ -1,4 +1,4 @@
-"""Fit the Day 19 rock layer cake and print it: python day19-rock.py > day19.json
+"""Fit the Day 19 rock layer cake and print it: python day19_rock.py > day19.json
 
 Needs numpy, scipy, pillow, pyproj, rasterio and ogr2ogr. Downloads public tiles into ./day19-tiles:
 Macrostrat geologic map units (CC BY 4.0: UGS Kanab 30x60 by Doelling, UGS Biek and others, NPS Bryce Canyon)
@@ -20,7 +20,7 @@ from rasterio.transform import Affine
 from scipy.ndimage import map_coordinates
 from scipy.optimize import minimize
 
-SCENE = Path(__file__).resolve().parents[3] / "scent-strata"
+SCENE = Path(__file__).resolve().parents[2] / "projects/scent-strata"
 TILES = Path("day19-tiles")
 Z = 11
 # Bedrock groups, oldest first. Surface deposits and younger volcanic rock match none, so they do not steer the fit.
