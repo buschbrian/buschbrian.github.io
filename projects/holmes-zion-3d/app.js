@@ -74,7 +74,7 @@ try {
     if (side === "plate" && here !== "crest") go("crest");
     slide(share < .05 || share > .95 ? .5 : share);
   }
-  const choose = name => compare(wanted === name ? null : name).catch(error => {
+  const choose = name => compare(wanted !== name ? name : side === name ? null : side).catch(error => {
     console.error(error);
     if (wanted !== name) return;
     wanted = side;
