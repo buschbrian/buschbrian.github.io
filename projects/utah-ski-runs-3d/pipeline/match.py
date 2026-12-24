@@ -89,6 +89,12 @@ for resort in json.loads((CACHE / "resorts.json").read_text()):
         notes["lift matched" if hits else "lift not matched"] += 1
         result["lifts"].append({"name": lift["name"], "type": lift["type"], "way": near[hits[0]]["id"] if hits else None,
                                 "line": np.round(shapely.get_coordinates(lines[hits[0]] if hits else line), 1).tolist()})
+    shape = shapely.union_all([LineString(part) for run in result["runs"] for part in run["parts"]])
+    for name, x, y, height in peaks:
+        # A peak in another part of the state lands far outside this resort.
+        spot = local(degrees(slug, [[x, y]]))[0]
+        if shape.distance(shapely.Point(spot)) < 1500:
+            result["peaks"].append([name, *np.round(spot).astype(int).tolist(), height])
     out.append(result)
     print(slug, len(result["runs"]), "runs", len(result["lifts"]), "lifts", flush=True)
 
