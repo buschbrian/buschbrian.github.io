@@ -9,8 +9,9 @@ from pathlib import Path
 
 import numpy as np
 
-SOURCE = Path(__file__).resolve().parents[3] / "san-rafael-swell" / "data"
-OUT = Path(__file__).with_name("day27.bin")
+PROJECTS = Path(__file__).resolve().parents[2] / "projects"
+SOURCE = PROJECTS / "san-rafael-swell/data"
+OUT = PROJECTS / "30-day-map-challenge-explorer/assets/explore/day27.bin"
 GROUND, TOPS = 4, 2  # 25 m cells to 100 m, 250 m rock surfaces to 500 m, the spacing of the fit
 
 
