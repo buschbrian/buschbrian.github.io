@@ -6,7 +6,7 @@ import { NOISE, LIGHT, HAZE, OCT } from "./shaders.js";
 export const WIDEST = 8200, DEEPEST = 9000;   // the shadow map for the far land, in meters
 
 export async function makeLand(shared, onBytes, aniso) {
-  const [info, data, photo] = await Promise.all([json("far.json"), bytes("far.bin.gz", onBytes), new THREE.TextureLoader().loadAsync(address("far.webp"))]);
+  const [info, data, photo] = await Promise.all([json("far.json"), bytes("far.bin.gz", onBytes), new THREE.TextureLoader().loadAsync(address("far-small.webp"))]);
   photo.colorSpace = THREE.SRGBColorSpace;
   photo.anisotropy = Math.min(8, aniso);
   const r = new Reader(data), pos = r.u16(info.v, 3), more = new Uint8Array(info.v * 4), g = new THREE.BufferGeometry();
@@ -49,5 +49,6 @@ export async function makeLand(shared, onBytes, aniso) {
   mesh.matrixAutoUpdate = false;
   mesh.matrix.set(a, 0, 0, x, 0, 0, c, z, 0, -b, 0, -y, 0, 0, 0, 1);
   mesh.frustumCulled = false;
+  mesh.photo = photo;
   return mesh;
 }

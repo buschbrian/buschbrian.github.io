@@ -23,4 +23,6 @@ if (canDraw) {
   launch.hidden = false;
   launch.addEventListener("click", open);
   if (["open", "place", "view", "shot"].some((n) => ask.has(n))) open();
+  // Fetch the code once the page is up, so that a tap waits only for the data.
+  else if (!navigator.connection?.saveData) addEventListener("load", () => setTimeout(() => import("./viewer.js").catch(() => {}), 200));
 } else status.textContent = "This browser cannot draw the scene. A recent version of Chrome, Edge, Firefox or Safari can.";
