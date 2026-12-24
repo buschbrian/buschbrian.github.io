@@ -41,7 +41,7 @@ export const PLACES = [
 export const LABELS = [
   ["Castle Dale", 28400, 7400, "town"], ["Ferron", 18560, 20500, "town"],
   ["Head of Sinbad", 47994, 47794, "peak", "7,129 ft"], ["Temple Mountain", 57594, 65331, "peak", "6,759 ft"], ["Mexican Mountain", 75844, 30019, "peak", "6,389 ft"],
-  ["San Rafael Reef", 74900, 52500, "area"], ["Molen Reef", 17544, 43394, "area"], ["The Wedge", 52531, 15781, "area"], ["Goblin Valley", 55932, 80190, "area"],
+  ["San Rafael Reef", 76725, 44500, "area"], ["Molen Reef", 17544, 43394, "area"], ["The Wedge", 52531, 15781, "area"], ["Goblin Valley", 55932, 80190, "area"],
 ];
 
 export function story(time) {

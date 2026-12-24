@@ -2,6 +2,10 @@
 
 This note records the decisions and checks behind [the 3D scene](/projects/san-rafael-swell/). It starts from the [Day 27 map](/notes/shading-the-san-rafael-swell/) and uses almost the same frame. The south edge is 2.3 km farther north, because the detailed geologic maps stop at 38.5 degrees.
 
+| Cut open at four times the true height | The San Rafael Reef |
+|---|---|
+| ![The block cut open, with bent layers and the missing rock drawn faintly above.](screenshots/san-rafael-swell-cut.jpg) | ![Pale Navajo Sandstone standing on edge along the San Rafael Reef.](screenshots/san-rafael-swell-reef.jpg) |
+
 ## Decisions
 
 - **The missing rock is the subject.** The Day 27 map compared two ways to shade the ground. A flat map cannot show that the Swell is a fold with its top gone, so the 3D page puts the layers back, bends them, wears them down and cuts through them.
@@ -54,4 +58,5 @@ The last three steps take about half a minute on an M6 MacBook Pro.
 - Utah Geological Survey: Map 267DM (San Rafael Desert), Open-File Report 642 (east half of Salina, interim), Open-File Report 440DM (Huntington) and Map 212DM (Manti)
 - USGS 3D Elevation Program, 1/3 arc-second
 - USGS Bulletin 1239, Geology, Altered Rocks and Ore Deposits of the San Rafael Swell
-- Ages of the bending: 83.5 to 58 million years and 72 to 50 million years in published reviews of the Colorado Plateau. These came from search summaries, not from the full papers.
+- Start of the bending: Cross (2016), a University of New Orleans thesis, dates uplift to 78 million years ago in the south of the Swell and 75 million in the north. Read in the abstract.
+- End of the bending: 58 or 50 million years ago in published reviews of the Colorado Plateau. These came from search excerpts, not from the full papers.

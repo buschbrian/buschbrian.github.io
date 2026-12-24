@@ -34,7 +34,7 @@ header a:hover, .end button:hover { text-decoration: underline; }
 .group [aria-current], .group [aria-pressed="true"], .group [aria-current]:hover, .group [aria-pressed="true"]:hover { background: var(--ink); color: var(--paper); }
 
 #card { position: absolute; left: 24px; top: 80px; width: 276px; }
-h1 { font-size: 38px; font-weight: 780; letter-spacing: -.045em; line-height: 1; text-wrap: balance; }
+h1 { font-size: 36px; font-weight: 780; letter-spacing: -.045em; line-height: 1; text-wrap: balance; }
 #text { margin: 14px 0 22px; color: var(--soft); min-height: 9em; }
 #card .group + .group, #card .row { margin-top: 10px; }
 .row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--soft); }
@@ -50,7 +50,7 @@ h1 { font-size: 38px; font-weight: 780; letter-spacing: -.045em; line-height: 1;
 #column h2 { font-size: 13px; font-weight: 650; margin-bottom: 7px; }
 #show { display: none; }
 #layers { border-radius: 9px; overflow: hidden; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
-#layers > *, #cover p { display: flex; align-items: center; gap: 9px; width: 100%; min-height: var(--thick, 22px); padding-right: 9px; font-size: 12.5px; line-height: 1.2; text-align: left; }
+#layers > *, #cover p { display: flex; align-items: center; gap: 9px; width: 100%; min-height: max(24px, var(--thick, 24px)); padding-right: 9px; font-size: 12.5px; line-height: 1.2; text-align: left; }
 #layers > * + * { border-top: 1px solid #2c1e1b1c; }
 #layers i { align-self: stretch; flex: 0 0 26px; transition: flex-basis .2s; }
 #layers span { flex: 1; }
@@ -124,8 +124,14 @@ dialog p + p { margin-top: 10px; }
 }
 @media (max-height: 800px) and (min-width: 901px) {
   #text { min-height: 0; margin: 10px 0 14px; font-size: 14px; }
-  #layers > * { --thick: 20px !important; font-size: 12px; }
+  #layers > * { --thick: 24px !important; font-size: 12px; }
   h1 { font-size: 32px; }
+}
+@media (min-height: 561px) and (min-width: 901px) {
+  #column { max-height: calc(100svh - var(--deck, 126px) - 88px); overflow: auto; }
+}
+@media (max-height: 720px) and (min-width: 901px) {
+  #layers > *, #cover p { min-height: 20px; }
 }
 @media (max-width: 900px) {
   main::before { background: linear-gradient(#f3ecdff5 200px, #f3ecdf00 290px); }

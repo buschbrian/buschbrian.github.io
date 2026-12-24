@@ -12,7 +12,7 @@ function say() {
   const [name, when, text] = story(time);
   const layer = back === null ? null : ROCK[back];
   get("stage").textContent = layer ? layer[0] + " put back" : name;
-  get("when").textContent = layer ? about(back) : when || "Drag back in time, or choose a layer to put back";
+  get("when").textContent = layer ? about(back) : when || "Drag back in time, or put a layer back";
   get("title").textContent = back === null && time < TODAY ? name : place.title;
   get("text").textContent = back === null && time < TODAY ? text : place.text;
   get("time").setAttribute("aria-valuetext", name + (when ? ", " + when.toLowerCase() : ""));
