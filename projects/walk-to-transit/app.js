@@ -29,10 +29,12 @@ const night = s => {
 
 const wide = () => 175 * Math.max(1, 1.25 / (innerWidth / innerHeight)); // units away to see the whole city
 const needed = () => state.spot ? map.fit(18) : wide();
-let framed = 1;
+let framed = { needed: 1, width: 0, height: 0 };
+const remember = () => { framed = { needed: needed(), width: innerWidth, height: innerHeight }; };
 function frame(time = 0) {
   const { size } = data.ground, { x, y } = state.spot ?? { x: size[0] * .5, y: size[1] * .47 };
-  map.look(x, y, framed = needed(), { time: reduced.matches ? 0 : time });
+  remember();
+  map.look(x, y, framed.needed, { time: reduced.matches ? 0 : time });
 }
 // The light moves toward the hour at a steady pace, so a jump on the clock is a short sunset and not a flash.
 let light = 0, lighting = 0;
@@ -113,7 +115,7 @@ function start(spot, { fly = false, name = "" } = {}) {
   for (const b of document.querySelectorAll("#starts button")) b.setAttribute("aria-pressed", b.textContent === name);
   $("#door").hidden = false; $("#hint").textContent = `${click} any street to start somewhere else.`;
   fit();
-  if (fly) frame(1500); else framed = needed();
+  if (fly) frame(1500); else remember();
   const reached = m => state.reach.filter(r => r[1] <= m).length;
   const say = m => {
     const had = reached(state.walked);
@@ -145,11 +147,15 @@ function clear() {
   frame(1200);
 }
 
-// The open part of the window, between the panels.
+// The open part of the window, between the panels. A list opened to its full length covers the map for a moment, so it counts as closed.
 function fit() {
+  const more = [...$("#list").children].slice(SHOWN()), scroll = $("#card").scrollTop;
+  for (const row of more) row.style.display = "none";
   const deck = $("#deck").getBoundingClientRect();
   document.body.style.setProperty("--deck", `${deck.height}px`);
   const card = $("#card").getBoundingClientRect();
+  for (const row of more) row.style.display = "";
+  $("#card").scrollTop = scroll;
   map.free(phone() ? { left: 0, top: card.bottom, bottom: innerHeight - deck.top } : { left: card.right, top: 0, bottom: innerHeight - deck.top });
 }
 
@@ -193,10 +199,12 @@ async function open() {
     { name: "half", text: "Half a mile", kind: "half", x: 0, y: 0, show: false }, ...LABELS.map(([text, x, y, kind]) => ({ name: text, text, x, y, kind }))]);
   fit();
   addEventListener("resize", () => {
+    const held = state.spot && map.holds(state.spot.x, state.spot.y, LIMIT);
     if (state.spot) list();
     fit();
-    const now = needed();
-    if (Math.max(now / framed, framed / now) > 1.12) frame(); // the circle has that much room to spare, so a phone's address bar moves nothing
+    const now = needed(), bar = innerWidth === framed.width && Math.abs(innerHeight - framed.height) < 120;
+    // A phone's address bar changes only the height, by a little. That moves the camera only if the circle no longer fits.
+    if (bar ? held && !map.holds(state.spot.x, state.spot.y, LIMIT) : Math.max(now / framed.needed, framed.needed / now) > 1.12) frame();
   });
   chart(); show();
   for (const [name, x, y] of STARTS) {

@@ -175,6 +175,19 @@ export function stage(root, { picked, hovered }) {
       const k = 2 * Math.tan(camera.fov * RAD / 2), wide = across / k * height / (width - free.left - 24), tall = across * Math.sin(tilt * RAD) * 1.12 / k * height / (height - free.top - free.bottom - 24);
       return Math.max(wide, tall);
     },
+    // Whether a circle, in meters, is all in the open part of the window, now or where the camera is headed.
+    holds(x, y, radius) {
+      const eye = camera.clone(), p = new THREE.Vector3();
+      if (flight) { eye.position.copy(flight.b[0]); eye.lookAt(flight.b[1]); }
+      eye.updateMatrixWorld();
+      for (let i = 0; i < 48; i++) {
+        const a = i / 24 * Math.PI;
+        p.set((x + Math.cos(a) * radius) / M, 0, H - (y + Math.sin(a) * radius) / M).project(eye);
+        const px = (p.x + 1) / 2 * width, py = (1 - p.y) / 2 * height;
+        if (px < free.left || px > width || py < free.top || py > height - free.bottom) return false;
+      }
+      return true;
+    },
     draw() { queued ||= requestAnimationFrame(frame); },
   };
 
