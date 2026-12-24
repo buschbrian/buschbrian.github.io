@@ -15,7 +15,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shaders write screen colors
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 5, 60000);
   const controls = new OrbitControls(camera, canvas);
-  Object.assign(controls, { enableDamping: true, dampingFactor: .12, minDistance: 120, maxDistance: 26000, maxPolarAngle: 86 * RAD, zoomToCursor: true, zoomSpeed: .9, screenSpacePanning: false });
+  Object.assign(controls, { enableDamping: true, dampingFactor: .12, minDistance: 120, maxDistance: 42000, maxPolarAngle: 86 * RAD, zoomToCursor: true, zoomSpeed: .9, screenSpacePanning: false });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const sun = new THREE.Vector3(Math.sin(-50 * RAD) * Math.cos(42 * RAD), Math.sin(42 * RAD), -Math.cos(-50 * RAD) * Math.cos(42 * RAD));
   const sky = { value: new THREE.Vector3(...SKY) }, far = { value: 40000 };
@@ -57,7 +57,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
     // Edges of the free part, from -1 to 1.
     const l = room.left / w * 2 - 1, r = room.right / w * 2 - 1, b = 1 - room.bottom / h * 2, t = 1 - room.top / h * 2;
     const spots = points.map(p => { const d = vec(p).sub(middle); return [d.dot(right), d.dot(up), d.dot(back)]; });
-    let away = 200, sx = 0, sy = 0;
+    let away = 3 * Math.max(100, ...spots.map(s => Math.hypot(...s))), sx = 0, sy = 0;
     // Slide and step back until every point is inside.
     for (let i = 0; i < 60; i++) {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -68,7 +68,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
       const need = Math.max((x1 - x0) / (r - l), (y1 - y0) / (t - b)) * pad;
       sx += ((x0 + x1) / 2 - (l + r) / 2) * away * wide;
       sy += ((y0 + y1) / 2 - (b + t) / 2) * away * tall;
-      away = Math.min(24000, Math.max(200, away * (1 + (need - 1) * .7)));
+      away = Math.min(40000, Math.max(200, away * (1 + (need - 1) * .7)));
     }
     const target = middle.clone().addScaledVector(right, sx).addScaledVector(up, sy);
     return { target, eye: target.clone().addScaledVector(back, away) };
@@ -127,12 +127,16 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
     }
     return false;
   }
-  const RANK = { peak: 0, run: -1, lift: 2, note: -2 };
-  function labels() {
-    const taken = [];
+  const RANK = { peak: 0, lift: 2, note: -2 };
+  let looked = 0;
+  function labels(now) {
+    // Whether a hill hides a label takes many steps to find out, so that is checked a few times a second.
+    const look = now - looked > 140, taken = [];
+    if (look) looked = now;
     for (const t of [...tags].sort((a, b) => (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1))) {
       const at = onScreen(t.spot);
-      let show = Boolean(at) && at[0] > 4 && at[1] > room.top && at[1] < room.bottom && !hiddenBy(t.spot);
+      if (look || t.hidden === undefined) t.hidden = !at || hiddenBy(t.spot);
+      let show = Boolean(at) && at[0] > 4 && at[1] > room.top && at[1] < room.bottom && !t.hidden;
       if (show) {
         t.w ??= t.e.offsetWidth || 80;
         const box = [at[0] - t.w / 2 - 6, at[1] - 30, at[0] + t.w / 2 + 6, at[1] + 6];
@@ -214,7 +218,20 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
   new ResizeObserver(size).observe(root);
   size();
 
-  let last = 0;
+  // On a slow device, draw fewer pixels while the picture moves too slowly.
+  let slow = 0, ratio = Math.min(devicePixelRatio, small ? 1.75 : 2);
+  function save(moving, gap) {
+    if (!moving || gap > 200) return;
+    slow = Math.max(0, slow + (gap > 26 ? 1 : -.5));
+    if (slow < 24 || ratio <= 1) return;
+    slow = 0;
+    ratio = Math.max(1, ratio * .75);
+    renderer.setPixelRatio(ratio);
+    size();
+  }
+
+  let last = 0, awake = performance.now();
+  for (const kind of ["pointerdown", "pointermove", "wheel", "keydown"]) addEventListener(kind, () => { awake = performance.now(); }, { passive: true });
   function tick(now) {
     requestAnimationFrame(tick);
     for (const [name, m] of motions) {
@@ -223,11 +240,13 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
       if (t === 1 && motions.get(name) === m) { motions.delete(name); m.done(); }
     }
     controls.update();
-    // The pulse on the fall lines needs a steady redraw. Without it the page draws only when something changes.
-    const pulse = !reduced.matches && sets.hachures.group.visible && !document.hidden;
-    if (!earth || !(dirty > 0 || motions.size || pulse || !quiet)) return;
-    dirty--;
+    // The page draws only when something changes. The slow pulse on the fall lines gets by with 30 frames a second,
+    // and it rests when nobody has touched the page for a while.
+    const pulse = !reduced.matches && sets.hachures.group.visible && !document.hidden && now - awake < 20000, busyNow = dirty > 0 || motions.size > 0;
+    if (!earth || !(busyNow || !quiet || (pulse && now - last > 30))) return;
+    dirty = Math.max(0, dirty - 1);
     if (pulse) shared.uTime.value += Math.min(.05, (now - last) / 1000);
+    save(busyNow, now - last);
     last = now;
     const floor = earth.height(camera.position.x, -camera.position.z);
     if (floor !== null && camera.position.y < floor + 25) camera.position.y = floor + 25;
@@ -240,7 +259,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
     const state = earth.choose(camera, reach, small ? 1.2 : 1.55);
     if (quiet !== (state.waiting === 0)) { quiet = !quiet; busy(!quiet, state.failed); }
     renderer.render(scene, camera);
-    labels();
+    labels(now);
     moveDots();
   }
   requestAnimationFrame(tick);

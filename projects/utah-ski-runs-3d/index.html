@@ -22,7 +22,23 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/utah-ski-runs-3d/">
   <link rel="stylesheet" href="ski.css">
+  <link rel="preconnect" href="https://tiles.mapterhorn.com" crossorigin>
+  <link rel="preconnect" href="https://basemap.nationalmap.gov" crossorigin>
+  <link rel="preload" href="data/runs.json" as="fetch" crossorigin>
+  <link rel="preload" href="data/runs.bin" as="fetch" crossorigin>
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <link rel="modulepreload" href="app.js">
+  <link rel="modulepreload" href="ground.js">
+  <link rel="modulepreload" href="lines.js">
+  <link rel="modulepreload" href="runs.js">
+  <link rel="modulepreload" href="scene.js">
+  <link rel="modulepreload" href="shaders.js">
+  <link rel="modulepreload" href="slope.js">
+  <link rel="modulepreload" href="snow.js">
+  <link rel="modulepreload" href="strips.js">
+  <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/build/three.module.js">
+  <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/build/three.core.js">
+  <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/examples/jsm/controls/OrbitControls.js">
 </head>
 <body>
 <main id="experience">

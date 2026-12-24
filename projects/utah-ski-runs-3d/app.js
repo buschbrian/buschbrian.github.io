@@ -1,9 +1,8 @@
 import { frame, gridAround } from "./ground.js";
-import { hachures } from "./hachures.js";
 import { openRuns } from "./runs.js";
 import { stage } from "./scene.js";
-import { compare, downhill, fallLine, sample, smooth } from "./slope.js";
-import { readDepth, snowSurface, STATIONS, TYPICAL_DAYS } from "./snow.js";
+import { downhill, fallLine, sample } from "./slope.js";
+import { readDepth, STATIONS, TYPICAL_DAYS } from "./snow.js";
 
 const get = id => document.getElementById(id), asked = new URLSearchParams(location.search);
 const make = (name, more, ...inside) => { const e = Object.assign(document.createElement(name), more); e.append(...inside); return e; };
@@ -22,10 +21,12 @@ const mix = (ramp, v) => {
   const [[a, p], [b, q]] = [ramp[i - 1], ramp[i]], t = Math.min(1, Math.max(0, (v - a) / (b - a))), [x, y] = [hex(p), hex(q)];
   return x.map((c, k) => c + (y[k] - c) * t);
 };
+const table = (ramp, most) => Array.from({ length: most + 1 }, (_, v) => mix(ramp, v));
+const OFFS = table(OFF, 90), SLOPES = table(SLOPE, 90), RATED = Object.fromEntries(Object.entries(RATING).map(([k, r]) => [k, hex(r[1])]));
 const COLORS = {
-  off: { name: "Fall line", title: "Angle between the run and the fall line", ramp: OFF, steps: ["0° straight down", "45°", "90° across"], of: s => s.off === null ? FLAT : mix(OFF, Math.min(90, s.off)) },
-  rating: { name: "Rating", title: "Rating in OpenStreetMap", of: (s, r) => hex(RATING[r.rating][1]) },
-  slope: { name: "Slope", title: "Slope of the ground under the run", ramp: SLOPE, steps: ["0°", "12°", "24°", "36°", "48°"], of: s => mix(SLOPE, s.slope) }
+  off: { name: "Fall line", title: "Angle between the run and the fall line", ramp: OFF, steps: ["0° straight down", "45°", "90° across"], of: s => s.off === null ? FLAT : OFFS[Math.min(90, Math.round(s.off))] },
+  rating: { name: "Rating", title: "Rating in OpenStreetMap", of: (s, r) => RATED[r.rating] },
+  slope: { name: "Slope", title: "Slope of the ground under the run", ramp: SLOPE, steps: ["0°", "12°", "24°", "36°", "48°"], of: s => SLOPES[Math.min(90, Math.round(s.slope))] }
 };
 // What the check against real tree openings found for a run. pipeline/lines.py explains the classes.
 const SEAT = {
@@ -37,7 +38,18 @@ const SEAT = {
   "unknown": () => "The position of the mapped line could not be checked."
 };
 const LOOKS = [["Winter", 0], ["Photo", 1], ["Slope", 2], ["Facing", 3]];
-const SCALE = 10; // the pipeline measured with the same smoothing, in meters
+
+// math-worker.js does the slow sums. Of several requests for one job, only the newest waits its turn.
+const mathWorker = new Worker(new URL("./math-worker.js", import.meta.url), { type: "module" }), asking = new Map(), latest = new Map();
+let sums = 0;
+mathWorker.onmessage = ({ data: { id, result, error } }) => { const { resolve, reject } = asking.get(id); asking.delete(id); if (error) reject(new Error(error)); else resolve(result); };
+const sum = (job, more, moved = []) => new Promise((resolve, reject) => { asking.set(sums, { resolve, reject }); mathWorker.postMessage({ id: sums++, job, ...more }, moved); });
+function newest(job, act) {
+  const busy = latest.has(job);
+  latest.set(job, act);
+  if (busy) return;
+  (async () => { while (latest.get(job)) { const now = latest.get(job); latest.set(job, null); await now().catch(error => console.error(error)); } latest.delete(job); })();
+}
 
 let view, data, place, resort, land, bare, soft, runs = [], byId = new Map(), picked = null, colors = "off", look = 0, depth = 0, framed = null, turnNow = 0, playing = 0, words = null, study = null, dropped = null, work = 0;
 
@@ -75,16 +87,19 @@ function paint() {
   get("steps").replaceChildren(...(steps || Object.values(RATING).map(r => r[0])).map(textContent => make("span", { textContent })));
 }
 
-// The strokes are drawn near the runs only. Snow, when there is any, is added first.
+// Snow, when there is any, is laid on the ground first. Then the strokes and any loose fall line are drawn again.
 function comb() {
-  const cell = 60, seen = new Set(), key = (x, y) => Math.floor(x / cell) + "," + Math.floor(y / cell);
-  for (const r of runs) for (const l of r.drawn) for (const [x, y] of l.points) for (let i = -4; i < 5; i++) for (let k = -4; k < 5; k++) seen.add(key(x + i * cell, y + k * cell));
-  const gap = Math.min(46, Math.max(24, Math.sqrt(seen.size * cell * cell / 9000))), blue = [.16, .27, .5];
-  const strokes = hachures(soft, small.matches ? gap * 1.4 : gap, (x, y) => seen.has(key(x, y)));
-  view.sets.hachures.set(strokes.map(s => ({ points: s.points, thick: s.thick, look: i => [...blue, s.shift + i * s.step] })));
+  const mine = land;
+  newest("comb", async () => {
+    if (mine !== land) return;
+    const { strokes, soft: z } = await sum("comb", { depth });
+    if (mine !== land) return;
+    soft = { ...land, z };
+    view.sets.hachures.put(strokes);
+    if (dropped) release(dropped);
+    view.draw();
+  });
 }
-const surface = () => depth > 0 ? smooth(snowSurface(land, depth), SCALE) : bare;
-
 async function open(slug, seconds = 2) {
   const mine = ++work;
   resort = data.find(r => r.slug === slug);
@@ -109,13 +124,14 @@ async function open(slug, seconds = 2) {
   }
   if (mine !== work) return;
   land = grid;
-  bare = smooth(land, SCALE);
-  soft = surface();
+  soft = bare = null;
   for (const r of runs) r.drawn = r.lines.map(({ points, slopes, offs }) => {
     const spots = walk(points).map(([x, y]) => [x, y, top(x, y)]), last = slopes.length - 1;
     return { points: spots, look: spots.map((_, i) => { const k = Math.round(i / (spots.length - 1) * last); return { slope: slopes[k], off: offs[k] }; }) };
   });
   paint();
+  const spots = Float32Array.from(runs.flatMap(r => r.drawn.flatMap(l => l.points.flatMap(p => [p[0], p[1]]))));
+  sum("land", { grid: land, spots, sparse: small.matches }).then(({ bare: z }) => { if (mine === work) { bare = { ...grid, z }; soft ||= bare; } });
   comb();
   const [east, north] = runs.reduce(([e, n], r) => r.lines.reduce(([e, n], { points: p }) => [e + p.at(-1)[0] - p[0][0], n + p.at(-1)[1] - p[0][1]], [e, n]), [0, 0]);
   turnNow = Math.atan2(east, north) * 180 / Math.PI;
@@ -138,34 +154,27 @@ function home(seconds = 1.6) {
 // ---- one run ----
 // The fall line starts at the top of the run and goes on until it is as low as the run's foot or as long as the run.
 async function examine(run) {
-  const all = run.drawn.flatMap(l => l.points), pad = 450;
-  const box = [Math.min(...all.map(p => p[0])) - pad, Math.min(...all.map(p => p[1])) - pad, Math.max(...all.map(p => p[0])) + pad, Math.max(...all.map(p => p[1])) + pad];
-  const wide = Math.max(box[2] - box[0], box[3] - box[1]), fine = await gridAround(place, box, wide > 3600 || small.matches ? 14 : 15);
+  const points = run.drawn.flatMap(l => l.points), pad = 450, edge = (k, f) => f(...points.map(p => p[k]));
+  const box = [edge(0, Math.min) - pad, edge(1, Math.min) - pad, edge(0, Math.max) + pad, edge(1, Math.max) + pad], wide = Math.max(box[2] - box[0], box[3] - box[1]);
+  const grid = await gridAround(place, box, wide > 3600 || small.matches ? 14 : 15);
   if (picked !== run.id) return;
-  study = { run, fine, bare: smooth(fine, SCALE) };
-  weigh();
-}
-function weigh() {
-  if (!study) return;
-  const { run, fine, bare } = study, over = depth > 0 ? smooth(snowSurface(fine, depth), SCALE) : bare;
   const path = run.drawn.reduce((a, b) => b.points[0][2] > a.points[0][2] ? b : a).points;
-  const foot = Math.min(...run.drawn.flatMap(l => l.points.map(p => p[2])));
-  const trace = grid => { const all = fallLine(grid, path[0][0], path[0][1], { step: 5, length: run.length }), end = all.findIndex(p => p[2] < foot - 5); return end > 0 ? all.slice(0, end) : all; };
-  const fall = trace(over), plain = depth > 0 ? trace(bare) : null;
+  await sum("run", { grid, path, points, foot: edge(2, Math.min), length: run.length }, [grid.z.buffer]);
+  if (picked !== run.id) return;
+  study = { run, path };
+  await weigh();
+}
+async function weigh() {
+  const mine = study;
+  const { fall, plain, ...rest } = await sum("weigh", { depth });
+  if (!mine || mine !== study) return;
   const lay = p => p.map(([x, y]) => [x, y, top(x, y)]);
-  study.path = path;
-  study.fall = lay(fall);
+  Object.assign(study, rest, { fall: lay(fall) });
   view.sets.fall.set(fall.length > 1 ? [{ points: study.fall, look: () => FALL }] : []);
   view.sets.snow.set(plain?.length > 1 ? [{ points: lay(plain), thick: .6, look: () => BARE }] : []);
-  // Where the two part for good: the first point that is more than 30 m from every point of the run.
-  const points = run.drawn.flatMap(l => l.points), gap = ([x, y]) => Math.min(...points.map(p => Math.hypot(p[0] - x, p[1] - y)));
-  const gaps = fall.map(gap), leave = gaps.findIndex(g => g > 30);
-  study.leave = leave < 0 ? null : leave * 5;
-  study.far = Math.max(0, ...gaps);
-  study.here = compare(over, path);
-  study.moved = plain ? apart(fall, plain) : null;
   chart();
   say();
+  view.draw();
 }
 const apart = (a, b) => Math.max(0, ...a.map(([x, y]) => Math.min(...b.map(p => Math.hypot(p[0] - x, p[1] - y)))));
 function chart() {
@@ -204,7 +213,7 @@ async function choose(id, seconds = 1.8) {
   if (picked !== id) return;
   layout();
   // Look up the fall line, a little from one side, so that the slope and both lines show.
-  const { dx, dy } = downhill(soft, ...middle(study?.path || points)), turn = dx || dy ? Math.atan2(dx, dy) : Math.atan2(low[0] - high[0], low[1] - high[1]);
+  const { dx, dy } = soft ? downhill(soft, ...middle(study?.path || points)) : {}, turn = dx || dy ? Math.atan2(dx, dy) : Math.atan2(low[0] - high[0], low[1] - high[1]);
   const shown = [...points, ...(study?.fall || []).slice(0, Math.ceil(run.length / 5))];
   framed = () => view.fit(shown, { turn: turn * 180 / Math.PI + 22, pitch: 30, pad: 1.25 });
   view.go(framed(), seconds);
@@ -218,6 +227,7 @@ function ski() {
 }
 // A fall line from any place on the map. With snow, a thin gray line shows the one on bare ground.
 function release(spot) {
+  if (!soft) return [];
   if (picked !== null) { forget(); picked = null; get("run").value = ""; layout(); }
   view.shared.uPick.value = NOBODY;
   const trace = grid => fallLine(grid, spot.x, spot.y, { step: 6, length: 2500 }).map(([x, y]) => [x, y, top(x, y)]);
@@ -278,28 +288,35 @@ function under(spot) {
 }
 
 // ---- snow ----
-function setDepth(value, late) {
+function setDepth(value) {
   depth = value;
   get("depth").value = value;
   get("deep").textContent = value ? `${(value * FT).toFixed(1)} feet` : "none";
-  clearTimeout(setDepth.wait);
-  // One run is quick. The strokes of a whole resort take longer, so they wait for the slider to rest.
-  if (study) weigh();
-  setDepth.wait = setTimeout(() => { if (land) { soft = surface(); comb(); if (dropped) release(dropped); } }, late ?? 160);
+  if (study) newest("weigh", weigh);
+  if (land) comb();
 }
 const NOBODY = 1e6; // no run has this number, so all of them turn pale
 const DEEPEST = 3; // meters, about the deepest snow that the model was tested on
+// Two marks can be close together. Then they move apart just enough to be read.
+function spread(box) {
+  const marks = [...box.children].sort((a, b) => parseFloat(a.style.left) - parseFloat(b.style.left));
+  for (const b of marks) b.style.marginLeft = 0;
+  if (marks.length < 2) return;
+  const [a, b] = marks.map(m => m.getBoundingClientRect()), over = a.right + 6 - b.left;
+  if (over > 0) { marks[0].style.marginLeft = `${-over / 2}px`; marks[1].style.marginLeft = `${over / 2}px`; }
+}
 async function marks() {
   const { slug } = resort, box = get("marks"), [near] = STATIONS[slug];
   const add = (metres, text, title) => {
     const b = make("button", { type: "button", textContent: text, title }), at = Math.min(1, metres / DEEPEST);
     b.style.left = `${at * 100}%`;
-    b.onclick = () => { stopStory(); setDepth(Math.min(DEEPEST, metres), 0); say(); };
+    b.onclick = () => { stopStory(); setDepth(Math.min(DEEPEST, metres)); say(); };
     box.append(b);
+    spread(box);
   };
   box.replaceChildren();
   const march = near.typical[TYPICAL_DAYS.indexOf("03-01")];
-  add(march, "Usual March 1", `${(march * FT).toFixed(1)} feet, the middle depth on March 1 at the ${near.name} station, ${near.years.join(" to ")}`);
+  add(march, small.matches ? "March 1" : "Usual March 1", `${(march * FT).toFixed(1)} feet, the middle depth on March 1 at the ${near.name} station, ${near.years.join(" to ")}`);
   try {
     const now = await readDepth(slug);
     if (resort.slug === slug) add(now.metres, "Now", `${(now.metres * FT).toFixed(1)} feet at the ${now.station.name} station on ${now.date}`);
@@ -318,11 +335,9 @@ const STORY = [
   [10, async () => { await visit("deer-valley", "Exchange", 2); ski(); }, "This is how a green run crosses steep ground. Exchange at Deer Valley is about 9° along the run, on a slope of 29°."],
   [12, async () => {
     if (resort.slug !== "snowbasin") await open("snowbasin", 0); else await choose(null, 0);
-    setDepth(2, 0);
+    setDepth(2);
+    while (latest.has("comb")) await new Promise(done => setTimeout(done, 30));
     const [x, y] = place.to(-111.86345, 41.20345);
-    clearTimeout(setDepth.wait);
-    soft = surface();
-    comb();
     const lines = release({ x, y });
     framed = () => view.fit(lines.flatMap(l => l.slice(0, 150)), { turn: 40, pitch: 38, pad: 1.15 });
     view.go(framed(), 3);

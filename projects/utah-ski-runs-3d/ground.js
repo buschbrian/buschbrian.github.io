@@ -21,11 +21,11 @@ export function frame(lon0, lat0) {
   };
 }
 
-// Heights are kept as promises, so the drawing and the fall lines never fetch one tile twice.
-function store(most = 260) {
-  const kept = new Map(), waiting = new Map(), line = [];
-  let next = 0;
-  const workers = Array.from({ length: 3 }, () => {
+// A few workers share one waiting line. The job that matters most goes first.
+const waiting = new Map(), line = [];
+let next = 0, workers = null;
+function feed() {
+  workers ||= Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)) }, () => {
     const worker = new Worker(new URL("./tile-worker.js", import.meta.url), { type: "module" });
     worker.busy = 0;
     worker.onmessage = ({ data }) => {
@@ -37,31 +37,39 @@ function store(most = 260) {
     };
     return worker;
   });
-  function feed() {
-    while (line.length) {
-      const worker = workers.reduce((a, b) => a.busy <= b.busy ? a : b);
-      if (worker.busy >= 3) return;
-      line.sort((a, b) => a.rank() - b.rank());
-      const job = line.shift();
-      if (job.rank() === Infinity) { kept.delete(job.key); job.reject(new Error("skipped")); continue; }
-      worker.busy++;
-      waiting.set(job.id, job);
-      worker.postMessage({ id: job.id, url: job.url, cell: job.cell });
-    }
+  while (line.length) {
+    const worker = workers.reduce((a, b) => a.busy <= b.busy ? a : b);
+    if (worker.busy >= 4) return;
+    let best = 0;
+    for (let i = 1; i < line.length; i++) if (line[i].rank() < line[best].rank()) best = i;
+    const [job] = line.splice(best, 1);
+    if (job.rank() === Infinity) { job.reject(new Error("skipped")); continue; }
+    worker.busy++;
+    waiting.set(job.id, job);
+    worker.postMessage({ id: job.id, ...job.work });
   }
-  return function get(z, x, y, cell, rank = () => 0) {
-    const key = `${z}/${x}/${y}`;
-    let tile = kept.get(key);
-    if (tile) { kept.delete(key); kept.set(key, tile); return tile; }
-    tile = new Promise((resolve, reject) => line.push({ id: next++, key, url: TERRAIN(z, x, y), cell, rank, resolve, reject }));
-    tile.catch(() => kept.delete(key));
-    kept.set(key, tile);
-    if (kept.size > most) kept.delete(kept.keys().next().value);
-    feed();
-    return tile;
-  };
 }
-const heights = store();
+const ask = (work, rank = () => 0) => new Promise((resolve, reject) => { line.push({ id: next++, work, rank, resolve, reject }); feed(); });
+
+// The last few tiles are kept, so that the drawing and the fall lines share them. The browser keeps the rest on disk.
+const kept = new Map(), MOST = 40;
+let detail = 128;
+function heights(z, x, y, cell, rank) {
+  const key = `${z}/${x}/${y}`;
+  let tile = kept.get(key);
+  if (tile) kept.delete(key);
+  else {
+    const wanted = { by: rank };
+    tile = ask({ url: TERRAIN(z, x, y), cell, cells: detail }, () => wanted.by ? wanted.by() : 0);
+    tile.wanted = wanted;
+    tile.catch(() => { if (kept.get(key) === tile) kept.delete(key); });
+  }
+  // A fall line needs its tiles even when the camera has turned away.
+  if (!rank) tile.wanted.by = null;
+  kept.set(key, tile);
+  if (kept.size > MOST) kept.delete(kept.keys().next().value);
+  return tile;
+}
 
 // One grid of heights cut from the tiles that cover a box, in the form that slope.js and snow.js read.
 export async function gridAround(place, [west, south, east, north], zoom = 15) {
@@ -95,73 +103,71 @@ function patch(cells) {
 }
 
 export function ground(place, { small, uniforms, changed }) {
-  const group = new THREE.Group(), shape = patch(small ? 64 : 128), nodes = new Map();
-  const loader = new THREE.ImageBitmapLoader().setCrossOrigin("anonymous");
+  detail = small ? 64 : 128;
+  const group = new THREE.Group(), shape = patch(detail), nodes = new Map(), whole = new Set();
   const view = new THREE.Matrix4(), frustum = new THREE.Frustum(), box = new THREE.Box3();
   const blank = new THREE.DataTexture(new Uint8Array([150, 150, 145, 255]), 1, 1);
   blank.needsUpdate = true;
-  let turn = 0, gone = false, failed = 0;
+  const tries = new Map();
+  let turn = 0, gone = false;
 
-  // The corner of a mesh cell lies between four heights. Past the edge of a tile the slope is carried on.
-  function corners({ z }) {
-    const { cells, side } = shape, step = SIDE / cells, out = new Float32Array(side * side);
-    const read = (c, r) => {
-      const a = Math.min(Math.max(Math.floor(c), 0), SIDE - 2), b = Math.min(Math.max(Math.floor(r), 0), SIDE - 2), u = c - a, v = r - b, i = b * SIDE + a;
-      return (z[i] * (1 - u) + z[i + 1] * u) * (1 - v) + (z[i + SIDE] * (1 - u) + z[i + SIDE + 1] * u) * v;
-    };
-    let low = Infinity, high = -Infinity;
-    for (let r = 0, i = 0; r < side; r++) for (let c = 0; c < side; c++, i++) {
-      out[i] = read(Math.min(Math.max(c - 1, 0), cells) * step - .5, Math.min(Math.max(r - 1, 0), cells) * step - .5);
-      low = Math.min(low, out[i]); high = Math.max(high, out[i]);
-    }
-    return { out, low, high };
-  }
-
+  // A photo waits until the ground under it has arrived.
   async function photo(node) {
     const { z, x, y } = node, deep = Math.min(LAST, z > 12 ? z + 1 : z), n = 2 ** (deep - z);
-    const canvas = new OffscreenCanvas(256 * n, 256 * n), pen = canvas.getContext("2d");
-    await Promise.all(Array.from({ length: n * n }, async (_, i) => {
-      const image = await loader.loadAsync(PHOTO(deep, x * n + i % n, y * n + Math.floor(i / n))).catch(() => null);
-      if (image) pen.drawImage(image, 256 * (i % n), 256 * Math.floor(i / n));
-    }));
-    if (gone || node.dropped) return;
-    const picture = new THREE.CanvasTexture(canvas);
-    Object.assign(picture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, flipY: false });
+    const urls = Array.from({ length: n * n }, (_, i) => PHOTO(deep, x * n + i % n, y * n + Math.floor(i / n)));
+    const answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + node.far / node.size).catch(() => null);
+    if (!answer) return;
+    if (gone || node.dropped) return answer.picture.close();
+    const picture = new THREE.Texture(answer.picture);
+    Object.assign(picture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, flipY: false, needsUpdate: true });
+    picture.onUpdate = () => { answer.picture.close(); picture.onUpdate = null; };
     node.mesh.material.uniforms.uPhoto.value = picture;
     node.mesh.material.uniforms.uHasPhoto.value = 1;
     changed();
   }
 
-  function build(node, tile) {
-    const { out, low, high } = corners(tile), geometry = new THREE.BufferGeometry();
+  function build(node, { mesh, lean: slopes, low, high }) {
+    const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", shape.spots);
-    geometry.setAttribute("aHeight", new THREE.BufferAttribute(out, 1));
+    geometry.setAttribute("aHeight", new THREE.BufferAttribute(mesh, 1));
     geometry.setIndex(shape.index);
-    const lean = new THREE.DataTexture(tile.lean, SIDE, SIDE, THREE.RGFormat);
+    const lean = new THREE.DataTexture(slopes, SIDE, SIDE, THREE.RGFormat);
     Object.assign(lean, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4, unpackAlignment: 1, needsUpdate: true });
+    // The graphics card has its own copy after the first use.
+    lean.onUpdate = () => { lean.image = { width: SIDE, height: SIDE, data: null }; lean.onUpdate = null; };
     const material = new THREE.ShaderMaterial({ vertexShader: groundVertex, fragmentShader: groundFragment, uniforms: { ...uniforms, uTile: { value: new THREE.Vector4(node.west, node.north, node.size, node.size * .03) }, uLean: { value: lean }, uPhoto: { value: blank }, uHasPhoto: { value: 0 } } });
     node.mesh = new THREE.Mesh(geometry, material);
     node.mesh.frustumCulled = false;
     node.mesh.visible = false;
-    Object.assign(node, { low, high, tile });
+    Object.assign(node, { low, high, heights: mesh });
     group.add(node.mesh);
     photo(node);
   }
 
-  function node(z, x, y) {
+  function node(z, x, y, far) {
     const key = `${z}/${x}/${y}`;
     let n = nodes.get(key);
     if (!n) {
       const [west, north, size] = place.tile(z, x, y);
-      n = { key, z, x, y, west, north, size, seen: turn, far: 0 };
+      n = { key, z, x, y, west, north, size, seen: turn, far };
       nodes.set(key, n);
-      heights(z, x, y, size / SIDE, () => gone || turn - n.seen > 30 ? Infinity : n.far / n.size).then(tile => {
+      // The widest tiles come first, because they stand in for everything else.
+      heights(z, x, y, size / SIDE, () => gone || turn - n.seen > 30 ? Infinity : z === FIRST ? -1 : n.far / n.size).then(tile => {
         if (gone || n.dropped) return;
-        if (tile) build(n, tile); else n.missing = true;
+        if (tile) build(n, tile); else { n.missing = true; whole.add(`${z - 1}/${x >> 1}/${y >> 1}`); }
         changed();
-      }, error => { nodes.delete(key); if (!String(error).includes("skipped")) failed++; });
+        tries.delete(key);
+      }, error => {
+        if (gone || String(error).includes("skipped")) return nodes.delete(key);
+        // Try again after 3, 6, 12 seconds and so on, at most once a minute.
+        const count = (tries.get(key) || 0) + 1;
+        tries.set(key, count);
+        n.bad = true;
+        setTimeout(() => { if (gone) return; nodes.delete(key); changed(); }, Math.min(60, 1.5 * 2 ** count) * 1000);
+      });
     }
     n.seen = turn;
+    n.far = far;
     return n;
   }
   function drop(n) {
@@ -179,50 +185,57 @@ export function ground(place, { small, uniforms, changed }) {
     n.mesh.material.dispose();
   }
 
-  // detail: how many of its own widths away a tile may be before it splits. Land outside the resort is faded, so it
+  // Only the widest tiles and the tiles in view are loaded, not the sizes between them.
+  // near: how many of its own widths away a tile may be before it splits. Land outside the resort is faded, so it
   // splits later and costs less to load.
-  function choose(camera, reach, detail) {
+  function choose(camera, reach, near) {
     turn++;
     view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(view);
-    const { x: cx, y: cy, z: cz } = camera.position, show = new Set();
-    let waiting = 0;
-    function visit(z, x, y) {
-      const n = node(z, x, y), low = n.low ?? 1200, high = n.high ?? 3700;
-      box.min.set(n.west, low, -n.north);
-      box.max.set(n.west + n.size, high, -n.north + n.size);
-      const dx = Math.max(box.min.x - cx, 0, cx - box.max.x), dy = Math.max(low - cy, 0, cy - high), dz = Math.max(box.min.z - cz, 0, cz - box.max.z);
-      n.far = Math.hypot(dx, dy, dz);
-      if (n.missing) return false;
+    const { x: cx, y: cy, z: cz } = camera.position, show = [];
+    let waits = 0;
+    function visit(z, x, y, low, high) {
+      const key = `${z}/${x}/${y}`, [west, north, size] = place.tile(z, x, y), known = nodes.get(key);
+      if (known?.mesh) ({ low, high } = known);
+      box.min.set(west, low, -north);
+      box.max.set(west + size, high, size - north);
+      const dx = Math.max(west - cx, 0, cx - west - size), dy = Math.max(low - cy, 0, cy - high), dz = Math.max(-north - cz, 0, cz + north - size), far = Math.hypot(dx, dy, dz);
+      if (z === FIRST) node(z, x, y, far);
       if (!frustum.intersectsBox(box)) return true;
-      if (!n.mesh) { waiting++; return false; }
-      if (z < LAST && n.far < n.size * (Math.hypot(Math.max(n.west, -n.west - n.size, 0), Math.max(-n.north, n.north - n.size, 0)) < reach ? detail : .55)) {
-        // Show the four parts only when all of them have arrived.
-        const before = new Set(show);
-        const ready = [0, 1, 2, 3].map(i => visit(z + 1, 2 * x + i % 2, 2 * y + (i >> 1)));
-        if (ready.every(Boolean)) return true;
-        for (const extra of show) if (!before.has(extra)) show.delete(extra);
+      const inside = Math.hypot(Math.max(west, -west - size, 0), Math.max(-north, north - size, 0)) < reach;
+      const split = z < LAST && far < size * (inside ? near : .55) && !whole.has(key);
+      if (split) {
+        const before = show.length;
+        let ready = true;
+        for (let i = 0; i < 4; i++) ready = visit(z + 1, 2 * x + i % 2, 2 * y + (i >> 1), low, high) && ready;
+        if (ready) return true;
+        // Until all four parts are here, the best tile above them stands in.
+        show.length = before;
       }
-      show.add(n);
-      return true;
+      const own = split ? nodes.get(key) : node(z, x, y, far);
+      if (own?.mesh) { own.seen = turn; show.push(own); return true; }
+      if (!split && !own.missing && !own.bad) waits++;
+      return false;
     }
     const [x0, y0] = place.at(FIRST, -3 * reach, 3 * reach), [x1, y1] = place.at(FIRST, 3 * reach, -3 * reach);
-    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) visit(FIRST, x, y);
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) visit(FIRST, x, y, 1200, 3700);
     for (const n of nodes.values()) {
-      if (n.mesh) n.mesh.visible = show.has(n);
-      if (turn - n.seen > 240) drop(n);
+      if (n.mesh) n.mesh.visible = false;
+      if (turn - n.seen > 240 && n.z > FIRST) drop(n);
     }
-    return { waiting, shown: show.size, failed };
+    for (const n of show) n.mesh.visible = true;
+    return { waiting: waits, shown: show.length, failed: tries.size };
   }
 
-  // Height of the finest tile that has arrived.
+  // Height of the finest tile that has arrived, from the corners of its mesh.
   function height(x, y) {
+    const { cells, side } = shape;
     for (let z = LAST; z >= FIRST; z--) {
       const [tx, ty] = place.at(z, x, y), n = nodes.get(`${z}/${tx}/${ty}`);
-      if (!n?.tile) continue;
-      const c = Math.min(SIDE - 1.001, Math.max(0, (x - n.west) / n.size * SIDE - .5)), r = Math.min(SIDE - 1.001, Math.max(0, (n.north - y) / n.size * SIDE - .5));
-      const a = Math.floor(c), b = Math.floor(r), u = c - a, v = r - b, i = b * SIDE + a, h = n.tile.z;
-      return (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + SIDE] * (1 - u) + h[i + SIDE + 1] * u) * v;
+      if (!n?.heights) continue;
+      const c = Math.min(cells - .001, Math.max(0, (x - n.west) / n.size * cells)) + 1, r = Math.min(cells - .001, Math.max(0, (n.north - y) / n.size * cells)) + 1;
+      const a = Math.floor(c), b = Math.floor(r), u = c - a, v = r - b, i = b * side + a, h = n.heights;
+      return (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + side] * (1 - u) + h[i + side + 1] * u) * v;
     }
     return null;
   }
