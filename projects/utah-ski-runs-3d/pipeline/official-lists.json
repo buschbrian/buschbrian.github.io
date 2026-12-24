@@ -1,0 +1,205 @@
+{
+ "alta": {
+  "kind": "run list on the status page",
+  "list": "https://www.alta.com/lift-terrain-status",
+  "season": "2026-27",
+  "map": "https://res.cloudinary.com/altaskiarea/image/upload/v1793054038/resources/Maps/26_27_Alta_Trailmap_WEB.pdf",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "note": "Three classes. Everything above blue is one class, called expert on the map. The list and the map disagree twice: Lower Rustler is blue on the list and black on the map, and Sugar Way is green on the list and blue on the map. The ratings here are the list's.",
+  "runs": {
+   "easy": "Patsey Marley|Crooked Mile|Sugar Way|Dipsy Doodle|Sunnyside|Home Run|Over the River|Summer Road",
+   "intermediate": "Blue Bell|Race Hill|Sleepy Hollow|Upper Big Dipper|Big Dipper|Rock N' Roll|3 Bears|Devil's Elbow|Rollercoaster|Razor Back|East Baldy Traverse (EBT)|Devil's Way|Mambo|Main Street|Strawberry|Race Course Saddle|Saddle Traverse|Corkscrew|Lower Rustler|Meadow|Ballroom|Aggie's Alley|Taint",
+   "advanced": "Vail Ridge|Challenger|No. 9 Express|Vicky's|Catherine's Outrun|Last Chance|Snowshoe Hill|Sunset|So Long|Sidewinder|Back Forty|Spiney Chutes|Piney Glade|Supreme Challenge|Hammer Head|Aviary|Upper Sleepy Hollow|East Castle|Castle Apron|Devil's Castle|Sugar Bowl|Gravy Boat|Extrovert|Amen|Supreme Access|Cecret Chutes|Cabin Hill|Cecret Saddle|Chartreuse|Glory Gulch|Running Dog Nose|Glory Hole|Yellow Trail|East Greeley|East Baldy|Baldy Chutes|Rustler Four|Collin's Face|Race Course|High Main Street|Spring Valley|Sunspot|Nina's|Lower Sunspot|Eddie's High Nowhere|Gunsight|High Greeley|Greeley Bowl|Greeley Hill|High Traverse|High Race Course|High Sunspot|Spruces|Columbine|Watson Line|Annie's|Jake's|No Name|Santa Claus|Jitterbug|Christmas Tree|Stone Crusher|Lone Pine|Alf's High Rustler|Regal Chute|Hourglass Chute|Eagle's Nest|North Rustler|High Nowhere|180 Bend|West Rustler|Fred's Slot|Harold's|Shoulder Traverse|Baldy Shoulder|Tombstone|Blitz|Stimulation|Johnson's Warm-up|Punch Bowl|Bear Paw|Rock Gully|Wildcat Face|Wildcat Bowl|Westward Ho|Blackjack/Snowbird Return"
+  }
+ },
+ "snowbird": {
+  "kind": "run list published by the resort",
+  "list": "https://api.snowbird.com/api/v1/dor/agent-friendly/trails",
+  "season": "2026-27",
+  "map": "https://cms.snowbird.com/sites/default/files/2026-10/TrailMap_1920x2318_2627.jpg",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "runs": {
+   "advanced": "49er Gully|Adager|Bass Benches|Mark Malu Trail|Regulator Trail|Gad 2 Road|Big MTN Trail|Powder Paradise Trail|Blackjack Road|Blackjack Return|Mt. Baldy Trail|Cirque Trail|Peruvian Gulch Road|Sugarloaf Pass Road|Black Forest|Blackjack Gully|Blackjack Traverse|Blue Angel|Blue By You|Bonar's Pass|S.T.H.|Tricep|Gad Gully|Gadzooks|Gad 2 Return|Low Saddle|Thunder Alley|Ted's Bowl|Upper Tiger Tail|Middle Tiger Tail|Mozzarella Bowl|Red Lens Line|Lower Tiger Tail|Road to Provo|Old Ladies|Shireen|Mark Malu Fork|Knucklehead Traverse|Hoop's|Come From Behind Gully|Goblin Gully|Cirque Traverse|Regulator Johnson|Pucker Brush|Old Same Place|Carbonate|Sneaky Pete|Fluffy Bunny|Harper's Ferry|Harper's Ferry East|Upper Primrose Path|Middle Cirque|Lower Cirque|Glen's|Route 4 Gully|Lower Mach Schnell|Hot Lips Gully|Primrose Split|Lower Silver Fox|Middle Men's|Hot Foot Gully|Jack Dog|Phone 3 Shot|Chip's Face|Oh My God|Lower Willows|Lower Primrose Path|Lightning Tree Gully|Who Cares|Nash Flora Lode|Lone Star|High Stakes|Not Quite Corn|Double Down|Chamonix Bowl|Split Rock Gully|Ski Patrol Gully|Tail Feathers|Silver Dipper|Willows|Westward Ho (from Alta)|Bookends Traverse|Upper White Diamonds",
+   "easy": "Alice Avenue|Bass Highway|Creek Road (Gad Valley)|Observation Point Trail|Creek Road (Peruvian Gulch)|Little MTN Trail|Mini Miners' Camp|West 2nd South|W. 2nd Short|Easy Street|Thunder Junction|Middle Emma|Lower Emma|Creek Road|Miner's Road|Chickadee|Chickadee Chutes|W. 2nd Long",
+   "expert": "Alimony Chutes|Altar Bowl|Barry Barry Steep|Old Hollywood|Binx's Bumper|Organ Grinder|Exit Gully|High Saddle|Mushroom Land|White Rabbit|Defiance Ledge|Figure 8 Bowl|Temptation Chutes|Boundary Bowl|Thunder Bowl|Rasta Chutes|Gad Chutes|Restaurant Roll|Wilbere Bowl|Wilma's|Get Serious Chutes|Jones Avenue|Great Scott|Upper Cirque|Tower 3|Dalton's Draw|Upper Mach Schnell|Mid-Baldy Traverse|Upper Silver Fox|Route 2 Cliffs|Richie's Run|The Endoras|Bookmark Gully|Bookends Bowl|Niagra|Gheen Gully|Limber Pines|Fossil Chutes|Chamonix Chutes|Center of Gravity|Fields of Glory|West Baldy|High Baldy Traverse|Keyhole Chute|Venus Line|Thanks for the Memories|The Keyhole|Gun Towers|The Fin",
+   "intermediate": "Bananas|Bassanova|Bicarbonate Gully|Dick Bass Highway|White Pine Connector Trail|Baby Thunder Trail|Dean's Delight|Mid-Way Trail|Mineral Basin Road|Wildflower Trail|Sunday Saddle Road|Sugarloaf Connector Road|Rothman Way|Chauner's Loop|Bird's Nest|Bluebell|Tiny Tiger|Lazy Susan|Madam Annie's|W. 2nd S. On-Ramp|Upper Bassackwards|Election|Lower Bassackwards|Fields Cutoff|Regulator Gully|Roger's Run|Middle Bassackwards|Upper Big Emma|Wilbere Ridge|Bryce's Run|Cat Crew Cutoff|Wilbere Cutoff|Chip's Bypass|Middle Chip's Run|Hubba Bubba|Chip's Run/Phone 3 Road|Lower Chip's|Chip's Access|Condo Bypass|Whodunnit|Path to Paradise|Junior's Powder Paradise|Lupine Loop|Claim Jumper|Luckey Boy|Upper Chip's Run|Lowest Bassackwards|Lower White Diamonds|Cliff Access|Elbow Proper"
+  }
+ },
+ "snowbasin": {
+  "kind": "run list on the mountain report",
+  "list": "https://www.snowbasin.com/the-mountain/mountain-report/",
+  "season": "2026-27",
+  "map": "https://www.snowbasin.com/the-mountain/trail-maps/",
+  "map_season": "2025-26",
+  "read": "2026-12-24",
+  "runs": {
+   "advanced": "The Wallow|Deane's|Easter Bowl|Ellison's|FTS|Grizzly Downhill|Grizzly Finish|Grizzly Start|Hollywood|Janis'|John Paul Face|No Name|Parson's|Roy's|Snow King|The Burn|The Jungle|Wildflower Downhill|Wildflower Finish|Wildflower Start|Shooting Star|25th St.|3 Skis|Bash|Becks|Centennial|Cirque|Dwayne's|Fro Zone|Grizz|Moose Mound|Pfeiffalina|Philpot Ridge|Pineview|Pork Barrel|Rocky J|Sunshine Bowl|Upper 119|Utah Express|Wildcat Ridge|Women's GS|Bobcat Ridge|Powderhound Bowl|Surprise|Gordon's|Gordon's Gully|Gun Tower|Moonshine Bowl|Smokey's|Sow Back|Strawberry Fields|The Diamond|The Walrus|Twist & Shout|Upper Main Street|WFO|White Lightning|White Room|Carnahan's|Hohmann's",
+   "intermediate": "Mt. Ogden Bowl Road|119|Beaver Slide|Boardwalk|Bullwinkle|City Hill|Dan's Run|Dog Leg|Harold's|Herbert's|Lo Fro Zone|Lower Moose Mound|Needles|Porcupine Traverse|School Hill|Showboat|Strawberry Traverse|Sunny Side|Sunshine|Sweet Revenge|Two Bit Street|Wildcat Bowl|Wildcat Traverse|Becker Face|Stein's|Willow|Middle Bowl Traverse|Porky Face|Rainer's Run|Last Chance|Lower Bear Springs|Lower Main Street|Mid Elk Ridge|Mid Main Street|Sun King|Trappers Trail|Upper Bear Springs|Upper Elk Ridge|Coyote Bowl|Lower Elk Ridge|Wolverine",
+   "expert": "Lower Pyramid|Mt. Ogden Bowl|The Flank|Middle Bowl Cirque|Lone Tree|Needles Cirque|Sister's Bowl",
+   "easy": "Bear Hollow|Bear Hollow Woods|Ease-a-long|Littlecat|Needles Way|Penny Lane|Powder Puff|Slo Road|Snow Shoe|Squirrel"
+  }
+ },
+ "park-city": {
+  "kind": "read from the map, by eye",
+  "list": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140938",
+  "season": "2025-26",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140938",
+  "map_season": "2025-26",
+  "read": "2026-12-24",
+  "note": "The resort's own site refused the request, so this is the map file that Ski Utah hosts, named 2526_PC_TrailMapArt.",
+  "runs": {
+   "easy": "Woodside|Mid-Mtn|Mid-Mtn Cutoff|Flat Iron|Shortline|Bonanza|Homerun|1/4 Load|3/4 Load|King Con Access|Bonanza Access|Drift|Blanche|Turtle Trail|Stope|Upper First Time|First Time|Claimjumper|Rose Bud|Broadway|Road to Thaynes Canyon|Hidden Bear|Mellow Moose|Alley Cat|Upper Mainline",
+   "intermediate": "Georgeanna|Comstock|Red Fox|Hawkeye|Powder Monkey|Lucky Boy|Mid-Mtn Meadows|Jonesy's|Blaster|Mel's Alley|Hidden Splendor|Parley's Park|Jupiter Access|Keystone|Single Jack|Muckers|1/2 Load|Silver Queen|Short Fuse|Dividend|Lower Silver Skis|Treasure Hollow|Powder Keg|Assessment|Detonator|Sunnyside|Carbide Cut|TNT|Thaynes Canyon|Zeke's Road|King Con|High Card|Chance|Courchevel|Sitka|Shamus|Liberty|Eureka|Monitor|King Con Ridge|Payday|Alloy Alley|Heckler|Quit 'N Time|Creole|King's Crown|RDR|Town|Ladies' SL|Silver Hollow|Gotcha Cut-Off|Temptation|Spiro|Hot Spot|Silver Star|Blaise's Way|Mimi's Way|The Highway|Snowonder|Golden Spruce|White Pine|Upper White Pine|Chrome Alley|Tin Cup|Trance|Sandman|Reaper|Bugle Ridge Bypass|Panorama|Snow Meadow|McDonalds Meadow|Day Dream|Bliss|Deja Vu|Alpenglow|Twilight|Apparition|Whitewater|Mercury|Lead Foot|Double Nickel|Copperhead|Silver Streak|Cascade|002|Elk Dance|Lazy Day|Dawn|Winter Way|Oops|Backstreet|Upper Harmony|Harmony|Royal|Upper Crowning Glory|Middle Crowning Glory|Lower Crowning Glory|Power Alley|Escape|Mirage|Serenity|Sanctuary|Showcase|Rhapsody|Peace|Another World|Ripsaw|Silver Spur|South Fork|Red Pine Road|Encore|Tombstone Alley|Chicane|Snow Dancer|Badger's Bypass|Flying Salmon|Kokopelli|Pine Draw|Tunnel of Fun|Hurricane Alley|Painted Horse|Mainline|Echo|Eclipse|Boomer|Broken Arrow|Doc's Run|The Drain|Upper Lookout Ridge|Lookout Ridge|Thunder Rd|Road D.O.|Raptor Way|Retreat|Sunrise|Outlaw|Sixes|Arrowhead|Flume|Willow Draw|EZ Street|Upper Apex Ridge|Apex Ridge|Upper Boa|Lower Boa|Alley|Spider Monkey|Spur",
+   "advanced": "Sundog|Buckeye|Sampson|10th Mtn|Tycoon|Pioneer|Belmont|Thaynes|The Hoist|Double Jack|Lost Prospector|Crescent|Silver Skis|Shaft|Silver King|Willy's Run|Erika's Gold|Men's SL|Newport|Dynamite|Prospector|Mikey's|Fool's Gold|Glory Hole|Widowmaker|Waterfall|Nail Driver|Climax|Seldom Seen|Combustion|C.B.'s Run|Picabo's|Commitment|Vista|Ligety Split|Shadow Lands|Bugle Ridge|Pipe Dream|Boogeyman|Phantasm|Chimera|Specter|Fools Paradise|Illusion|Goldfinger|Iron Man|Heavy Metal|Cobalt Woods|Platinum Woods|Solace|Mystic Pines|Sleeper|Diamond Ridge|Paradise Chutes|Paradise Bowl|Paradise|Thunder|Lightning|Cloud 9|Sidewinder|Escapade Woods|Tranquility|The Drop|Pinball Alley|The Aspens|Silver Horse|Elk Ridge|Wapiti|Shadows|Ecstasy|The Pines|Gallery|Tree Time|Massacre|Mine Shaft|STH|Tube|Grizzly|G-Force|Super Fury|Eagle|Silverado|Lynx|Silverado Bowl|Black Hole|Badlands|Diablo|Tower|Aplande|Canis Lupus|Devil's Friend|Kestrel|Rendezvous Bowl|Renegade|Twister|Snow Draw|Rendezvous Ridge|Thrasher",
+   "expert": "Molly's|McConkey's Bowl|Pinyon Ridge|O-Zone|P-Zone|The Chutes|Puma Bowl|Pioneer Ridge|1st Bowl|Dead Tree|War Zone|West Face|Black Forest|Blueslip Bowl|Berg's Bowl|Indicator|6 Bells|Silver Cliff|Fortune Teller|Main Bowl|Shadow Ridge|Portuguese Gap|Rhino|Scott's Bowl|West Scott's Bowl|Pinecone|Two Goons|Constellation|Half Moon|Quarter Moon|New Moon|Sam's Knob|Homelite|Limelite|Lite's Out|Pinecone Ridge|Motherlode Meadows|The Abyss|Talus Garden|Aspen Grove|Moraine|94 Turns|Upper East Face|Lower East Face|Fright Gully|Dutch Hollow|Magic Line|Charlie Brown|Red Pine Chutes|End Zone|Grande|Deschutes|Murdock Bowl|Renny's Ridge|High Peak|Five Trees|Saddle Chutes|Whippets Chutes|Junipers|One Hundred Turns|Western Boundary|A Chute|Lone Pine|Funnel Cloud|After Shock|Yard Sale|Sticks & Stones|Condor Woods"
+  }
+ },
+ "deer-valley": {
+  "kind": "run list on the mountain report",
+  "list": "https://www.deervalley.com/explore-the-mountain/mountain-report",
+  "season": "2026-27",
+  "map": "https://www.deervalley.com/-/media/deer-valley/skier-services/maps/DeerValleyWinterTrailMap2627Compressed",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "note": "Five classes. Double blue is between blue and black.",
+  "runs": {
+   "intermediate": "Birdseye|Edgar's Alley|Keno|Legal Tender|Little Reb|Miners Delight|Nabob|North Star|Ottobahn|Star|Sunset|All Right|Corner Stone|Lady of the Lake|Lake Shore|Lone Tree|Overlooked|Short Line|Waterloo|Yaup|Dakota|Bluebell|Boulder Bumps|Gemini|Hawkeye|Hidden Treasure|Lost Boulder|Lucky Star|Sidewinder|Silver Buck (Lower)|Silver Buck (Upper)|Star Gazer|Age of Reason (Lower)|Age of Reason (Mid)|Age of Reason (Upper)|Carbenite (Lower)|Carbenite (Upper)|Fallon|Humbug|Pay Rock|Persistance|Pinto|Reliance|Straddle Bug|Trilby|Ampheon|Divide|Niagara|Pioche Access|Nugget|Ore Cart|Solace|Supreme (Lower)|Supreme (Upper)|Fairview|Mountaineer|Silver Hill|Caledonia|Evening Star|Good Luck|Joker|Klondyke|Matchless|Mountain Monarch|Pinafore|Primrose|Sure Thing|To the Max|Torpedo|Big Stick (Upper)|Dew Drop|Kimberly|Last Chance|Little Kate|Little Stick (Lower)|Little Stick (Mid)|Little Stick (Upper)|Rising Star|Roamer|Silver Link|Solid Muldoon|Sunrise|Eclipse|Euclid|Roaring Lion",
+   "advanced": "Black Forest|Blue Ledge|Emerald|Evergreen|Finis|Fortune Teller|Free Thinker|Grizzly|Kebob|Mayflower Bowl|Morning Star|Narrow Gauge|Orient Express|Paradise|Peerless|Perseverance Bowl|Rattler|Reward|Ruins Of Pompeii|Seldom Seen|Son of Rattler|Stein's Way|Sunset Glade|Thunderer|Triangle Trees|Argus|Centennial|Hillside|Magnet (Lower)|Magnet (Upper)|Margus|DT's Trees|Four Ply|Guardsman Glade|Gumby Glade|Ontario Bowl|Square Deal|Three Ply|Bet Your Boots|Cataract|Catch All (Lower)|Catch All (Upper)|Deep Enuf|Hellcat|Nemesis|Nondescript|Ophelia|Papa Joe|Dispute|Anchor Trees|Buckeye|Conviction|Domingo|Empire Bowl|Lady Morgan Bowl|Quincy Knoll|X-Files|Zebra Trees|Cascade|Crescent|Dynamic|Glencoe|Rebellion|Spitfire|Welcome Stranger|Champion|Know You Don't|Lucky Bill|Lucky Bud|White Owl|Yes You Do|Conflict|Olympia",
+   "easy": "Gilt Edge|Homeward Bound (Lower)|Homeward Bound (Mid)|Homeward Bound (Upper)|McHenry (Lower)|McHenry (Mid)|McHenry (Upper)|Northern Light (Lower)|Northern Light (Upper)|Sultan Connection|Trainer|Dart|Daylight|Little Giant|Lucky Find|Mayflower Link|Prospect|Road to Sultan|Pearl|Walker|Webster|Bandana|Banner|Custer|Lily (Lower)|Lily (Upper)|Lucky Jack|Mountain Daisy|Ontario (Lower)|Ontario (Upper)|Trump|Woodside|Clipper (Lower)|Clipper (Upper)|Crown Prince|Dream|Dream Meadow|Exchange|Golden Age|Green Monster (Lower)|Green Monster (Mid)|Green Monster (Upper)|June Bug|Minnow|Nettie|Olive Branch|Pirate King|Uno|Deer Hollow (Lower)|Deer Hollow (Upper)|Deertrail|Gnat's Eye|Magnolia|Tug of War (Lower)|Tug of War (Upper)|U Bet|Little Bell|Navigator|Rosebud|Silver Dollar|Success|Wide West|Hill Yeah (Lower)|Hill Yeah (Upper)",
+   "expert": "Mayflower Chutes|Daly Bowl|Daly Chutes",
+   "double-blue": "Perseverance|Tycoon|Wizard|Peeler|Free Will|Redemption|Orion|Jordanelle|Big Stick (Lower)"
+  }
+ },
+ "solitude": {
+  "kind": "run list on the conditions page",
+  "list": "https://www.solitudemountain.com/mountain-and-village/conditions-and-maps",
+  "season": "2026-27",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072139200",
+  "map_season": "not stated",
+  "read": "2026-12-24",
+  "runs": {
+   "easy": "Dean's Dash|Easy Street|Little Dollie|Same Street|Tude Dudes|Upper Tude Dudes Terrain Park|Evergreen|Lake Flat|Little Redman|Mid Redman|Silver Lake|Solitude Street",
+   "intermediate": "Home Run|Last Run|Abba's Alley|Blue Spruce|Eagle Ridge|Fleet Street|Fluid Drive|Gary's Glade|Grumble Lower|Hal's Hollow|Inspiration Lower|Main Street|Main Street Terrain Park|Olympia|Post Card|Rumble Lower|Serenity Lower|Shady Lane|Stumble Lower|Sundancer Lower|Sundancer Upper|Sunshine Bowl|TBD|Wall Street|Wanderer|Alta Bird|Back Door|Broadway|Dynamite|Front Door|Liberty|Mine|North Star|Polaris|Sensation|SolBright|South Star|Summit Access East|Summit Access West|Timberline|Zip-A-Dee|Honeycomb Return|Big Redman|Bypass|Cabin Fever|Camp Loop|Cornucopia|New Sensation",
+   "advanced": "Challenger|Concord|Diamond Lane|Grumble Upper|Inspiration Upper|Paradise|Paradise Lost|Rhapsody|Rumble Upper|Serenity Upper|Stumble Upper|Vertigo|Corner Chute|Powderhorn Cirque|Roller Coaster|Scree Slope|Shaft|Black Bess|Black Forest|Boundary Chutes|Buckeye Junior|Memorial Chutes|Prince of Wales|Voltaire|Woodlawn|Evening Star",
+   "expert": "Cathedral Cirque|Headwall Forest|Middle Slope|Milk Run|Parachute|Crystal Point|Here Be Dragons|Navarone|No Man's Land|Queen Bess|Barrett's Glade|Dead Tree|Evergreen Chutes|Highway to Heaven|Black Bess Chutes|Honeycomb Chutes"
+  }
+ },
+ "brighton": {
+  "kind": "run list on the conditions page",
+  "list": "https://www.brightonresort.com/conditions",
+  "season": "2026-27",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072141064",
+  "map_season": "not stated",
+  "read": "2026-12-24",
+  "runs": {
+   "intermediate": "Pacific Highway|Thunder Road|Wintergreen|Tantamount|Snow Drift|Lower Mary|Mary Main|Western Trail|Elk Park|Golden Needle|Old Western|Shoulder|Powder Alley|Cat Track|Scout|Majestic Main|Racecourse (Snake Creek Access)|SS Traverse|JBs|Hawkeye|Milly Access|Backbone|Backdoor|Evergreen|Easy Out|Perris Bowl|Christy Bowl|Majestic Access|Pioneer|Thor|Pine Martin|Ziggy|Thunderhead|Lower Pioneer|Chicken Out|Lonestar|Great Divide|Moose Tracks|Snake Pit",
+   "advanced": "Wren Hollow|Wrangler|Aspen Glo|Rockin's R|Silver Spur|Desperado|Elk Park Ridge|Face|Short Shot|2nd Face|Zane's|Little Milly|Devil's Dip|Wee Willow|Exhibition|Milly Bowl|Lone Pine|Chute 2|Doyle's Dive|Rock Chuck|Wittke Way",
+   "easy": "Explorer Main|Simon's Way|Lower Majestic|Mary Back|Lost Maid|Main Street|Canyon|State Street|Waterfall|Sunshine|Pick Em Up|Lower Thunder Road|Easy Rider|Wasatch Wiggle",
+   "expert": "Endless Winter|Rein's Run|Clark's Roost|True Grit|Randy's Chute|Hard Coin|Sawbuck|Snake Bowl"
+  }
+ },
+ "powder-mountain": {
+  "kind": "run list on the conditions page",
+  "list": "https://powdermountain.com/conditions",
+  "season": "2026-27",
+  "map": "https://powdermountain.cdn.prismic.io/powdermountain/0TpQ90zCdnCmSfcl_PM_2627_TrailMap_Digital.pdf",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "runs": {
+   "intermediate": "Big Kash|Doglandia|Lightning Ridge|T.O.M.|Weber Return|Boardercross|Dilly Dally Alley|Hidden Lake|Upper Burntwood|White Pine|Ambush|Kwickdraw|Shotgun|Winchester|Powder Keg|Sidewinder|Sidewinder Connector|Clair's Run|Dr. C|Hey Maybe Not|Lower Sunrise|North Slope|Bluebell|East Yo|Lower Sanctuary|Magic Bus|On Your Mark|Rod's Run|Side Kick|Thimbleberry|Yang|Yin|Cloud Kicker|Colt 45|Spring Creek",
+   "advanced": "Boot Hill|Cache Bowl|Coup d'etat|Hair Raiser|Hannah's Hideout|Last Resort|Lone Tree|Lumber Yard|Motherlode|Weber Bowl|Eureka|Gold Digger|Huck's|Lake View 1|Lake View 2|Lake View 3|Lake View 4|Lower Snowchaser|Medicine Man|Miller Time|Paradise|Powder Chamber 1|Powder Chamber 2|Powder Chamber 3|Powder Horn|Saddle Chute|Silver Bowl|Snowchaser|Straight Shot|Sun Slope|Breakaway|Cornice|Mainline|Whiskey Springs|Showdown|Bob's Knob|Booger Ridge|Dynamite|Exterminator|Hidden Valley|Runaway|Short Fuse|BTF|Bill's Bowl|Bootleg|Double Negative|Duracell|Energizer|Friend Zone|Hooch|Julie's Gyration|Moonshine Bowl|OOF|Once in a Lifetime|Pure Beauty|Sunset Bowl|The Apron|The Funnel|Wolf Canyon|Cut Run|Faceshot|Moose Hollow|Powder Hog|Pumphouse|Southface|Woody's World|Baldy Face|DaKine|Dead Horse Point|Eden View|Freeride|Sounder Ridge|Black Hawk|Chuck's Hideout|Dom|Fletcher's Bowl|Larry's Leap|Omar's Ear|Pay Dirt|Proving Grounds|Totem|Upper Sanctuary|Candy Land|Carpe Diem|James Face|K2|Shug's",
+   "expert": "Big Middle|Hook Chute|Waterfall|Big Shot|Grinder|Hollow Shot|Little Shot|Y Chute",
+   "easy": "Gateway|Meadow's Express|Rendezvous|Sun Catcher|Amy's 3 Mile|Catcher Road|East 40|East 40 to Sunrise Lift Connector|Lower Burntwood|Confidence|Dead Horse|Slow Poke|Drifter|Lodge Trail|Cat Walk|Mushroom Valley|Picnic|Sunrise|Cobabe Canyon",
+   "unrated": "Hidden Lake Terrain Park|Lefty's Left"
+  }
+ },
+ "nordic-valley": {
+  "kind": "run list on the conditions page",
+  "list": "https://www.nordicvalley.ski/nordic-valley-weather-conditions-webcams/",
+  "season": "2026-27",
+  "map": "https://www.nordicvalley.ski/nordic-valley-trail-map/",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "runs": {
+   "easy": "Old Barn Run|Fox Trot|Little Bear|Ray’s|Lolly Lolly Lolly|Bifrost|Viking Highway|Wasatch|Hiccup",
+   "intermediate": "Bullseye|Gold Rush|Logger|Recon|Scout|Whiskey|Stray Dog|It’s a Start|2020|Berserker|Valkyrie",
+   "advanced": "Chainsaw|Buck Shot|Black Bear|Ephriam’s Revenge|Timberline|Upper Falling Star|Lower Falling Star|Raven|Shotgun|Nimby|Pine Creek|Righty Tighty|TBS|Upper O-Shoot|Flying Squirrel|Gayle’s Glades|My Backyard",
+   "expert": "Great Odins Raven|Black Max|Lower O-Shoot|Show Me"
+  }
+ },
+ "sundance": {
+  "kind": "run list on the mountain report",
+  "list": "https://www.sundanceresort.com/mountain-report/",
+  "season": "2026-27",
+  "map": "https://www.sundanceresort.com/site/assets/files/7710/26_27_winter_trail_map_final.pdf",
+  "map_season": "2026-27",
+  "read": "2026-12-24",
+  "note": "Five classes. Double blue is between blue and black.",
+  "runs": {
+   "easy": "Beginner Area|Bandit|Broadway|Center Isle|Lower Stampede|Outlaw Trail|Red Canyon|Stampede|Aperture|Draw|Sunnyside|Refuge|Sidewinder|Indecision|The Dougway|Addison's|Middle Earth",
+   "intermediate": "Flatnose|Maverick|Montoya|The Rollers|Bluebird|Brightside|Honey Butter|Hot Bread|Beaver Dam|Lone Pine|Amy's Ridge|Bearclaw|Cassidy's Traverse|Diamond Back Cat Track|Last Chance|Long Hollow|Roundup|Wildflower|Conor's Climb|Mica's Mile|Lena's Loop|Elk Meadows|Kennecott|Dylan's Way",
+   "advanced": "Panorama|Top Gun|Top Gun Bowl|Marmot Gulch|Wedding Ring|Warren Miller's Beyond The Edge|Cotton Mouth|Diamond Back|Expedition|Boot Hill|Fiddlesticks|The Styx|Close But No Cigar|Badlands|Tombstone|Grizzly Ridge|Lower Grizzly Ridge|Redfinger|Redfinger Ridge|Drop Out|Grizzly Bowl|Junior's|Hawkeye|Quickdraw|No Excuse|Hill's Headwall|Freddie's|Holman's Hollow|Snow Stake|Bishop's Bowl|Bishop's Cat Track|Shauna's|Shauna's Secret|Pipeline|Pipeline Cat Track|Eden's Trail|Jerry's Lunch|Aria's|Stewart Trail",
+   "double-blue": "Storyteller|Lower Storyteller",
+   "expert": "Pipeline Gully 2|Pipeline Gully 3|Pipeline Gully 4|Pipeline Gully 5|The Fan|Jamie's Run|The Sting|Tango|Wonderboy|Vertigo|Bowl 1|Bowl 2|Bowl 3"
+  }
+ },
+ "brian-head": {
+  "kind": "run list on the conditions page",
+  "list": "https://www.brianhead.com/weather-conditions-webcams/",
+  "season": "2026-27",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072141315",
+  "map_season": "not stated",
+  "read": "2026-12-24",
+  "runs": {
+   "intermediate": "Ute|Marmot|Shivwits|Sugar Loaf|Sun Dog|Kodachrome|Dineh|Navajo Connector|Paiute|Hunter’s Run|Sunburst|Giant Steps Third Steps|Bear Paw|Even Money|Race Course|Shotgun|No Way Out|Ninja|Yaz|Overtime/Giant Steps Terrain Park|Brave|Pathfinder|Gnarnia|Slingshot|Aught|Double Aught|Ed’s Shortcut|Hard Times|Daybreak|Love It|All Day|Last Chance",
+   "easy": "Moon Boggle|Desbah|Heavenly Daze|Alpen Way|Navajo|Maryland Parkway|Fremont|Golden Gulch|The Strip|Paradise|First Time|You’re Ready|Fun Run|Blackfoot Access",
+   "advanced": "Apache Pitch|Giant Steps|Giant Steps Second Step|Upper Engens|Lower Engens|Bear Paw Pitch|Arbs|Georg’s Rock Run|Upper Pillows|Lower Pillows|Straight Up|Dark Hallow|First Tracks|Wild Ride|Land of Logs|The Plunge|The Waves|The Tube|Look Out|Lobo Valley|Bristlecone Bowl|Double Yumps|Yard Sale|Outskirts|Chantrelle|Powder Run",
+   "expert": "Devo’s Pitch"
+  }
+ },
+ "eagle-point": {
+  "kind": "run list on the conditions page",
+  "list": "https://www.eaglepointresort.com/mountain-conditions/",
+  "season": "2026-27",
+  "map": "https://www.eaglepointresort.com/wp-content/uploads/2024/09/eaglepoint-trail-map.pdf",
+  "map_season": "file made in 2017",
+  "read": "2026-12-24",
+  "note": "Three classes. Nothing is rated above black.",
+  "runs": {
+   "intermediate": "Wolverine|Puffer's Pass|The Narrows|Paiute Crossing|Country Road|Beaver Tail|Cassidy|Annabel Way|Picabo|Quakies|Full Moon|Hannah's Haze|Teddy's Twist|Avery's Alley|Falling Water|Elk Meadows|Tunnel Vision|Black Diamonds Pass|Subway Bowl|Cassidy Park",
+   "advanced": "Tushar|Hoodoos|Whiteout|Moki Steps|Anasazi Freefall|Sharp's Cut|Vertigo|Delano Drop|Satisfaction|Donner's Descent|Missing Linc|Runaway Carter|Miles' Meteor",
+   "easy": "Big Horn|Little Horn|First Flight|Crescent Moon|Racer's Edge|Moon Shot|AC Way|Belknap Bow|Glacier Glade|Skyline Terrace|Lazy Lane|ACP II Way|Little Horn Kids Park"
+  }
+ },
+ "beaver-mountain": {
+  "kind": "read from the map, by eye",
+  "list": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140701",
+  "season": "not stated, file dated April 2024",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140701",
+  "map_season": "not stated, file dated April 2024",
+  "read": "2026-12-24",
+  "note": "Three classes. The resort's own site refused the request, so this is the map file that Ski Utah hosts.",
+  "runs": {
+   "easy": "Gentle Ben|Long Hollow Ridge|Easy Street|Sunshine|Dead Horse|Lower Dead Horse|Bypass|Blind Bull|Goat Trail|Little Beaver|Tiny Tim|Cotton Tail|Magic Carpet|Jump Hill",
+   "intermediate": "D Street|The Ridge|The Stump|Lower Harry's Hollow|Waterfall|Rock Garden|Upper Bypass|Lower Bypass|Race Course|Upper Red Tail|Lower Red Tail|Shady|Ted's Rock|Tunnel of Love",
+   "advanced": "Ego Trip|Nasty|Canyon View|Robinson's Rim|School Hill|South Face|North Face|Harry's Hollow|Stan's Bonanza|Lue's|Beaver's Powder|Teddy's Frolic|North Fields|Black Forest|Grand Canyon|Fine Wine|Skid Road|Lone Pine|Citizen Kent's Trees|TJ's Way|Sour Grapes|Old Thunder|Grewe's Groove"
+  }
+ },
+ "cherry-peak": {
+  "kind": "read from the map, by eye",
+  "list": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140845",
+  "season": "not stated, file dated April 2024",
+  "map": "https://www.skiutah.com/files/subblob/service/trailmaps.trailmap/1072140845",
+  "map_season": "not stated, file dated April 2024",
+  "read": "2026-12-24",
+  "note": "Three classes. The resort's site asks AI agents to stay out, so this is the map file that Ski Utah hosts.",
+  "runs": {
+   "easy": "Long Mozy|Base Camp|To Vista|Clutch|Sunscreen|Cheeky|Exito|Eazy Cheezy",
+   "intermediate": "Gutsy|Chimney|Doubtfull|Wild Bill|Edge|Narrows|Think Twice|True Blue|Side Step",
+   "advanced": "The Beaz|Nightmare Alley|Black Hole|Upper Chimney|Blue Moon|Yard Sale|Risky Business|Velocity|Downfall|Reconsider",
+   "unrated": "Stout Heart"
+  }
+ }
+}
