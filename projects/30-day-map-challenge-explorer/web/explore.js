@@ -568,7 +568,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
   let panelHoverDay = null;
   hub.cards = days.map((d) => d.mesh);
-  hub.view = viewOf(new THREE.Vector3(0, 20, -15), 1050, 0.32);
+  // on a wide screen the cards stand left of center, clear of the list of live days
+  const aside = THREE.MathUtils.clamp(1050 * Math.tan(cam.fov * Math.PI / 360) * cam.aspect - 260, 0, 190);
+  hub.view = viewOf(new THREE.Vector3(0, 20, -15).addScaledVector(RIGHT, aside), 1050, 0.32);
   hub.title = { kicker: 'The American West, mostly Utah', name: 'Thirty days, thirty maps', note: '' };
   hub.panel = () => `<h4>Live days</h4>${LIVE.map((n) => { const d = days[n - 1]; return `<button type="button" class="row hub-live" data-day="${n}"><span class="sw" style="background:#ffc79a"></span><span>${String(n).padStart(2, '0')} · ${d.title}</span></button>`; }).join('')}
     <div class="credit">Terrain: USGS 3DEP, 3x vertical · Water: Natural Earth · Made with Three.js</div>`;
@@ -1038,7 +1040,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     $('labels').innerHTML = '';
     $('labels').className = 'hud ' + (w.labelTone ?? '');
     $('experience').classList.toggle('paper-hud', w.hudTone === 'paper');
-    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = undefined; }
+    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = l._x = undefined; }
     nav.innerHTML = '';
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };
     if (solo) btn('Reset view', () => flyTo(w.view, 1.2));
@@ -1478,6 +1480,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     // labels, nearest first; one that would overlap a label already placed waits (approximate boxes, 7 px per character)
     if (active.labels.length) {
       const far = active.labelRange ?? 260, placed = [];
+      const name = $("title").getBoundingClientRect();   // no label prints through the title
       for (const l of active.labels) { l._d = cam.position.distanceTo(l.p); }
       const order = active.labels.slice().sort((a, b) => (a.prio ?? 0) - (b.prio ?? 0) || a._d - b._d);
       for (const l of order) {
@@ -1485,6 +1488,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         const x = Math.round((tmp.x + 1) / 2 * innerWidth), y = Math.round((1 - tmp.y) / 2 * innerHeight);
         const w = (l.text.length * 7 + 8) / 2;
         let show = !flight && tmp.z < 1 && Math.abs(tmp.x) < 1.05 && Math.abs(tmp.y) < 1.05 && l._d < (l.maxDist ?? far);
+        if (show && x + w > name.left && x - w < name.right && y > name.top && y - 18 < name.bottom) show = false;
         if (show && placed.some((b) => Math.abs(b.x - x) < b.w + w && Math.abs(b.y - y) < 15)) show = false;
         if (show) placed.push({ x, y, w });
         if (show !== l._show) { l.el.style.display = show ? 'block' : 'none'; l._show = show; }

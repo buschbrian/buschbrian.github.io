@@ -18,7 +18,7 @@ function thin(values, cols, rows, Type) {
   return [out, w, h];
 }
 
-export function stage(root, data, { touched, hovered, small }) {
+export function stage(root, data, { touched, moved, whole, hovered, small }) {
   const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels"), { info } = data;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 600), scene = new THREE.Scene();
@@ -26,7 +26,7 @@ export function stage(root, data, { touched, hovered, small }) {
   Object.assign(controls, { minDistance: 3, maxDistance: FARTHEST, maxPolarAngle: 86 * RAD, screenSpacePanning: false, zoomToCursor: true, zoomSpeed: .8 });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const width = info.cols * info.cell / 1000, depth = info.rows * info.cell / 1000, frame = [-width / 2, -depth / 2, width, depth];
-  let state, labels = [], wide = 1, tall = 1, queued = 0, motion = 0, free = { left: 0, top: 0, right: 1, bottom: 1 }, cut = null;
+  let state, labels = [], wide = 1, tall = 1, queued = 0, free = { left: 0, top: 0, right: 1, bottom: 1 }, cut = null;
   const point = new THREE.Vector3(), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   const sceneX = x => x / 1000 + frame[0], sceneZ = y => y / 1000 + frame[1], mapX = x => (x - frame[0]) * 1000, mapY = z => (z - frame[1]) * 1000;
 
@@ -191,8 +191,10 @@ export function stage(root, data, { touched, hovered, small }) {
     v.dist = a.dist * (b.dist / a.dist) ** t;
     return v;
   }
-  function animate(seconds, step, done = () => {}) {
-    stop();
+  // Each kind of change has its own slot, so a new camera move does not freeze a color change halfway.
+  const motions = new Map();
+  function animate(slot, seconds, step, done = () => {}) {
+    stop(slot);
     if (reduced.matches) {
       step(1);
       done();
@@ -201,20 +203,27 @@ export function stage(root, data, { touched, hovered, small }) {
     const start = performance.now();
     function tick(now) {
       const t = Math.min(1, Math.max(0, (now - start) / 1000 / seconds));
-      motion = t < 1 ? requestAnimationFrame(tick) : 0;
+      if (t < 1) motions.set(slot, requestAnimationFrame(tick)); else motions.delete(slot);
       step(t);
       draw();
       if (t === 1) done();
     }
-    motion = requestAnimationFrame(tick);
+    motions.set(slot, requestAnimationFrame(tick));
   }
-  function stop() {
-    cancelAnimationFrame(motion);
-    motion = 0;
+  function stop(slot) {
+    cancelAnimationFrame(motions.get(slot));
+    motions.delete(slot);
   }
-  function go(to, seconds = 2.2, also = () => {}) {
+  let goal = null; // where the zoom buttons are heading, so quick presses add up
+  function go(to, seconds = 2.2) {
     const from = pose();
-    animate(seconds, t => { place(between(from, to, ease(t))); also(ease(t)); });
+    goal = null;
+    animate("view", seconds, t => place(between(from, to, ease(t))), () => { goal = null; });
+  }
+  function zoom(factor) {
+    const v = pose(), dist = Math.min(FARTHEST, Math.max(3, (motions.has("view") && goal || v.dist) * factor));
+    go({ ...v, dist }, .35);
+    if (motions.has("view")) goal = dist;
   }
 
   // March along the sight line until it goes below the surface or meets the cut.
@@ -283,14 +292,21 @@ export function stage(root, data, { touched, hovered, small }) {
     draw();
   }
   new ResizeObserver(resize).observe(root);
-  controls.addEventListener("start", () => { stop(); touched(); });
+  let held;
+  controls.addEventListener("start", () => { stop("view"); touched(); held = pose(); });
+  // A tap for a tip can shift the view by a hair. Only a real move gives up the fitted view.
+  controls.addEventListener("end", () => {
+    const v = pose();
+    if (Math.abs(v.turn - held.turn) > 1.5 || Math.abs(v.pitch - held.pitch) > 1.5 || Math.abs(v.dist / held.dist - 1) > .01 || Math.hypot(v.x - held.x, v.z - held.z) > v.dist * .01) moved();
+  });
+  canvas.addEventListener("wheel", moved, { passive: true });
   controls.addEventListener("change", draw);
   let hover = 0, pressed;
   canvas.addEventListener("pointermove", event => {
     if (event.pointerType === "touch" || event.buttons || hover) return;
     hover = requestAnimationFrame(() => {
       hover = 0;
-      if (!motion) hovered(pick(event.offsetX, event.offsetY), event.offsetX, event.offsetY);
+      if (!motions.size) hovered(pick(event.offsetX, event.offsetY), event.offsetX, event.offsetY);
     });
   });
   canvas.addEventListener("pointerleave", () => hovered(null));
@@ -302,9 +318,10 @@ export function stage(root, data, { touched, hovered, small }) {
     const turn = { ArrowLeft: -6, ArrowRight: 6 }[event.key], tip = { ArrowUp: 4, ArrowDown: -4 }[event.key], close = { "+": .8, "=": .8, "-": 1.25 }[event.key];
     if (!turn && !tip && !close && event.key !== "Home") return;
     event.preventDefault();
-    stop();
+    stop("view");
     touched();
-    if (event.key === "Home") return go(home());
+    if (event.key === "Home") return whole();
+    moved();
     const v = pose();
     if (event.shiftKey && (turn || tip)) {
       const a = v.turn * RAD, across = (turn || 0) / 60 * v.dist, ahead = (tip || 0) / 40 * v.dist;
@@ -318,7 +335,6 @@ export function stage(root, data, { touched, hovered, small }) {
     place(v);
   });
   resize();
-  return { home, spot, pose, place, between, go, animate, stop, draw, pick, tag, setState, setCut, uniforms, renderer,
-    zoom(factor) { const v = pose(); go({ ...v, dist: Math.min(FARTHEST, Math.max(3, v.dist * factor)) }, .35); },
-    room(space) { free = space; resize(); } };
+  return { home, spot, pose, place, go, zoom, animate, stop, draw, pick, tag, setState, setCut, uniforms, renderer,
+    reduced: () => reduced.matches, moving: slot => motions.has(slot), room(space) { free = space; resize(); } };
 }

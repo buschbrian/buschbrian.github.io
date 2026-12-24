@@ -39,6 +39,21 @@ test("today is the real ground and restored rock never cuts into it", () => {
   }
 });
 
+test("the layer under the pointer matches the ground while the rock is flat or half bent", () => {
+  for (const time of [.3, .6, .99, 1.5, 1.7, 1.8, 1.9, 2]) {
+    let count = 0;
+    const state = stateAt(time, info.thickness);
+    for (const [x, y] of spots.slice(0, 200)) {
+      // From about 1.65 the real plateau, with younger rock on it, stands above the restored rock.
+      if (state.real && swell.ground(x, y).h > at({ ...state, real: 0 }, x, y)) continue;
+      count++;
+      const k = swell.layerAt(at(state, x, y) - 2, x, y, state.bend), top = Math.ceil(state.layer);
+      assert.ok(k <= top && k >= top - 2, `layer ${k} on top at ${time}, expected about ${top}`);
+    }
+    assert.ok(count > 120, `only ${count} spots at ${time}`);
+  }
+});
+
 test("the story lays rock down, then only wears it away, without jumps", () => {
   const some = spots.filter((_, i) => i % 5 === 0), heights = time => some.map(([x, y]) => at(stateAt(time, info.thickness), x, y));
   for (let t = .02; t <= 1; t += .02) heights(t).forEach((h, i) => assert.ok(h >= heights(t - .02)[i] - .01));
@@ -67,8 +82,11 @@ test("the fold puts the mapped layer, or its neighbor, at the ground", () => {
 test("the words on the page match the data", async () => {
   const page = await readFile(new URL("index.html", base), "utf8"), ground = info.tests.find(t => "same" in t);
   assert.match(page, new RegExp(`${Math.round(ground.same * 100)} percent`));
-  const held = info.tests.filter(t => t.name.startsWith("held-out")), middle = (key) => held.map(t => t[key]).sort((a, b) => a - b)[Math.ceil(held.length * .75) - 1] / FT;
-  assert.ok(middle("p50") <= 95 && middle("p90") <= 390, `${middle("p50")} ft and ${middle("p90")} ft`);
+  const held = info.tests.filter(t => t.name.startsWith("held-out"));
+  for (const [key, words] of [["p50", /half of the predicted heights were within about (\d+) to (\d+) feet/], ["p90", /nine in ten within about (\d+) to (\d+) feet/]]) {
+    const feet = held.map(t => t[key] / FT), said = page.match(words).slice(1).map(Number);
+    assert.ok(Math.abs(Math.min(...feet) - said[0]) < 5 && Math.abs(Math.max(...feet) - said[1]) < 5, `${key}: ${Math.min(...feet)} to ${Math.max(...feet)} ft`);
+  }
   const sinbad = PLACES.find(p => p.id === "sinbad"), missing = (swell.topOf(FULL, sinbad.x, sinbad.y) - swell.ground(sinbad.x, sinbad.y).h) / FT;
   assert.ok(Math.abs(missing - 6000) < 500, `${missing} ft`);
   // The rock each place is about is mapped within 600 m of it.

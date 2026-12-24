@@ -23,8 +23,8 @@ float wholeM(vec2 xz, float folded) { return uState.y < 1. ? mix(stackM(uFlat, x
 float sceneM(vec2 xz) {
   float ground = groundM(frameUv(xz));
   if (uState.w >= 1.) return ground;
-  float folded = foldedM(xz), worn = max(ground, min(folded, mix(4400., ground, uState.w)));
-  return uState.z < 1. ? mix(wholeM(xz, folded), worn, uState.z) : worn;
+  float whole = wholeM(xz, foldedM(xz)), worn = max(ground, min(whole, mix(4400., ground, uState.w)));
+  return uState.z < 1. ? mix(whole, worn, uState.z) : worn;
 }
 float lift(float m) { return (m - ${DATUM}.) * .001 * uLift; }
 bool gone(vec2 xz) { return dot(xz, uCut.xy) > uCut.z; }

@@ -44,11 +44,11 @@
       <button type="button" id="elevation" aria-pressed="false">Elevation</button>
     </div>
     <button type="button" id="cut" class="wide" aria-pressed="false">Cut it open</button>
-    <div id="cut-at" hidden><label for="where-cut">The faint layers are the missing rock. Slide the cut across the Swell.</label><input id="where-cut" type="range" min="20" max="980" value="360"></div>
+    <div id="cut-at" hidden><label for="where-cut"><span id="cut-word">The faint layers are the missing rock. </span>Slide the cut across the Swell.</label><input id="where-cut" type="range" min="20" max="980" value="360"></div>
     <div class="row"><span>Height</span><div id="scale" class="group" role="group" aria-label="Height scale">
       <button type="button" data-lift="1" aria-pressed="false" aria-label="True height">True</button>
-      <button type="button" data-lift="2" aria-pressed="true" aria-label="Two times true height">2×</button>
-      <button type="button" data-lift="4" aria-pressed="false" aria-label="Four times true height">4×</button>
+      <button type="button" data-lift="2" aria-pressed="true" aria-label="2× true height">2×</button>
+      <button type="button" data-lift="4" aria-pressed="false" aria-label="4× true height">4×</button>
     </div></div>
   </section>
   <div class="tools" role="group" aria-label="View">
@@ -81,11 +81,11 @@
   <h3>How the missing rock comes back</h3>
   <p>Wherever the ground cuts across the boundary between two layers, a geologic map gives a point on that boundary and the elevation model gives its height. I took about 36,000 of those points and fitted one folded shape to all of them, along with a thickness for each layer. Published thicknesses and the state survey’s own structure contours guide the fit.</p>
   <h3>How well it works</h3>
-  <p>I left out whole 6-mile squares of the map and asked the fit to predict them. For most layers, half of the predicted heights were within about 95 feet, and nine in ten within about 390 feet. On bare rock today, the fold puts the mapped layer at the ground 87 percent of the time, and the layer next to it nearly all of the rest.</p>
+  <p>I left out whole 6-mile squares of the map and asked the fit to predict the layers there, at points more than a mile from anything it had seen. Depending on the layer, half of the predicted heights were within about 80 to 175 feet, and nine in ten within about 280 to 760 feet. The youngest layers did worst. On bare rock today, the fold puts the mapped layer at the ground 87 percent of the time, and the layer next to it nearly all of the rest.</p>
   <p>The rock is best known near the ground and least known high above the middle, where the Upper Mancos has no outcrop nearby. The amounts of missing rock are estimates.</p>
   <h3>What is simplified</h3>
   <p>The Swell was never a whole mountain of this height. Rivers wore it down while it rose, and the order in which the ground was carved here is drawn, not known. I left out faults, the young dikes and sills when layers are put back, and any rock younger than the Mancos Shale that once lay over the dome. The steepest parts of the Reef are smoother in the model than in life, because its grid is 500 meters wide.</p>
-  <p>Ages for the bending differ between studies, from roughly 83 to 50 million years ago. Ground cells are 25 meters wide. Heights start at twice their true size, and the cut opens at four times.</p>
+  <p>Sediments nearby record early uplift of the Swell <a href="https://scholarworks.lsuneworleans.edu/td/2133/">about 78 million years ago</a>. Its end is less certain, and studies of the wider Colorado Plateau put it between about 58 and 50 million years ago. Ground cells are 25 meters wide, or 50 on small screens. Heights start at twice their true size, and the cut opens at four times.</p>
   <h3>Sources</h3>
   <p>Geology comes from Utah Geological Survey maps of the San Rafael Desert (<a href="https://geology.utah.gov/publication-details/?pub=M-267dm">Map 267DM</a>), east Salina (<a href="https://geology.utah.gov/publication-details/?pub=OFR-642">Open-File Report 642</a>, an interim map), Huntington (Open-File Report 440DM) and Manti (Map 212DM) quadrangles. Elevation comes from the USGS 3D Elevation Program at 1/3 arc-second. The thickness of the older layers and the overturned beds at the Reef come from <a href="https://pubs.usgs.gov/bul/1239/report.pdf">USGS Bulletin 1239</a>. I worked through the data and the page with Claude.</p>
 </dialog>

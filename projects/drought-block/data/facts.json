@@ -1,0 +1,630 @@
+{
+ "source": "The U.S. Drought Monitor is jointly produced by the National Drought Mitigation Center at the University of Nebraska-Lincoln, the U.S. Department of Agriculture, the National Oceanic and Atmospheric Administration and NASA. Data courtesy of NDMC, via https://droughtmonitor.unl.edu.",
+ "weeks": 1407,
+ "first": "2000-01-04",
+ "last": "2026-12-15",
+ "runs": 2034859,
+ "land_rows": 1084,
+ "grid": {
+  "crs": "EPSG:5070",
+  "west": -2364000,
+  "north": 3174000,
+  "cell": 2000,
+  "cols": 780,
+  "rows": 1092
+ },
+ "filled_cells": 364,
+ "block_km2": 2150358,
+ "measured_km2": 2177256,
+ "basins": [
+  {
+   "huc6": "140100",
+   "name": "Colorado Headwaters",
+   "km2": 25482
+  },
+  {
+   "huc6": "140200",
+   "name": "Gunnison",
+   "km2": 20791
+  },
+  {
+   "huc6": "140300",
+   "name": "Upper Colorado-Dolores",
+   "km2": 21662
+  },
+  {
+   "huc6": "140401",
+   "name": "Upper Green",
+   "km2": 43812
+  },
+  {
+   "huc6": "140402",
+   "name": "Great Divide Closed Basin",
+   "km2": 9948
+  },
+  {
+   "huc6": "140500",
+   "name": "White-Yampa",
+   "km2": 34343
+  },
+  {
+   "huc6": "140600",
+   "name": "Lower Green",
+   "km2": 37702
+  },
+  {
+   "huc6": "140700",
+   "name": "Upper Colorado-Dirty Devil",
+   "km2": 35264
+  },
+  {
+   "huc6": "140801",
+   "name": "Upper San Juan",
+   "km2": 37584
+  },
+  {
+   "huc6": "140802",
+   "name": "Lower San Juan",
+   "km2": 26983
+  },
+  {
+   "huc6": "150100",
+   "name": "Lower Colorado-Lake Mead",
+   "km2": 78401
+  },
+  {
+   "huc6": "150200",
+   "name": "Little Colorado",
+   "km2": 70078
+  },
+  {
+   "huc6": "150301",
+   "name": "Lower Colorado",
+   "km2": 30624
+  },
+  {
+   "huc6": "150302",
+   "name": "Bill Williams",
+   "km2": 13917
+  },
+  {
+   "huc6": "150400",
+   "name": "Upper Gila",
+   "km2": 39349
+  },
+  {
+   "huc6": "150501",
+   "name": "Middle Gila",
+   "km2": 8507
+  },
+  {
+   "huc6": "150502",
+   "name": "San Pedro-Willcox",
+   "km2": 14048
+  },
+  {
+   "huc6": "150503",
+   "name": "Santa Cruz",
+   "km2": 21190
+  },
+  {
+   "huc6": "150601",
+   "name": "Salt",
+   "km2": 17733
+  },
+  {
+   "huc6": "150602",
+   "name": "Verde",
+   "km2": 17169
+  },
+  {
+   "huc6": "150701",
+   "name": "Lower Gila-Agua Fria",
+   "km2": 21143
+  },
+  {
+   "huc6": "150702",
+   "name": "Lower Gila",
+   "km2": 17903
+  },
+  {
+   "huc6": "150801",
+   "name": "Rio Sonoyta",
+   "km2": 7968
+  },
+  {
+   "huc6": "150802",
+   "name": "Rio De La Concepcion",
+   "km2": 333
+  },
+  {
+   "huc6": "150803",
+   "name": "Rio De Bavispe",
+   "km2": 4611
+  },
+  {
+   "huc6": "160101",
+   "name": "Upper Bear",
+   "km2": 7318
+  },
+  {
+   "huc6": "160102",
+   "name": "Lower Bear",
+   "km2": 12131
+  },
+  {
+   "huc6": "160201",
+   "name": "Weber",
+   "km2": 6442
+  },
+  {
+   "huc6": "160202",
+   "name": "Jordan",
+   "km2": 9857
+  },
+  {
+   "huc6": "160203",
+   "name": "Great Salt Lake",
+   "km2": 57996
+  },
+  {
+   "huc6": "160300",
+   "name": "Escalante Desert-Sevier Lake",
+   "km2": 42668
+  },
+  {
+   "huc6": "160401",
+   "name": "Humboldt",
+   "km2": 43835
+  },
+  {
+   "huc6": "160402",
+   "name": "Black Rock Desert",
+   "km2": 30340
+  },
+  {
+   "huc6": "160501",
+   "name": "Truckee",
+   "km2": 12358
+  },
+  {
+   "huc6": "160502",
+   "name": "Carson",
+   "km2": 10264
+  },
+  {
+   "huc6": "160503",
+   "name": "Walker",
+   "km2": 10218
+  },
+  {
+   "huc6": "160600",
+   "name": "Central Nevada Desert Basins",
+   "km2": 123605
+  },
+  {
+   "huc6": "170101",
+   "name": "Kootenai",
+   "km2": 12417
+  },
+  {
+   "huc6": "170102",
+   "name": "Pend Oreille",
+   "km2": 64559
+  },
+  {
+   "huc6": "170103",
+   "name": "Spokane",
+   "km2": 17051
+  },
+  {
+   "huc6": "170200",
+   "name": "Upper Columbia",
+   "km2": 57730
+  },
+  {
+   "huc6": "170300",
+   "name": "Yakima",
+   "km2": 15926
+  },
+  {
+   "huc6": "170401",
+   "name": "Snake Headwaters",
+   "km2": 14856
+  },
+  {
+   "huc6": "170402",
+   "name": "Upper Snake",
+   "km2": 78048
+  },
+  {
+   "huc6": "170501",
+   "name": "Middle Snake-Boise",
+   "km2": 85153
+  },
+  {
+   "huc6": "170502",
+   "name": "Middle Snake-Powder",
+   "km2": 10645
+  },
+  {
+   "huc6": "170601",
+   "name": "Lower Snake",
+   "km2": 30195
+  },
+  {
+   "huc6": "170602",
+   "name": "Salmon",
+   "km2": 36247
+  },
+  {
+   "huc6": "170603",
+   "name": "Clearwater",
+   "km2": 24320
+  },
+  {
+   "huc6": "170701",
+   "name": "Middle Columbia",
+   "km2": 29128
+  },
+  {
+   "huc6": "170702",
+   "name": "John Day",
+   "km2": 20534
+  },
+  {
+   "huc6": "170703",
+   "name": "Deschutes",
+   "km2": 27788
+  },
+  {
+   "huc6": "170800",
+   "name": "Lower Columbia",
+   "km2": 16128
+  },
+  {
+   "huc6": "170900",
+   "name": "Willamette",
+   "km2": 29690
+  },
+  {
+   "huc6": "171001",
+   "name": "Washington Coastal",
+   "km2": 17638
+  },
+  {
+   "huc6": "171002",
+   "name": "Northern Oregon Coastal",
+   "km2": 12964
+  },
+  {
+   "huc6": "171003",
+   "name": "Southern Oregon Coastal",
+   "km2": 34472
+  },
+  {
+   "huc6": "171100",
+   "name": "Puget Sound",
+   "km2": 42914
+  },
+  {
+   "huc6": "171200",
+   "name": "Oregon Closed Basins",
+   "km2": 45142
+  },
+  {
+   "huc6": "180101",
+   "name": "Northern California Coastal",
+   "km2": 26992
+  },
+  {
+   "huc6": "180102",
+   "name": "Klamath",
+   "km2": 40633
+  },
+  {
+   "huc6": "180200",
+   "name": "Upper Sacramento",
+   "km2": 19890
+  },
+  {
+   "huc6": "180201",
+   "name": "Lower Sacramento",
+   "km2": 52125
+  },
+  {
+   "huc6": "180300",
+   "name": "Tulare-Buena Vista Lakes",
+   "km2": 42498
+  },
+  {
+   "huc6": "180400",
+   "name": "San Joaquin",
+   "km2": 40987
+  },
+  {
+   "huc6": "180500",
+   "name": "San Francisco Bay",
+   "km2": 13845
+  },
+  {
+   "huc6": "180600",
+   "name": "Central California Coastal",
+   "km2": 34218
+  },
+  {
+   "huc6": "180701",
+   "name": "Ventura-San Gabriel Coastal",
+   "km2": 14303
+  },
+  {
+   "huc6": "180702",
+   "name": "Santa Ana",
+   "km2": 7197
+  },
+  {
+   "huc6": "180703",
+   "name": "Laguna-San Diego Coastal",
+   "km2": 10871
+  },
+  {
+   "huc6": "180800",
+   "name": "North Lahontan",
+   "km2": 11788
+  },
+  {
+   "huc6": "180901",
+   "name": "Mono-Owens Lakes",
+   "km2": 11332
+  },
+  {
+   "huc6": "180902",
+   "name": "Northern Mojave",
+   "km2": 61939
+  },
+  {
+   "huc6": "181001",
+   "name": "Southern Mojave",
+   "km2": 22958
+  },
+  {
+   "huc6": "181002",
+   "name": "Salton Sea",
+   "km2": 18558
+  }
+ ],
+ "lines": [
+  [
+   194,
+   10320
+  ],
+  [
+   19,
+   1457
+  ],
+  [
+   13,
+   2705
+  ],
+  [
+   1,
+   275
+  ]
+ ],
+ "basins_with_some_d3": {
+  "2026-10-27": 21,
+  "2026-12-15": 14
+ },
+ "masses": [
+  {
+   "states": {
+    "CA": 22.4,
+    "NV": 18.9,
+    "UT": 18.7,
+    "AZ": 13.1,
+    "OR": 12.5
+   },
+   "first": "2020-04-21",
+   "last": "2023-05-16",
+   "weeks": 161,
+   "peak": "2021-07-20",
+   "peak_share": 71.3,
+   "touched_share": 84.7,
+   "share_of_all": 29.6
+  },
+  {
+   "states": {
+    "AZ": 22.2,
+    "UT": 21.7,
+    "NV": 16.8,
+    "ID": 13.5,
+    "CO": 7.3
+   },
+   "first": "2002-04-09",
+   "last": "2005-06-14",
+   "weeks": 167,
+   "peak": "2003-08-26",
+   "peak_share": 45.2,
+   "touched_share": 67.6,
+   "share_of_all": 25.2
+  },
+  {
+   "states": {
+    "CA": 56.9,
+    "NV": 25.3,
+    "OR": 11.1,
+    "ID": 2.7,
+    "WA": 2.5
+   },
+   "first": "2012-06-26",
+   "last": "2017-02-14",
+   "weeks": 243,
+   "peak": "2015-08-25",
+   "peak_share": 36.9,
+   "touched_share": 46.4,
+   "share_of_all": 20.9
+  },
+  {
+   "states": {
+    "AZ": 32.5,
+    "UT": 18.9,
+    "CO": 16.2,
+    "NV": 10.5,
+    "NM": 10.3
+   },
+   "first": "2024-11-12",
+   "last": "2026-12-15",
+   "weeks": 110,
+   "peak": "2025-08-26",
+   "peak_share": 17.1,
+   "touched_share": 34.3,
+   "share_of_all": 5.0
+  },
+  {
+   "states": {
+    "AZ": 43.0,
+    "UT": 20.1,
+    "CO": 19.3,
+    "NM": 14.4,
+    "CA": 3.2
+   },
+   "first": "2018-01-30",
+   "last": "2019-03-19",
+   "weeks": 60,
+   "peak": "2018-07-10",
+   "peak_share": 19.6,
+   "touched_share": 23.1,
+   "share_of_all": 3.7
+  },
+  {
+   "states": {
+    "OR": 26.9,
+    "NV": 26.1,
+    "ID": 23.6,
+    "CA": 13.3,
+    "WY": 8.0
+   },
+   "first": "2001-04-03",
+   "last": "2002-06-18",
+   "weeks": 64,
+   "peak": "2001-09-25",
+   "peak_share": 23.7,
+   "touched_share": 25.3,
+   "share_of_all": 3.1
+  },
+  {
+   "states": {
+    "CO": 30.2,
+    "WY": 22.3,
+    "UT": 19.6,
+    "AZ": 18.6,
+    "NM": 9.3
+   },
+   "first": "2012-04-24",
+   "last": "2013-10-01",
+   "weeks": 76,
+   "peak": "2012-07-10",
+   "peak_share": 10.5,
+   "touched_share": 13.5,
+   "share_of_all": 2.3
+  },
+  {
+   "states": {
+    "CA": 64.2,
+    "AZ": 35.4,
+    "NV": 0.5,
+    "NM": 0.0,
+    "CO": 0.0
+   },
+   "first": "2007-03-13",
+   "last": "2008-01-01",
+   "weeks": 43,
+   "peak": "2007-07-10",
+   "peak_share": 10.5,
+   "touched_share": 10.5,
+   "share_of_all": 2.2
+  }
+ ],
+ "cities": {
+  "Seattle": [
+   395.1,
+   163.1
+  ],
+  "Portland": [
+   309.5,
+   378.3
+  ],
+  "Spokane": [
+   757.0,
+   250.3
+  ],
+  "Boise": [
+   750.1,
+   711.9
+  ],
+  "Salt Lake City": [
+   1036.8,
+   1088.2
+  ],
+  "Reno": [
+   356.8,
+   1084.6
+  ],
+  "Sacramento": [
+   191.9,
+   1154.5
+  ],
+  "Fresno": [
+   282.4,
+   1386.0
+  ],
+  "Los Angeles": [
+   328.7,
+   1715.7
+  ],
+  "Las Vegas": [
+   660.3,
+   1536.3
+  ],
+  "Phoenix": [
+   887.6,
+   1881.8
+  ],
+  "Tucson": [
+   973.0,
+   2056.4
+  ],
+  "Grand Junction": [
+   1289.9,
+   1317.9
+  ],
+  "Flagstaff": [
+   960.0,
+   1710.3
+  ],
+  "Eugene": [
+   227.9,
+   526.1
+  ],
+  "Klamath Falls": [
+   275.7,
+   753.5
+  ],
+  "Twin Falls": [
+   867.0,
+   854.6
+  ],
+  "Elko": [
+   722.5,
+   1021.6
+  ],
+  "St. George": [
+   824.6,
+   1471.5
+  ],
+  "Farmington": [
+   1288.7,
+   1582.2
+  ]
+ }
+}
