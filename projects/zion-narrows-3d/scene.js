@@ -78,8 +78,8 @@ export async function createScene(canvas, onBytes) {
   const rock = rockMaterial(shared), rockFlat = rockMaterial(shared, { FLAT: "" }), rockSweep = rockMaterial(shared, { SWEEP: "" }), scene = new THREE.Scene(), solid = new THREE.Group(), camera = new THREE.PerspectiveCamera(60, 1, 0.12, 14000);
   scene.add(solid);
   // The view from above opens on a rough copy of the block. loadFull() puts the full rock in its place.
-  const far = new Map(), first = rockMesh(new Reader(roughData), rough, rock);
-  solid.add(first);
+  const far = new Map(), coarse = rockMesh(new Reader(roughData), rough, rock);
+  solid.add(coarse);
   const dress = (kind) => {
     for (const o of solid.children) if (o.isRock) o.material = kind === "flat" ? rockFlat : kind === "sweep" ? rockSweep : rock; else if (o === world.land) o.material = kind === "sweep" ? o.sweep : o.plain;
   };
@@ -126,8 +126,8 @@ export async function createScene(canvas, onBytes) {
       if (m.part % 8 === 7) await new Promise((next) => setTimeout(next));   // lets a frame be drawn in between
     }
     solid.add(...far.values());
-    solid.remove(first);
-    first.geometry.dispose();
+    solid.remove(coarse);
+    coarse.geometry.dispose();
     swap(rocks, sharp);
     world.shadeStale = true;
     world.full = true;
