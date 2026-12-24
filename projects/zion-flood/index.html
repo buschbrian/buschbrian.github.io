@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="The flash flood of August 31, 2026 in Zion Canyon in 3D, modeled from radar rain and lidar and compared with the river gauge at Springdale.">
+  <meta name="theme-color" content="#121616">
+  <title>The 2026 Zion Canyon flood in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/zion-flood/">
+  <link rel="stylesheet" href="/projects/zion-flood/flood.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="view" role="img" aria-label="3D view of Zion Canyon during the flood"></canvas>
+
+<header>
+  <h1>The August 31, 2026 flood in Zion Canyon</h1>
+  <p>North Fork Virgin River and Pine Creek. <a href="/3d/#scenes">All 3D maps</a></p>
+</header>
+
+<div id="readout" role="status">
+  <div class="num"><span id="cfs">–</span> <small>cfs</small></div>
+  <div class="lbl">measured at the Springdale gauge</div>
+  <div class="lbl here">Modeled at this view: <b id="here">–</b> cfs</div>
+</div>
+
+<div id="dock">
+  <nav id="presets" aria-label="Camera presets">
+    <button type="button" data-p="falls">Waterfalls</button>
+    <button type="button" data-p="gauge">Gauge</button>
+    <button type="button" data-p="junction">Canyon Junction</button>
+    <button type="button" data-p="pine">Pine Creek</button>
+    <button type="button" data-p="patriarchs">Court of the Patriarchs</button>
+    <button type="button" data-p="temple">Temple of Sinawava</button>
+  </nav>
+  <div id="timeline">
+    <button type="button" id="play" aria-label="Play">Play</button>
+    <input id="time" type="range" min="0" max="180" step="1" value="0" aria-label="Time of day">
+    <output id="clock">13:00 MDT</output>
+  </div>
+  <details id="about">
+    <summary>What is measured, what is modeled</summary>
+    <ul>
+      <li><b>Measured:</b> flow at USGS gauge 09405500 (provisional record). Terrain from USGS 1 m lidar, imagery from NAIP aerial photos.</li>
+      <li><b>Modeled from radar rain adjusted to rain gauges:</b> river flow, water heights and waterfalls. Its settings were chosen on other storms, but its design was revised after seeing this one. <span id="modelnote"></span></li>
+      <li><b>Waterfalls:</b> positions come from terrain. They are not confirmed real waterfalls, and are drawn wider than life.</li>
+      <li><b>Pine Creek:</b> only the lowest 3.3 km is drawn. Above that it runs through a slot canyon too narrow for this terrain. Its water heights use the roughness fitted on the main river.</li>
+      <li><b>Drawing choices:</b> the river line is snapped to low ground and a channel cut into the terrain (several meters in a few spots). The model has no base flow, so before the storm the river and Pine Creek are drawn at low water. The color and texture of the cliffs are drawn in. The color of the flood water was matched by eye to my video from November 1, 2026, not from this day.</li>
+    </ul>
+    <p>Not for safety or trip planning.</p>
+  </details>
+</div>
+
+<div id="loading">Loading terrain…</div>
+<script type="module" src="/projects/zion-flood/main.js"></script>
+</body>
+</html>
