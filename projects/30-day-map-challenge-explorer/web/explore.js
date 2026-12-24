@@ -1038,7 +1038,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     $('labels').innerHTML = '';
     $('labels').className = 'hud ' + (w.labelTone ?? '');
     $('experience').classList.toggle('paper-hud', w.hudTone === 'paper');
-    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = undefined; }
+    for (const l of w.labels) { l.el = document.createElement('div'); l.el.className = 'label'; l.el.textContent = l.text; $('labels').appendChild(l.el); l._show = l._x = undefined; }
     nav.innerHTML = '';
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };
     if (solo) btn('Reset view', () => flyTo(w.view, 1.2));
