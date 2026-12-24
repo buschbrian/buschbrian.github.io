@@ -6,6 +6,8 @@ This note covers [the 3D scene](/projects/bonneville-lighthouses/) of twelve ima
 
 - **Imagined, and said so.** The page, both cards and the picture descriptions say that the lighthouses are imagined. The buildings follow the published sizes and the photographs of Utah temples and meetinghouses. The page calls them studies, not survey drawings. The sources are in the README of the scene's own repository.
 - **Life size.** Each lighthouse is as large as the building it follows, from 54 to 214 feet tall, and stands on USGS terrain. A visitor can zoom from the whole lake down to the doors. The whole-lake view stretches the land five times, and the page says that too.
+- **Two switches.** *Real locations* moves the buildings from their imagined hilltops to where they stand today, and *Lake* drains the lake or brings it back. The switches work together in any mix, and the building on screen goes along. The ward house follows a common type, not one building, so it has no real location. `?places=real` and `?lake=off` open the page with a switch already flipped.
+- **Loaded when asked for.** The files for the two switches come to about 16 MB. The page loads only `places.json` at the start and fetches the rest when a visitor needs it: 0.6 to 1.1 MB for the first flip of a switch, about 1.5 MB for each real location, and 0.2 to 0.6 MB for the photograph of a hilltop.
 - **A picture, not a survey.** The ground colors, brush and stones are drawn. Some present-day roads and cuts remain in the elevation data.
 - **One copy of three.js.** The page uses the copy in `projects/30-day-map-challenge-explorer/three/` through an import map, as the Lake Bonneville page does. `GLTFLoader`, `DRACOLoader`, `BufferGeometryUtils` and `SkeletonUtils` from the same release are now there too.
 - **Page styles apart from scene styles.** `style.css` is the scene's own file. `page.css` holds what the portfolio page adds: the link back, the About panel on small screens, the loading line and the picture that stands in without WebGL.
@@ -19,7 +21,7 @@ Paths on the left are in the `lake/` folder of the source. Paths on the right ar
 | Source | Here | Change |
 |---|---|---|
 | `app.js`, `site.js` | same names | Import paths, below |
-| `shade.js`, `style.css` | same names | None |
+| `town.js`, `shade.js`, `style.css` | same names | None |
 | `data/`, `models/`, `fonts/` | same names | None |
 | `three/draco/` | `three/draco/` | None |
 | `three/loaders/*.js` | `three/examples/jsm/loaders/` | None |
@@ -33,7 +35,7 @@ In `app.js` and `site.js`:
 sed -i '' -e 's#"./three/loaders/#"three/addons/loaders/#' -e 's#"./three/controls/#"three/addons/controls/#' -e 's#"./three/utils/#"three/addons/utils/#' app.js site.js
 ```
 
-`app.js` looks for these in `index.html`: `#c`, `#labels`, `#sub`, `#scale`, `#bar`, `#play`, `#clock`, `#t`, `#near`, `#home`, `#err`, and the `data-t` and `data-v` buttons. The text of `#sub` is also the caption for the whole-lake view.
+`app.js` looks for these in `index.html`: `#c`, `#labels`, `#sub`, `#scale`, `#bar`, `#play`, `#clock`, `#t`, `#near`, `#home`, `#err`, `#switches`, `#real`, `#lake`, and the `data-t` and `data-v` buttons. The text of `#sub` is also the caption for the whole-lake view.
 
 `.gitattributes` marks the data, model and font files as binary. Without that, Git can take a file such as `surface.u16` for text and change its line endings.
 

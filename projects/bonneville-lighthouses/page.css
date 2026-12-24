@@ -68,5 +68,5 @@ main { isolation: isolate; }
 #still { position: fixed; inset: 0; z-index: -1; display: none; width: 100%; height: 100%; object-fit: cover; }
 html:not([style]):has(#err:not([hidden])) { --ink: #f1ede2; --soft: #d3d6de; --panel: rgba(28, 36, 54, .74); --halo: rgba(10, 16, 30, .8); }
 html:not([style]) #err:not([hidden]) ~ #still { display: block; }
-html:not([style]):has(#err:not([hidden])) #bar { display: none; }
+html:not([style]):has(#err:not([hidden])) :is(#bar, #switches) { display: none; }
 html:not([style]) #err { top: auto !important; bottom: 24px; }
