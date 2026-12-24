@@ -1,4 +1,4 @@
-import { frame, gridAround } from "./ground.js";
+import { frame, gridAround, restart } from "./ground.js";
 import { openRuns } from "./runs.js";
 import { stage } from "./scene.js";
 import { downhill, fallLine, sample } from "./slope.js";
@@ -30,13 +30,14 @@ const COLORS = {
 };
 // What the check against real tree openings found for a run. pipeline/lines.py explains the classes.
 const SEAT = {
-  "on the run": r => r.offset === null ? "Satellite photos show the mapped line on cleared ground." : `The mapped line is about ${feet(Math.max(3, r.offset))} feet from the middle of the cut run.`,
+  "on the run": r => r.offset === null ? "Satellite photos show the mapped line on cleared ground." : `The mapped line is ${off(r.offset)} the middle of the cut run.`,
   "off to one side": () => "The mapped line may be near one edge of the cut run, so take the angle with care.",
   "in trees": () => "The mapped line passes through trees.",
   "glade": () => "This is a run among trees, so the line has no edges to check against.",
   "open ground": () => "This is open ground, so the position of the mapped line could not be checked.",
   "unknown": () => "The position of the mapped line could not be checked."
 };
+const off = m => m < 3.2 ? "within 10 feet of" : `about ${feet(m)} feet from`;
 const RATED_AS = { easy: "green", intermediate: "blue", advanced: "black", expert: "double black" };
 const LOOKS = [["Winter", 0], ["Photo", 1], ["Slope", 2], ["Facing", 3]];
 
@@ -53,7 +54,7 @@ function newest(job, act) {
 }
 
 const STOP = Symbol("stop"); // thrown when another resort was asked for, or when the page has already said what went wrong
-let view, data, place, resort, land, bare, soft, runs = [], byId = new Map(), picked = null, colors = "off", look = 0, depth = 0, framed = null, turnNow = 0, playing = 0, words = null, study = null, dropped = null, work = 0;
+let view, data, place, resort, land, bare, soft, runs = [], byId = new Map(), picked = null, colors = "off", look = 0, depth = 0, framed = null, turnNow = 0, playing = 0, words = null, study = null, dropped = null, lost = null, staged = false, settled = false, work = 0;
 
 async function load() {
   const [info, bytes] = await Promise.all(["runs.json", "runs.bin"].map(async (file, i) => {
@@ -118,6 +119,9 @@ async function open(slug, seconds = 2) {
   const all = runs.flatMap(r => r.lines.flatMap(l => l.points)), edge = (k, f) => f(...all.map(p => p[k]));
   view.open(place, Math.max(...all.map(p => Math.hypot(...p))));
   get("resort").value = slug;
+  finder();
+  say();
+  layout();
   get("load").hidden = false;
   get("load").textContent = `Loading ${resort.label}…`;
   let grid;
@@ -128,7 +132,7 @@ async function open(slug, seconds = 2) {
     if (mine === work) {
       console.error(error);
       stopStory();
-      get("load").replaceChildren("The terrain did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => open(slug, 0).catch(quit) }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
+      get("load").replaceChildren("The terrain did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => { restart(); open(slug, 0).catch(quit); } }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
     }
     throw STOP;
   }
@@ -148,9 +152,6 @@ async function open(slug, seconds = 2) {
   view.clearTags();
   for (const [name, x, y, z] of resort.peaks) if (/[a-z]/i.test(name)) view.label(`${name} ${whole.format(z * FT)} ft`, x, y, top(x, y) + 6, "peak");
   for (const { name, line } of resort.lifts) if (name) { const [x, y] = top(...line[0]) > top(...line.at(-1)) ? line[0] : line.at(-1); view.label(name, x, y, top(x, y) + 8, "lift"); }
-  finder();
-  say();
-  layout();
   get("load").hidden = true;
   lock(false);
   document.body.classList.add("ready");
@@ -201,7 +202,7 @@ function chart() {
   svg.setAttribute("aria-label", `Slope from the top of the run to the bottom. The ground reaches ${deg(Math.max(...here.map(h => h.slope || 0)))}. Along the run it reaches ${deg(Math.max(...here.map(h => Math.abs(h.pitch) || 0)))}.`);
 }
 function forget() {
-  study = dropped = null;
+  study = dropped = lost = null;
   view.dot("skier", null);
   view.dot("ball", null);
   view.stop("ski");
@@ -229,7 +230,7 @@ async function choose(id, seconds = 1.8) {
   const run = byId.get(id), points = run.drawn.flatMap(l => l.points), high = points.reduce((p, q) => q[2] > p[2] ? q : p), low = points.reduce((p, q) => q[2] < p[2] ? q : p);
   traces([run]);
   view.label(run.name || "Run with no name", high[0], high[1], high[2] + 6, "note");
-  await examine(run).catch(() => { if (picked === id) get("leaves").textContent = "The detailed terrain did not load, so there is no fall line for this run."; });
+  await examine(run).catch(error => { console.error(error); if (picked === id) { lost = id; say(); } });
   if (picked !== id) return;
   layout();
   // Look up the fall line, a little from one side, so that the slope and both lines show.
@@ -254,6 +255,7 @@ function release(spot) {
   const fall = trace(soft), plain = depth > 0 ? trace(bare) : null;
   dropped = spot;
   view.clearTags("fall");
+  view.sets.trace.clear();
   view.sets.snow.set(plain?.length > 1 ? [{ points: plain, thick: .6, look: () => BARE }] : []);
   if (fall.length < 3) { view.sets.fall.clear(); words = ["This place is too level for a fall line to start."]; return say(); }
   const long = (fall.length - 1) * 6, drop = fall[0][2] - fall.at(-1)[2], moved = plain ? apart(fall, plain) : null;
@@ -278,11 +280,13 @@ function say() {
   const fact = (value, name) => make("div", {}, make("dt", { textContent: name }), make("dd", { textContent: value }));
   get("facts").replaceChildren(fact(deg(run.pitch), "steepest 100 m along the run"), fact(deg(run.ground), "slope of the ground there"), fact(run.off === null ? "–" : deg(run.off), "middle angle off the fall line"));
   const leaves = get("leaves");
-  if (!study?.fall) leaves.textContent = "Working out the fall line…";
+  get("ski").disabled = !study?.fall;
+  if (lost === run.id) leaves.replaceChildren("The detailed terrain did not load, so there is no fall line for this run. ", make("button", { type: "button", textContent: "Try again", onclick: () => { restart(); choose(run.id, 0); } }));
+  else if (!study?.fall) leaves.textContent = "Working out the fall line…";
   else {
     const snow = depth > 0 ? ` with ${(depth * FT).toFixed(1)} feet of snow` : " on bare ground";
     const main = study.fall.length < 3 ? "The top of this run is too level for a fall line to start." : study.leave === null ? `The fall line from the top stays within 100 feet of the run${snow}.` : `The fall line from the top leaves the run after about ${feet(Math.max(10, study.leave))} feet and gets ${feet(study.far)} feet away${snow}.`;
-    leaves.textContent = main + (study.moved === null || study.fall.length < 3 ? "" : study.moved < 5 ? " The snow hardly moves it." : ` The snow moves it by up to ${feet(study.moved)} feet.`) + " " + (run.lidar === null ? SEAT[run.seat](run) : `Lidar puts the mapped line about ${feet(Math.max(3, run.lidar))} feet from the middle of the cut run.`) + (run.trace ? " The green line is that middle, traced from lidar alone." : "");
+    leaves.textContent = main + (study.moved === null || study.fall.length < 3 ? "" : study.moved < 5 ? " The snow hardly moves it." : ` The snow moves it by up to ${feet(study.moved)} feet.`) + " " + (run.lidar !== null ? `Lidar puts the mapped line ${off(run.lidar)} the middle of the cut run.` : run.trace && run.seat !== "in trees" ? "" : SEAT[run.seat](run)) + (run.trace ? " The green line is the middle of the opening in the trees, traced from lidar alone." : "");
   }
 }
 function finder() {
@@ -325,12 +329,18 @@ function spread(box) {
   const [a, b] = marks.map(m => m.getBoundingClientRect()), over = a.right + 6 - b.left;
   if (over > 0) { marks[0].style.marginLeft = `${-over / 2}px`; marks[1].style.marginLeft = `${over / 2}px`; }
 }
+// Setting the snow stops the story. A fall line that starts from an open slope stays, and is traced again.
+function soak(value) {
+  if (dropped) { stopStory(true); staged = false; words = null; } else stopStory();
+  setDepth(value);
+  say();
+}
 async function marks() {
-  const { slug } = resort, box = get("marks"), [near] = STATIONS[slug];
+  const mine = work, { slug } = resort, box = get("marks"), [near] = STATIONS[slug];
   const add = (metres, text, title) => {
     const b = make("button", { type: "button", textContent: text, title }), at = Math.min(1, metres / DEEPEST);
     b.style.left = `${at * 100}%`;
-    b.onclick = () => { stopStory(); setDepth(Math.min(DEEPEST, metres)); say(); };
+    b.onclick = () => soak(Math.min(DEEPEST, metres));
     box.append(b);
     spread(box);
   };
@@ -339,7 +349,7 @@ async function marks() {
   add(march, small.matches ? "March 1" : "Usual March 1", `${(march * FT).toFixed(1)} feet, the middle depth on March 1 at the ${near.name} station, ${near.years.join(" to ")}`);
   try {
     const now = await readDepth(slug);
-    if (resort.slug === slug) add(now.metres, "Now", `${(now.metres * FT).toFixed(1)} feet at the ${now.station.name} station on ${now.date}`);
+    if (mine === work) add(now.metres, "Now", `${(now.metres * FT).toFixed(1)} feet at the ${now.station.name} station on ${now.date}`);
   } catch { /* the slider still works without today's depth */ }
 }
 
@@ -360,35 +370,47 @@ const STORY = [
   [11, async () => { if (await visit("park-city", "Aplande", 2)) ski(); }, "A resort’s trail map is a painting, not a survey. On Park City’s map, Aplande slants about 40° away from straight down the page. On the ground it follows the fall line almost all the way, about 4° off."],
   [11, async () => {
     if (!await visit("park-city", null, 2.6)) return;
+    staged = true;
     view.shared.uPick.value = NOBODY;
     traces(runs);
   }, "The green lines are openings in the forest that lidar shows, traced without the map. At the nine resorts that were checked, 89% of their length is on a mapped run. Wide bowls and places where runs join have no line."],
   [12, async () => {
     const mine = playing;
     if (!await visit("snowbasin", null, 0)) return;
-    setDepth(2);
+    staged = true;
+    setDepth(1.85);
     while (latest.has("comb")) await new Promise(done => setTimeout(done, 30));
     if (playing !== mine) return;
     const [x, y] = place.to(-111.86345, 41.20345);
     const lines = release({ x, y });
     framed = () => view.fit(lines.flatMap(l => l.slice(0, 150)), { turn: 40, pitch: 38, pad: 1.15 });
     view.go(framed(), 3);
-  }, "Snow fills hollows and thins on ridges. In a simple model, six feet of it turns the fall line by about 1.5° at the middle place on the runs, and by more than 6° at one place in ten. Near a crest, that can send it a different way. Gray is bare ground, blue is with snow."],
+  }, "Snow fills hollows and thins on ridges. In a simple model, six feet of it turns the fall line by about 1.5° at a typical place on the runs, and by more than 6° at one place in ten. Near a crest, that can send it a different way. Gray is bare ground, blue is with snow."],
   [0, () => { setDepth(0); return visit("alta", null, 2.6); }, null]
 ];
-function stopStory() {
+// staged: the story has drawn lines or snow that only its own words explain. They go when the story stops.
+// With keep, the picture and the words stay, so that a reader can look around in them.
+function stopStory(keep) {
   clearTimeout(playing);
   playing = 0;
-  words = null;
   get("play").textContent = "Play the story";
+  if (keep) return;
+  words = null;
+  if (!staged) return;
+  staged = false;
+  forget();
+  view.shared.uPick.value = -1;
+  setDepth(0);
 }
 async function play(step = 0) {
   const [seconds, act, text] = STORY[step], mine = playing = {};
   words = text;
+  staged = settled = false;
   if (!step) setDepth(0);
   get("play").textContent = "Stop";
   await act();
   if (playing !== mine) return;
+  settled = true;
   if (!text) { stopStory(); return say(); }
   say();
   layout();
@@ -414,9 +436,9 @@ function buttons(root, list, act, on) {
 async function start() {
   data = await load();
   view = stage(get("map"), {
-    small: small.matches, plain: on => { get("plain").hidden = !on; }, touched: () => { framed = null; get("tip").hidden = true; if (playing) { stopStory(); say(); } },
+    small: small.matches, plain: on => { get("plain").hidden = !on; }, touched: () => { framed = null; get("tip").hidden = true; if (playing) { stopStory(settled); say(); } },
     hovered: (spot, x, y) => tip(under(spot), x, y),
-    clicked: (spot, x, y) => { if (!spot || !land) return; words = null; const run = under(spot); tip(null); if (run) choose(run.id); else release(spot); }
+    clicked: (spot, x, y) => { if (!spot || !land) return; words = null; staged = false; const run = under(spot); tip(null); if (run) choose(run.id); else release(spot); }
   });
   get("resort").replaceChildren(...data.map(r => make("option", { value: r.slug, textContent: r.label })));
   buttons("colors", Object.entries(COLORS).map(([k, c]) => [c.name, k]), k => { colors = k; paint(); }, colors);
@@ -424,7 +446,7 @@ async function start() {
   view.sets.hachures.uniforms.uFade.value = .8;
   get("resort").onchange = e => { stopStory(); open(e.target.value, 0).catch(quit); };
   get("run").onchange = e => { stopStory(); choose(e.target.value === "" ? null : +e.target.value); };
-  get("depth").oninput = e => { stopStory(); setDepth(+e.target.value); say(); };
+  get("depth").oninput = e => soak(+e.target.value);
   get("play").onclick = () => { if (playing) { stopStory(); say(); } else play().catch(quit); };
   get("ski").onclick = ski;
   get("back").onclick = get("reset").onclick = () => { stopStory(); choose(null); };

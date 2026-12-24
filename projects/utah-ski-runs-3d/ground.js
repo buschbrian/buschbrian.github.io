@@ -23,15 +23,16 @@ export function frame(lon0, lat0) {
 
 // A few workers share one waiting line. The job that matters most goes first.
 const waiting = new Map(), line = [];
-let next = 0, workers = null;
+let next = 0, workers = null, photos = 0;
 function feed() {
   workers ||= Array.from({ length: Math.min(4, Math.max(2, (navigator.hardwareConcurrency || 4) - 1)) }, () => {
     const worker = new Worker(new URL("./tile-worker.js", import.meta.url), { type: "module" });
     worker.busy = 0;
     worker.onmessage = ({ data }) => {
-      const { resolve, reject } = waiting.get(data.id);
+      const { resolve, reject, work } = waiting.get(data.id);
       waiting.delete(data.id);
       worker.busy--;
+      if (work.urls) photos--;
       if (data.error) reject(new Error(data.error)); else resolve(data.missing ? null : data);
       feed();
     };
@@ -40,11 +41,14 @@ function feed() {
   while (line.length) {
     const worker = workers.reduce((a, b) => a.busy <= b.busy ? a : b);
     if (worker.busy >= 4) return;
-    let best = 0;
-    for (let i = 1; i < line.length; i++) if (line[i].rank() < line[best].rank()) best = i;
+    // Photos never take every place, so a photo server that hangs does not hold up the terrain.
+    let best = -1;
+    for (let i = 0; i < line.length; i++) if ((!line[i].work.urls || photos < workers.length * 3) && (best < 0 || line[i].rank() < line[best].rank())) best = i;
+    if (best < 0) return;
     const [job] = line.splice(best, 1);
     if (job.rank() === Infinity) { job.reject(new Error("skipped")); continue; }
     worker.busy++;
+    if (job.work.urls) photos++;
     waiting.set(job.id, job);
     worker.postMessage({ id: job.id, ...job.work });
   }
@@ -54,6 +58,16 @@ const ask = (work, rank = () => 0) => new Promise((resolve, reject) => { line.pu
 // The last few tiles are kept, so that the drawing and the fall lines share them. The browser keeps the rest on disk.
 const kept = new Map(), MOST = 40;
 let detail = 128;
+// Before another try: drop the requests that may hang, so that the new ones start at once.
+export function restart() {
+  for (const worker of workers || []) worker.terminate();
+  workers = null;
+  photos = 0;
+  const left = [...waiting.values(), ...line.splice(0)];
+  waiting.clear();
+  kept.clear();
+  for (const job of left) job.reject(new Error("skipped"));
+}
 function heights(z, x, y, cell, rank) {
   const key = `${z}/${x}/${y}`;
   let tile = kept.get(key);
@@ -116,21 +130,23 @@ export function ground(place, { small, uniforms, changed }) {
     const { z, x, y } = node, deep = Math.min(LAST, z > 12 ? z + 1 : z), n = 2 ** (deep - z);
     const urls = Array.from({ length: n * n }, (_, i) => PHOTO(deep, x * n + i % n, y * n + Math.floor(i / n)));
     let answer;
+    const again = () => { node.plain = (node.plain || 0) + 1; setTimeout(() => { if (!gone && !node.dropped) photo(node); }, Math.min(60, 1.5 * 2 ** node.plain) * 1000); };
     try { answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + node.far / node.size); } catch {
       if (gone || node.dropped) return;
-      node.plain = (node.plain || 0) + 1;
-      changed();
-      setTimeout(() => { if (!gone && !node.dropped) photo(node); }, Math.min(60, 1.5 * 2 ** node.plain) * 1000);
-      return;
+      again();
+      return changed();
     }
     if (gone || node.dropped) return answer?.picture.close();
-    node.plain = 0;
+    // A photo with a part missing is shown, and asked for again.
+    if (answer?.failed) again(); else node.plain = 0;
     changed();
     if (!answer) return;
     const picture = new THREE.Texture(answer.picture);
     Object.assign(picture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, flipY: false, needsUpdate: true });
     picture.onUpdate = () => { answer.picture.close(); picture.onUpdate = null; };
-    node.mesh.material.uniforms.uPhoto.value = picture;
+    const { uPhoto } = node.mesh.material.uniforms;
+    if (uPhoto.value !== blank) uPhoto.value.dispose();
+    uPhoto.value = picture;
     node.mesh.material.uniforms.uHasPhoto.value = 1;
     changed();
   }
@@ -248,5 +264,5 @@ export function ground(place, { small, uniforms, changed }) {
     }
     return null;
   }
-  return { group, choose, height, count: () => nodes.size, dispose() { gone = true; for (const n of [...nodes.values()]) drop(n); } };
+  return { group, choose, height, count: () => nodes.size, dispose() { gone = true; for (const n of [...nodes.values()]) drop(n); blank.dispose(); } };
 }

@@ -80,7 +80,7 @@ async function photo({ urls }) {
   if (!found && failed) throw new Error("No photo");
   if (!found) return [{ missing: true }];
   const picture = sheet.transferToImageBitmap();
-  return [{ picture }, [picture]];
+  return [{ picture, failed }, [picture]];
 }
 
 onmessage = async ({ data }) => {
