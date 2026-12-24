@@ -250,6 +250,14 @@ export function stage(root, { touched, hovered }) {
   }
   function tags() {
     const taken = [...panels], dist = controls.getDistance();
+    const name = (lake, label) => {
+      const far = label.kind === "lake", wanted = labelsOn && (far ? dist > 200 : dist < (label.kind === "dam" ? 460 : 330));
+      const y = wanted && lake.topAt(label.x, label.z), spot = wanted && onScreen(label.x, y, label.z);
+      seen(label, Boolean(spot) && !(dist < 80 && hidden(lake, label.x, y + .05, label.z)) && put(label, spot[0], spot[1] - (label.kind === "water" || far ? 0 : 7), taken));
+    };
+    // In a close-up the towns come first, then the years, then the other names.
+    const early = label => dist < 60 && label.kind === "town";
+    for (const lake of Object.values(lakes)) for (const label of lake.tags) if (early(label)) name(lake, label);
     for (const lake of Object.values(lakes)) {
       // The year of each line, along a slope that the place picks out.
       const close = lake.close, on = labelsOn && close?.slope && lake.uniforms.uFineOn.value > .6 && !playing && dist < 60;
@@ -264,11 +272,7 @@ export function stage(root, { touched, hovered }) {
       }
       for (; k < lake.years.length; k++) seen(lake.years[k], false);
     }
-    for (const lake of Object.values(lakes)) for (const label of lake.tags) {
-      const far = label.kind === "lake", wanted = labelsOn && (far ? dist > 200 : dist < (label.kind === "dam" ? 460 : 330));
-      const y = wanted && lake.topAt(label.x, label.z), spot = wanted && onScreen(label.x, y, label.z);
-      seen(label, Boolean(spot) && !(dist < 80 && hidden(lake, label.x, y + .05, label.z)) && put(label, spot[0], spot[1] - (label.kind === "water" || far ? 0 : 7), taken));
-    }
+    for (const lake of Object.values(lakes)) for (const label of lake.tags) if (!early(label)) name(lake, label);
   }
   // Walk up the slope and note where the ground first passes each line.
   function yearsOn(lake) {

@@ -47,7 +47,8 @@ function write() {
     const area = view.lakes[k].area(feet);
     let top = 0;
     if (on) lake.back(d, (from, to) => { top = to; });
-    cell("bare").textContent = on && top > feet ? `${thousand(view.lakes[k].area(top) - area)} acres left dry` : "";
+    const bare = on && top > feet ? view.lakes[k].area(top) - area : 0;
+    cell("bare").textContent = bare < 500 ? "" : `${thousand(bare)} acres left dry`;
     cell("since").textContent = on ? standing(lake, d) : "";
   }
 }
@@ -284,18 +285,25 @@ async function start() {
   view.arrange(false);
   view.names();
   get("time").max = records.mead.last;
-  day = options.has("day") ? Math.min(records.mead.last, Math.max(0, dayOf(options.get("day")) || 0)) : records.mead.last;
+  const asked = dayOf(options.get("day"));
+  day = Number.isNaN(asked) ? records.mead.last : Math.min(records.mead.last, Math.max(0, asked));
 
   for (const [id, { name: label }] of Object.entries(CLOSE)) {
     const button = document.createElement("button");
     button.type = "button"; button.textContent = label; button.dataset.place = id; button.dataset.lake = records.closeups.places[id].lake;
     button.addEventListener("click", () => { halt(); get("tip").hidden = true; open(button.dataset.lake, close === id ? "" : id); });
+    button.addEventListener("focus", () => button.scrollIntoView({ block: "nearest", inline: "nearest" }));
     get("places").append(button);
   }
   for (const button of document.querySelectorAll("#views button")) button.addEventListener("click", () => { halt(); get("tip").hidden = true; open(button.dataset.view); });
   get("tour").addEventListener("click", tour);
   get("play").addEventListener("click", play);
-  get("time").addEventListener("input", event => { if (busy) { const at = +event.target.value; halt(); day = at; } get("tip").hidden = true; setDay(+event.target.value); });
+  get("time").addEventListener("input", event => {
+    const at = +event.target.value; // stopping the playback writes its own day to the slider
+    if (busy) halt();
+    get("tip").hidden = true;
+    setDay(at);
+  });
   get("time").addEventListener("keydown", event => {
     // One day at a time would take all year. Arrow keys move by a month and the page keys by a year.
     const move = { ArrowLeft: -30, ArrowDown: -30, ArrowRight: 30, ArrowUp: 30, PageUp: 365, PageDown: -365 }[event.key];
@@ -319,11 +327,11 @@ async function start() {
   addEventListener("resize", () => { clearTimeout(settle); settle = setTimeout(() => { if (busy) halt(); get("tip").hidden = true; refresh(); view.arrange(view.tall()); view.setDay(day); view.place(close ? poseOf(close) : view.home(name, LOOKS)); }, 160); });
 
   view.start();
-  const place = options.get("place"), first = options.get("lake");
+  const wanted = options.get("place"), place = Object.hasOwn(CLOSE, wanted) ? wanted : "", first = options.get("lake");
   setDay(day);
   refresh();
   view.arrange(view.tall());
-  await open(place in CLOSE ? records.closeups.places[place].lake : ORDER.includes(first) ? first : "both", place in CLOSE ? place : "", { still: true });
+  await open(place ? records.closeups.places[place].lake : ORDER.includes(first) ? first : "both", place, { still: true });
   get("load").hidden = true;
   document.body.classList.add("ready");
 }

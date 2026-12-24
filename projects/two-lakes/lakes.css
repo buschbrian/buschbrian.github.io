@@ -147,6 +147,7 @@ dialog p + p { margin-top: 10px; }
   #key span:nth-child(2) { display: none; }
   #places { flex-wrap: nowrap; overflow-x: auto; margin-top: 5px; scrollbar-width: none; }
   #places button { flex: none; min-height: 36px; }
+  #places button:focus-visible { outline-offset: -3px; }
   .touring #key, .touring #places { display: none; }
   .tools { z-index: 1; right: 18px; top: auto; bottom: 115px; box-shadow: none; }
   #labels { display: none; }
