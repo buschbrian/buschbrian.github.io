@@ -4,6 +4,7 @@
 // The cliff tops and benches in the lidar place the contacts to within a few meters. The joints, beds, stains and small relief are drawn in.
 // Bed heights are in meters in the trailhead's frame: x east, y north, z above 1600 m, from 481000 E 4235000 N.
 import * as THREE from "three";
+import { layers } from "./data.js";
 import { TILT, TOPS, relief, st } from "./rock-shape.js";
 export { TILT, TOPS, relief };
 const { min, max, hypot, floor } = Math;
@@ -11,33 +12,7 @@ const f1 = (v) => v.toFixed(4);
 
 // Poly Haven scans (CC0), three numbers a pixel: slope across, slope up and brightness
 const SCANS = ["marble_cliff_05", "marble_cliff_04", "marble_cliff_03", "cliff_side", "rock_surface"];
-let scans = null;
-export function rockScans(base, aniso) {
-  return (scans ??= (async () => {
-    const loader = new THREE.TextureLoader(),
-      pics = await Promise.all(SCANS.map((n) => loader.loadAsync(base + "tex/rock_" + n + ".jpg"))),
-      n = 1024,
-      c = document.createElement("canvas");
-    c.width = c.height = n;
-    const x = c.getContext("2d", { willReadFrequently: true }),
-      d = new Uint8Array(n * n * 4 * pics.length);
-    x.translate(0, n);
-    x.scale(1, -1);
-    pics.forEach((t, i) => {
-      x.drawImage(t.image, 0, 0, n, n);
-      d.set(x.getImageData(0, 0, n, n).data, i * n * n * 4);
-      t.dispose();
-    });
-    const t = new THREE.DataArrayTexture(d, n, n, pics.length);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.generateMipmaps = true;
-    t.anisotropy = min(8, aniso);
-    t.needsUpdate = true;
-    return { value: t };
-  })());
-}
+export const rockScans = (load) => Promise.all(SCANS.map((n) => load("tex/rock_" + n + ".jpg"))).then(layers);
 
 // How soaked the walls are, from the rain record. x: how far down the streaks have come, y: how wet the rock is now, both 0 to 1.
 // Rain fills both, a little late, as water takes time to gather and run down. The rock dries over the next hour and the streaks keep their length longer. The rates are chosen by eye.

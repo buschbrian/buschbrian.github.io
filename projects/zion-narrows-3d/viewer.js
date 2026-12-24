@@ -204,14 +204,29 @@ export async function start(onBytes) {
     wake(4);
     if (f.t >= 1) { camera.position.copy(b.p); flight = null; f.done(); }
   }
-  let busy = false;
-  async function go(next, at = k, seconds = 1) {
-    if (busy) return;
+  let busy = false, going = null;
+  function go(next, at, seconds) {
+    if (!busy) return going = travel(next, at, seconds);
+    if (!waiting) return null;
+    if (at !== undefined) jump(at);
+    return going;
+  }
+  async function travel(next, at, seconds = 1) {
     busy = true;
-    nav?.setEnabled(false);
-    setAuto(false);
-    held.clear();
     try {
+      if (next === "river" && !world.full) {
+        // The way down ends at the place chosen last while the walls load.
+        if (at !== undefined) jump(at);
+        at = undefined;
+        waiting = true;
+        await full;
+        waiting = false;
+        note("");
+      }
+      at ??= k;
+      nav?.setEnabled(false);
+      setAuto(false);
+      held.clear();
       if (next === "river") {
         setMode("river");
         const p = putDown(at);
@@ -235,6 +250,7 @@ export async function start(onBytes) {
         tell("The view from above.");
       }
       facts = 1;
+      arriving = false;
       share();
     } finally { busy = false; wake(5); }
   }
@@ -375,8 +391,9 @@ export async function start(onBytes) {
     $("caption").classList.toggle("on", Boolean(text));
     if (ms) setTimeout(() => { if ($("caption").textContent === text) note(""); }, ms);
   }
+  let arriving = ask.get("view") !== "above";   // the address keeps what it asked for until the first way down ends
   function share() {
-    if (shot) return;
+    if (shot || arriving) return;
     const u = new URL(location.href);
     u.search = `?place=${round(k)}&time=${round(minutes)}&day=${day}${mode === "above" ? "&view=above" : ""}${ask.has("local") ? "&local" : ""}`;
     history.replaceState(null, "", u);
@@ -398,7 +415,7 @@ export async function start(onBytes) {
   for (const n of ["pointerup", "pointercancel"]) chart.addEventListener(n, () => { drag = false; share(); });
   $("to-above").addEventListener("click", () => { if (mode !== "above") go("above"); });
   $("to-river").addEventListener("click", () => { if (mode !== "river") go("river"); });
-  $("walk").addEventListener("click", async () => { if (mode !== "river") await go("river"); setAuto(!auto); });
+  $("walk").addEventListener("click", async () => { if (mode !== "river") await go("river"); if (mode === "river") setAuto(!auto); });
   $("hide").addEventListener("click", () => {
     const bare = root.classList.toggle("bare");
     $("hide").setAttribute("aria-expanded", String(!bare));
@@ -510,8 +527,10 @@ export async function start(onBytes) {
   }
   requestAnimationFrame(tick);
 
-  // Plants and stones come after the first picture.
-  const plants = (async () => {
+  // The full rock comes after the first picture, and the plants, stones and sharp photographs after that.
+  let waiting = false, got = 0;
+  const full = world.loadFull((n) => { got += n; if (waiting) note(`Loading the canyon walls… ${(got / 1e6).toFixed(0)} MB`); }).then(() => { facts = 1; wake(6); });
+  const plants = full.then(async () => {
     world.leaves = await makeLeaves(world);
     scene.add(world.leaves.group);
     solid.add(world.leaves.wood);
@@ -523,10 +542,14 @@ export async function start(onBytes) {
     world.shadeStale = true;
     if (mode === "river") arrive();
     wake(6);
-  })().catch((error) => { console.warn("plants", error); });
-  if (still() || ask.has("shot")) await plants;
-
-  if (ask.get("view") === "above") { setNav(first.target); facts = 1; } else { if (!still()) await wait(900); await go("river", k, 1.15); }
+    await world.sharpen();
+    wake(6);
+  }).catch((error) => { console.warn("plants", error); });
+  setNav(first.target);
+  facts = 1;
+  if (shot) await plants;
+  if (ask.get("view") !== "above") { if (!still()) await wait(900); await go("river", undefined, 1.15); }
+  await full;
   if (ask.has("lidar")) await setDots(true);
   window.narrows = { world, go, jump, setTime, setDay, setDots, look, aim, wake, get k() { return k; } };
   if (shot) {

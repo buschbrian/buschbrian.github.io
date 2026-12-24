@@ -70,6 +70,7 @@ The page writes these parts into the address when you stop walking, so a place c
 | Vehicle paint, mud, glass, shadows underneath | `vehicles.js` (`cars.js` stands in if the models do not load) | Nothing |
 | Vehicle models | `pack_vehicles.py` | `pack_vehicles.py`, in Blender |
 | Canyon layout, light, time bar | `scene.js` | Nothing |
+| The small files the canyon opens with, in `../data/` | `pack_first.py` | `pack_first.py` |
 | Trail view: puts its parts together, and the address | `trail.js` | Nothing |
 | Trail view: loads the ground and the flood, and answers height, level and depth at a place | `trail-data.js` | Nothing |
 | Trail view: ground, rock and plants along the way | `trail-ground.js` | Nothing |
@@ -115,6 +116,7 @@ uv run --no-project --python ../local/venv python pack_runoff.py
 uv run --no-project --python ../local/venv python pack_trail_water.py a50
 uv run --no-project --python ../local/venv python pack_trail_facts.py a50 a50clog
 uv run --no-project --python ../local/venv python pack_trail_stream.py
+uv run --no-project --python ../local/venv python pack_first.py
 ```
 
 This replaces `work/flood_a50.npz` with the same numbers and adds `work/books_a50.npz`. For another amount of rain, change `0.5` and use a new name in place of `a50` on every line.
@@ -145,6 +147,8 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 6. `pack_storm.py`
 7. `pack_sky.py`, which traces the sky over the wash through the storm and writes `sky.bin` beside the page's code, in Git
 8. `pack_runoff.py`, which traces storm water off the slickrock for the trailhead and canyon views. It reads only the page data, so it also runs without the lidar tiles
+
+`pack_first.py` comes after all of these. It packs what the canyon view needs to open, 2.9 MB, into `projects/grand-wash-flood/data/`, which is in Git. Run it again whenever `meta.json`, `storm.json`, a canyon grid, a canyon photo or a scan changes. The page reads these files from `data/` even with `?local`.
 
 The trail view's ground comes after step 8, before its water above:
 

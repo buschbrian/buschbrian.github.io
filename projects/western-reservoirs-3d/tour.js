@@ -12,7 +12,7 @@ export const STEPS = [
   { view: "reservoirs", month: [5, 10], seconds: 9, look: spot(-20, 330, 620, 10, 30),
     about: "American Falls Reservoir", title: "One summer on the Snake River", text: "American Falls Reservoir goes from 81% full in April to 4% in September. Its water irrigates farms on the Snake River Plain." },
   { view: "reservoirs", month: [10, 10], seconds: 9, look: spot(-70, -385, 820, -8, 27, 45),
-    title: "The two largest are mostly empty", text: "Lake Mead is 24% full and Lake Powell is 20%. About half of all the empty space on this map is in these two cylinders." },
+    title: "The two largest are mostly empty", text: "Lake Mead is 24% full and Lake Powell is 20%, as shares of listed capacity. About half of all the empty space on this map is in these two cylinders." },
   { view: "powell", month: [0, 10], seconds: 13, look: s => s.home(),
     title: "Inside Lake Powell", text: "The orange ground would be under water if the lake were full. The level drops 27 feet from November to September." },
   { view: "powell", month: [10, 10], seconds: 10, look: s => s.close(),

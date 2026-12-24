@@ -4,7 +4,7 @@
 const VERSION = "v1", HOME = new URL("data/", import.meta.url);
 const LARGE = ["localhost", "127.0.0.1"].includes(globalThis.location?.hostname) && new URLSearchParams(location.search).has("local")
   ? new URL("local/web/", import.meta.url) : `https://pub-e65a81073d974c6a9353c7b1c332b5e9.r2.dev/zion-narrows-3d/${VERSION}/`;
-export const address = (name) => new URL(name, /^(block|near|leaf|dots\d*\.bin|photo|far\.(bin|webp))/.test(name) ? LARGE : HOME).href;
+export const address = (name) => new URL(name, /^(block|near|leaf|dots\d*\.bin|photo\.|far\.(bin|webp))/.test(name) ? LARGE : HOME).href;
 
 export async function bytes(name, onBytes) {
   const reply = await fetch(address(name));
@@ -21,6 +21,13 @@ export const json = async (name) => {
   if (!reply.ok) throw new Error(name + " did not load (" + reply.status + ")");
   return reply.json();
 };
+
+// Puts a new picture into a texture that is already in use.
+export function swap(old, next) {
+  old.dispose();
+  old.image = next.image;
+  old.needsUpdate = true;
+}
 
 export class Reader {
   constructor(data, at = 0) { this.data = data; this.at = at; }

@@ -1,13 +1,24 @@
 // Day 6, Vintage: Holmes's Zion, redrawn from USGS 3DEP after W. H. Holmes's 1882 plate
 // ("The Temples and Towers of the Virgen," Atlas Sheet IV in C. E. Dutton's Monograph).
 // Stands at Dutton's crest station looking N6.6°E across the Virgin River toward West Temple,
-// Zion Canyon, and East Temple. Renders real 3DEP terrain in a live pen-and-ink / lithograph
-// wash shader that crossfades into sunlit Navajo sandstone, with a carried lens showing the
-// sandstone terrain directly through the 1882 drawing.
+// Zion Canyon, and East Temple. Draws the terrain with pen strokes and two flat tints, in the colors
+// of the plate, and fades into sunlit Navajo sandstone. A carried lens shows the sandstone through the
+// drawing. The full scene at /projects/holmes-zion-3d/ uses the same pen on finer data.
 
-const PAPER = '#efe8d8';
-const INK = '#241e18';
-const WASH = '#a8a288';
+const PAPER = '#fdecc3';
+const BUFF = '#eccb8b';
+const OLIVE = '#997d4a';
+const INK = '#1b140c';
+const NOISE = `
+  float hash21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+  float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f *= f * (3.0 - 2.0 * f);
+    return mix(mix(hash21(i), hash21(i + vec2(1, 0)), f.x), mix(hash21(i + vec2(0, 1)), hash21(i + vec2(1)), f.x), f.y); }
+  // Two tints over paper. The darker one breaks up on the grain of the stone.
+  vec3 tints(vec3 paper, vec3 buff, vec3 olive, float pale, float dark, vec2 at) {
+    float grain = noise(at * 1.25) * 0.65 + noise(at / 1.9 + 9.0) * 0.35;
+    float o = clamp(dark * (0.88 + 0.24 * smoothstep(0.25, 0.75, grain)), 0.0, 1.0) * smoothstep(0.0, 0.35, dark + grain * 0.18);
+    return mix(mix(paper, buff, clamp(pale * (0.86 + 0.22 * grain), 0.0, 1.0)), olive, o);
+  }`;
 const WATER = '#55707e';
 
 // Asked for as soon as the page opens on this day, before the shared terrain is ready.
@@ -69,6 +80,12 @@ export default async function build(ctx) {
   geo.computeBoundingSphere();
 
   const SUN = new THREE.Vector3(-Math.cos(35 * Math.PI / 180), Math.sin(35 * Math.PI / 180), 0.08).normalize();
+  // The width of a pixel, in device pixels per point and in radians, for lines that keep one width.
+  const pixel = { value: 1 }, angle = { value: 0.001 };
+  const measure = (camera, gl, wide, high) => {
+    pixel.value = gl.getPixelRatio();
+    angle.value = 2 * Math.tan(camera.fov * Math.PI / 360) / high;
+  };
   const makeTerrainMat = (initialStyle) => new THREE.ShaderMaterial({
     uniforms: {
       normTex: { value: normTex },
@@ -76,7 +93,10 @@ export default async function build(ctx) {
       sunDir: { value: SUN },
       paper: { value: new THREE.Color(PAPER) },
       ink: { value: new THREE.Color(INK) },
-      wash: { value: new THREE.Color(WASH) },
+      buff: { value: new THREE.Color(BUFF) },
+      olive: { value: new THREE.Color(OLIVE) },
+      dpr: pixel,
+      angle,
       style: { value: initialStyle },
       vexag: { value: meta.station.vexag },
     },
@@ -90,10 +110,21 @@ export default async function build(ctx) {
       }`,
     fragmentShader: `
       uniform sampler2D normTex, shadeTex;
-      uniform vec3 sunDir, paper, ink, wash;
-      uniform float style, vexag;
+      uniform vec3 sunDir, paper, ink, buff, olive;
+      uniform float style, vexag, dpr, angle;
       varying vec2 vUv; varying vec3 vW; varying float vElevM;
-      float hash21(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      ${NOISE}
+      // Pen strokes that hang down a face. u runs along the face and z down it.
+      float hang(float u, float fu, float z, float fz, float gap, float len, float density, float width, float salt) {
+        float want = log2(max(fu, 0.0001) * gap * dpr), k = floor(want), U = exp2(k), id = floor(u / U);
+        float B = exp2(floor(log2(max(fz, 0.0001) * len * dpr)));
+        float seed = hash21(vec2(id, k + salt)), down = z / B + seed * 9.0, band = floor(down), part = 1.0 - fract(down);
+        float x = fract(u / U) - 0.5 - (seed - 0.5) * 0.5 - (noise(vec2(id * 3.7, z / B * 3.0)) - 0.5) * 0.34;
+        float keep = mod(id, 2.0) < 0.5 ? 1.0 : 1.0 - smoothstep(0.35, 0.95, want - k);
+        float on = smoothstep(-0.04, 0.04, density - hash21(vec2(id + salt, band * 1.7)));
+        float w = width * dpr * smoothstep(0.0, 0.1, part) * (1.0 - smoothstep(0.45, 1.0, part) * 0.75) * keep;
+        return on * keep * clamp(w * 0.5 + 0.5 - abs(x) * U / fu, 0.0, 1.0);
+      }
       void main() {
         vec3 nm = texture2D(normTex, vUv).rgb;
         vec2 nxz = nm.rg * 2.0 - 1.0;
@@ -104,28 +135,42 @@ export default async function build(ctx) {
         float ndl = max(dot(n, sunDir), 0.0);
         float dist = length(vW - cameraPosition);
 
-        // ---- 1882 Holmes pen-and-ink + olive lithograph wash ----
-        float dark = clamp(1.0 - (ndl * 0.65 * sh.r + 0.35 * sh.g), 0.0, 1.0);
-        float fade = 1.0 - smoothstep(4.0, 32.0, dist) * 0.62;
-        // Flat olive wash on shaded cliff faces (> 18 deg slope turned from the west sun)
-        float washMask = smoothstep(0.08, 0.24, slope) * smoothstep(0.42, 0.58, dark);
-        vec3 litho = mix(paper, wash, washMask * 0.52 * fade);
-        // Geological horizontal strata contours (denser on steep Navajo sandstone cliffs)
-        float strataFreq = mix(0.032, 0.068, smoothstep(0.15, 0.55, slope));
-        float stPhase = fract(vElevM * strataFreq + sin(vW.x * 1.4 + vW.z * 1.1) * 0.12);
-        float fw = max(fwidth(vElevM * strataFreq), 0.06);
-        float strataLine = (1.0 - smoothstep(0.0, fw * 1.6, abs(stPhase - 0.5))) * smoothstep(0.06, 0.28, slope);
-        // Vertical cliff hachures in shadow, following Holmes's pen strokes down talus and cliff faces
-        float hachCoord = (vW.x * 54.0 - vW.z * 31.0);
-        float hachFW = max(fwidth(hachCoord), 0.08);
-        float hach = (1.0 - smoothstep(0.0, hachFW * 1.4, abs(fract(hachCoord) - 0.5))) * smoothstep(0.46, 0.78, dark) * smoothstep(0.12, 0.35, slope);
-        // Crisp ridge and canyon rim ink lines from terrain curvature
-        float ridge = smoothstep(0.16, 0.52, abs(curv)) * smoothstep(0.06, 0.22, slope);
-        // Subtle paper grain
-        float grain = (hash21(floor(gl_FragCoord.xy * 0.5)) - 0.5) * 0.025;
-        float inkAmt = clamp((strataLine * 0.52 + hach * 0.45 + ridge * 0.58) * fade, 0.0, 0.88);
-        litho = mix(litho, ink, inkAmt) + grain;
-        litho = mix(litho, paper, smoothstep(14.0, 36.0, dist) * 0.72);
+        // ---- Pen and two tints, after Holmes ----
+        vec2 m = vW.xz * 1000.0, at = gl_FragCoord.xy / dpr;
+        vec3 soft = texture2D(normTex, vUv, 2.5).rgb;
+        vec2 lie = soft.rg * 2.0 - 1.0;
+        float steep = slope * 1.6, lit = ndl * sh.r * 0.95 + sh.g * 0.28;
+        float cloud = smoothstep(0.45, 0.58, noise(m / 1700.0 + 7.3) * 0.65 + noise(m / 520.0 + 2.1) * 0.35) * (1.0 - smoothstep(0.4, 0.9, steep));
+        float shadeTone = 1.0 - smoothstep(0.36, 0.66, lit), dark = clamp(1.0 - lit * 1.15, 0.0, 1.0), far = smoothstep(9.0, 32.0, dist);
+        float cliff = smoothstep(0.6, 1.1, steep), talus = smoothstep(0.16, 0.42, steep) * (1.0 - cliff);
+        // Strokes run across the face in one of eight directions, the nearest to its own.
+        float a = steep > 0.02 ? atan(lie.y, lie.x) : 0.0, turn = floor(a / 0.3926991 + 0.5) * 0.3926991;
+        vec2 along = vec2(-sin(turn), cos(turn));
+        float u = dot(m, along), salt = mod(turn / 0.3926991 + 16.0, 8.0);
+        // Meters covered by one pixel along the face and down it, from the angle it is seen at.
+        vec3 toward = (vW - cameraPosition) / dist, over = vec3(along.x, 0.0, along.y), fall = vec3(cos(a), max(steep, 0.08) * vexag, sin(a));
+        float hyp = length(fall), foot = dist * 1000.0 * angle;
+        fall /= hyp;
+        float fu = foot / max(length(over - toward * dot(over, toward)), 0.12);
+        float fz = foot * max(steep, 0.08) / hyp / max(length(fall - toward * dot(fall, toward)), 0.12);
+        float inkAmt = 0.0, tall = 1.0 - smoothstep(3.0 / dpr, 8.0 / dpr, fz);
+        if (cliff > 0.01) {
+          inkAmt = max(inkAmt, hang(u, fu, vElevM, fz, 4.4, 26.0, cliff * mix(0.26, 1.05, dark), mix(0.8, 1.55, dark), salt));
+          inkAmt = max(inkAmt, hang(u, fu, vElevM, fz, 11.0, 64.0, cliff * 0.55, 1.35, salt + 9.0) * tall);
+          float want = log2(max(fz, 0.001) * 13.0 * dpr), k = floor(want), I = exp2(k) * 1.25;
+          float zz = vElevM + (noise(vec2(u / (fu * 60.0 * dpr + 1.0), k)) - 0.5) * I * 0.5, bed = floor(zz / I + 0.5);
+          float keep = mod(bed, 2.0) < 0.5 ? 1.0 : 1.0 - smoothstep(0.3, 0.9, want - k);
+          float lift = smoothstep(0.5, 0.66, noise(vec2(u / exp2(floor(log2(fu * 46.0 * dpr))), bed * 7.1)));
+          inkAmt = max(inkAmt, tall * cliff * lift * keep * clamp(0.45 * dpr + 0.5 - abs(zz - bed * I) / fz, 0.0, 1.0) * mix(0.45, 0.9, dark));
+        }
+        if (talus > 0.01) inkAmt = max(inkAmt, hang(u, fu, vElevM, fz, 6.5, 30.0, talus * mix(0.14, 0.85, dark * dark), mix(0.7, 1.1, dark), salt + 3.0));
+        // A line where a steep face turns out of sight.
+        float turned = -dot(normalize(vec3(nxz.x, n.y / vexag, nxz.y)), toward);
+        float edge = (1.0 - smoothstep(0.7, 1.6, turned / max(fwidth(turned), 0.0001))) * smoothstep(0.2, 0.4, steep);
+        inkAmt = max(inkAmt, edge * 0.85) * mix(1.0, 0.6, far);
+        vec3 litho = tints(paper, buff, olive, 1.0 - smoothstep(0.55, 0.9, lit) * (1.0 - cloud), max(shadeTone, cloud * 0.8) * mix(1.0, 0.5, far), at);
+        litho = mix(litho, ink, inkAmt);
+        litho = mix(litho, paper, smoothstep(20.0, 40.0, dist) * 0.4);
 
         // ---- Sunlit Navajo sandstone 3DEP ----
         vec3 rock = mix(vec3(0.58, 0.30, 0.21), vec3(0.80, 0.48, 0.34), smoothstep(1200.0, 1550.0, vElevM));
@@ -149,14 +194,21 @@ export default async function build(ctx) {
       side: THREE.BackSide, depthWrite: false, fog: false,
       uniforms: {
         paper: { value: new THREE.Color(PAPER) },
+        buff: { value: new THREE.Color(BUFF) },
+        olive: { value: new THREE.Color(OLIVE) },
+        dpr: pixel,
         style: { value: paperTone },
         sun: { value: SUN },
       },
       vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position.z = gl_Position.w; }',
-      fragmentShader: `uniform vec3 paper, sun; uniform float style; varying vec3 vD;
+      fragmentShader: `uniform vec3 paper, buff, olive, sun; uniform float style, dpr; varying vec3 vD;
+        ${NOISE}
         void main() {
           float e = clamp(vD.y, -0.05, 1.0);
-          vec3 lithoSky = mix(paper, paper * vec3(0.95, 0.94, 0.90), smoothstep(0.0, 0.65, e));
+          vec2 q = vD.xz / (abs(vD.y) + 0.22);
+          float bank = noise(q * vec2(1.4, 3.0) + 3.0) * 0.45 + noise(q * vec2(3.6, 8.0)) * 0.3 + noise(q * vec2(9.0, 22.0)) * 0.25;
+          float cloud = smoothstep(0.5, 0.8, bank) * smoothstep(0.1, 0.24, e);
+          vec3 lithoSky = tints(paper, buff, olive, smoothstep(-0.02, 0.22, e) * (1.0 - cloud * 0.5), smoothstep(0.0, 0.45, e) * 0.8 * (1.0 - cloud * 0.72), gl_FragCoord.xy / dpr);
           vec3 daySky = mix(vec3(0.68, 0.74, 0.82), vec3(0.24, 0.42, 0.72), smoothstep(0.0, 0.55, e));
           daySky += vec3(1.0, 0.86, 0.66) * pow(max(dot(vD, sun), 0.0), 18.0) * 0.35;
           gl_FragColor = vec4(mix(lithoSky, daySky, style), 1.0);
@@ -205,15 +257,15 @@ export default async function build(ctx) {
 
   const V3 = (x, y, z) => new THREE.Vector3(x / 1000, (z * vexag) / 1000, -y / 1000);
   const st = meta.station;
-  const azRad = st.az * Math.PI / 180;
+  // Turned east of the plate's own center, so that the panel does not cover the temples. A phone has the panel below.
+  const aim = (innerWidth < 700 ? 15 : 20) * Math.PI / 180;
   const stationView = () => {
-    // Dutton's crest station looking N6.6°E across the Virgin River toward West Temple & Zion Canyon
     const eyeY = (st.ground + st.eye + 14) * vexag / 1000;
     const pos = new THREE.Vector3(st.x / 1000, eyeY, -st.y / 1000);
     const look = new THREE.Vector3(
-      (st.x + Math.sin(azRad) * 10500) / 1000,
-      ((st.ground + 340) * vexag) / 1000,
-      -(st.y + Math.cos(azRad) * 10500) / 1000,
+      (st.x + Math.sin(aim) * 10500) / 1000,
+      ((st.ground - 380) * vexag) / 1000,
+      -(st.y + Math.cos(aim) * 10500) / 1000,
     );
     return { pos, look };
   };
@@ -224,17 +276,18 @@ export default async function build(ctx) {
 
   const lensWorld = {
     id: '6-lens', scene: alt.scene, sky: alt.sky, lineMats: alt.riverMat ? [alt.riverMat] : [],
-    labels: [], near: 0.02, far: 400, bloomStrength: 0.08, update() {}, enter() {},
+    labels: [], near: 0.02, far: 400, bloomStrength: 0.08, update() {}, enter() {}, beforeRender: measure,
   };
 
   const world = {
     id: 6, scene: main.scene, sky: main.sky, lineMats: main.riverMat ? [main.riverMat] : [],
     labels: [], near: 0.02, far: 400, minDist: 0.15, maxDist: 65,
-    labelRange: 45, labelTone: 'day', hudTone: 'paper', bloomStrength: 0.06,
+    labelRange: 45, labelTone: 'day', hudTone: 'paper', bloomStrength: 0, dof: false,
     view: stationView(),
     lens: { target: lensWorld, size: 0.72 },
     enter() {},
     update() {},
+    beforeRender: measure,
   };
 
   function syncLabels() {
@@ -295,7 +348,7 @@ export default async function build(ctx) {
   ];
 
   world.panel = () => `<h4>The Temples and Towers of the Virgin</h4>
-    <div class="hint" style="margin-top:0">Dutton's 1882 crest station (${st.lat.toFixed(4)}° N, ${(-st.lon).toFixed(4)}° W), facing N${st.az.toFixed(1)}°E across the Virgin River.</div>
+    <div class="hint" style="margin-top:0">The likely viewpoint of the 1882 plate (${st.lat.toFixed(4)}° N, ${(-st.lon).toFixed(4)}° W), looking north across the Virgin River.</div>
     <h4 style="margin-top:10px">Rendering style</h4>
     <div class="row" style="justify-content:space-between"><span>1882 Ink</span><span id="d06-stylev">${style < 0.15 ? '1882 Lithograph' : style > 0.85 ? '3DEP Sandstone' : `${Math.round(style * 100)}% Sandstone`}</span><span>Sandstone</span></div>
     <input id="d06-style" type="range" min="0" max="1" step="0.01" value="${style}">
@@ -304,7 +357,7 @@ export default async function build(ctx) {
     <div class="row"><button id="d06-station">Holmes's crest</button><button id="d06-over">High overview</button></div>
     <div class="row" style="margin-top:6px"><button id="d06-plate" class="${showPlate ? 'on' : ''}">${showPlate ? 'Hide 1882 plate' : 'Compare 1882 plate'}</button></div>
     ${showPlate ? `<div style="margin-top:8px"><img src="${XB}assets/explore/${meta.plate}" alt="W. H. Holmes, The Temples and Towers of the Virgen, 1882" style="width:100%;border-radius:6px;border:1px solid var(--rule);display:block"><div class="hint" style="margin-top:4px">W. H. Holmes, Atlas Sheet IV (Julius Bien &amp; Co., 1882).</div></div>` : ''}
-    <div class="hint">Press L to carry a lens comparing the 1882 pen-and-ink lithograph against sunlit Navajo sandstone 3DEP terrain.</div>
+    <div class="hint">Press L to carry a lens that shows the drawing in the colors of the rock.</div>
     <div class="credit">After W. H. Holmes (1882), in C. E. Dutton's Atlas. Terrain: USGS 3DEP 10 m and 1 m lidar. Names: USGS GNIS.</div>`;
 
   world.bind = () => {

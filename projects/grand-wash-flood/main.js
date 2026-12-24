@@ -33,3 +33,14 @@ async function open() {
   }
 }
 if (asked && !launch.hidden) open();
+// Fetch the code once the page is up, so that a tap waits only for the data.
+else if (!launch.hidden && !navigator.connection?.saveData)
+  addEventListener("load", () =>
+    setTimeout(() => {
+      const link = document.createElement("link");
+      link.rel = "modulepreload";
+      link.href = new URL("./scene.js", import.meta.url).href;
+      document.head.append(link);
+      Promise.all(["ground", "storm", "trail", "trailhead"].map((n) => import(`./${n}.js`))).catch(() => {});
+    }, 200),
+  );

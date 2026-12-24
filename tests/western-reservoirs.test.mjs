@@ -124,3 +124,29 @@ test("the tour says what the data says", () => {
   says(`By September it was ${(all.series[10] / utah).toFixed(1)} feet`);
   for (const step of STEPS) if (step.about) assert.ok(named(step.about) || regions.some(g => g.name === step.about), step.about);
 });
+
+test("the page and the note divide the September water the same four ways", () => {
+  const note = read("notes/western-reservoir-storage/index.html").toString();
+  // Capacities, Reclamation's full levels (Final EIS, Technical Appendix 3) and the September normals in dashboard snapshot b5627547.
+  const rows = [
+    ["Listed capacity, used on this map", named("Lake Mead").cap, named("Lake Powell").cap],
+    ["Reclamation’s own full level", 26.12e6, 23.31e6],
+    ["Normal for September, 1991–2020", 13972550, 14591331.67],
+    ["Normal for September, 2015–2024", 9722954.67, 11394155]
+  ];
+  const of = (name, base) => Math.round(named(name).series[10] / base * 100) + "%";
+  for (const [title, mead, powell] of rows) {
+    const row = `<tr><th scope="row">${title}</th><td>${of("Lake Mead", mead)}</td><td>${of("Lake Powell", powell)}</td></tr>`;
+    for (const text of [page, note]) assert.ok(text.includes(row), row);
+  }
+  // The card uses the same full levels, and the other pages lead here.
+  const app = read("projects/western-reservoirs-3d/app.js").toString();
+  assert.ok(app.includes(`"Lake Mead": ${rows[1][1] / 1e6}e6, "Lake Powell": ${rows[1][2] / 1e6}e6`));
+  for (const path of ["projects/two-lakes/index.html", "notes/two-lakes-two-river-systems/index.html", "projects/30-day-map-challenge-explorer/web/explore.js"]) {
+    assert.ok(read(path).includes("/notes/western-reservoir-storage/#percentages"), path);
+  }
+  assert.ok(note.includes('id="percentages"') && page.includes('id="percentages"'));
+  const cap = all.cap - named("Lake Mead").cap - named("Lake Powell").cap + 26.12e6 + 23.31e6;
+  assert.ok(note.includes(`would be ${(all.series[10] / cap * 100).toFixed(1)}% instead of ${(share(all, 10) * 100).toFixed(1)}%`));
+  assert.ok(note.includes(`Lake Oroville averaged ${of("Lake Oroville", named("Lake Oroville").cap)} full that month, which was ${of("Lake Oroville", 1768286.43)} of its`));
+});
