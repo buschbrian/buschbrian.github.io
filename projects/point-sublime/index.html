@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="W. H. Holmes’s three-sheet panorama from Point Sublime, joined into one view of the Grand Canyon to look around in: drawn live from lidar, elevation data and mapped rock layers.">
+  <meta name="theme-color" content="#f3d9a8">
+  <title>Panorama from Point Sublime in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/point-sublime/">
+  <meta property="og:title" content="Panorama from Point Sublime in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="W. H. Holmes’s three-sheet panorama from Point Sublime, joined into one view of the Grand Canyon to look around in: drawn live from lidar, elevation data and mapped rock layers.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/point-sublime.jpg">
+  <meta property="og:image:alt" content="The Grand Canyon from Point Sublime in brown, red and buff inks: a tree-dotted promontory in front, a long red cliff on the right and the South Rim behind.">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/point-sublime/">
+  <link rel="stylesheet" href="/projects/holmes-zion-3d/plate.css">
+  <link rel="stylesheet" href="/projects/point-sublime/sheets.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js" } }</script>
+</head>
+<body id="experience">
+<main>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div class="end"><a href="/projects/holmes-zion-3d/">Holmes’s Zion</a><button type="button" id="about">About the drawing</button></div>
+  </header>
+  <section id="picture" aria-label="The drawing">
+    <div id="view">
+      <canvas tabindex="0" aria-label="A colored drawing of the Grand Canyon from Point Sublime in 3D. Arrow keys turn the view. Shift and arrows move it. Plus and minus zoom."></canvas>
+      <div class="labels" aria-hidden="true"></div>
+      <div id="split" role="slider" tabindex="0" aria-label="Where the two pictures meet" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" hidden><span id="left"></span><i aria-hidden="true">↔</i><span id="right"></span></div>
+      <p id="load" role="status">Loading the canyon…</p>
+    </div>
+    <div class="tools" role="group" aria-label="View">
+      <button type="button" id="in" aria-label="Zoom in">+</button>
+      <button type="button" id="out" aria-label="Zoom out">−</button>
+      <button type="button" id="reset" aria-label="Back to this view">↺</button>
+    </div>
+  </section>
+  <div id="strip" role="slider" tabindex="0" aria-label="Direction of the view, on Holmes’s three sheets" aria-valuemin="83" aria-valuemax="343" aria-valuenow="125"><div id="window"></div></div>
+  <section id="sheet" aria-label="Controls">
+    <div id="words">
+      <h1>Panorama from Point Sublime</h1>
+      <p id="text" aria-live="polite">The first sheet looks east and south, past Shiva Temple, with the San Francisco Peaks at its right edge. The Smithsonian Libraries take the two small figures on the ledge for Holmes at work and Dutton beside him.</p>
+    </div>
+    <div id="where">
+      <h2>Look from the rim, or go to</h2>
+      <div id="looks" class="group" role="group" aria-label="The three sheets"></div>
+      <div id="places" class="group" role="group" aria-label="Places"></div>
+    </div>
+    <div>
+      <h2>Compare with</h2>
+      <div class="group" role="group" aria-label="Compare the drawing">
+        <button type="button" id="sheets" aria-pressed="false">The 1882 sheets</button>
+        <button type="button" id="today" aria-pressed="false">Today’s colors</button>
+      </div>
+      <div class="row"><span id="tall">Heights</span><div class="group" role="group" aria-labelledby="tall">
+        <button type="button" data-lift="1.25" aria-pressed="true">Holmes, about 1.25×</button>
+        <button type="button" data-lift="1" aria-pressed="false">True</button>
+      </div></div>
+    </div>
+    <div>
+      <h2><label for="sun">Sun</label> <output id="hour" for="sun"></output></h2>
+      <input id="sun" type="range" min="6.5" max="17.5" step=".05" value="16">
+      <div class="row"><span id="layers">Print</span><div class="group" role="group" aria-labelledby="layers">
+        <button type="button" data-stone="0" aria-pressed="true">Ink</button>
+        <button type="button" data-stone="1" aria-pressed="true">Shade</button>
+        <button type="button" data-stone="2" aria-pressed="true">Color</button>
+        <button type="button" id="again" class="plain">Draw it again</button>
+      </div></div>
+    </div>
+  </section>
+  <noscript><p>This scene needs JavaScript. <a href="https://www.loc.gov/resource/g4332gm.gnp00002/?sp=16">The Library of Congress has the three sheets.</a></p></noscript>
+</main>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the drawing</h2>
+  <p>W. H. Holmes drew the “Panorama from Point Sublime” on three sheets of the atlas for Clarence Dutton’s 1882 book on the geology of the Grand Cañon. Together the sheets cover most of a circle. This page joins them into one view and draws today’s terrain in the same kind of ink. It follows an earlier page on <a href="/projects/holmes-zion-3d/">his view of Zion</a>.</p>
+  <h3>How it is drawn</h3>
+  <p>For every point in view, the page works out the slope, the light, the distance and the rock layer. Pen strokes hang down the steep faces and broken lines follow the level of the beds. The colors were measured on the sheets, layer by layer, and the sky takes its colors from them too. No photo is used, except in “Today’s colors.”</p>
+  <h3>The rock layers</h3>
+  <p>The layers come from George Billingsley’s 2000 geologic map of this part of the canyon. The map is too coarse to color cliffs directly, so I read the height of each contact off the terrain and fitted a smooth surface through it. Half of the points on each contact lie within 40 to 120 feet of its surface, and faults are smoothed over. The surfaces reach about 8 miles to the north, 14 to the east and west and 20 to the south. Beyond them all ground has the color of the top layer.</p>
+  <h3>Where Holmes stood</h3>
+  <p>The bearings of 20 summits on the sheets meet 110 feet from the mapped position of Point Sublime. In the elevation data that spot is on the cliff face, about 240 feet below the rim. This page stands on the rim above it, about 75 feet to the east. Half of the summits fit within about a quarter of a degree. Isis Temple and Bill Williams Mountain are the farthest off, by more than one and a half degrees.</p>
+  <p>Heights are stretched more from sheet to sheet: about 1.1 times on the first, 1.25 on the second and 1.45 on the third. The page starts at 1.25 for all three. When the sheets lie over the terrain, each one is squeezed or stretched upright to match the height in use. The first two sheets meet, and a gap of about four degrees is left between the second and the third.</p>
+  <h3>Measured and drawn</h3>
+  <p>The ground is measured. Cells are 1 to 4 meters wide around the point, 8 meters across the nearer canyon, 16 meters beyond it and 120 meters in the far distance. About 72,000 trees and shrubs stand where lidar found something above the ground. Those farther away are only a sample, and a few may be boulders.</p>
+  <p>The shape of each plant, the clouds, the thin bands within a layer and the ledges and cracks in the rock underfoot are drawn, not measured. The junipers, boulders and two figures that Holmes put in front are only on his sheets.</p>
+  <h3>The light</h3>
+  <p>No one position of the sun explains the shading on all three sheets, and on the second it would have to stand in the north. Each view here starts at an hour that shows the canyon well. The slider moves the sun along its path at an equinox. The sky does not change with it.</p>
+  <h3>Sources</h3>
+  <p>The sheets are Atlas Sheets XV, XVI and XVII, scanned by the <a href="https://www.loc.gov/resource/g4332gm.gnp00002/?sp=16">Library of Congress, Geography and Map Division</a>. The <a href="https://library.si.edu/donate/adopt-a-book/atlas-accompany-monograph-tertiary-history-grand-canon-district">Smithsonian Libraries</a> name the two figures. Terrain and lidar come from the USGS 3D Elevation Program, rock layers from <a href="https://pubs.usgs.gov/imap/i-2688/">USGS map I-2688</a>, the river from the National Hydrography Dataset, colors from the USDA National Agriculture Imagery Program, and place names from the USGS Geographic Names Information System. I worked through the data and the page with Claude.</p>
+</dialog>
+<script type="module" src="/projects/point-sublime/app.js"></script>
+</body>
+</html>
