@@ -3,20 +3,22 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import * as glsl from "./shaders.js";
 
 const RAD = Math.PI / 180, WIDE = 512, M = 100; // one unit is 100 meters
-const DAY = [.988, .972, .925], NIGHT = [.075, .088, .165];
+// The ground through the evening: paper, warm light, violet, night.
+const SKY = [[0, [.988, .972, .925]], [.3, [.965, .865, .785]], [.52, [.60, .47, .53]], [.68, [.27, .24, .37]], [1, [.075, .088, .165]]];
+const sky = v => { const i = Math.max(1, SKY.findIndex(s => s[0] >= v)), [a, p] = SKY[i - 1], [b, q] = SKY[i]; return p.map((c, k) => c + (q[k] - c) * (v - a) / (b - a)); };
 const LOW = 4; // meters, for a building without a height on the map
 export const ease = t => t * t * (3 - 2 * t);
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
-export function stage(root, { picked, moved }) {
+export function stage(root, { picked, hovered }) {
   const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shaders write screen colors
   const camera = new THREE.PerspectiveCamera(28, 1, .5, 700), scene = new THREE.Scene(), controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { maxPolarAngle: 78 * RAD, minDistance: 4, maxDistance: 260, screenSpacePanning: false, zoomToCursor: true, enableDamping: false });
-  const shared = { uSize: { value: new THREE.Vector2() }, uNight: { value: 0 }, uPaper: { value: new THREE.Vector3(...DAY) }, uPixel: { value: .001 }, uSharp: { value: 1 },
+  const shared = { uSize: { value: new THREE.Vector2() }, uNight: { value: 0 }, uDark: { value: 0 }, uPaper: { value: new THREE.Vector3(...sky(0)) }, uPixel: { value: .001 }, uSharp: { value: 1 },
     uWalk: { value: 0 }, uFocus: { value: 0 }, uMix: { value: 1 }, uNow: { value: null }, uWas: { value: null }, uDoor: { value: new THREE.Vector4(-1, -1, 0, 0) } };
-  let W = 1, H = 1, width = 1, height = 1, queued = 0, labels = [], city, flight = null, free = [0, 0];
+  let W = 1, H = 1, width = 1, height = 1, queued = 0, labels = [], city, flight = null, free = { left: 0, top: 0, bottom: 0 };
   const material = (vertexShader, fragmentShader, more = {}, uniforms = {}) => new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader, fragmentShader, transparent: true, depthWrite: false, ...more });
   const add = (geometry, mat, order) => { const mesh = new THREE.Mesh(geometry, mat); mesh.renderOrder = order; mesh.frustumCulled = false; scene.add(mesh); return mesh; };
 
@@ -147,8 +149,8 @@ export function stage(root, { picked, moved }) {
     },
     mix(v) { shared.uMix.value = v; api.draw(); },
     night(v) {
-      shared.uNight.value = v;
-      shared.uPaper.value.set(...DAY.map((c, i) => c + (NIGHT[i] - c) * v));
+      shared.uDark.value = v; shared.uPaper.value.set(...sky(v));
+      v = shared.uNight.value = ease(clamp((v - .44) / .12));
       renderer.setClearColor(new THREE.Color().setRGB(...shared.uPaper.value, THREE.LinearSRGBColorSpace), 1);
       stems?.material.color.setRGB(...[.1, .1, .2].map((c, i) => c + ([1, .95, .82][i] - c) * v), THREE.LinearSRGBColorSpace);
       root.classList.toggle("dark", v > .5);
@@ -167,7 +169,12 @@ export function stage(root, { picked, moved }) {
       api.draw();
     },
     // The panel covers part of the window, so the middle of the picture moves to the open part.
-    free(left, bottom) { free = [left, bottom]; resize(); },
+    free(next) { free = next; resize(); },
+    // How far away a circle of so many units across fits the open part of the window.
+    fit(across, tilt = 47) {
+      const k = 2 * Math.tan(camera.fov * RAD / 2), wide = across / k * height / (width - free.left - 24), tall = across * Math.sin(tilt * RAD) * 1.12 / k * height / (height - free.top - free.bottom - 24);
+      return Math.max(wide, tall);
+    },
     draw() { queued ||= requestAnimationFrame(frame); },
   };
 
@@ -183,31 +190,53 @@ export function stage(root, { picked, moved }) {
     for (const l of labels) {
       p.set(l.x / M, l.up ?? 0, H - l.y / M).project(camera);
       const x = (p.x + 1) / 2 * width, y = (1 - p.y) / 2 * height, w = l.el.offsetWidth / 2 + 6;
-      const on = l.show !== false && p.z < 1 && x > free[0] + w && x < width - w && y > 60 && y < height - free[1] - 14 && !taken.some(q => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y) < 20);
+      const on = l.show !== false && p.z < 1 && x > free.left + w && x < width - w && y > Math.max(60, free.top + 10) && y < height - free.bottom - 14 && !taken.some(q => Math.abs(q[0] - x) < q[2] + w && Math.abs(q[1] - y) < 20);
       if (on) taken.push([x, y, w]);
       l.el.style.visibility = on ? "visible" : "hidden";
       if (on) l.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
     }
-    moved?.();
   }
   function resize() {
     width = root.clientWidth; height = root.clientHeight;
     const sharp = Math.min(devicePixelRatio, 2);
     renderer.setPixelRatio(sharp); renderer.setSize(width, height, false);
-    camera.aspect = width / height; camera.setViewOffset(width, height, -free[0] / 2, free[1] / 2, width, height); camera.updateProjectionMatrix();
+    camera.aspect = width / height; camera.setViewOffset(width, height, -free.left / 2, (free.bottom - free.top) / 2, width, height); camera.updateProjectionMatrix();
     shared.uPixel.value = 2 * Math.tan(camera.fov * RAD / 2) / height; shared.uSharp.value = sharp;
     api.draw();
   }
   new ResizeObserver(resize).observe(root);
   controls.addEventListener("change", () => api.draw());
+  controls.listenToKeyEvents(canvas);
   let down = null;
   canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; flight = null; });
   canvas.addEventListener("pointerup", e => {
-    if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
-    const box = canvas.getBoundingClientRect(), ray = new THREE.Raycaster();
-    ray.setFromCamera(new THREE.Vector2((e.clientX - box.left) / width * 2 - 1, 1 - (e.clientY - box.top) / height * 2), camera);
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 5) pick(e.clientX, e.clientY);
+    down = null;
+  });
+  canvas.addEventListener("keydown", e => { // the middle of the open part of the window
+    if (e.key === "Enter") { e.preventDefault(); picked(controls.target.x * M, (H - controls.target.z) * M); }
+    else if ("+=-_".includes(e.key)) { const out = "-_".includes(e.key); camera.position.sub(controls.target).multiplyScalar(out ? 1.2 : 1 / 1.2).clampLength(controls.minDistance, controls.maxDistance).add(controls.target); controls.update(); api.draw(); }
+  });
+  function pick(px, py) {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2(px / width * 2 - 1, 1 - py / height * 2), camera);
     const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
     if (hit) picked(hit.x * M, (H - hit.z) * M);
+  }
+  // The stop under the pointer. A reached stop stands on a stem, so its raised spot is the one to test.
+  canvas.addEventListener("pointermove", e => {
+    if (e.pointerType === "touch" || down || !dots) return;
+    const p = dots.geometry.attributes.position.array, v = new THREE.Vector3(), reach = shared.uFocus.value > .5 ? Math.min(shared.uWalk.value, 800) : -1;
+    let best = -1, near = 11;
+    for (let i = 0; i < p.length / 3; i++) {
+      const up = api.stopWalk?.[i] <= reach;
+      if (reach >= 0 && !up) continue;
+      v.set(p[i * 3], up ? .55 : .03, p[i * 3 + 2]).project(camera);
+      const d = Math.hypot((v.x + 1) / 2 * width - e.clientX, (1 - v.y) / 2 * height - e.clientY);
+      if (d < near) { near = d; best = i; }
+    }
+    hovered(best, e.clientX, e.clientY);
   });
+  canvas.addEventListener("pointerleave", () => hovered(-1));
   return api;
 }

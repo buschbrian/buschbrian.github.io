@@ -1,12 +1,13 @@
-// Every surface is flat color. uNight goes from 0 at midday to 1 after dark and moves each color to its night partner.
+// Every surface is flat color. The ground follows uDark smoothly through dusk. Streets and stops change to their night colors
+// with uNight, which turns quickly halfway, so they always stand out from the ground.
 const common = `
-uniform vec2 uSize; uniform float uNight; uniform vec3 uPaper;
+uniform vec2 uSize; uniform float uNight, uDark; uniform vec3 uPaper;
 float inside(vec2 p) { vec2 d = min(p, uSize - p); return smoothstep(1., 9., min(d.x, d.y)); }
 `;
 
 export const flatVertex = `${common}
 attribute vec3 aColor, aDark; varying vec3 vColor; varying vec2 vAt;
-void main() { vColor = mix(aColor, aDark, uNight); vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+void main() { vColor = mix(aColor, aDark, uDark); vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 export const flatFragment = `${common}
 varying vec3 vColor; varying vec2 vAt;
 void main() { gl_FragColor = vec4(vColor, inside(vAt)); }`;
@@ -21,9 +22,9 @@ void main() {
 export const blockFragment = `${common}
 uniform float uShadow; varying float vSide; varying vec2 vAt;
 void main() {
-  if (uShadow > .5) { gl_FragColor = vec4(mix(vec3(.30, .27, .33), vec3(.02, .03, .08), uNight), .17 * inside(vAt)); return; }
-  vec3 day = mix(vec3(.80, .765, .71), vec3(1., .992, .968), vSide), dark = mix(vec3(.085, .10, .19), vec3(.185, .205, .325), vSide);
-  gl_FragColor = vec4(mix(uPaper, mix(day, dark, uNight), inside(vAt)), 1.);
+  if (uShadow > .5) { gl_FragColor = vec4(mix(vec3(.30, .27, .33), vec3(.02, .03, .08), uDark), .17 * inside(vAt)); return; }
+  vec3 c = uPaper * mix(mix(.80, 1.02, vSide), 1.12, uDark) + uDark * vSide * vec3(.10, .105, .145);
+  gl_FragColor = vec4(mix(uPaper, c, inside(vAt)), 1.);
 }`;
 
 // A street knows its two ends, and a texture holds the walk to each end: x any stop, y every 15 minutes, z every 10, w the door.
@@ -39,7 +40,7 @@ void main() {
   vec2 a = aEnds.xy, b = aEnds.zw, d = b - a; float len = max(length(d), 1e-5); d /= len;
   vec2 at = mix(a, b, position.x);
   float away = -(modelViewMatrix * vec4(at.x, 0., at.y, 1.)).z, pixel = uPixel * away;
-  float wide = max(aKind > 1.5 ? .075 : aKind > .5 ? .042 : .018, pixel * (aKind > 1.5 ? 1.15 : aKind > .5 ? .8 : .5));
+  float wide = max(aKind > 1.5 ? .034 : aKind > .5 ? .022 : .009, pixel * (aKind > 1.5 ? 1.15 : aKind > .5 ? .8 : .5));
   at += vec2(-d.y, d.x) * position.y * (wide + pixel * .6) + d * (position.x * 2. - 1.) * wide * .5;
   vHalf = wide / (wide + pixel * .6); vSide = position.y;
   vRun = mix(aRun.x, aRun.y, position.x); vAt = at;

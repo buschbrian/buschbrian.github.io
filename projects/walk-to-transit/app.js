@@ -9,12 +9,15 @@ const STARTS = [["Jordan Park", 3565, 5513], ["Pioneer Park", 5228, 7161], ["Lib
 const LABELS = [["Downtown", 6076, 7541, "area"], ["University of Utah", 10043, 7501, "area"], ["Sugar House", 8731, 2851, "area"], ["Glendale", 2493, 3970, "area"],
   ["Rose Park", 3055, 9100, "area"], ["The Avenues", 8028, 8576, "area"], ["I-15", 4984, 3944, "road"], ["I-80", 1266, 7647, "road"], ["Jordan River", 3280, 6515, "water"]];
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-const state = { day: "weekday", time: 12 * 3600, spot: null, walk: null, reach: [], circle: 0 };
+const state = { day: "weekday", time: 12 * 3600, spot: null, walk: null, reach: [], circle: 0, walked: 0, all: false };
 let map, net, plan, data, hours, playing = 0, walking = 0, blending = 0;
 
 const clock = s => { const m = Math.round(s / 60), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 const hourName = h => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const short = name => name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^To /, ""); // without the direction or the cross streets
+const phone = () => innerWidth <= 760 && innerHeight > 520, SHOWN = () => phone() || innerHeight <= 520 ? 1 : innerHeight <= 800 ? 3 : 4;
+const click = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
 // Sunrise was about 7:05 am and sunset about 5:20 pm in early November.
 const night = s => { const h = s / 3600, step = (a, b) => ease(Math.min(1, Math.max(0, (h - a) / (b - a)))); return 1 - step(6.5, 7.4) + step(16.9, 18); };
 
@@ -38,19 +41,19 @@ function tiers() {
 
 function list() {
   if (!state.spot) return;
-  const found = plan.next(state.day, state.time, state.reach), { signs, stops } = data.stops;
+  const { signs, stops } = data.stops, found = plan.next(state.day, state.time, state.reach.filter(r => r[1] <= state.walked));
   const routes = new Set(found.map(f => signs[f.sign][0])).size; // both directions of a route count once
-  $("#found").textContent = found.length ? `${plural(routes, "route")} to catch in the next hour` : "Nothing to catch in the next hour";
-  $("#found").classList.toggle("none", !found.length);
-  $("#list").replaceChildren(...found.slice(0, 5).map(f => {
+  $("#found").textContent = found.length ? `${plural(routes, "route")} to catch in the next hour` : state.walked < LIMIT ? "Nothing to catch yet" : "Nothing to catch in the next hour";
+  $("#found").classList.toggle("none", !found.length && state.walked >= LIMIT);
+  $("#list").replaceChildren(...found.slice(0, state.all ? found.length : SHOWN()).map(f => {
     const li = document.createElement("li"), [route, type, head] = signs[f.sign], wait = Math.round((f.time - state.time) / 60), walk = Math.max(1, Math.round(f.meters / PACE / 60));
     const badge = document.createElement("b"), text = document.createElement("span"), small = document.createElement("small"), when = document.createElement("em");
     badge.textContent = type === "3" ? route : route.replace(" Line", ""); badge.className = type === "3" ? "bus" : "rail";
-    text.textContent = head; small.textContent = `${walk} min walk to ${stops[f.stop]}`; text.append(small);
+    text.textContent = short(head); small.textContent = `${walk} min walk to ${short(stops[f.stop])}`; li.title = `${head}, from ${stops[f.stop]}`; text.append(small);
     when.textContent = `${wait} min`; li.append(badge, text, when);
     return li;
   }));
-  $("#more").textContent = found.length > 5 ? `and ${found.length - 5} more` : "";
+  $("#more").hidden = found.length <= SHOWN(); $("#more").textContent = state.all ? "Show fewer" : `Show ${found.length - SHOWN()} more`; $("#more").setAttribute("aria-expanded", state.all);
 }
 
 function show() {
@@ -59,7 +62,7 @@ function show() {
   $("#date").textContent = NAMES[state.day];
   const h = Math.floor(state.time / 3600), v = hours[state.day][h], share = v[1] / hours.residents;
   $("#share").textContent = share && share < .1 ? `${(share * 100).toFixed(1)}%` : `${Math.round(share * 100)}%`;
-  $("#hour").textContent = `of Wasatch Front residents are a 10-minute walk from service every 15 minutes or better, ${hourName(h)} to ${hourName(h + 1)}`;
+  $("#hour").textContent = `of Wasatch Front residents are a 10‑minute walk from service every 15 minutes or better, from ${hourName(h)} to ${hourName(h + 1)}`;
   $("#cursor").style.left = `${(state.time / 3600 - FIRST) / (LAST - FIRST) * 100}%`;
   map.night(night(state.time)); tiers(); list();
 }
@@ -73,20 +76,25 @@ function chart() {
 function start(spot, { fly = false, name = "" } = {}) {
   cancelAnimationFrame(walking);
   const walk = net.from(spot), { node, x, y } = data.stops, stopWalk = Float32Array.from(node, n => walk[n]);
-  state.spot = spot; state.reach = []; state.circle = 0;
+  Object.assign(state, { spot, reach: [], circle: 0, walked: 0, all: false });
   for (let i = 0; i < node.length; i++) {
     if (stopWalk[i] <= LIMIT) state.reach.push([i, stopWalk[i]]);
     if (Math.hypot(x[i] * data.unit - spot.x, y[i] * data.unit - spot.y) <= LIMIT) state.circle++;
   }
   map.door(spot, walk, stopWalk, data.streets);
-  map.label("start", spot.x, spot.y);
-  if (fly) map.look(spot.x, spot.y, innerWidth < 760 ? 52 : 36, { time: reduced.matches ? 0 : 1500 });
+  map.label("start", spot.x, spot.y); map.label("half", spot.x, spot.y + LIMIT + 25);
+  document.body.classList.add("walking");
   for (const b of document.querySelectorAll("#starts button")) b.setAttribute("aria-pressed", b.textContent === name);
-  $("#door").hidden = false; $("#hint").textContent = "Click any street to start somewhere else.";
+  $("#door").hidden = false; $("#hint").textContent = `${click} any street to start somewhere else.`;
+  fit();
+  if (fly) map.look(spot.x, spot.y, map.fit(18), { time: reduced.matches ? 0 : 1500 });
   const reached = m => state.reach.filter(r => r[1] <= m).length;
   const say = m => {
+    const had = reached(state.walked);
+    state.walked = Math.min(m, LIMIT);
+    if (m >= LIMIT || reached(state.walked) !== had) list();
     $("#minutes").textContent = `${Math.min(10, Math.floor(m / PACE / 60))} min`;
-    $("#stops").innerHTML = m >= LIMIT ? `The circle holds <b>${plural(state.circle, "stop")}</b>. The streets reach <b>${reached(LIMIT)}</b>.` : `${plural(reached(m), "stop")} so far`;
+    $("#stops").innerHTML = m >= LIMIT ? `The half-mile circle holds <b>${plural(state.circle, "stop")}</b>. The streets reach <b>${reached(LIMIT)}</b>.` : `${plural(reached(m), "stop")} so far`;
   };
   list();
   if (reduced.matches) { map.progress({ open: 1, fill: .03, walk: 1000, focus: 1 }); return say(LIMIT); }
@@ -97,6 +105,38 @@ function start(spot, { fly = false, name = "" } = {}) {
     if (m < 1000) walking = requestAnimationFrame(step);
   };
   walking = requestAnimationFrame(step);
+}
+
+// The whole city again, in full color, without the walk.
+function clear() {
+  cancelAnimationFrame(walking);
+  Object.assign(state, { spot: null, reach: [], walked: 0 });
+  map.progress({ open: 0, fill: 0, walk: 0, focus: 0 });
+  map.label("start", 0, 0, false); map.label("half", 0, 0, false);
+  for (const b of document.querySelectorAll("#starts button")) b.setAttribute("aria-pressed", false);
+  $("#door").hidden = true; $("#hint").textContent = `${click} any street to start a walk.`; document.body.classList.remove("walking");
+  fit();
+  map.look(data.ground.size[0] * .5, data.ground.size[1] * .47, wide(), { time: reduced.matches ? 0 : 1200 });
+}
+
+// The open part of the window, between the panels.
+function fit() {
+  const deck = $("#deck").getBoundingClientRect();
+  document.body.style.setProperty("--deck", `${deck.height}px`);
+  const card = $("#card").getBoundingClientRect();
+  map.free(phone() ? { left: 0, top: card.bottom, bottom: innerHeight - deck.top } : { left: card.right, top: 0, bottom: innerHeight - deck.top });
+}
+
+function hover(stop, x, y) {
+  const tip = $("#tip");
+  tip.hidden = stop < 0;
+  if (stop < 0) return;
+  const h = Math.floor(state.time / 3600), wait = plan.wait(state.day, h, stop), any = plan.tiers(state.day, h).any.has(stop);
+  const name = document.createElement("b"), text = document.createElement("span");
+  name.textContent = data.stops.stops[stop];
+  text.textContent = !any ? "No departures this hour" : wait <= 3600 ? `Longest wait this hour: ${Math.round(wait / 60)} min` : "Some service this hour, with a wait of over an hour";
+  tip.replaceChildren(name, text);
+  tip.style.left = `${Math.min(x + 14, innerWidth - tip.offsetWidth - 10)}px`; tip.style.top = `${Math.max(10, y - tip.offsetHeight - 12)}px`;
 }
 
 function play(on) {
@@ -117,10 +157,10 @@ async function open() {
   const [streets, stops, buildings, ground, shares] = await Promise.all([load(DATA + "streets.bin.gz"), load(DATA + "stops.bin.gz"), load(DATA + "buildings.bin.gz"), json("ground.json"), json("clock.json")]);
   data = { streets, stops, buildings, ground, unit: ground.unit }; hours = shares;
   net = network(streets, ground.unit); plan = schedule(stops);
-  map = stage($("#map"), { picked(x, y) { const spot = net.snap(x, y); if (spot) start(spot); else $("#hint").textContent = "No street close to that spot. Try another."; } });
+  map = stage($("#map"), { picked(x, y) { const spot = net.snap(x, y); if (spot) start(spot); else $("#hint").textContent = "No street close to that spot. Try another."; }, hovered: hover });
   map.build(data, net);
-  map.labels([{ name: "start", text: "Start", kind: "start", x: 0, y: 0, show: false, up: .3 }, ...LABELS.map(([text, x, y, kind]) => ({ name: text, text, x, y, kind }))]);
-  const fit = () => map.free(innerWidth < 760 ? 0 : $("#card").offsetWidth + 24, $("#deck").offsetHeight);
+  map.labels([{ name: "start", text: "Start", kind: "start", x: 0, y: 0, show: false, up: .3 },
+    { name: "half", text: "Half a mile", kind: "half", x: 0, y: 0, show: false }, ...LABELS.map(([text, x, y, kind]) => ({ name: text, text, x, y, kind }))]);
   fit(); addEventListener("resize", fit);
   chart(); show();
   for (const [name, x, y] of STARTS) {
@@ -134,9 +174,11 @@ async function open() {
     for (const o of document.querySelectorAll("#days button")) o.setAttribute("aria-pressed", o === b);
     chart(); show();
   });
-  $("#city").addEventListener("click", () => map.look(ground.size[0] * .5, ground.size[1] * .47, wide(), { time: 1200 }));
+  $("#city").addEventListener("click", clear);
+  $("#more").addEventListener("click", () => { state.all = !state.all; list(); });
   map.look(ground.size[0] * .5, ground.size[1] * .47, wide());
   document.body.classList.add("ready"); $("#load").hidden = true;
+  $("#hint").textContent = `${click} any street to start a walk.`;
   const [name, x, y] = STARTS[0];
   setTimeout(() => { if (!state.spot) start(net.snap(x, y, 250), { fly: true, name }); }, 1600);
   window.walk = { map, net, plan, data, state, start, show }; // for checks while this is a draft

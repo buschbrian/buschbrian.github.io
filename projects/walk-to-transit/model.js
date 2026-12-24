@@ -170,5 +170,7 @@ export function schedule(data) {
     for (const t of trips.values()) if (!(best.get(t.sign)?.first <= t.first)) best.set(t.sign, t);
     return [...best.values()].sort((m, n) => m.time - n.time);
   }
-  return { tiers, next };
+  // The longest wait at a stop in an hour, toward its best served next stop.
+  const wait = (day, hour, stop) => Math.min(Infinity, ...days[day].byStop[stop].map(g => longestWait(g.times, hour * 3600, hour * 3600 + 3600)));
+  return { tiers, next, wait };
 }

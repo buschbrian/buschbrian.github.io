@@ -14,7 +14,7 @@
 <body>
 <main>
   <section id="map" aria-label="3D map">
-    <canvas role="img" aria-label="Model of Salt Lake City. Streets are colored by the walk to a bus or train stop. Click a street to start a walk."></canvas>
+    <canvas tabindex="0" role="application" aria-label="Model of Salt Lake City. Streets are colored by the walk to a bus or train stop. Arrow keys move, plus and minus zoom, and Enter starts a walk in the middle."></canvas>
     <div class="labels" aria-hidden="true"></div>
   </section>
   <header>
@@ -29,13 +29,7 @@
       <p id="walked"><strong id="minutes">0 min</strong> <span id="stops"></span></p>
       <h2 id="found">Routes to catch</h2>
       <ol id="list"></ol>
-      <p id="more"></p>
-    </div>
-    <div id="key">
-      <p>Minutes’ walk to a stop with service</p>
-      <div><i class="ten"></i><span>every 10 minutes or better</span></div>
-      <div><i class="fifteen"></i><span>every 15 minutes or better</span></div>
-      <div><i class="any"></i><span>at least once this hour</span></div>
+      <button type="button" id="more" aria-expanded="false" hidden>Show all</button>
     </div>
   </section>
   <section id="deck" aria-label="Day and time">
@@ -43,15 +37,23 @@
     <div id="days" role="group" aria-label="Day">
       <button type="button" data-day="weekday" aria-pressed="true">Weekday</button><button type="button" data-day="saturday" aria-pressed="false">Saturday</button><button type="button" data-day="sunday" aria-pressed="false">Sunday</button>
     </div>
+    <div id="key">
+      <p>A 10-minute walk from service</p>
+      <div><i class="ten"></i><span>every 10 minutes</span></div>
+      <div><i class="fifteen"></i><span>every 15 minutes</span></div>
+      <div><i class="any"></i><span>at least once this hour</span></div>
+    </div>
     <div id="chart">
-      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="any"/><path id="fifteen"/><path id="ten"/></svg>
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="any"/><path id="fifteen"/><path id="ten"/><path id="half-line" d="M0 16.67H1000"/></svg>
+      <span id="scale">50% of residents</span>
       <i id="cursor" aria-hidden="true"></i>
       <input id="time" type="range" min="14400" max="89940" step="300" value="43200" aria-label="Time of day">
-      <div id="ticks" aria-hidden="true"><span>6 am</span><span>9 am</span><span>Noon</span><span>3 pm</span><span>6 pm</span><span>9 pm</span><span>Midnight</span></div>
+      <div id="ticks" aria-hidden="true"><span>6 am</span><span>9 am</span><span>Noon</span><span>3 pm</span><span>6 pm</span><span>9 pm</span><span>12 am</span></div>
     </div>
     <button type="button" id="play" aria-pressed="false">Play the day</button>
     <p id="region"><strong id="share"></strong> <span id="hour"></span></p>
   </section>
+  <div id="tip" role="status" hidden></div>
   <p id="load" role="status">Loading the city…</p>
 </main>
 </body>
