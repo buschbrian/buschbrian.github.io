@@ -1,0 +1,58 @@
+{
+ "version": "v1",
+ "uploaded": false,
+ "files": {
+  "far.gz": [
+   1401822,
+   "7612326666e6f9e6773d5588caa2e81e0ab82b6311d35eb5d2a52813068f9755"
+  ],
+  "first.png": [
+   81627,
+   "18629c1baa613301993b77c8f20925db1203bd4073a45e7f151e8e324205891c"
+  ],
+  "mid-ground.webp": [
+   2440162,
+   "8d50e8e5982d68b7a4d7a74f7990f08e017a843dbd3cc3d21545ee633ad15e21"
+  ],
+  "mid-sky.webp": [
+   560778,
+   "f56574330523d0cf2d879ab72b8b8bd18480e21c35c558a0c2aa91c563e5b4a2"
+  ],
+  "mid.gz": [
+   3293504,
+   "47883c50684534e15cb7ae1f4ac3a25b4bd6c841c3f3864b77cff36f939ee5c3"
+  ],
+  "near-ground.webp": [
+   2372536,
+   "5121bf3a5ac1c22cda55cfc46b7f72179cc3b7bf7a5cac9b8aa028643ae37c2d"
+  ],
+  "near-sky.webp": [
+   510616,
+   "12fa0df8de5d22ff8aa14881e0ce331c26d58b84c20450692c0b2394b1a8f7a0"
+  ],
+  "near.gz": [
+   2932129,
+   "6efae30484721a477e53c1d5205c3dd62f4df7d1eac82b17b25444130812a1c3"
+  ],
+  "path.png": [
+   11999,
+   "28c3ba5061cb86786ace2078ec7a1b1a53221ca7bb4175aba5084e4f77a7cc82"
+  ],
+  "region-ground.webp": [
+   739992,
+   "b73ce397aab8886bb88e3a5deaa8746fcc5b680984c16dbb68a9fb188f189be5"
+  ],
+  "region-sky.webp": [
+   186356,
+   "92e59e204817a7bb7d0508e006e0d0b4c11e4211b7980155a4f4d4e9d2f39474"
+  ],
+  "region.gz": [
+   1483278,
+   "18e5bed9ab3d7ef6daed7ffae35c0b095cca3a8666bf36f8748217c647ee93c1"
+  ],
+  "trees.gz": [
+   1058234,
+   "3505cd6263678b498b1478f29f91c4ce62e04a2c62eaa8dcf70084dde6918f6d"
+  ]
+ }
+}

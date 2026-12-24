@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="5">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="The ground in sight from the Canyon Overlook Trail in Zion National Park, calculated in the browser from USGS elevation data.">
+  <meta name="description" content="Walk Zion’s Canyon Overlook Trail in 3D and watch how much of the canyon each step brings into sight.">
   <meta name="theme-color" content="#0b0f1c">
-  <title>Canyon Overlook viewshed in 3D | Brian Busch, GISP</title>
+  <title>Canyon Overlook Trail in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
@@ -13,44 +13,83 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/canyon-overlook-3d/">
-  <meta property="og:title" content="Canyon Overlook viewshed in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="The ground in sight from the Canyon Overlook Trail in Zion National Park, calculated in the browser from USGS elevation data.">
+  <meta property="og:title" content="Canyon Overlook Trail in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Walk Zion’s Canyon Overlook Trail in 3D and watch how much of the canyon each step brings into sight.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/canyon-overlook-3d.jpg">
-  <meta property="og:image:alt" content="3D terrain around the Canyon Overlook Trail in Zion. Color marks the ground in sight from the trail.">
+  <meta property="og:image:alt" content="The view west from Canyon Overlook in Zion, with sandstone walls on both sides and a road winding down Pine Creek canyon">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/canyon-overlook-3d/">
   <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/canyon-overlook-3d/overlook.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
 </head>
 <body>
 <main id="intro">
   <picture>
     <source type="image/webp" srcset="/assets/images/r/canyon-overlook-3d-480.webp 480w, /assets/images/r/canyon-overlook-3d-960.webp 960w, /assets/images/r/canyon-overlook-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/canyon-overlook-3d.jpg" alt="3D terrain around the Canyon Overlook Trail in Zion. Color marks the ground in sight from the trail." width="1440" height="900">
+    <img src="/assets/images/canyon-overlook-3d.jpg" alt="The view west from Canyon Overlook in Zion, with sandstone walls on both sides and a road winding down Pine Creek canyon" width="1440" height="900">
   </picture>
   <div id="intro-copy">
     <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
-    <h1>Canyon Overlook viewshed</h1>
-    <p>A viewshed is the area that is visible from one point. Move the orange pin along Zion’s Canyon Overlook Trail, and the page calculates the ground in sight. The model is bare earth, without trees or buildings.</p>
+    <h1>Canyon Overlook Trail</h1>
+    <p>Rock hides most of the view along this half-mile trail in Zion. Then, in the last 50 feet, the canyon opens. Walk it at eye level while a map keeps track of all the ground you can see.</p>
     <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <button id="launch" type="button" hidden>Walk the trail</button>
       <a href="/notes/canyon-overlook-trail-viewshed/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
     </div>
-    <p class="hint">The scene downloads about 22 MB. It works best on a computer with a graphics card.</p>
+    <p class="hint" id="size-note">The scene is about 17 MB. It works best on a computer with a graphics card.</p>
     <p id="status" role="status"></p>
   </div>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/canyon-overlook-trail-viewshed/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
+<div id="experience" class="sight" data-day="5" data-mode="trail" hidden>
+  <canvas id="view"></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All 3D </span>maps</a> <a class="scene-note" href="/notes/canyon-overlook-trail-viewshed/">Read the note</a></div>
+    <div id="nav" role="group" aria-label="View">
+      <button type="button" id="to-trail" aria-pressed="true">On the trail</button>
+      <button type="button" id="to-air" aria-pressed="false">From above</button>
+    </div>
+  </div>
+  <section id="panel" class="hud" aria-label="Ground in sight">
+    <h2>Ground in sight</h2>
+    <p id="number"><strong id="area">0</strong> <span>square miles <span id="metric"></span></span></p>
+    <p id="where-word"></p>
+    <p id="story" role="status"></p>
+    <button type="button" id="return">Back to the trail</button>
+    <ul id="key">
+      <li><i class="now"></i>In sight now</li>
+      <li class="on-trail"><i class="before"></i>Seen earlier on the walk</li>
+      <li class="on-trail"><i class="late"></i>First seen in the last 50 feet</li>
+    </ul>
+    <label class="check trail-only"><input type="checkbox" id="colors"> Show the colors from the trail</label>
+    <label class="check"><input type="checkbox" id="names" checked> Name the summits</label>
+    <details>
+      <summary>About this scene</summary>
+      <ul class="about">
+        <li class="trail-only">Drag to look around and scroll to zoom. The up and down arrow keys walk.</li>
+        <li class="air-only">Drag to turn the map and scroll to zoom. Click any ground to look from there.</li>
+        <li>The eye is 1.7 m (5 ft 7 in) above the ground and sees out to 8 km (5 miles). The model allows for the curve of the Earth.</li>
+        <li>The view comes from bare ground. The trees stand where lidar measured them, but they do not block anything in the count. Some that would fill the view from the trail are left out.</li>
+        <li>The areas were counted from 155 places on the trail. They run about 10 percent below the numbers in the note, because this model has lidar over almost all of the view. The share that opens in the last 50 feet is close in both: 46 percent here and 44 percent there.</li>
+        <li>Color comes from aerial photos. Up close, the rock layers, small stones and the shape of each tree are drawn to give a sense of scale.</li>
+        <li>The light is the sun on a morning in early November, just before 10 a.m.</li>
+      </ul>
+      <p class="credit">Elevation and lidar: USGS 3D Elevation Program. Imagery: USDA NAIP from Microsoft Planetary Computer. Trail: National Park Service, archived 2014. Names: USGS GNIS.</p>
+    </details>
+  </section>
+  <button type="button" id="other"><span id="other-word">From above</span></button>
+  <div id="walkbar" class="hud" role="group" aria-label="The walk">
+    <button type="button" id="play" aria-pressed="false"><span id="play-word">Walk</span></button>
+    <div id="track">
+      <canvas id="chart" aria-hidden="true"></canvas>
+      <input id="along" type="range" min="0" max="769.5" step="0.5" value="0" aria-label="Place on the trail">
+    </div>
+    <div id="stops"></div>
+  </div>
 </div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<script type="module" src="/projects/canyon-overlook-3d/overlook.js"></script>
 </body>
 </html>
