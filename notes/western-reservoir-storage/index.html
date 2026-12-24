@@ -34,7 +34,7 @@
   "description": "Monthly storage at 405 western reservoirs, replayed over the Western Water Dashboard’s ArcGIS basemap.",
   "image": "https://buschbrian.github.io/assets/images/western-reservoir-storage.jpg",
   "datePublished": "2026-11-01",
-  "dateModified": "2026-11-05",
+  "dateModified": "2026-12-24",
   "mainEntityOfPage": {
     "@type": "WebPage",
     "@id": "https://buschbrian.github.io/notes/western-reservoir-storage/"
@@ -103,8 +103,29 @@
             <figcaption>The September 2026 frame as a still. The panel on the right gives combined storage and the three largest storage swings. <a href="/assets/images/western-reservoir-storage.jpg">Open the still</a>.</figcaption>
           </figure>
           <p>I calculated combined storage for the 388 reservoirs with data for every month. I divided their total monthly mean storage by their total capacity. Combined storage rose from 52% in November to 60% in May. It fell to 48% in September. These are monthly averages.</p>
-          <p>Lake Mead averaged about 24% full in September. Lake Powell averaged about 20%. I stopped at September because only 292 reservoirs had reported October values.</p>
+          <p>Lake Mead averaged about 24% full in September. Lake Powell averaged about 20%. Reclamation reports slightly higher percentages because it divides by a smaller full level, as <a href="#percentages">explained below</a>. I stopped at September because only 292 reservoirs had reported October values.</p>
           <p>The dashboard is built on Esri’s ArcGIS Maps SDK for JavaScript. Its reservoir data comes from nine providers. The animation uses the October 31 data snapshot to preserve the historical records.</p>
+          <h2 id="percentages">What the percentages mean</h2>
+          <p>Every percentage on this map is the water stored divided by the reservoir’s listed capacity. It says how full a reservoir is. It is not a percent of normal, and no climate normal goes into the reservoir map. The same water gives other percentages when it is divided by other numbers, which is why this map can disagree with Reclamation, a news story, or another page of the Western Water Dashboard.</p>
+          <table>
+            <caption>Mean storage in September 2026 at the two largest reservoirs, divided four ways. Lake Mead held 6.87 million acre-feet and Lake Powell held 5.12 million.</caption>
+            <thead><tr><th scope="col">Divided by</th><th scope="col">Lake Mead</th><th scope="col">Lake Powell</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Listed capacity, used on this map</th><td>24%</td><td>20%</td></tr>
+              <tr><th scope="row">Reclamation’s own full level</th><td>26%</td><td>22%</td></tr>
+              <tr><th scope="row">Normal for September, 1991–2020</th><td>49%</td><td>35%</td></tr>
+              <tr><th scope="row">Normal for September, 2015–2024</th><td>71%</td><td>45%</td></tr>
+            </tbody>
+          </table>
+          <h3>Where the capacities come from</h3>
+          <p>For 335 of the 405 reservoirs, the capacity comes from the National Inventory of Dams. I use its normal storage for 239 reservoirs. I use its maximum storage for 95, either because normal storage is missing or because the reservoir has held over 10% more than that figure. One reservoir uses the inventory’s largest figure. Another 68 use a full level published by the operator or by the agency that reports the readings, one uses a government water report, and one uses a dam safety limit.</p>
+          <p>These figures do not all mean the same thing. The inventory’s <a href="https://floridadep.gov/sites/default/files/NID_DataDictionary2018.pdf">normal storage</a> includes water below the lowest outlets in the dam, while some agencies leave that water out of their readings. Maximum storage includes room above the normal full level. Both can make a reservoir look emptier than its operator says it is.</p>
+          <p>That is what happens at the two largest lakes. The map uses 28.26 million acre-feet for Lake Mead and 25.03 million for Lake Powell. The Bureau of Reclamation counts <a href="https://www.usbr.gov/ColoradoRiverBasin/post2026/final-eis/docs/Vol-III/P26-FEIS_TA_03_Hydro_508.pdf">26.12 and 23.31 million</a>. Those figures count only the water above the lowest outlets, as its storage readings do, and leave out the space kept empty for floods. The differences, 2.1 and 1.7 million acre-feet, are close to the amount of water below the outlets: <a href="https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf">2.55 million</a> at Lake Mead and about 1.6 million in my model of the Lake Powell basin. With Reclamation’s figures for these two lakes, combined storage in September would be 49.6% instead of 48.4%. I have compared the two kinds of figures at these lakes, but not at all 405 reservoirs.</p>
+          <h3>Where climate normals come in</h3>
+          <p>A percent of normal answers a different question: is this a usual amount of water for the time of year? A reservoir can be half full and still be normal for September. Lake Oroville averaged 52% full that month, which was 102% of its 1991–2020 normal.</p>
+          <p>The dashboard publishes that comparison for two periods. The first is 1991–2020, the 30-year standard that the federal snow measurements also use. For the monthly normals in the table, I took each reservoir’s average storage for the calendar month in each year, then the middle value of those years. The dashboard’s daily normals start with the middle reading from seven days before to seven days after the date in each year, then take the middle value of those years. Either way, every year counts once, whether a reservoir reports daily or monthly. The dashboard uses 1991–2020 only where a reservoir has at least 10 years of data in it, and 320 of the 405 had that in the October 31 snapshot. For the others it uses the recent years and says so.</p>
+          <p>The second period starts in 2015, when the dashboard’s record begins. It runs through 2025 for the daily comparison and through 2024 for the monthly values in the table, because the months on this map begin in 2025. Those years were unusually dry, so the same water looks closer to normal against them. In September, Lake Powell held 35% of its 1991–2020 normal and 45% of its 2015–2024 normal. Both are correct. The dashboard opens on 1991–2020 and names the period beside the number. Its <a href="https://buschbrian.github.io/western-water-dashboard/methods.html">methods page</a> has the details.</p>
+          <p>The precipitation map below is different. It does use a 1991–2020 comparison, and it measures rain and snow, not stored water.</p>
           <h2>Where storage changed most</h2>
           <p>I measure each storage swing from its lowest monthly mean to its highest. This measures a volume range, not total water movement. The comparison covers November 2025 through September 2026. An acre-foot covers one acre with one foot of water.</p>
           <p>Lake Koocanusa has the largest swing: 2.67 million acre-feet. Franklin D. Roosevelt Lake follows at 2.49 million. Lake Mead follows at 2.00 million. These are the largest ranges among the 388 complete records.</p>
@@ -292,7 +313,7 @@
           <p>Storage moves from one monthly mean to the next. The tables and labels show the observed monthly values, not the values between months.</p>
           <h2>Data notes</h2>
           <ul>
-            <li>These are monthly means. A reservoir can be higher or lower than its monthly mean on single days.</li>
+            <li>These are monthly means. At 109 reservoirs, with 15% of the capacity, the source reports once a month, and that one reading stands for the month. A reservoir can be higher or lower than its monthly mean on single days.</li>
             <li>In 92 reservoir-months, the monthly mean is above the listed capacity. Listed capacities can differ from current operating limits. The map shows these months as full.</li>
             <li>The snapshot reports −1,020 acre-feet for Green Peter in November 2025. I have not verified why. The map places this value in the lowest storage class. It remains in the combined total, where its effect is less than 0.001 percentage points.</li>
             <li>Seventeen reservoirs do not have all 11 monthly values. They stay on the map for the months they report, but the combined figure leaves them out. The 388 complete reservoirs hold 98% of the 405 reservoirs’ total capacity.</li>
