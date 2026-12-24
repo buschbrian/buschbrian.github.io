@@ -186,18 +186,6 @@ export function createTours(api) {
     });
   }
 
-  function waitOneFrame(token) {
-    if (token !== runToken) return Promise.resolve(false);
-    return new Promise((resolve) => {
-      cancelWait = resolve;
-      rafId = nextFrame(() => {
-        rafId = null;
-        cancelWait = null;
-        resolve(token === runToken);
-      });
-    });
-  }
-
   function waitMs(ms, token) {
     if (token !== runToken) return Promise.resolve(false);
     if (ms <= 0) return Promise.resolve(true);
@@ -216,30 +204,13 @@ export function createTours(api) {
     if (token !== runToken) return false;
 
     api.caption(null);
-    const current = api.active();
-    if (current === api.hub) {
-      const portal = api.cardPortal(dayNumber);
-      if (portal) {
-        api.go(portal);
-        // Unbuilt card portals start ensureWorld() before flight begins.
-        if (!api.flying() && api.active()?.day?.day !== dayNumber) {
-          await api.ensureWorld(dayNumber);
-          if (token !== runToken) return false;
-          if (!api.flying() && api.active()?.day?.day !== dayNumber) {
-            if (!(await waitOneFrame(token))) return false;
-          }
-        }
-      } else {
-        const world = await api.ensureWorld(dayNumber);
-        if (token !== runToken) return false;
-        api.openIris(world, world.view);
-      }
-    } else if (current?.day?.day === dayNumber) {
-      if (current.view) api.flyTo(current.view, 1.2);
+    if (api.active()?.day?.day === dayNumber) {
+      const { view } = api.active();
+      if (view) api.flyTo(view, 1.2);
     } else {
-      const world = await api.ensureWorld(dayNumber);
+      api.visit(dayNumber);
+      await api.ensureWorld(dayNumber);   // a day that cannot be built stops the tour
       if (token !== runToken) return false;
-      api.openIris(world, world.view);
     }
 
     return waitUntilSettled(token);
