@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { STATIONS, TYPICAL_DAYS, latestReading, readDepth, snowSurface } from "../projects/utah-ski-runs-3d/snow.js";
+import { STATIONS, TYPICAL_DAYS, snowSurface } from "../projects/utah-ski-runs-3d/snow.js";
 
 // A 15 degree hillside with a gully and a rib, each about 4 m deep or high.
 const cols = 160;
@@ -77,19 +77,4 @@ test("each resort has two stations with a typical depth for each day", () => {
       assert.ok(station.typical.every((metres) => metres > 0 && metres < 5));
     }
   }
-});
-
-test("a missing day uses the last good one, and a silent station the next", async (t) => {
-  assert.equal(latestReading([{ date: "2026-01-02", value: null }, { date: "2026-01-01", value: 40 }]).date, "2026-01-01");
-  assert.equal(latestReading([{ date: "2026-01-02", value: -99 }]), null);
-  assert.equal(latestReading(), null);
-  const second = STATIONS.alta[1];
-  let answer = [{ stationTriplet: second.id, data: [{ values: [{ date: "2026-01-01", value: 100 }] }] }];
-  t.mock.method(globalThis, "fetch", async () => ({ ok: true, json: async () => answer }));
-  const reading = await readDepth("alta", "2026-01-03");
-  assert.equal(reading.station, second);
-  assert.equal(reading.metres.toFixed(2), "2.54");
-  answer = [];
-  await assert.rejects(readDepth("alta", "2026-01-03"));
-  await assert.rejects(readDepth("nowhere"));
 });

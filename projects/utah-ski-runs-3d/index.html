@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Utah ski runs against the fall line, in 3D. 1,608 runs at 14 resorts, measured on lidar terrain, with a model of the snow on top.">
+  <meta name="description" content="Which way does a ski run pull you? 1,608 runs at 14 Utah resorts in 3D, sorted by how the ground falls across them.">
   <meta name="theme-color" content="#dde4ec">
-  <title>Utah ski runs and the fall line in 3D | Brian Busch, GISP</title>
+  <title>Which way does a ski run pull you? | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
@@ -13,10 +13,10 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/utah-ski-runs-3d/">
-  <meta property="og:title" content="Utah ski runs and the fall line in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="Utah ski runs against the fall line, in 3D. 1,608 runs at 14 resorts, measured on lidar terrain, with a model of the snow on top.">
+  <meta property="og:title" content="Which way does a ski run pull you? | Brian Busch, GISP">
+  <meta property="og:description" content="Which way does a ski run pull you? 1,608 runs at 14 Utah resorts in 3D, sorted by how the ground falls across them.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/utah-ski-runs-3d.jpg">
-  <meta property="og:image:alt" content="Ski runs at Alta, Utah, on snow-covered 3D mountains. Purple runs go straight down the slope and orange runs cut across it.">
+  <meta property="og:image:alt" content="A ski run at Park City, Utah, in 3D. Balls that start on the run roll off both sides, orange to one side and purple to the other.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
@@ -26,6 +26,7 @@
   <link rel="preconnect" href="https://basemap.nationalmap.gov" crossorigin>
   <link rel="preload" href="data/runs.json" as="fetch" crossorigin>
   <link rel="preload" href="data/runs.bin" as="fetch" crossorigin>
+  <link rel="preload" href="data/pull.json" as="fetch" crossorigin>
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
   <link rel="modulepreload" href="app.js">
   <link rel="modulepreload" href="ground.js">
@@ -36,6 +37,8 @@
   <link rel="modulepreload" href="slope.js">
   <link rel="modulepreload" href="snow.js">
   <link rel="modulepreload" href="strips.js">
+  <link rel="modulepreload" href="near.js">
+  <link rel="modulepreload" href="ribbon.js">
   <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/build/three.module.js">
   <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/build/three.core.js">
   <link rel="modulepreload" href="/projects/30-day-map-challenge-explorer/three/examples/jsm/controls/OrbitControls.js">
@@ -43,61 +46,76 @@
 <body>
 <main id="experience">
   <div id="map">
-    <canvas tabindex="0" role="img" aria-label="3D map of ski runs on streamed terrain. Drag to turn, scroll to zoom, and select a run or any slope. With the keyboard, use the arrow keys and plus and minus."></canvas>
+    <canvas tabindex="0" role="img" aria-label="3D view of a ski run. The color shows which way the ground pulls a skier. Drag to turn, scroll to zoom, and select another run to open it. With the keyboard, use the arrow keys and plus and minus."></canvas>
     <div class="labels" aria-hidden="true"></div>
   </div>
   <header>
     <a href="/3d/#scenes">&larr; 3D maps</a>
     <div class="end"><a href="/notes/utah-ski-runs-rated-and-measured/">Day 21 maps</a> <button type="button" id="about">About the data</button></div>
   </header>
-  <section id="card" aria-label="Ski runs">
-    <h1>Utah ski runs and the fall line</h1>
+  <section id="card" aria-label="Run">
+    <h1>Which way does the run pull you?</h1>
     <div id="pickers">
       <label><span>Resort</span><select id="resort"></select></label>
       <label><span>Run</span><select id="run"></select></label>
     </div>
+    <h2 id="name">Devil&rsquo;s Friend</h2>
+    <p id="facts"></p>
     <p id="text" role="status"></p>
-    <div id="one" hidden>
-      <dl id="facts"></dl>
-      <svg id="profile" viewBox="0 0 300 96" role="img" aria-label=""></svg>
-      <p id="leaves"></p>
-      <div class="pair"><button type="button" id="ski">Follow both down</button><button type="button" id="back">All runs</button></div>
+    <div id="flat">
+      <canvas id="chart" tabindex="0" role="slider" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="The run from top to bottom"></canvas>
+      <div id="ramp"></div>
+      <div id="sides"><span>pulls to the skier&rsquo;s right</span><span>left</span></div>
+      <p id="note"></p>
     </div>
-    <div id="key"><strong id="key-title"></strong><div id="ramp"></div><div id="steps"></div></div>
+    <div id="bars"></div>
   </section>
-  <div class="tools"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">&minus;</button><button type="button" id="reset" aria-label="Show the whole resort">&#8634;</button></div>
-  <section id="deck" aria-label="Map settings">
-    <div class="group" role="group" aria-labelledby="runs-by"><span id="runs-by">Color the runs by</span><div id="colors"></div></div>
-    <div class="group" role="group" aria-labelledby="ground-by"><span id="ground-by">Ground</span><em id="plain" role="status" hidden>photos not loading</em><div id="looks"></div></div>
-    <div class="group" id="snow"><p><label for="depth">Snow</label> <output id="deep" for="depth"></output></p><input type="range" id="depth" min="0" max="3" step="0.05" value="0"><div id="marks"></div></div>
-    <button type="button" id="play">Play the story</button>
+  <div class="tools"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">&minus;</button><button type="button" id="reset" aria-label="Show all of it">&#8634;</button></div>
+  <section id="list" aria-labelledby="list-name" hidden>
+    <button type="button" id="shut" aria-label="Close the list">&times;</button>
+    <h2 id="list-name">Runs by shape</h2>
+    <p id="list-about"></p>
+    <div id="scope" role="group" aria-label="Where"></div>
+    <ol id="items"></ol>
   </section>
+  <section id="deck" aria-label="Actions">
+    <div id="acts"><button type="button" id="drop" class="main">Drop the balls</button><button type="button" id="ride">Ski down it</button><button type="button" id="snow" aria-pressed="false">Snow</button></div>
+    <button type="button" id="all">Whole resort</button>
+    <div id="find"><span id="find-by">Find a run by its shape</span><div id="kinds" role="group" aria-labelledby="find-by"><button type="button" value="straight" aria-expanded="false" aria-controls="list"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 15H31" fill="none" stroke="#66728a" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="10" r="3.4"/></svg><span>Straight</span></button><button type="button" value="sideways" aria-expanded="false" aria-controls="list"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 17L31 7" fill="none" stroke="url(#lean)" stroke-width="3" stroke-linecap="round"/><circle cx="13" cy="8.4" r="3.4"/></svg><span>Sideways</span></button><button type="button" value="trough" aria-expanded="false" aria-controls="list"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 4Q17 28 31 4" fill="none" stroke="#0a93b8" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="11" r="3.4"/></svg><span>Trough</span></button><button type="button" value="ridge" aria-expanded="false" aria-controls="list"><svg viewBox="0 0 34 20" aria-hidden="true"><path d="M3 18Q17 -4 31 18" fill="none" stroke="#c4204f" stroke-width="3" stroke-linecap="round"/><circle cx="17" cy="3.6" r="3.4"/></svg><span>Ridge</span></button></div></div>
+  </section>
+  <div id="gauge" aria-hidden="true" hidden>
+    <div><strong id="pull"></strong><span id="steep"></span></div>
+    <svg viewBox="0 0 150 54"><path id="ground" fill="none" stroke="#fff" stroke-width="2.5"/><path id="rims" fill="none" stroke="#ffffff90" stroke-width="1.5"/><circle cx="75" cy="23" r="5" fill="#ff5a74"/></svg>
+  </div>
   <div id="tip" hidden></div>
+  <p id="plain" role="status" hidden>The aerial photos are not loading.</p>
   <p id="load" role="status">Loading the mountains&hellip;</p>
+  <svg width="0" height="0" aria-hidden="true"><defs><linearGradient id="lean" gradientUnits="userSpaceOnUse" x1="3" x2="31" y1="0" y2="0"><stop offset=".45" stop-color="#6633a3"/><stop offset=".55" stop-color="#ed7a0f"/></linearGradient></defs></svg>
   <noscript><p>This map needs JavaScript. <a href="/notes/utah-ski-runs-rated-and-measured/">The Day 21 maps show the same runs.</a></p></noscript>
 </main>
 <dialog id="details" aria-labelledby="about-title">
   <button type="button" id="close" aria-label="Close">&times;</button>
   <h2 id="about-title">About the data</h2>
-  <p>This is the 3D version of my <a href="/notes/utah-ski-runs-rated-and-measured/">Day 21 maps</a> for the 2026 30 Day Map Challenge. Those maps measured how steep each run is along the line in OpenStreetMap. Readers pointed out that the line of a run and the fall line are not the same. This scene compares the two.</p>
-  <h3>What the angle means</h3>
-  <p>The fall line is the steepest way down from a place. The angle is 0° where a run goes straight down it and 90° where a run goes level across the slope. It is measured about every 20 meters along all 1,608 runs. Ground flatter than 5° is left out, because its direction means little.</p>
-  <h3>What the runs show</h3>
-  <p>About 56% of the measured length is within 30° of the fall line. At the steepest 100 meters of a run, the two mostly agree: for the middle run, the ground there is only half a degree steeper than the run. The order of the ratings also stays the same. The middle green run is on 15° ground, blue on 21°, black on 29° and double black on 36°.</p>
-  <p>A large angle does not always mean that a run leaves the fall line. In a gully the banks lean inward, but the run and the fall line both follow the bottom.</p>
+  <p>This is the 3D version of my <a href="/notes/utah-ski-runs-rated-and-measured/">Day 21 maps</a> for the 2026 30 Day Map Challenge. Those maps measured how steep each run is along the line in OpenStreetMap. Readers pointed out that the line of a run and the fall line are not the same. This page asks a simpler question about each of the 1,608 runs: which way does the ground pull a skier who is on it?</p>
+  <h3>The colors</h3>
+  <p>The fall line is the steepest way down from a place. Where it points along the run, the ground pulls neither way and the run is pale. Orange ground falls to the skier&rsquo;s right and purple ground to the left. The color is full where the ground tilts 25° or more to the side.</p>
+  <h3>The four shapes</h3>
+  <p>A single angle down the middle can mislead. A run on a ridge can go straight down the fall line and still push skiers off both sides. So I looked at the middle and both edges, about every 5 meters.</p>
+  <p>Sideways means that the middle tilts by 10° or more. In a trough the edges lean in by 5° or more, and on a ridge they fall away by as much. The rest is straight. A run gets the name of the shape that covers most of it. By length, about 48% of the runs is straight, 31% sideways, 13% trough and 7% ridge. The limits of 10° and 5° are my choice, and other limits would move those shares.</p>
+  <h3>The balls</h3>
+  <p>The balls start in rows of five, 100 feet apart or a little more on long runs. Each one takes the steepest way for about 330 feet or to the foot of the run. They have no speed and no edges, so they show the pull of the ground and not where a skier goes.</p>
+  <h3>The edges</h3>
+  <p>Where trees show the edge of a run, the page uses it, up to 32 meters from the mapped line. A broken line means that no edge was found. There the run is drawn 18 meters wide on that side, which is a guess, and so is the number of balls that stay. If a run has several parts, only the longest one is measured.</p>
   <h3>Snow</h3>
-  <p>The snow is a simple model. Hollows fill, ridges thin, northeast slopes keep more, and steep slopes hold less. In the model, two meters of snow turns the fall line by about 1.6° at a typical place on the runs, by more than 6° at one place in ten, and more on gentle ground than on steep. Real snow can turn it further. Measured snow in the Pyrenees turned it about twice as far as the model does, and in the Swiss Alps the two were closer. Wind, grooming and skiers also shape the snow, and the model leaves them out.</p>
-  <p>The angles in the colors and in the numbers for each run are for bare ground. &ldquo;Now&rdquo; is the latest depth at a mountain snow station near the resort. The one for Snowbasin is about 20 kilometers away.</p>
+  <p>The numbers are for bare ground. The snow button adds the usual depth on March 1 at the nearest snow station. In this simple model hollows fill, ridges thin, northeast slopes keep more and steep slopes hold less. Two meters of it turns the fall line by about 1.6° at a typical place on the runs, and by more than 6° at one place in ten. Measured snow in the Pyrenees turned it about twice as far as the model does. Wind, grooming and skiers also shape the snow, and the model leaves them out.</p>
   <h3>Is the line on the run?</h3>
-  <p>Where trees show the edges of a run, the middle mapped line is about 3 meters from the center. Another 663 runs are on open ground, where there is no edge to check against. Moving a line by 3 meters changes the angle for a whole run by about 1°, but a single point can change more.</p>
-  <p>Lidar also shows the openings in the forest. Traced at nine resorts without using the map, 89% of the length of those openings lies on a mapped run. The trace finds only about a fifth of the mapped length, because it stops at junctions and skips open bowls, so it cannot show that the map is complete. Along the runs where both lines exist, the fall line angle of one run typically changes by about 3° between them, and the totals hardly change. The lidar was flown between 2016 and 2023, so newer runs can still look like forest in it.</p>
+  <p>Where trees show both edges, the middle mapped line is about 3 meters from the center of the run. Another 663 runs are on open ground, where there is no edge to check against. Lidar also shows the openings in the forest. Traced at nine resorts without using the map, 89% of the length of those openings lies on a mapped run. The lidar was flown between 2016 and 2023, so newer runs can still look like forest in it. I have not checked any of this against the tracks of real skiers.</p>
   <h3>The resorts&rsquo; own maps</h3>
-  <p>The ratings here are from OpenStreetMap. The resorts&rsquo; own lists and maps, read on December 24, 2026, give the same rating for 1,291 of the 1,352 runs that could be matched by name. Most are for this season, but Park City&rsquo;s map is from last season, and the files for Beaver Mountain and Cherry Peak are from April 2024. That is not independent proof, because mappers may have copied the signs. For the other 61, the page says how the resort rates the run.</p>
-  <p>Trail maps are paintings, so I compared four of them, from Alta, Snowbird, Snowbasin and Park City, with the ground. On Park City&rsquo;s map, where I followed 23 runs, the order of the runs from left to right is almost always right. How steep a run looks on the page says little about how steep it is, and short runs are drawn too long.</p>
+  <p>The ratings here are from OpenStreetMap. The resorts&rsquo; own lists and maps, read on December 24, 2026, give the same rating for 1,291 of the 1,352 runs that could be matched by name. Park City&rsquo;s map is from last season, and the files for Beaver Mountain and Cherry Peak are from April 2024. That is not independent proof, because mappers may have copied the signs. For the other 61, the page says how the resort rates the run.</p>
   <h3>Limits</h3>
-  <p>The ground is averaged over about 10 meters, so small bumps and moguls are not in it. The strokes across the slopes use the same ground in less detail. The winter colors are drawn from an aerial photo, and the photos are from different years and seasons. This map does not show avalanche danger, closures or open terrain.</p>
+  <p>The ground is averaged over about 10 meters, so moguls and small bumps are not in it. The trees are drawn as simple cones at the places and heights that lidar or satellite images show. The winter colors are drawn from an aerial photo. This map does not show avalanche danger, closures or open terrain.</p>
   <h3>Sources</h3>
-  <p>Runs, lifts, ratings and peaks are from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, as of November 2, 2026, under the Open Database License. The terrain is streamed from <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, which uses data from the U.S. Geological Survey here. The photos are from the USGS National Map. Snow depths are from the Natural Resources Conservation Service. Tree edges are from the canopy height map by Meta and the World Resources Institute, with Copernicus Sentinel-2 images, and from USGS lidar. I worked through the data and the page with Claude.</p>
+  <p>Runs, lifts, ratings and peaks are from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, as of November 2, 2026, under the Open Database License. The terrain is streamed from <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, which uses data from the U.S. Geological Survey here. The photos are from the USGS National Map. Snow depths are from the Natural Resources Conservation Service. Trees are from USGS lidar and from the canopy height map by Meta and the World Resources Institute, with Copernicus Sentinel-2 images. I worked through the data and the page with Claude.</p>
 </dialog>
 <script type="module" src="app.js"></script>
 </body>

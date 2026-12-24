@@ -1,4 +1,4 @@
-// A simple model of the top of the snow, and the stations that report its depth.
+// A simple model of the top of the snow, and the usual depth near each resort.
 //
 // Three steps:
 //   1. hollows fill and ridges thin
@@ -167,32 +167,3 @@ export const STATIONS = {
     { id: "390:UT:SNTL", name: "Castle Valley", elevation: 2926, distanceKm: 9.9, typical: [0.56, 0.79, 1.02, 0.81], years: [2004, 2026] },
   ],
 };
-
-const SERVICE = "https://wcc.sc.egov.usda.gov/awdbRestApi/services/v1/data";
-// How old a reading may be before the second station is used. My choice.
-const MAX_AGE_DAYS = 7;
-
-// Latest reading on or before a day, or null when there is none to trust.
-export function latestReading(values = []) {
-  const good = values.filter(({ value }) => Number.isFinite(value) && value >= 0 && value < 400);
-  return good.length ? good.reduce((a, b) => (b.date > a.date ? b : a)) : null;
-}
-
-// Depth in metres near a resort, today or on a date given as YYYY-MM-DD.
-// station is an entry from STATIONS; date is the day of the reading.
-export async function readDepth(slug, date) {
-  const stations = STATIONS[slug];
-  if (!stations) throw new Error(`No snow station for ${slug}`);
-  const end = date ?? new Date().toLocaleDateString("en-CA", { timeZone: "America/Denver" });
-  const begin = new Date(Date.parse(end) - MAX_AGE_DAYS * 86400000).toISOString().slice(0, 10);
-  const query = `stationTriplets=${stations.map((s) => s.id).join(",")}&elements=SNWD&duration=DAILY&beginDate=${begin}&endDate=${end}`;
-  const reply = await fetch(`${SERVICE}?${query}`, { signal: AbortSignal.timeout(15000) });
-  if (!reply.ok) throw new Error(`Snow station service answered ${reply.status}`);
-  const records = await reply.json();
-  for (const station of stations) {
-    const record = records.find((r) => r.stationTriplet === station.id);
-    const reading = latestReading(record?.data?.[0]?.values);
-    if (reading) return { metres: reading.value * 0.0254, station, date: reading.date };
-  }
-  throw new Error(`No recent snow depth near ${slug}`);
-}

@@ -48,7 +48,7 @@ void main() {
   float dull = dot(around, vec3(.3, .59, .11)), white = smoothstep(.42, .56, dot(wider, vec3(.3, .59, .11))) * smoothstep(-.02, .04, wider.b - wider.r);
   float tree = mix(smoothstep(.36, .20, bright), max(smoothstep(-.01, -.10, bright - dull), smoothstep(.50, .36, bright)), white);
   tree *= uHasPhoto * (1.0 - smoothstep(46.0, 56.0, steep));
-  vec3 snow = mix(vec3(.43, .51, .71), vec3(1.0, .985, .95), smoothstep(.42, .96, light));
+  vec3 snow = mix(vec3(.50, .57, .69), vec3(1.0, .99, .97), smoothstep(.42, .96, light));
   vec3 pine = mix(vec3(.13, .20, .21), vec3(.30, .39, .36), smoothstep(.08, .30, mix(bright, bright * .4, white))) * (.62 + .5 * light);
   vec3 rock = mix(vec3(.36, .35, .39), vec3(.62, .58, .55), light);
   vec3 winter = mix(snow, rock, smoothstep(46.0, 58.0, steep) * .85);
@@ -110,7 +110,7 @@ void main() {
 
 export const lineFragment = `
 precision highp float;
-uniform float uFade, uFar, uTime, uDash, uPick, uDim;
+uniform float uFade, uFar, uPick, uDim;
 uniform vec4 uCase;
 uniform vec3 uSky;
 varying vec4 vLook;
@@ -118,10 +118,8 @@ varying float vAcross, vDist, vPicked;
 varying vec2 vRun;
 void main() {
   float edge = 1.0 - smoothstep(.72, 1.0, abs(vAcross));
-  float alpha = edge * uFade;
+  float alpha = edge * uFade * vLook.a;
   vec3 color = vLook.rgb;
-  // vLook.a is the distance along a fall line. It carries a slow pulse downhill.
-  if (uDash > .5) alpha *= .55 + .45 * smoothstep(.0, .5, fract(vLook.a / 90.0 - uTime * .35));
   color = mix(color, uCase.rgb, uCase.a);
   // The other runs turn pale, not clear, so that the joints of a line do not show.
   if (uPick > -.5 && vPicked < .5) color = mix(vec3(.95, .96, .98), color, uDim);

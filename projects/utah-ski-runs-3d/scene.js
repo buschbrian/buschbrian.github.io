@@ -8,27 +8,23 @@ export const ease = t => t * t * (3 - 2 * t);
 const vec = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 
 export function stage(root, { small, hovered, clicked, touched, plain }) {
-  const low = { gap: 25 }, canvas = root.querySelector("canvas"), layer = root.querySelector(".labels");
+  const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 2));
   renderer.setClearColor(new THREE.Color().setRGB(...SKY, THREE.LinearSRGBColorSpace));
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shaders write screen colors
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 5, 60000);
   const controls = new OrbitControls(camera, canvas);
-  Object.assign(controls, { enableDamping: true, dampingFactor: .12, minDistance: 120, maxDistance: 42000, maxPolarAngle: 86 * RAD, zoomToCursor: true, zoomSpeed: .9, screenSpacePanning: false });
+  Object.assign(controls, { enableDamping: true, dampingFactor: .12, minDistance: 25, maxDistance: 42000, maxPolarAngle: 86 * RAD, zoomToCursor: true, zoomSpeed: .9, screenSpacePanning: false });
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const sun = new THREE.Vector3(Math.sin(-50 * RAD) * Math.cos(42 * RAD), Math.sin(42 * RAD), -Math.cos(-50 * RAD) * Math.cos(42 * RAD));
   const sky = { value: new THREE.Vector3(...SKY) }, far = { value: 40000 };
   const land = { uLook: { value: 0 }, uContour: { value: 1 }, uFar: far, uSun: { value: sun }, uSky: sky, uFocus: { value: new THREE.Vector4(0, 0, 4000, 6000) } };
-  const shared = { uSize: { value: new THREE.Vector2(1, 1) }, uFar: far, uSky: sky, uTime: { value: 0 }, uPick: { value: -1 }, uHover: { value: -1 } };
+  const shared = { uSize: { value: new THREE.Vector2(1, 1) }, uFar: far, uSky: sky, uPick: { value: -1 }, uHover: { value: -1 } };
   const sets = {
-    hachures: lines(shared, { width: .8, lift: 4, dash: true, order: 1 }),
-    lifts: lines(shared, { width: 1, lift: 14, order: 2 }),
-    runs: lines(shared, { width: small ? 1.3 : 2.1, ground: 2.2, lift: 7, order: 3, dim: .3, picks: true, under: { pad: 1.1, color: [1, 1, 1] } }),
-    trace: lines(shared, { width: 1.7, ground: 1.2, lift: 8, order: 4, under: { pad: 1.2, color: [1, 1, 1] } }),
-    trails: lines(shared, { width: 1.1, ground: .35, lift: 7, order: 5, under: { pad: .9, color: [1, 1, 1] } }),
-    fall: lines(shared, { width: 2.6, ground: 1.6, lift: 9, order: 5, under: { pad: 1.6, color: [1, 1, 1] } }),
-    snow: lines(shared, { width: 2.6, ground: 1.6, lift: 9, order: 6, under: { pad: 1.6, color: [1, 1, 1] } })
+    lifts: lines(shared, { width: 1, lift: 14, order: 1 }),
+    runs: lines(shared, { width: small ? 1.3 : 2.1, ground: 2.2, lift: 7, order: 2, picks: true, under: { pad: 1.1, color: [1, 1, 1] } }),
+    trails: lines(shared, { width: 1.1, ground: .35, lift: 7, order: 5, under: { pad: .9, color: [1, 1, 1] } })
   };
   for (const s of Object.values(sets)) scene.add(s.group);
 
@@ -232,8 +228,7 @@ export function stage(root, { small, hovered, clicked, touched, plain }) {
     size();
   }
 
-  let last = 0, awake = performance.now();
-  for (const kind of ["pointerdown", "pointermove", "wheel", "keydown"]) addEventListener(kind, () => { awake = performance.now(); }, { passive: true });
+  let last = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     for (const [name, m] of motions) {
@@ -242,16 +237,14 @@ export function stage(root, { small, hovered, clicked, touched, plain }) {
       if (t === 1 && motions.get(name) === m) { motions.delete(name); m.done(); }
     }
     controls.update();
-    // The page draws only when something changes. The slow pulse on the fall lines gets by with 30 frames a second,
-    // and it rests when nobody has touched the page for a while.
-    const pulse = !reduced.matches && sets.hachures.group.visible && !document.hidden && now - awake < 20000, busyNow = dirty > 0 || motions.size > 0;
-    if (!earth || !(busyNow || !quiet || (pulse && now - last > 30))) return;
+    // The page draws only when something changes.
+    const moving = dirty > 0 || motions.size > 0;
+    if (!earth || !moving && quiet) return;
     dirty = Math.max(0, dirty - 1);
-    if (pulse) shared.uTime.value += Math.min(.05, (now - last) / 1000);
-    save(busyNow, now - last);
+    save(moving, now - last);
     last = now;
     const floor = earth.height(camera.position.x, -camera.position.z);
-    if (floor !== null && camera.position.y < floor + low.gap) camera.position.y = floor + low.gap;
+    if (floor !== null && camera.position.y < floor + 6) camera.position.y = floor + 6;
     const away = camera.position.distanceTo(controls.target);
     camera.near = Math.max(4, away * .02);
     far.value = Math.max(26000, away * 4);
@@ -267,5 +260,5 @@ export function stage(root, { small, hovered, clicked, touched, plain }) {
   }
   requestAnimationFrame(tick);
 
-  return { scene, low, reduced, open, fit, put, go, animate, stop, zoom, label, clearTags, dot, pick, draw, sets, land, shared, camera, controls, renderer, room: r => { room = r; draw(); }, height: (x, y) => earth?.height(x, y) ?? null, state: () => ({ tiles: earth?.count(), quiet }) };
+  return { scene, reduced, open, fit, put, go, animate, stop, zoom, label, clearTags, dot, pick, draw, sets, land, shared, camera, controls, renderer, room: r => { room = r; draw(); }, height: (x, y) => earth?.height(x, y) ?? null, state: () => ({ tiles: earth?.count(), quiet }) };
 }

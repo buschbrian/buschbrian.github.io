@@ -3,9 +3,9 @@ import { lineFragment, lineVertex } from "./shaders.js";
 import { pack } from "./strips.js";
 
 // Lines on the ground. set() takes the pieces that strips.js describes, and put() takes them packed.
-export function lines(shared, { width = 2, ground = 0, lift = 5, dash = false, order = 1, dim = .25, depth = true, under = null, picks = false } = {}) {
+export function lines(shared, { width = 2, ground = 0, lift = 5, order = 1, dim = .25, depth = true, under = null, picks = false } = {}) {
   const quad = new Float32Array([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0]);
-  const own = { uWidth: { value: width }, uGround: { value: ground }, uLift: { value: lift }, uFade: { value: 1 }, uDash: { value: dash ? 1 : 0 }, uDim: { value: dim }, uPad: { value: 0 }, uCase: { value: new THREE.Vector4(0, 0, 0, 0) }, ...(picks ? {} : { uPick: { value: -1 }, uHover: { value: -1 } }) };
+  const own = { uWidth: { value: width }, uGround: { value: ground }, uLift: { value: lift }, uFade: { value: 1 }, uDim: { value: dim }, uPad: { value: 0 }, uCase: { value: new THREE.Vector4(0, 0, 0, 0) }, ...(picks ? {} : { uPick: { value: -1 }, uHover: { value: -1 } }) };
   const material = extra => new THREE.ShaderMaterial({ vertexShader: lineVertex, fragmentShader: lineFragment, transparent: true, depthWrite: false, depthTest: depth, side: THREE.DoubleSide, uniforms: { ...shared, ...own, ...extra } });
   const group = new THREE.Group(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), material());
   const all = [mesh];
