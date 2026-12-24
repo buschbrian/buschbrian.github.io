@@ -32,12 +32,14 @@ export function surface(grid, stations) {
   }));
   return rows;
 }
-// What the ground does across the run at one row, from the tilt in the middle and near both edges. The limits are a choice:
-// a tilt of 10 degrees counts as sideways, and edges that lean in or fall away by 5 degrees make a trough or a ridge.
+// What the ground does across the run at one row, from the middle and near both edges. The limits are a choice: a fall line
+// that points 20 degrees or more away from the run is sideways, unless the ground tilts by less than 4 degrees. Edges that
+// lean in or fall away by 5 degrees make a trough or a ridge, if they do so by more than the middle tilts.
 export const KINDS = ["straight", "sideways", "trough", "ridge"];
 export function kindOf(row) {
-  const center = row[ACROSS / 2].tilt, gather = (row[1].tilt - row[ACROSS - 1].tilt) / 2;
-  if (Math.abs(center) >= 10 && Math.abs(center) >= Math.abs(gather)) return "sideways";
+  const { tilt, pitch } = row[ACROSS / 2], side = Math.abs(tilt), off = Math.atan2(Math.tan(side / DEG), Math.tan(Math.max(0, pitch) / DEG)) * DEG;
+  const gather = (row[1].tilt - row[ACROSS - 1].tilt) / 2;
+  if (off >= 20 && side >= 4 && side >= Math.abs(gather)) return "sideways";
   return gather >= 5 ? "trough" : gather <= -5 ? "ridge" : "straight";
 }
 // The kind at each station for a map or a chart, with single odd rows smoothed away: a number into CODES.
@@ -51,11 +53,11 @@ export function codes(rows) {
   });
 }
 // The whole run: the kind that covers most of it, the share of each kind, and typical tilts in the middle and near each
-// edge. side: 1 when the sideways part is mostly to the right, -1 to the left.
+// edge, over the rows of that kind. side: 1 when the sideways part is mostly to the right, -1 to the left.
 export function shape(rows) {
-  const middle = list => list.toSorted((a, b) => a - b)[list.length >> 1], at = j => rows.map(row => row[j].tilt), kinds = rows.map(kindOf);
+  const middle = list => list.toSorted((a, b) => a - b)[list.length >> 1], kinds = rows.map(kindOf);
   const share = Object.fromEntries(KINDS.map(k => [k, kinds.filter(v => v === k).length / rows.length])), kind = KINDS.reduce((a, b) => share[b] > share[a] ? b : a);
-  const across = at(ACROSS / 2).filter((_, i) => kinds[i] === "sideways");
+  const at = j => rows.filter((_, i) => kinds[i] === kind).map(row => row[j].tilt), across = rows.filter((_, i) => kinds[i] === "sideways").map(row => row[ACROSS / 2].tilt);
   return { kind, share, center: middle(at(ACROSS / 2).map(Math.abs)), left: middle(at(1)), right: middle(at(ACROSS - 1)), side: Math.sign(across.reduce((sum, t) => sum + Math.sign(t), 0)) };
 }
 // Rows of balls all the way down the run, 30 m apart or a little more on a long one. Each takes the steepest way for `far` metres. out: 1 when it left to the

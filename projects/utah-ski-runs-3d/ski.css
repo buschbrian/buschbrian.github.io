@@ -29,7 +29,7 @@ h1 { font-size: 27px; font-weight: 770; letter-spacing: -.04em; line-height: 1.0
 #card { background: linear-gradient(#fbfcfe 40%, #fbfcfe00) top / 100% 40px local no-repeat, linear-gradient(#fbfcfe00, #fbfcfe 60%) bottom / 100% 40px local no-repeat, radial-gradient(farthest-side at 50% 100%, #17233b40, #17233b00) bottom / 100% 12px scroll no-repeat, var(--card); }
 #pickers { display: grid; gap: 7px; margin: 14px 0 12px; }
 #pickers label { display: grid; grid-template-columns: 54px 1fr; align-items: center; font-size: 13px; font-weight: 600; }
-select { width: 100%; min-height: 38px; padding: 0 8px; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; font-weight: 400; }
+select { width: 100%; min-height: 38px; padding: 0 8px; border: 0; border-radius: 8px; background: #fff; box-shadow: 0 0 0 1px var(--line); font-size: 14px; font-weight: 400; text-overflow: ellipsis; }
 h2 { font-size: 19px; font-weight: 720; letter-spacing: -.02em; line-height: 1.2; }
 .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 /* The signs that resorts use: circle, square, diamond and two diamonds. */
@@ -130,7 +130,7 @@ dialog p + p { margin-top: 10px; }
   #acts button, #all { padding: 0 11px; font-size: 13.5px; }
   #kinds button { padding: 0 9px 0 6px; font-size: 13px; gap: 5px; }
   #kinds svg { width: 27px; }
-  #gauge { left: calc(50% + 145px); }
+  #gauge { left: calc(50% + 145px); top: 56px; }
 }
 @media (min-width: 901px) and (max-height: 800px) {
   h1 { font-size: 22px; }
@@ -148,9 +148,10 @@ dialog p + p { margin-top: 10px; }
   #card { left: 10px; right: 10px; top: 48px; width: auto; max-height: 47%; padding: 9px 12px 10px; }
   h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   h2 { font-size: 17px; }
-  #pickers { grid-template-columns: 1fr 1.4fr; margin: 0 0 8px; }
+  #pickers { grid-template-columns: 1fr 1.25fr; margin: 0 0 8px; }
   #pickers label { grid-template-columns: 1fr; }
   #pickers label span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  #pickers select { font-size: 13px; padding: 0 5px; }
   #facts { font-size: 12.5px; margin-top: 1px; }
   #text { margin-top: 5px; font-size: 13px; line-height: 1.4; }
   #text b { font-size: 15px; }

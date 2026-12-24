@@ -8,7 +8,7 @@ A first version colored all runs of a resort by their angle off the fall line. I
 
 - **One run is the main view.** Lists by shape and two pickers are the way in. The whole resort is a second view, colored by the same shapes.
 - **Tilt instead of the off angle.** Tilt is how steeply the ground falls to the skier's right or left. `pull.js` measures it at nine places across the run, about every 5 m.
-- **Four shapes.** A row is sideways when its middle tilts by 10° or more and by at least as much as the edges lean in or fall away. It is a trough when the edges lean in by 5° or more, a ridge when they fall away by as much, and straight otherwise. The limits are a choice.
+- **Four shapes.** A row is sideways when the fall line in its middle points 20° or more away from the run, the ground tilts by 4° or more, and the edges lean by less than that. It is a trough when the edges lean in by 5° or more, a ridge when they fall away by as much, and straight otherwise. The limits are a choice. With 30° and 5° for sideways, 42% of the length is straight and 37% sideways. A flat limit of 10° of tilt was tried first and dropped: it called gentle runs straight even where the ground pulled 35° to one side.
 - **Balls.** Rows of five, 30 m apart or a fiftieth of the run on long ones. Each follows the steepest way for 100 m or to the foot of the run. They have no speed. `pull.mjs` counts them for every run with the module that the page uses, so the lists and the page agree.
 - **Edges and trees.** `near.py` reads both from lidar where there is some and from the Meta canopy map elsewhere, 1.4 MB for all 14 resorts. Only the file for the chosen resort loads, at most 0.4 MB. Where no edge was found, the run is 18 m wide on that side and its edge is a broken line.
 - **Stream the heavy data.** Terrain comes from Mapterhorn and photos from the USGS National Map. The first view loads about 12 MB, most of it terrain.
@@ -28,13 +28,13 @@ A first version colored all runs of a resort by their angle off the fall line. I
 
 | Rating | Straight | Sideways | Trough | Ridge |
 |---|---|---|---|---|
-| Green | 48% | 36% | 12% | 4% |
-| Blue | 54% | 24% | 14% | 8% |
-| Black | 45% | 34% | 12% | 9% |
-| Double black | 34% | 47% | 13% | 7% |
-| All | 48% | 31% | 13% | 7% |
+| Green | 27% | 59% | 10% | 4% |
+| Blue | 37% | 43% | 13% | 8% |
+| Black | 38% | 42% | 12% | 8% |
+| Double black | 28% | 52% | 13% | 7% |
+| All | 34% | 46% | 12% | 7% |
 
-- The second table is by length of the longest part of each run. By count, 961 runs are mostly straight, 457 sideways, 139 trough and 51 ridge.
+- The second table is by length of the longest part of each run. By count, 678 runs are mostly straight, 740 sideways, 139 trough and 51 ridge. Even on the straight ones, most of the balls leave the run on 423, because small turns add up over 100 m.
 - 56% of the measured length is within 30° of the fall line, and 35% is within 15°.
 - At the steepest 100 m, the ground is 0.5° steeper than the run in the middle case. 143 runs differ by more than 5°.
 - 1,558 of the 1,608 pitches are within 1° of the posted values.

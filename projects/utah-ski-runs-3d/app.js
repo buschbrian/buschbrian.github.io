@@ -212,9 +212,9 @@ function halt() {
   view.stop("ride");
   if (!shown) return;
   view.sets.trails.uniforms.uGround.value = .35;
-  if (riding || times.length) show(Infinity);
   riding = false;
   mark(null);
+  if (times.length) show(Infinity);
   get("ride").textContent = "Ski down it";
 }
 
@@ -324,15 +324,20 @@ function chart(t) {
 // ---- words ----
 const joined = (parts, last = " and ") => parts.length < 2 ? parts.join("") : `${parts.slice(0, -1).join(", ")}${last}${parts.at(-1)}`;
 function describe() {
-  const { shape: { kind, share, center, left, right, side }, codes, run: { off } } = shown, part = `${Math.round(share[kind] * 100)}%`, most = share[kind] >= .95 ? "all the way down" : `for ${part} of its length`;
-  const across = [1, 2].map(c => codes.filter(v => v === c).length), swings = Math.min(...across) > .2 * (across[0] + across[1]), fits = off !== null && off < 15;
+  const { shape: { kind, share, center, left, right, side }, codes, balls, run: { off: line } } = shown, part = `${Math.round(share[kind] * 100)}%`, most = share[kind] >= .95 ? "all the way down" : `for ${part} of its length`;
+  const across = [1, 2].map(c => codes.filter(v => v === c).length), swings = Math.min(...across) > .2 * (across[0] + across[1]), fits = line !== null && line < 15;
   const [next, rest] = Object.entries(share).filter(([k]) => k !== kind).sort((a, b) => b[1] - a[1])[0], also = rest < .2 ? "" : ` Another ${Math.round(rest * 100)}% ${{ straight: "goes straight down", sideways: "cuts across the slope", trough: "is in a trough", ridge: "is on a ridge" }[next]}.`;
   if (kind === "sideways") return swings
     ? [bold("To one side, then to the other."), ` The run cuts across the slope ${most}. The ground typically tilts ${deg(center)}.${also}`]
     : [bold(`To the skier’s ${side < 0 ? "left" : "right"}.`), ` The run cuts across the slope ${most}. The ground typically tilts ${deg(center)} to that side.${also}`];
-  if (kind === "ridge") return [bold("Off both sides."), ` ${fits ? `The middle of the run is only ${deg(off)} off the fall line. But it follows` : "The run follows"} a low ridge ${most}, and the ground ${left < -3 && right > 3 ? `falls away by ${deg(left)} at the left edge and ${deg(right)} at the right` : `falls away toward the ${-left > right ? "left" : "right"} edge`}.${also}`];
-  if (kind === "trough") return [bold("Back to the middle."), ` The run goes down a trough ${most}. ${left > 3 && right < -3 ? `Both edges lean in, by ${deg(left)} on the left and ${deg(right)} on the right` : `The ${left > -right ? "left" : "right"} edge leans in by ${deg(Math.max(left, -right))}`}.${also}`];
-  return [bold("Hardly to either side."), ` The ground falls the way the run goes ${most}.${also}`];
+  // Both edges can tilt the same way. Then the run is on one side of the trough or the ridge.
+  const one = Math.min(Math.abs(left), Math.abs(right)) >= 3 && left * right > 0, stay = balls.filter(b => !b.out).length, off = c => balls.filter(b => b.out === c).length;
+  if (one && kind !== "straight") return [bold(`To the skier’s ${left < 0 ? "left" : "right"}.`), ` The run follows one side of a ${kind === "ridge" ? "low ridge" : "trough"} ${most}. The ground tilts that way by ${deg(left)} at the left edge and ${deg(right)} at the right.${also}`];
+  if (kind === "ridge") { const both = left <= -3 && right >= 3; return [bold(both ? "Off both sides." : "Off one side."), ` ${fits ? `The middle of the run is only ${deg(line)} off the fall line. But it follows` : "The run follows"} a low ridge ${most}, and the ground falls away by ${both ? `${deg(left)} at the left edge and ${deg(right)} at the right` : `${deg(Math.max(-left, right))} at the ${-left > right ? "left" : "right"} edge`}.${also}`]; }
+  if (kind === "trough") return [bold("Back to the middle."), ` The run goes down a trough ${most}. ${left >= 3 && right <= -3 ? `Both edges lean in, by ${deg(left)} on the left and ${deg(right)} on the right` : `The ${left > -right ? "left" : "right"} edge leans in by ${deg(Math.max(left, -right))}, and the other is nearly level across`}.${also}`];
+  if (stay * 2 >= balls.length) return [bold("Hardly to either side."), ` The ground falls the way the run goes ${most}.${also}`];
+  const main = off(1) > off(-1) ? 1 : -1;
+  return [bold(off(main) > .75 * (balls.length - stay) ? `A little to the skier’s ${main > 0 ? "right" : "left"}.` : "A little to each side."), ` The ground falls almost the way the run goes ${most}, but the small tilt still turns most of the balls off.${also}`];
 }
 function say() {
   const on = Boolean(run), done = on && shown?.run === run;
@@ -354,11 +359,14 @@ function say() {
   get("snow").title = "The usual depth on March 1 at the nearest snow station";
   if (!on) summary();
   if (!done) { if (on) { get("text").textContent = ""; get("note").textContent = ""; } return; }
-  get("text").replaceChildren(...describe());
+  const [lead, ...more] = describe();
+  get("text").replaceChildren(shown.shape.share[shown.shape.kind] < .5 ? bold("It changes on the way down.") : lead, ...more);
   const all = shown.balls, stay = all.filter(b => !b.out).length, off = c => all.filter(b => b.out === c).length, sides = [[1, "right"], [-1, "left"]].filter(([c]) => off(c)).map(([c, word]) => `${off(c)} to the ${word}`);
   const was = new Map(shown.bare.map(b => [b.id, b.out])), turned = all.filter(b => was.get(b.id) !== b.out).length;
-  get("note").replaceChildren(...stay ? [bold(`${stay === all.length ? "All" : `${stay} of`} ${all.length} balls`), ` stay on the run.${all.length - stay === 1 ? ` The other one rolls off to the ${off(1) ? "right" : "left"}.` : sides.length ? ` The rest roll off, ${joined(sides)}.` : ""}`] : [bold(`All ${all.length} balls`), ` roll off the run, ${joined(sides)}.`],
+  get("note").replaceChildren(...stay ? [bold(`${stay === all.length ? "All" : `${stay} of`} ${all.length} balls`), ` ${stay === 1 ? "stays" : "stay"} on the run.${all.length - stay === 1 ? ` The other one rolls off to the ${off(1) ? "right" : "left"}.` : sides.length ? ` The rest roll off, ${joined(sides)}.` : ""}`] : [bold(`All ${all.length} balls`), ` roll off the run, ${sides.length === 1 ? `all to the ${off(1) ? "right" : "left"}` : joined(sides)}.`],
     depth ? ` With this much snow, ${turned === 0 ? "none goes" : `${turned} go`}${turned === 1 ? "es" : ""} a different way than on bare ground.` : "", SEAT[run.seat] ? ` ${SEAT[run.seat]}` : "", shown.way.sure.filter(v => v >= .5).length < shown.way.sure.length / 2 ? " Most of this run has no tree edges, so its width here is a guess." : "");
+  get("chart").setAttribute("aria-valuenow", 0);
+  get("chart").removeAttribute("aria-valuetext");
   get("chart").setAttribute("aria-label", `The run from top to bottom. ${get("text").textContent} ${get("note").textContent}`);
 }
 function summary() {
@@ -382,7 +390,7 @@ function browse(kind) {
   get("list-name").textContent = name;
   get("list-about").textContent = about;
   get("scope").replaceChildren(...[["All of Utah", false], [resort.label, true]].map(([textContent, is]) => { const b = make("button", { type: "button", textContent }); b.setAttribute("aria-pressed", String(is === local)); b.onclick = () => { local = is; browse(kind); get("scope").children[+is].focus(); }; return b; }));
-  get("items").replaceChildren(...top.map(r => make("li", {}, make("button", { type: "button", onclick: () => { if (small.matches) browse(null); pick(r); } }, make("i", { className: `mark ${r.rating}` }), make("span", {}, make("strong", { textContent: r.name }), hidden(`, ${RATING[r.rating]}, `), make("small", { textContent: r.resort.label })), make("em", { textContent: value(r) })))));
+  get("items").replaceChildren(...top.map(r => make("li", {}, make("button", { type: "button", onclick: () => { if (small.matches) get("shut").click(); pick(r); } }, make("i", { className: `mark ${r.rating}` }), make("span", {}, make("strong", { textContent: r.name }), hidden(`, ${RATING[r.rating]}, `), make("small", { textContent: r.resort.label })), make("em", { textContent: value(r) })))));
   if (!top.length) get("items").replaceChildren(make("li", { textContent: `No named run at ${resort.label} fits here.` }));
   lit();
   layout();
@@ -398,14 +406,16 @@ function pick(what) {
   if (list && get("scope").lastChild.textContent !== resort.label) { browse(list); [...get("items").querySelectorAll('[aria-current="true"]')][0]?.focus(); } else lit();
   const url = new URL(location), r = what.runs ? null : what;
   url.searchParams.set("resort", (r?.resort || what).slug);
-  if (r?.name) url.searchParams.set("run", r.name); else url.searchParams.delete("run");
+  url.searchParams.delete("run");
+  url.searchParams.delete("way");
+  if (r?.name) url.searchParams.set("run", r.name); else if (r) url.searchParams.set("way", r.ways[0]); // the number in OpenStreetMap
   history.replaceState(null, "", url);
 }
 const failed = mine => error => {
   console.error(error);
   if (newer(mine)) return;
   busy("");
-  get("load").replaceChildren("The terrain did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => { restart(); last().catch(failed(work)); } }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
+  get("load").replaceChildren("Some of the terrain or the run data did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => { restart(); last().catch(failed(work)); } }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
 };
 function busy(text) { get("load").hidden = false; get("load").textContent = text; }
 function ready(seconds) {
@@ -483,7 +493,7 @@ async function start() {
   addEventListener("keydown", e => { if (e.key === "Escape" && list) get("shut").click(); });
   addEventListener("resize", () => { layout(); dots(); flat(); chart(Infinity); if (framed) view.put(framed()); });
   scrub();
-  const first = data.find(r => r.slug === asked.get("resort")), named = first?.runs.find(r => r.name && r.name === asked.get("run"));
+  const first = data.find(r => r.slug === asked.get("resort")), named = first?.runs.find(r => r.name && r.name === asked.get("run")) || first?.runs.find(r => r.ways.includes(+asked.get("way")));
   const opening = named || first || data.find(r => r.slug === "park-city").runs.find(r => r.name === "Devil's Friend");
   last = () => opening.runs ? overview(opening) : open(opening);
   await last().catch(failed(work));
