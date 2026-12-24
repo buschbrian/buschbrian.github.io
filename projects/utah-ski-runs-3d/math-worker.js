@@ -1,11 +1,12 @@
 import { hachures } from "./hachures.js";
+import { balls, strip, surface } from "./pull.js";
 import { compare, fallLine, smooth } from "./slope.js";
 import { snowSurface } from "./snow.js";
 import { pack } from "./strips.js";
 
 // The slow sums, away from the page's own thread: snow, smoothing, strokes and fall lines.
 const SCALE = 10; // the pipeline measured with the same smoothing, in meters
-let land, bare, near, gap, run;
+let land, bare, near, gap, run, one;
 const covered = (grid, plain, depth) => depth > 0 ? smooth(snowSurface(grid, depth), SCALE) : plain;
 const away = ([x, y], points) => { let best = Infinity; for (const [a, b] of points) best = Math.min(best, (a - x) ** 2 + (b - y) ** 2); return Math.sqrt(best); };
 
@@ -32,6 +33,15 @@ const JOBS = {
   run({ grid, path, points, foot, length }) {
     run = { grid, bare: smooth(grid, SCALE), path, points, foot, length };
     return [{}];
+  },
+  // One run, its edges and the ground around it.
+  one({ grid, edges }) {
+    one = { grid, bare: smooth(grid, SCALE), stations: strip(edges) };
+    return [{ stations: one.stations }];
+  },
+  pull({ depth }) {
+    const over = covered(one.grid, one.bare, depth);
+    return [{ soft: over.z.slice(), rows: surface(over, one.stations), balls: balls(over, one.stations) }];
   },
   // The fall line starts at the top of the run and goes on until it is as low as the run's foot or as long as the run.
   weigh({ depth }) {
