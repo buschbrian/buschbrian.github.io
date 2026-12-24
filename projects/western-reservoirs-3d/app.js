@@ -12,6 +12,9 @@ let west, view, name = "reservoirs", month = 10, chosen = -1, busy = "", turn = 
 const lakes = {};
 const GOAL = { reservoirs: 0, regions: 1, all: 2 }; // how far the water is joined
 
+// Reclamation's own full levels, in acre-feet, from Technical Appendix 3 of its 2026 Final EIS.
+const OPERATOR = { "Lake Mead": 26.12e6, "Lake Powell": 23.31e6 };
+
 const isLake = () => name in west.lakes;
 const volume = v => v >= 999500 ? (v / 1e6).toFixed(v >= 99.95e6 ? 0 : v >= 9.995e6 ? 1 : 2) + " million acre-feet" : whole.format(v < 10000 ? v : Math.round(v / 100) * 100) + " acre-feet";
 const percent = (v, cap) => (v / cap * 100).toFixed(v / cap < .0995 || v / cap === 1 ? 1 : 0) + "%";
@@ -49,7 +52,9 @@ function write() {
   const mark = [name, chosen, k, busy === "tour", about?.name].join();
   if (mark === written) return;
   written = mark;
-  const told = busy === "tour";
+  const told = busy === "tour", theirs = OPERATOR[item.name];
+  const basis = document.querySelector("#basis span");
+  if (basis) basis.textContent = theirs ? `${percent(settled, item.cap)} of listed capacity. By Reclamation's smaller full level, ${percent(settled, theirs)}.` : "Percent of listed capacity, not of a climate normal.";
   if (isLake()) {
     const lake = west.lakes[name], feet = lake.feet[k], below = lake.full - Math.round(feet);
     if (!told) {
@@ -397,6 +402,7 @@ async function start() {
 }
 
 get("about").addEventListener("click", () => get("details").showModal());
+get("why")?.addEventListener("click", () => { get("details").showModal(); get("percentages").focus(); get("percentages").scrollIntoView(); });
 get("close").addEventListener("click", () => get("details").close());
 get("details").addEventListener("click", event => { if (event.target === get("details")) get("details").close(); });
 start().catch(error => {
