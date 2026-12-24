@@ -6,6 +6,7 @@ from multiprocessing import Pool
 import sys
 
 import numpy as np
+from scipy.optimize import linprog
 
 from ground import BEND, Ground
 from marks import SUBLIME, ZION
@@ -28,6 +29,18 @@ def sees(ground, x, y, targets, heights):
   return np.array(out)
 
 
+def worst(p):
+  """The largest miss in degrees, on any sheet, when each sheet is laid down to make that miss as small as possible."""
+  a, out = np.arctan2(PLATE.g[:, 0] - p[0], PLATE.g[:, 1] - p[1]), 0
+  for k in range(PLATE.n):
+    m = PLATE.s == k
+    b = np.degrees(np.angle(np.exp(1j * (a[m] - np.angle(np.exp(1j * a[m]).mean())))))
+    x = PLATE.x[m] / 1000
+    A = np.c_[np.r_[x, -x], np.r_[np.ones(len(x)), -np.ones(len(x))], -np.ones(2 * len(x))]
+    out = max(out, linprog([0, 0, 1], A, np.r_[b, -b], bounds=[(0, None), (None, None), (0, None)]).fun)
+  return float(out)
+
+
 def one(p):
   return min(sees(GROUND, *p, PLATE.g, HEIGHTS))
 
@@ -42,6 +55,8 @@ if __name__ == "__main__":
   with Pool(9) as pool:
     open_view = [p for p, v in zip(spots, pool.map(one, spots, chunksize=200)) if v > -SLACK]
   print(len(spots), "spots,", len(open_view), "see every summit")
+  far = sorted((worst(p), *p) for p in open_view)[0]
+  print("smallest possible largest miss: %.2f degrees at %d %d" % far)
   skip = {"all": [], "without the two ends": ["Smithsonian Butte", "Eagle Crags"], "without Eagle Crags": ["Eagle Crags"], "without Smithsonian Butte": ["Smithsonian Butte"]} if sys.argv[2] == "zion" else {"all": []}
   for name, drop in skip.items():
     use = np.array([i for i, m in enumerate(MARKS) if m[1] not in drop])

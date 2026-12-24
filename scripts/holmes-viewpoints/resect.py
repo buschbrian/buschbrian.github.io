@@ -1,15 +1,18 @@
 """Find where an artist stood from the bearings of summits, the way a surveyor would.
 
-  python resect.py
+  python resect.py          Point Sublime
+  python resect.py zion     the Zion plate
 
 Unknown: the position, and for each sheet the bearing at its left edge and the scale. Heights are not used.
 Misses are measured on the paper, in pixels of the scan. Every point of a 200 m grid is tried first, so the
 answer does not depend on a first guess. Nothing here knows where the plate says it was drawn.
 """
+import sys
+
 import numpy as np
 from scipy.optimize import minimize
 
-from marks import SUBLIME
+from marks import SUBLIME, ZION
 
 SOFT = 30  # pixels, about half a degree. Beyond this a miss counts less.
 
@@ -80,4 +83,7 @@ def report(marks, box):
 
 
 if __name__ == "__main__":
-  p, plate = report(SUBLIME, (370000, 410000, 3995000, 4025000))
+  if "zion" in sys.argv:
+    report(ZION, (311000, 325000, 4102000, 4112000))
+  else:
+    report(SUBLIME, (370000, 410000, 3995000, 4025000))
