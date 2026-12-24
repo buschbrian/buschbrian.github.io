@@ -7,7 +7,7 @@ import { plantWash } from "./ground.js";
 import { seal, twigSheet } from "./plants.js";
 import { rnd } from "./twigs.js";
 import { DIRT, cobble, boulder, groundSheets, rockSkin, tint, washSheet } from "./slope.js";
-import { BASE, HOME, get, layers, packed, swap } from "./data.js";
+import { BASE, HOME, layers, packed, swap } from "./data.js";
 import { makeStorm } from "./storm.js";
 import { makeTrail } from "./trail.js";
 import { clockText, deep } from "./trail-map.js";
@@ -519,7 +519,7 @@ const leaves = [],
 S.add(seal());
 
 // sky
-const sky_ = await get("storm.json").then((r) => r.json()),
+const sky_ = meta.sky,
   weather = await makeWeather(NOISE, U, sky_.times),
   skyM = weather.dome,
   // light from the brighter side of the sky, so the walls keep some shape under full cloud

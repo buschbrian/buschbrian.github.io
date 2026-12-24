@@ -148,7 +148,7 @@ Run them in this order. `pack_canyon.py` starts a new `meta.json`, so the two wa
 7. `pack_sky.py`, which traces the sky over the wash through the storm and writes `sky.bin` beside the page's code, in Git
 8. `pack_runoff.py`, which traces storm water off the slickrock for the trailhead and canyon views. It reads only the page data, so it also runs without the lidar tiles
 
-`pack_first.py` comes after all of these. It packs what the canyon view needs to open, 2.9 MB, into `projects/grand-wash-flood/data/`, which is in Git. Run it again whenever `meta.json`, a canyon grid, a canyon photo or a scan changes. The page reads these files from `data/` even with `?local`.
+`pack_first.py` comes after all of these. It packs what the canyon view needs to open, 2.9 MB, into `projects/grand-wash-flood/data/`, which is in Git. Run it again whenever `meta.json`, `storm.json`, a canyon grid, a canyon photo or a scan changes. The page reads these files from `data/` even with `?local`.
 
 The trail view's ground comes after step 8, before its water above:
 

@@ -38,6 +38,8 @@ read = lambda name, kind: np.fromfile(IN / name, kind)
 meta = json.loads((IN / "meta.json").read_text())
 near, far, water = meta["near"], meta["far"], meta["water"]
 meta.pop("lot")  # the trailhead reads its part from the bucket
+storm = json.loads((IN / "storm.json").read_text())
+meta["sky"] = {k: storm[k] for k in ("times", "shade", "flashes")}
 
 write("near_z.gz", read("near_z.bin", "<u2"), near["nx"])
 write("near_ao.gz", read("near_ao.bin", "u1"), near["nx"])
