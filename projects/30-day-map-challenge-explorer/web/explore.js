@@ -644,7 +644,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       <h4 style="margin-top:10px">Water: share of capacity stored</h4>
       <div style="height:10px;border-radius:5px;background:linear-gradient(90deg, ${ramp})"></div>
       <div class="row" style="justify-content:space-between"><span>Empty</span><span>Full</span></div>
-      <div class="hint">The volume of each cylinder is a reservoir's capacity. Hover one for its numbers.</div>
+      <div class="hint">The volume of each cylinder is a reservoir's capacity. Hover one for its numbers. Percentages are shares of listed capacity, not of a climate normal. <a href="/notes/western-reservoir-storage/#percentages">Why other sources differ</a>.</div>
       <div class="credit">Data: nine public reservoir providers, as pinned for the Western Water Dashboard figure (snapshot Oct 31, 2026). ${fmt(res.length)} reservoirs.</div>`;
     w01.bind = () => {
       $('d01-slider').oninput = (e) => { w01.stop(); w01.setMonth(+e.target.value); };
