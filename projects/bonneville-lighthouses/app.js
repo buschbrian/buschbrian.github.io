@@ -42,11 +42,12 @@ const get = async (u, k) => {
 };
 const tex = (u, o = {}) =>
   new THREE.TextureLoader().loadAsync("data/" + u).then((t) => Object.assign(t, { flipY: false, anisotropy: 8 }, o));
-let S, info, hgt, dep, srf, tA, tN, tV;
+let S, info, now, hgt, dep, srf, tA, tN, tV;
 try {
-  [S, info, hgt, dep, srf, tA, tN, tV] = await Promise.all([
+  [S, info, now, hgt, dep, srf, tA, tN, tV] = await Promise.all([
     get("scene.json", "json"),
     get("sites.json", "json"),
+    get("places.json", "json"),
     get("height.u16", "arrayBuffer"),
     get("depth.f16", "arrayBuffer"),
     get("surface.u16", "arrayBuffer"),
@@ -83,13 +84,7 @@ function sampler(a, step) {
     return ((a[o] * (1 - f) + a[o + 1] * f) * (1 - g) + (a[o + c] * (1 - f) + a[o + c + 1] * f) * g) / 10;
   };
 }
-const surface = sampler(srf, 8),
-  ground = sampler(hgt, 2);
-const isLake = (x, y) => {
-  const i = Math.round((x - x0) / S.cell),
-    j = Math.round((S.y0 - y) / S.cell);
-  return i >= 0 && j >= 0 && i < S.cols && j < S.rows && THREE.DataUtils.fromHalfFloat(dep[j * S.cols + i]) > 0;
-};
+const surface = sampler(srf, 8);
 
 // ---- renderer ----
 let gl;
@@ -108,7 +103,7 @@ const scene = new THREE.Scene(),
   ctl = new OrbitControls(cam, gl.domElement);
 ctl.enableDamping = !calm;
 ctl.dampingFactor = 0.08;
-ctl.maxDistance = 1700;
+ctl.maxDistance = 2600;
 Object.assign(U, {
   uLamp: { value: S.lights.map(() => new THREE.Vector4()) },
   uAim: { value: new Float32Array(N) },
@@ -122,7 +117,7 @@ const LAMP = lampGLSL(N, S.reach);
 // ---- the relief model: land, water, sides and table ----
 function grid(step, f) {
   const c = (S.cols - 1) / step + 1,
-    r = (S.rows - 1) / step + 1,
+    r = f.length / c,
     p = new Float32Array(c * r * 3),
     n = new Float32Array(c * r * 3),
     ix = new Uint32Array((c - 1) * (r - 1) * 6);
@@ -152,16 +147,20 @@ function grid(step, f) {
   return g;
 }
 const HOLE = "if (vW.x > uHole.x && vW.x < uHole.z && vW.z > uHole.y && vW.z < uHole.w) discard;",
-  mapUV = (p) => `((${p}.xz - vec2(${x0.toFixed(4)}, ${zN.toFixed(4)})) / ${S.cell.toFixed(3)} + .5) / vec2(${S.cols}., ${S.rows}.)`;
+  mapUV = (p, rows = S.rows + ".") =>
+    `((${p}.xz - vec2(${x0.toFixed(4)}, ${zN.toFixed(4)})) / ${S.cell.toFixed(3)} + .5) / vec2(${S.cols}., ${rows})`;
 const mapLook = {
-  uniforms: { tMap: { value: tA } },
-  glsl: LAMP + `uniform sampler2D tMap; vec3 mapColor(vec3 p) { return texture2D(tMap, ${mapUV("p")}).rgb; }\n`,
+  uniforms: { tMap: { value: tA }, uN: { value: tN }, uRows: { value: S.rows }, tToday: { value: tA } }, // uRows grows when the model is carried south
+  glsl:
+    LAMP +
+    `uniform sampler2D tMap, tToday; uniform float uRows, uToday, uNow; vec3 todayColor(vec3 p) { return texture2D(tToday, ${mapUV("p", now.rows + ".")}).rgb; }
+    vec3 mapColor(vec3 p) { vec3 c = texture2D(tMap, ${mapUV("p", "uRows")}).rgb; if (uToday > 0.) c = mix(c, pow(todayColor(p), vec3(.9)) * 1.32, uToday); return c; }\n`,
 };
 const land = new THREE.Mesh(
   grid(2, hgt),
   patch(new THREE.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.35 }), "land", {
     edit: (s) => {
-      Object.assign(s.uniforms, mapLook.uniforms, { uN: { value: tN } });
+      Object.assign(s.uniforms, mapLook.uniforms);
       s.fragmentShader = s.fragmentShader
         .replace(
           "void main() {",
@@ -169,8 +168,9 @@ const land = new THREE.Mesh(
         )
         .replace(
           "#include <map_fragment>",
-          `vec3 nq = texture2D(uN, ${mapUV("vW")}).xyz; vec2 nh = nq.xy * 2. - 1.; nh /= sqrt(max(.02, 1. - dot(nh, nh))); vec2 tilt = nh / ${MAP.toFixed(1)}; gN = normalize(vec3(nh.x * uVE / ${MAP.toFixed(1)}, 1., nh.y * uVE / ${MAP.toFixed(1)})); gAO = nq.z;
-      vec2 m = (vW.xz - uOrigin) * 1000.; float st = length(tilt) * 1.5; diffuseColor.rgb = mapColor(vW); if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, groundCol(m, vW.y / uVE * 1000. + ${S.ref.toFixed(1)}, 9., st, smoothstep(.45, 1., st), length(fwidth(m)) * .7, gB), uReal);`,
+          `vec3 nq = texture2D(uN, ${mapUV("vW", "uRows")}).xyz; vec2 nh = nq.xy * 2. - 1.; nh /= sqrt(max(.02, 1. - dot(nh, nh))); vec2 tilt = nh / ${MAP.toFixed(1)}; gN = normalize(vec3(nh.x * uVE / ${MAP.toFixed(1)}, 1., nh.y * uVE / ${MAP.toFixed(1)})); gAO = nq.z;
+      vec2 m = (vW.xz - uOrigin) * 1000.; float st = length(tilt) * 1.5; diffuseColor.rgb = mapColor(vW); if (uReal > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, groundCol(m, vW.y / uVE * 1000. + ${S.ref.toFixed(1)}, 9., st, smoothstep(.45, 1., st), length(fwidth(m)) * .7, gB), uReal);
+      if (uReal > 0. && uNow > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, todayColor(vW) * (.86 + .28 * nsf(m / 38., smoothstep(60., 14., length(fwidth(m))))), uReal * uNow);`,
         )
         .replace("#include <normal_fragment_maps>", "normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);")
         .replace(
@@ -203,7 +203,7 @@ function waterLook(id, { u, pars, depth, start = "" }) {
           "#include <map_fragment>",
           (local ? "" : "vec2 vM = (vW.xz - uOrigin) * 1000.;\n") +
             depth +
-            `\nfloat cov = mix(smoothstep(-1.2, 1.2, dp), step(-.05, dp), ${local ? "uReal" : "0."}); if (cov < .01) discard; float q = clamp(dp / 320., 0., 1.); q = q < .12 ? q * 3.5 : .42 + (q - .12) * .66;
+            ` dp -= uDrop;\nfloat cov = mix(smoothstep(-1.2, 1.2, dp), step(-.05, dp), ${local ? "uReal" : "0."}); if (cov < .01) discard; float q = clamp(dp / 320., 0., 1.); q = q < .12 ? q * 3.5 : .42 + (q - .12) * .66;
         vec3 wc = mix(vec3(.262, .539, .838), vec3(.080, .246, .644), smoothstep(0., .45, q)); wc = mix(wc, vec3(.028, .125, .468), smoothstep(.45, 1., q)); diffuseColor.rgb = mix(wc, wc * vec3(.75, .68, .48), uNight); diffuseColor.a = cov;`,
         )
         .replace(
@@ -237,9 +237,9 @@ water.receiveShadow = true;
 water.renderOrder = 1;
 scene.add(water);
 
-const side = (() => {
-  const { c, r } = land.geometry.userData,
-    P = land.geometry.attributes.position,
+function skirt(top) {
+  const { c, r } = top.userData,
+    P = top.attributes.position,
     ring = [];
   for (let i = 0; i < c; i++) ring.push(i);
   for (let j = 1; j < r; j++) ring.push(j * c + c - 1);
@@ -258,11 +258,14 @@ const side = (() => {
   g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   g.setIndex(ix);
   g.computeVertexNormals();
-  const m = new THREE.Mesh(g, patch(new THREE.MeshStandardMaterial({ color: "#8d9096", roughness: 0.9, side: THREE.DoubleSide }), "side"));
-  m.customDepthMaterial = land.customDepthMaterial;
-  scene.add(m);
-  return m;
-})();
+  return g;
+}
+const side = new THREE.Mesh(
+  skirt(land.geometry),
+  patch(new THREE.MeshStandardMaterial({ color: "#8d9096", roughness: 0.9, side: THREE.DoubleSide }), "side"),
+);
+side.customDepthMaterial = land.customDepthMaterial;
+scene.add(side);
 const table = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.3 }));
 table.position.set(x0 + W / 2, -9.05, zN + H / 2);
 table.receiveShadow = true;
@@ -285,8 +288,8 @@ const dome = new THREE.Mesh(
       /* glsl */ `
   float star(vec3 d) { vec3 a = abs(d); vec2 q = a.y > a.x && a.y > a.z ? d.xz / a.y : a.x > a.z ? d.yz / a.x + 7. : d.xy / a.z + 19.; q *= 150.; vec2 i = floor(q), f = fract(q) - .5; float h = hs(i); if (h < .986) return 0.; vec2 o = vec2(hs(i + 3.1), hs(i + 8.7)) - .5; return smoothstep(.16, .0, length(f - o * .6)) * pow((h - .986) / .014, 3.); }
   void main() { vec3 d = normalize(vD); vec3 c = skyCol(d); float dusk = smoothstep(.4, 1., uNight);
-    c += uSunCol * 5. * smoothstep(.99995, .99999, dot(d, uSun)); c += vec3(.95, 1., .88) * 1.4 * (1. - uDay) * dusk * smoothstep(.99994, .99997, dot(d, uMoon)) * (.8 + .3 * ns(d.xy * 260.));
-    c += vec3(.8, .88, 1.) * star(d) * dusk * smoothstep(.02, .30, d.y) * 1.3;
+    if (uUnder < .5) { c += uSunCol * 5. * smoothstep(.99995, .99999, dot(d, uSun)); c += vec3(.95, 1., .88) * 1.4 * (1. - uDay) * dusk * smoothstep(.99994, .99997, dot(d, uMoon)) * (.8 + .3 * ns(d.xy * 260.));
+    c += vec3(.8, .88, 1.) * star(d) * dusk * smoothstep(.02, .30, d.y) * 1.3; }
     vec4 real = linearToOutputTexel(vec4(toneMapping(c), 1.)), flat_ = linearToOutputTexel(vec4(mix(pb, pa, gl_FragCoord.y / tall), 1.));
     gl_FragColor = mix(flat_, real, smoothstep(0., .6, uReal)); gl_FragColor.rgb += (hs(gl_FragCoord.xy) - .5) / 255.; }`,
   }),
@@ -420,34 +423,41 @@ const feet = (m) => {
   const f = m * 3.28084;
   return (f < 200 ? Math.round(f) : Math.round(f / 10) * 10).toLocaleString("en-US") + " ft";
 };
-const sites = S.lights.map((q, i) => {
-  const t = info.sites[i],
-    [k, after] = KIND[q.name],
-    x = t.x + t.tower[0] / 1000,
+function site(q, i, t, k) {
+  const x = t.x + t.tower[0] / 1000,
     y = t.y + t.tower[1] / 1000,
     lamp = t.pad + t.lamp,
-    high = lamp - t.lake;
-  const miles = Math.round((Math.sqrt((2 * EARTH * high) / 1000) + Math.sqrt(2 * EARTH * 0.0045)) / 1.609344); // to the horizon and on to a sailor's eye 4.5 m up, over a level lake
-  const el = document.createElement("button");
+    el = document.createElement("button"),
+    s = { i, q, t, k, el, x, y, z: -y, lamp, high: lamp - t.lake };
   el.type = "button";
-  el.innerHTML = q.name + "<small>" + (after ? "after " + after : "ward house") + "  ·  seen " + miles + " miles</small>";
+  el.style.visibility = "hidden";
+  el.innerHTML = q.name + "<small></small>";
   $("#labels").append(el);
-  const s = { i, q, t, k, after, el, x, y, z: -y, lamp, high, miles, period: 14 + ((i * 5) % 9) };
   el.onclick = () => go(s);
   return s;
+}
+const hills = S.lights.map((q, i) => {
+  const [k, after] = KIND[q.name],
+    t = Object.assign(info.sites[i], { photo: `photo-${String(i).padStart(2, "0")}.webp` }),
+    s = site(q, i, t, k),
+    { high } = s;
+  const miles = Math.round((Math.sqrt((2 * EARTH * high) / 1000) + Math.sqrt(2 * EARTH * 0.0045)) / 1.609344); // to the horizon and on to a sailor's eye 4.5 m up, over a level lake
+  return Object.assign(s, { after, miles, period: 14 + ((i * 5) % 9) });
 });
-const spots = (() => {
+// The seven real buildings, where they stand today. The ward house follows a plan used all over Utah, so it has no one address.
+const places = now.sites.map((t, i) => site({ name: t.name }, i, Object.assign(t, { real: true }), t.kind));
+let sites = hills;
+const spotsOf = (list) => {
   // a mark by day, a light by night; always the same few pixels, because a lighthouse is far too small to see from here
   const g = new THREE.BufferGeometry();
   g.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(
-      sites.flatMap((s) => [s.x, up(s.lamp), s.z]),
+      list.flatMap((s) => [s.x, up(s.lamp), s.z]),
       3,
     ),
   );
-  g.setAttribute("aFlash", new THREE.BufferAttribute(new Float32Array(N), 1));
-  g.setAttribute("aHere", new THREE.BufferAttribute(new Float32Array(N), 1));
+  for (const n of ["aFlash", "aHere", "aGone"]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(list.length), 1));
   const m = new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -455,10 +465,10 @@ const spots = (() => {
     blendSrc: THREE.OneFactor,
     blendDst: THREE.OneMinusSrcAlphaFactor,
     uniforms: { ...U, dpr: { value: 1 }, ink: { value: new C3("#1d2430") } },
-    vertexShader: `attribute float aFlash, aHere; varying float vF, vS, vAir, vH; uniform float uVE, uReal, uNight, dpr;\n#include <common>\n#include <logdepthbuf_pars_vertex>
+    vertexShader: `attribute float aFlash, aHere, aGone; varying float vF, vS, vAir, vH; uniform float uVE, uReal, uNight, dpr;\n#include <common>\n#include <logdepthbuf_pars_vertex>
       void main() { vec3 p = position; p.y *= uVE; vec2 a = p.xz - cameraPosition.xz; p.y -= dot(a, a) / ${(2 * EARTH).toFixed(1)} * uReal; vec3 e = cameraPosition - p; float km = length(e); p += e / km * min(.0036, km * .4) * uReal;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); vF = aFlash; vH = aHere * uReal; vAir = mix(1., exp(-km * .011), uReal);
-        float map_ = mix(17., 34. + 26. * aFlash, uNight), far_ = 7. + 20. * aFlash, here = clamp(4.2 / km, 26., 260.) * (.75 + .5 * aFlash); vS = mix(map_, mix(far_, here, aHere), uReal); gl_PointSize = vS * dpr;
+        float map_ = mix(17., 34. + 26. * aFlash, uNight), far_ = 7. + 20. * aFlash, here = clamp(4.2 / km, 26., 260.) * (.75 + .5 * aFlash); vS = mix(map_, mix(far_, here, aHere), uReal); vS *= 1. - aGone; gl_PointSize = vS * dpr;
         #include <logdepthbuf_vertex>
       }`,
     fragmentShader: `varying float vF, vS, vAir, vH; uniform float uReal, uNight; uniform vec3 uWarm, ink;\n#include <common>\n#include <logdepthbuf_pars_fragment>
@@ -474,8 +484,11 @@ const spots = (() => {
   p.renderOrder = 6;
   scene.add(p);
   return p;
-})();
-const beams = sites.map((s) => {
+};
+const hillSpots = spotsOf(hills),
+  placeSpots = spotsOf(places);
+placeSpots.visible = false;
+const beams = hills.map((s) => {
   // strips that turn to face you, so the beam keeps its width from every side
   const p = [],
     u = [],
@@ -693,7 +706,8 @@ function setTime(t) {
   R.setProperty("--panel", dark ? "rgba(28,36,54,.74)" : "rgba(248,247,242,.82)");
   R.setProperty("--halo", dark ? "rgba(10,16,30,.8)" : "rgba(255,255,255,.75)");
   R.setProperty("--line", dark ? "rgba(220,224,235,.28)" : "rgba(60,64,72,.25)");
-  const id = Math.round(a / 0.8) + (real > 0.5 ? "r" : "m");
+  if (U.uUnder.value) deep(a);
+  const id = Math.round(a / 0.8) + (U.uUnder.value ? "u" : real > 0.5 ? "r" : "m");
   if (id !== envAt) {
     envAt = id;
     envM.uniforms.a.value
@@ -716,6 +730,31 @@ function setTime(t) {
   $("#t").setAttribute("aria-valuetext", $("#clock").textContent);
   dirty = true;
 }
+function deep(a) {
+  // Under the lake: dim blue light from straight above, and the lighthouse lit whatever the hour.
+  const day = sstep(a, -6, 25);
+  U.uSea.value.setRGB(0.006, 0.05, 0.075).multiplyScalar(0.12 + 0.88 * day);
+  U.uDay.value = 0;
+  U.uNight.value = U.uWin.value = U.uLit.value = 1;
+  U.uFlood.value = 0.5;
+  key.userData.dir = new V3(0.22, 1, 0.16).normalize();
+  key.color.set("#7fd0d8");
+  key.intensity = 0.12 + 1.5 * day;
+  hemi.color.set("#3f9fb4");
+  hemi.groundColor.set("#0b2a36");
+  hemi.intensity = 0.12 + 0.75 * day;
+  scene.environmentIntensity = 0.35;
+  gl.toneMappingExposure = 1.25;
+  const R = document.documentElement.style;
+  for (const [k, v] of [
+    ["ink", "#f1ede2"],
+    ["soft", "#d3d6de"],
+    ["panel", "rgba(12,40,54,.74)"],
+    ["halo", "rgba(4,20,30,.8)"],
+    ["line", "rgba(220,224,235,.28)"],
+  ])
+    R.setProperty("--" + k, v);
+}
 let last = "";
 function fitShadow() {
   // keep shadow detail on whatever the camera is looking at
@@ -723,7 +762,7 @@ function fitShadow() {
     near = here && U.uReal.value > 0.9,
     k = key.userData.dir,
     R = near ? 2 ** (Math.round(Math.log2(clamp(d * 0.8, 0.016, 0.4)) * 4) / 4) : clamp(d * 0.55, 30, 430),
-    c = R > 380 ? new V3(x0 + W / 2, 0, zN + H / 2) : ctl.target.clone();
+    c = R > 380 ? new V3(x0 + W / 2, 0, zN + depth() / 2) : ctl.target.clone();
   if (near) for (const a of ["x", "y", "z"]) c[a] = Math.round((c[a] / R) * 5) * (R / 5);
   const id = [
     near,
@@ -753,6 +792,10 @@ function fitShadow() {
 
 // ---- going to a lighthouse ----
 const openSite = makeSites({ S, info, surface, mapLook, waterLook, plants: makePlants(), part });
+let real = false, // the buildings stand where they really are
+  wet = true, // the lake is there
+  shift = null; // marks on their way between the two sets of places
+const depth = () => (real ? (now.rows - 1) * S.cell : H);
 let at = null,
   fly = null,
   want = 0,
@@ -766,16 +809,41 @@ let at = null,
   focusLater = null;
 const mid = new V3(-2, 0, -38),
   subHome = $("#sub").textContent;
-const cap = (s) =>
-  s
-    ? `${s.q.name}: ${s.after ? "after " + s.after : "a brick ward house"}. ${foot(s.t.tall)} tall, its light ${feet(s.high)} above the lake and seen ${s.miles} miles.`
-    : subHome;
+const ashore = (s) => Math.round(s.t.shore / 1.609344) + " miles";
+function cap(s) {
+  if (!s && !real) return wet ? subHome : "The same hilltops today, with the lake gone. Choose a light, or zoom in, to go to it.";
+  if (!s)
+    return wet
+      ? "The buildings where they really stand, with the lake back at its highest. Choose one, or zoom in, to go to it."
+      : "The buildings where they really stand, in Utah today. Choose one, or zoom in, to go to it.";
+  const { t } = s;
+  if (!t.real)
+    return `${s.q.name}: ${s.after ? "after " + s.after : "a brick ward house"}. ${foot(t.tall)} tall, its light ${feet(s.high)} above ${wet ? `the lake and seen ${s.miles} miles.` : "where the lake stood."}`;
+  const it = `${s.q.name}, ${t.town}`;
+  if (!wet) return `${it}: where the real one stands. ${foot(t.tall)} tall with its light.`;
+  return t.wet
+    ? `${it}: under about ${feet(t.lake - t.pad)} of water. Its light is ${feet(-s.high)} down.`
+    : `${it}: dry ground. The nearest shore was about ${ashore(s)} away.`;
+}
+function tag(s) {
+  // the small line under a name
+  s.el.lastChild.textContent = !s.t.real
+    ? (s.after ? "after " + s.after : "ward house") + (wet ? "  ·  seen " + s.miles + " miles" : "")
+    : !wet
+      ? s.t.town
+      : s.t.wet
+        ? feet(s.t.lake - s.t.pad) + " of water"
+        : ashore(s) + " from the lake";
+  delete s.el.dataset.k;
+  delete s.el.dataset.t;
+}
 function show(s) {
   at = s;
   if (s) aim = s;
   closing = false;
   $("#home").hidden = $("#near").hidden = !s;
   $("#sub").textContent = cap(s);
+  title();
   sharpen(sharpest);
 }
 function leave() {
@@ -796,7 +864,7 @@ async function settle(s) {
   loading = s;
   next = null;
   try {
-    const q = await openSite(s.i, await building(s.k));
+    const q = await openSite(s.t, await building(s.k), real || !wet);
     if (n !== want) return q.dispose();
     q.site = s;
     next = q;
@@ -806,6 +874,7 @@ async function settle(s) {
     if (n !== want) return;
     loading = fly = null;
     if (at === s) {
+      if (back && here?.site === back && !!back.t.real !== real) stand(!real, true);
       show(back && here?.site === back ? back : null);
       to(at ? siteView(at) : homeView());
     }
@@ -836,14 +905,51 @@ function swap() {
     o.clear = s.t.sees.includes(o.i);
   }
   setTime(hour);
+  if (real || !wet) light();
   if (at === s && !roam && (calm || held)) to(siteView(s));
 }
 function homeView() {
   const a = innerWidth / innerHeight,
     wide = a > 1.2,
     d = Math.max(880, 760 / Math.max(a, 0.42)),
-    o = new V3(wide ? -18 : -20, Math.cos(54 * rad) * d, Math.sin(54 * rad) * d - 34);
-  return { t: new V3(mid.x + (wide ? -62 : 0), 0, mid.z + 34), d: o.length(), az: Math.atan2(o.x, o.z), pol: Math.acos(o.y / o.length()) };
+    o = new V3(wide ? -18 : -20, Math.cos(54 * rad) * d, Math.sin(54 * rad) * d - 34),
+    more = real ? clamp(1.08 + (a - 0.5) * 0.6, 1.08, 1.35) : 1; // the longer model is seen from farther back
+  o.multiplyScalar(more);
+  const v = {
+    t: new V3(mid.x + (wide ? -62 : 0) * more, 0, mid.z + 34 + (real ? 72 : 0)),
+    d: o.length(),
+    az: Math.atan2(o.x, o.z),
+    pol: Math.acos(o.y / o.length()),
+  };
+  return roomFor(v, wide ? 40 : $("#switches").getBoundingClientRect().bottom + 24);
+}
+const probe = new THREE.PerspectiveCamera(26, 1, 1, 1e5);
+function roomFor(v, top) {
+  // on a small screen, back off and slide until every mark lies between the title and the controls
+  const foot = $("#bar").offsetTop - 16;
+  if (foot - top < 80) return v;
+  probe.aspect = innerWidth / innerHeight;
+  probe.updateProjectionMatrix();
+  for (let n = 0; n < 12; n++) {
+    probe.position.copy(v.t).addScaledVector(eye(v), v.d);
+    probe.lookAt(v.t);
+    probe.updateMatrixWorld();
+    const at = sites.map((s) =>
+        pv
+          .set(s.x, up(s.lamp) * MAP, s.z)
+          .project(probe)
+          .toArray(),
+      ),
+      x = at.map((p) => (Math.abs(p[0]) * innerWidth) / 2),
+      y = at.map((p) => ((1 - p[1]) / 2) * innerHeight),
+      [lo, hi] = [Math.min(...y), Math.max(...y)],
+      k = Math.max(1, (hi - lo) / (foot - top), Math.max(...x) / (innerWidth / 2 - 14)),
+      off = lo < top ? lo - top : hi > foot ? hi - foot : 0;
+    if (k < 1.002 && Math.abs(off) < 1) break;
+    v.d *= k;
+    v.t.z += (off * 2 * v.d * Math.tan(13 * rad)) / innerHeight / Math.cos(v.pol);
+  }
+  return v;
 }
 const middle = (s) => {
   // of the building's plan; the lamp is usually at one end of it
@@ -869,8 +975,9 @@ function siteView(s, kind = "all") {
       land = (x, z) => (here?.site === s ? here.lake + here.ground((x - here.x) * 1000, (z + here.y) * 1000) : pad);
     let e,
       least = Infinity;
-    for (const a of [24, -24, 12, -12, 36, -36]) {
-      const g = (f + a * side) * rad,
+    // the real places have a bearing picked by eye, clear of trees and neighbors
+    for (const a of s.t.door == null ? [24, -24, 12, -12, 36, -36].map((a) => f + a * side) : [s.t.door]) {
+      const g = a * rad,
         q = new V3(c.x + (Math.sin(g) * d) / 1000, 0, c.z - (Math.cos(g) * d) / 1000);
       q.y = Math.max(land(q.x, q.z) + 1.75, pad + 2.6);
       let block = q.y - pad - 6;
@@ -933,7 +1040,7 @@ function view() {
     d = o.length();
   return { t: ctl.target.clone().setY(ctl.target.y / U.uVE.value), d, az: Math.atan2(o.x, o.z), pol: Math.acos(clamp(o.y / d, -1, 1)) };
 }
-function to(v) {
+function to(v, secs) {
   if (calm) {
     place(v);
     return;
@@ -956,7 +1063,7 @@ function to(v) {
       return lerp(run[i], run[i + 1], u - i) / run[n];
     },
     turn: ((((v.az - a.az) % (2 * Math.PI)) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI,
-    secs: 4.2 + rise * 0.8,
+    secs: secs ?? 4.2 + rise * 0.8,
   };
 }
 function go(s) {
@@ -1077,7 +1184,7 @@ gl.domElement.addEventListener(
   },
   { capture: true, passive: true },
 );
-for (const s of sites)
+for (const s of [...hills, ...places])
   s.el.addEventListener(
     "wheel",
     (e) => {
@@ -1125,8 +1232,8 @@ ctl.addEventListener("start", () => {
   touched = true;
   if (fly && (!at || here?.site === at)) fly = null;
 });
-const sharpest = Math.min(devicePixelRatio, 2),
-  head = { r: 0, b: 0 };
+const sharpest = Math.min(devicePixelRatio, 2);
+let head = []; // the title, the caption and the switches, each as a box from the corner of the window; names keep off them
 function sharpen(r) {
   took = count = 0;
   if (r !== gl.getPixelRatio()) {
@@ -1141,10 +1248,17 @@ function fit() {
   cam.aspect = innerWidth / innerHeight;
   cam.updateProjectionMatrix();
   paper.tall.value = innerHeight * gl.getPixelRatio();
-  spots.material.uniforms.dpr.value = gl.getPixelRatio();
-  const r = $("header").getBoundingClientRect();
-  Object.assign(head, { r: r.right, b: r.bottom });
+  for (const p of [hillSpots, placeSpots]) p.material.uniforms.dpr.value = gl.getPixelRatio();
+  title();
   dirty = true;
+}
+function title() {
+  const range = document.createRange();
+  head = [".k", "h1", "#sub", "#switches"].map((q) => {
+    range.selectNodeContents($(q));
+    const b = range.getBoundingClientRect();
+    return [0, 0, b.right + 4, b.bottom + 2];
+  });
 }
 function size() {
   fit();
@@ -1192,10 +1306,10 @@ function arrange(names) {
   });
 }
 function labels() {
-  const real = U.uReal.value,
+  const close = U.uReal.value,
     d = cam.position.distanceTo(ctl.target),
-    map = !at && !fly && real < 0.5,
-    stand = at && !fly && here?.site === at && real > 0.9 && d < 1.5,
+    map = !at && !fly && !shift && close < 0.5,
+    stand = at && !fly && here?.site === at && close > 0.9 && d < 1.5,
     target = !fly && d > 1 ? (at ?? (d < 90 ? aim : null)) : null; // the one being approached keeps its name until it can be seen
   boxes.length = 0;
   if (map) {
@@ -1265,7 +1379,7 @@ function labels() {
             a[1] > 4 &&
             a[3] < floor - 4 &&
             !boxes.some((b) => clash(a, b)) &&
-            !(s !== target && a[0] < head.r && a[1] < head.b),
+            !(s !== target && head.some((b) => clash(a, b))),
         ),
     });
   }
@@ -1281,6 +1395,190 @@ function labels() {
   b.style.bottom = innerHeight - $("#bar").offsetTop + 10 + "px";
   b.textContent = n < 5280 ? n.toLocaleString("en-US") + " ft" : n / 5280 + (n > 5280 ? " miles" : " mile");
 }
+
+// ---- the two switches: where the buildings stand, and whether the lake is there ----
+const loads = {};
+const once = (k, f) =>
+  (loads[k] ??= f().catch((e) => {
+    delete loads[k];
+    throw e;
+  }));
+const space = () =>
+  once("space", async () => {
+    mapLook.uniforms.tToday.value = await tex("today.jpg", { colorSpace: THREE.SRGBColorSpace });
+  });
+const south = () =>
+  // St. George and Pine Valley are south of the lake's model, so it is carried on to reach them
+  once("south", async () => {
+    const [h, a, n] = await Promise.all([get("south.u16", "arrayBuffer"), tex("south-albedo.jpg"), tex("south-normal.webp")]);
+    const join = (p, q, o) => {
+      const c = document.createElement("canvas"),
+        g = c.getContext("2d");
+      c.width = S.cols;
+      c.height = now.rows;
+      g.drawImage(p.image, 0, 0);
+      g.drawImage(q.image, 0, S.rows);
+      p.dispose();
+      return Object.assign(new THREE.CanvasTexture(c), { flipY: false, anisotropy: 8, ...o });
+    };
+    const long = new Uint16Array(hgt.length + h.byteLength / 2);
+    long.set(hgt);
+    long.set(new Uint16Array(h), hgt.length);
+    const u = mapLook.uniforms;
+    u.tMap.value = join(tA, a, { colorSpace: THREE.SRGBColorSpace });
+    u.uN.value = join(tN, n);
+    u.uRows.value = now.rows;
+    const top = grid(2, long);
+    models[1] = [top, skirt(top)];
+  });
+const models = [[land.geometry, side.geometry]];
+const DRY = 420; // metres; more than the deepest water
+let ebb = 0, // how far through the draining, 0 to 1
+  stage = null, // the levels between which the water passes a drowned building, taken slowly
+  fade = null;
+const seen = () => Promise.all([space(), here && !!here.real === real && here.photograph()]);
+function press() {
+  $("#real").setAttribute("aria-checked", real);
+  $("#lake").setAttribute("aria-checked", wet);
+  $("#home").textContent = wet ? "Whole lake" : "Whole map";
+  $("#sub").textContent = cap(at);
+  title();
+  sites.forEach(tag);
+  dirty = true;
+}
+function light() {
+  // the ground turns to today's once its picture is here: everywhere without the lake, and close up at the real places
+  const v = { uToday: wet ? 0 : 1, uNow: wet && !real ? 0 : 1 };
+  if (v.uNow)
+    seen().then(
+      () => (fade = v),
+      (e) => {
+        fail("The picture of the ground today did not load. Flip the switch again to retry.");
+        console.error(e);
+      },
+    );
+  else fade = v;
+}
+function setLake(on, now_) {
+  if (on === wet) return;
+  wet = on;
+  fail("");
+  if (ebb === 0 || ebb === 1) {
+    const t = here?.near.visible && here.real && here.wet && here;
+    stage = t && [t.lake - t.pad - t.tall * 1.2, t.lake - t.pad + 2];
+  }
+  if (now_ || calm) ebb = on ? 0 : 1;
+  sink();
+  press();
+  light();
+}
+function stand(on, now_) {
+  real = on;
+  for (const o of sites) o.el.style.visibility = "hidden";
+  sites = on ? places : hills;
+  aim = named = null;
+  pick = true;
+  [land.geometry, side.geometry] = models[on ? 1 : 0];
+  U.uBeams.value = on ? 0 : 1;
+  last = "";
+  shift = { k: now_ ? 1 : 0 };
+  light();
+  press();
+}
+let flips = 0;
+async function setPlaces(on, now_) {
+  const s = at,
+    flip = ++flips; // a later flip replaces one still loading
+  if (on === real) return press();
+  fail("");
+  if (on) {
+    $("#real").setAttribute("aria-checked", true);
+    try {
+      await south();
+    } catch (e) {
+      if (flip !== flips) return;
+      $("#real").setAttribute("aria-checked", real);
+      fail("The rest of the map did not load. Flip the switch again to retry.");
+      console.error(e);
+      return;
+    }
+    if (flip !== flips) return;
+  }
+  if (at !== s) return setPlaces(on, now_);
+  stand(on, now_ || calm || s);
+  // the building being visited goes with the switch; a ward house has nowhere to go
+  const twin = s && (s.twin ?? sites.find((o) => o.k === s.k));
+  if (twin) {
+    twin.twin = s;
+    go(twin);
+  } else {
+    leave();
+    if (now_) place(homeView());
+    else to(homeView(), s ? undefined : 2);
+  }
+}
+function sink() {
+  const k = ebb;
+  U.uDrop.value = !stage
+    ? DRY * k * k * (3 - 2 * k)
+    : k < 0.3
+      ? stage[0] * Math.sin((k / 0.3) * (Math.PI / 2))
+      : k < 0.9
+        ? lerp(...stage, (k - 0.3) / 0.6)
+        : lerp(stage[1], DRY, ((k - 0.9) / 0.1) ** 2);
+}
+const goal = hills.map((h) => places.find((p) => p.k === h.k)); // where each hilltop light belongs
+function tide(dt) {
+  if (ebb !== (wet ? 0 : 1)) {
+    ebb = clamp(ebb + ((wet ? -1 : 1) * dt) / (stage ? 7 : 4.5), 0, 1);
+    sink();
+    dirty = true;
+  }
+  if (fade) {
+    let done = true;
+    for (const k in fade) {
+      const u = U[k];
+      u.value = calm ? fade[k] : clamp(u.value + Math.sign(fade[k] - u.value) * dt * 0.7, 0, 1);
+      if (Math.abs(u.value - fade[k]) < 0.02) u.value = fade[k];
+      else done = false;
+    }
+    if (done) fade = null;
+    dirty = true;
+  }
+  if (shift) {
+    shift.k = Math.min(1, shift.k + dt / 1.8);
+    const e = sstep(shift.k, 0, 1),
+      t = real ? e : 1 - e,
+      { position: P, aGone: G } = hillSpots.geometry.attributes;
+    hills.forEach((h, i) => {
+      const g = goal[i];
+      if (g) P.setXYZ(i, lerp(h.x, g.x, t), up(lerp(h.lamp, g.lamp, t)), lerp(h.z, g.z, t));
+      else G.array[i] = t;
+    });
+    P.needsUpdate = G.needsUpdate = true;
+    hillSpots.visible = t < 1;
+    placeSpots.visible = t === 1;
+    if (shift.k === 1) shift = null;
+    dirty = true;
+  }
+  const v = U.uVE.value,
+    under =
+      !!here?.real &&
+      here.near.visible &&
+      U.uReal.value > 0.9 &&
+      cam.position.y < up(here.lake - U.uDrop.value) * v - 0.001 &&
+      U.uDrop.value < DRY;
+  water.visible = U.uDrop.value < DRY && !under;
+  water.position.y = (-U.uDrop.value / 1000) * v;
+  if (here) here.water.visible = water.visible;
+  if (under !== !!U.uUnder.value) {
+    U.uUnder.value = under ? 1 : 0;
+    setTime(hour);
+  }
+}
+$("#real").onclick = (e) => setPlaces(e.currentTarget.getAttribute("aria-checked") !== "true");
+$("#lake").onclick = () => setLake(!wet);
+hills.forEach(tag);
 
 // ---- every frame ----
 let took = 0,
@@ -1301,15 +1599,15 @@ let busy = false,
   frames = 0,
   fps = 0,
   ft = 0;
-function tick(now) {
+function tick(stamp) {
   requestAnimationFrame(tick);
-  const real = (now - t0) / 1000,
-    dt = Math.min(0.05, real);
-  t0 = now;
+  const gap = (stamp - t0) / 1000,
+    dt = Math.min(0.05, gap);
+  t0 = stamp;
   held = false;
   if (play) setTime(hour + dt * (Math.asin(sun.y) < 0.25 && Math.asin(sun.y) > -0.3 ? 0.35 : 0.9));
   if (fly) {
-    const k = Math.min(1, fly.k + Math.min(real, 0.1) / fly.secs),
+    const k = Math.min(1, fly.k + Math.min(gap, 0.1) / fly.secs),
       e = k * k * (3 - 2 * k),
       d = fly.dist(e);
     held = at && here?.site !== at && d < 26 && d < fly.dist(fly.k ** 2 * (3 - 2 * fly.k));
@@ -1338,8 +1636,8 @@ function tick(now) {
   if (at && !fly && d > 170 && (roam || (here?.site === at && !loading))) leave(); // zoomed out by hand
   // keep the eye at least a person's height above the ground
   if (here && U.uReal.value > 0.9) {
-    const y =
-      up(here.lake + Math.max(0, here.ground((cam.position.x - here.x) * 1000, (cam.position.z + here.y) * 1000)) + 1.7) * U.uVE.value;
+    const g = here.ground((cam.position.x - here.x) * 1000, (cam.position.z + here.y) * 1000),
+      y = up(here.lake + (here.real ? g : Math.max(-U.uDrop.value, g)) + 1.7) * U.uVE.value;
     if (cam.position.y < y) {
       cam.position.y = y;
       cam.lookAt(ctl.target);
@@ -1373,11 +1671,13 @@ function tick(now) {
   if (here) {
     const v = U.uVE.value;
     here.group.position.y = up(here.lake) * v;
+    here.water.position.y = (-U.uDrop.value / 1000) * v;
     here.near.visible = d < 25 && v < 1.6;
     here.group.visible = d < 260;
     if (here.group.visible) U.uHole.value.copy(here.hole);
     else U.uHole.value.setScalar(1e9);
   }
+  tide(dt);
   fitShadow();
   const nt = U.uNight.value,
     re = U.uReal.value,
@@ -1390,9 +1690,9 @@ function tick(now) {
     spin += dt;
     U.uTime.value += dt;
   }
-  const F = spots.geometry.attributes.aFlash,
-    A = spots.geometry.attributes.aHere;
-  sites.forEach((s, i) => {
+  const F = hillSpots.geometry.attributes.aFlash,
+    A = hillSpots.geometry.attributes.aHere;
+  hills.forEach((s, i) => {
     const a = s.q.aim * rad + (spin * Math.PI) / s.period,
       y = up(s.lamp) * U.uVE.value,
       b = beams[i];
@@ -1407,31 +1707,38 @@ function tick(now) {
     F.array[i] = flash;
     A.array[i] = here?.site === s ? 1 : 0;
     U.uLamp.value[i].set(s.x, y, s.z, 0.3 + flash);
-    b.visible = nt > 0.004 && (re < 0.9 || here?.site === s);
+    b.visible = !real && !shift && nt > 0.004 && (re < 0.9 || here?.site === s);
     b.material.uniforms.gain.value = here?.site === s ? 1 : 1 - re;
   });
   F.needsUpdate = A.needsUpdate = true;
-  spots.material.depthTest = re > 0.5;
+  const glow = placeSpots.geometry.attributes;
+  places.forEach((s, i) => {
+    glow.aFlash.array[i] = 0.35;
+    glow.aHere.array[i] = here?.site === s ? 1 : 0;
+  });
+  glow.aFlash.needsUpdate = glow.aHere.needsUpdate = true;
+  for (const p of [hillSpots, placeSpots]) p.material.depthTest = re > 0.5;
   side.visible = re < 0.85;
   table.visible = re < 0.6;
   table.material.opacity = table.userData.shade * (1 - re / 0.6);
   dome.position.copy(cam.position);
-  if (busy && !fly) pace(real * 1000);
+  if (busy && !fly) pace(gap * 1000);
   busy = true;
   gl.render(scene, cam);
   labels();
   dirty = false;
   frames++;
-  if (now - ft > 1000) {
-    fps = (frames * 1000) / (now - ft);
+  if (stamp - ft > 1000) {
+    fps = (frames * 1000) / (stamp - ft);
     frames = 0;
-    ft = now;
+    ft = stamp;
   }
 }
 setTime(Number.isFinite(parseFloat(ask.get("t"))) ? parseFloat(ask.get("t")) : 18.2);
 size();
 requestAnimationFrame(tick);
-const first = sites.find((s) => s.q.name === ask.get("at"));
+const first = [...hills, ...places].find((s) => s.q.name === ask.get("at"));
+await Promise.all([setLake(ask.get("lake") !== "off", true), setPlaces(first ? !!first.t.real : ask.get("places") === "real", true)]);
 if (first) {
   show(first);
   settle(first).then(() => {
@@ -1449,7 +1756,9 @@ window.lake = {
   U,
   cam,
   ctl,
-  sites,
+  setLake,
+  setPlaces,
+  sites: () => sites,
   here: () => here,
   go: (n) => go(sites.find((s) => s.q.name === n)),
   home: () => $("#home").click(),

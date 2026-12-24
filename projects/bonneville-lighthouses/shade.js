@@ -23,6 +23,12 @@ export const U = {
   uWin: { value: 0 },
   uFlood: { value: 0 },
   uWaves: { value: null },
+  uDrop: { value: 0 }, // how far the lake has fallen, metres
+  uToday: { value: 0 }, // 1: the whole model as it looks from space now
+  uNow: { value: 0 }, // 1: photographed ground up close
+  uBeams: { value: 1 },
+  uUnder: { value: 0 }, // 1: the eye is under the lake
+  uSea: { value: new THREE.Color() }, // the light that comes from all around down there
 };
 
 export const NOISE = /* glsl */ `
@@ -34,8 +40,9 @@ float fbm(vec2 p) { float s = 0., a = .5; for (int k = 0; k < 4; k++) { s += a *
 float fbmf(vec2 p, float k) { return k <= 0. ? .5 : mix(.5, fbm(p), k); }`;
 
 export const SKY = /* glsl */ `
-uniform vec3 uSun, uMoon, uSunCol, uZen, uHor, uGlow; uniform float uReal, uDay;
+uniform vec3 uSun, uMoon, uSunCol, uZen, uHor, uGlow, uSea; uniform float uReal, uDay, uUnder;
 vec3 skyCol(vec3 d) {
+  if (uUnder > .5) return uSea * mix(.30, 2.1, pow(smoothstep(-.6, 1., d.y), 1.6));
   float h = clamp(d.y, 0., 1.), s = max(dot(d, uSun), 0.), t = pow(h, .42);
   vec3 c = mix(uHor, uZen, t);
   c += uGlow * (.55 * pow(s, 5.) * (1. - t) + .5 * pow(s, 60.) * (1. - .7 * t));
@@ -45,6 +52,7 @@ vec3 skyCol(vec3 d) {
 }
 // what the air adds and takes away over a distance, a little more of the blue than the red
 vec3 throughAir(vec3 col, vec3 toEye, float km) {
+  if (uUnder > .5) return mix(skyCol(-toEye), col, exp(-km * vec3(11.5, 5.6, 4.7))); // far clearer than a real lake, so there is something to see
   vec3 away = -toEye; away.y = max(away.y, .012); vec3 keep = exp(-km * vec3(.0068, .0094, .0142));
   return mix(col, col * keep + skyCol(normalize(vec3(away.x, .035, away.z))) * (1. - keep), uReal);
 }`;
@@ -62,11 +70,19 @@ export function patch(m, id, { ve = true, edit = () => {} } = {}) {
       .replace("#include <common>", "#include <common>\nvarying vec3 vW; uniform float uVE, uReal;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>" + (ve ? "\ntransformed.y *= uVE;" : ""))
       .replace("#include <project_vertex>", PLACE)
-      .replace("#include <fog_vertex>", "#include <fog_vertex>\nvW = (modelMatrix * vec4(transformed, 1.)).xyz;");
+      .replace(
+        "#include <fog_vertex>",
+        `#include <fog_vertex>
+#ifdef USE_INSTANCING
+vW = (modelMatrix * instanceMatrix * vec4(transformed, 1.)).xyz;
+#else
+vW = (modelMatrix * vec4(transformed, 1.)).xyz;
+#endif`,
+      );
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nvarying vec3 vW; uniform float uVE, uHour, uNight, uTime; uniform vec3 uWarm; uniform vec4 uPlan, uSize; uniform vec4 uHole;\n" +
+        "#include <common>\nvarying vec3 vW; uniform float uVE, uHour, uNight, uTime; uniform vec3 uWarm; uniform vec4 uPlan, uSize; uniform vec4 uHole; uniform float uDrop;\n" +
           NOISE +
           SKY,
       )
@@ -82,16 +98,16 @@ export function patch(m, id, { ve = true, edit = () => {} } = {}) {
 
 // Light on the ground from every lamp. From above it is drawn wide enough to read; up close it shrinks to what a lit building really throws.
 export const lampGLSL = (n, reach) => /* glsl */ `
-uniform vec4 uLamp[${n}]; uniform float uAim[${n}]; uniform sampler2D uView;
+uniform vec4 uLamp[${n}]; uniform float uAim[${n}], uBeams; uniform sampler2D uView;
 vec3 lampLight(vec3 p, vec3 n, float wrapN) {
   vec3 sum = vec3(0.); if (uNight < .004) return sum;
-  if (uReal < .995) for (int i = 0; i < ${n}; i++) {
+  if (uReal < .995 && uBeams > 0.) for (int i = 0; i < ${n}; i++) {
     vec2 d = p.xz - uLamp[i].xz; float r = length(d); if (r > ${reach.toFixed(1)}) continue;
     float az = atan(d.x, -d.y), a = mod(az - uAim[i] + 1.5707963, 3.1415927) - 1.5707963;
     float seen = texture2D(uView, vec2(az / 6.2831853, (float(i) + clamp(r / ${reach.toFixed(1)}, .003, .996)) / float(${n}))).r;
     float core = exp(-a * a / .0016) + .16 * exp(-a * a / .016), fall = 1. / (1. + r * r / 900.) * smoothstep(${reach.toFixed(1)}, ${(reach * 0.72).toFixed(1)}, r);
     float nl = mix(1., clamp(dot(n, normalize(vec3(-d.x, 9., -d.y))) * 1.5 + .12, 0., 1.4), wrapN);
-    sum += (1. - uReal) * uWarm * (core * fall * seen * nl * 2.6 + .30 * exp(-r * r / 60.) * nl);
+    sum += uBeams * (1. - uReal) * uWarm * (core * fall * seen * nl * 2.6 + .30 * exp(-r * r / 60.) * nl);
   }
   vec2 q = (p.xz - uPlan.xy) * 1000.; vec2 u = vec2(q.x * uPlan.z - q.y * uPlan.w, q.x * uPlan.w + q.y * uPlan.z), o = u - clamp(u, -uSize.xy, uSize.xy); // from the nearest lit wall
   sum += uReal * vec3(1., .70, .40) * .8 * exp(-length(o) / 15.) * clamp(dot(n, normalize(vec3(-o.x * uPlan.z - o.y * uPlan.w, 5., o.x * uPlan.w - o.y * uPlan.z))) * .7 + .3, 0., 1.);

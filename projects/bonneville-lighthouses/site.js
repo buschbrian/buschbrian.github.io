@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { patch, GROUND } from "./shade.js";
+import { makeTown, leaves } from "./town.js";
 
 const HALF = 256,
   POST = 257; // posts from the middle to an edge; posts per side of the shading bytes
@@ -36,6 +37,22 @@ function readLevel(b, at, n, info) {
   return { h, rise: part(), sets: part(), ao: part(), rock: part(), wet: part(), end: p };
 }
 
+async function photograph(url, into) {
+  // one picture holds the four squares; each becomes its own texture so none shows at another's edge
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(url + " " + r.status);
+  const b = await r.blob();
+  await Promise.all(
+    into.map(async (u, k) => {
+      const t = new THREE.Texture(await createImageBitmap(b, (k % 2) * 1024, (k >> 1) * 1024, 1024, 1024));
+      Object.assign(t, { flipY: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 8, needsUpdate: true });
+      u.value = t;
+    }),
+  );
+}
+const blank = new THREE.DataTexture(new Uint8Array([90, 84, 72, 255]), 1, 1);
+blank.needsUpdate = true;
+
 const texture = (data, w, format, type) => {
   const t = new THREE.DataTexture(data, w, w, format, type);
   t.magFilter = THREE.LinearFilter;
@@ -52,7 +69,7 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
 
   function landMaterial(L, k, q) {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.96, envMapIntensity: 0.35 });
-    return patch(m, "site-land" + (k === 0), {
+    return patch(m, "site-land" + (k ? (k === 3) + 1 : 0) + !!q.real, {
       edit: (s) => {
         Object.assign(s.uniforms, mapLook.uniforms, {
           uH: { value: L.tex },
@@ -60,6 +77,9 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
           uCell: { value: L.cell },
           uPad: { value: q.plan },
           uYard: { value: q.yard },
+          uPhoto: q.photos[k],
+          uPhotoUp: q.photos[Math.min(k + 1, 3)],
+          uHas: q.has,
         });
         s.vertexShader = s.vertexShader
           .replace("varying vec3 vW;", "varying vec3 vW; varying vec2 vM;")
@@ -67,7 +87,7 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
         s.fragmentShader = s.fragmentShader
           .replace(
             "varying vec3 vW;",
-            "varying vec3 vW; varying vec2 vM; uniform sampler2D uH, uL; uniform float uCell; uniform vec4 uPad; uniform vec3 uYard;",
+            "varying vec3 vW; varying vec2 vM; uniform sampler2D uH, uL; uniform float uCell; uniform vec4 uPad; uniform vec3 uYard; uniform sampler2D uPhoto, uPhotoUp; uniform float uHas;",
           )
           .replace("void main() {", mapLook.glsl + GROUND + "vec3 gN; vec4 gL; float gB;\nvoid main() {")
           .replace(
@@ -82,6 +102,16 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
               ? ""
               : `vec2 yd = vM - uPad.xy; yd = vec2(dot(yd, uPad.zw), dot(yd, vec2(-uPad.w, uPad.z))); yd = max(abs(yd - vec2(uYard.z, 0.)) - uYard.xy, 0.);
           float yard = smoothstep(3.4, .4, length(yd) + 1.4 * (ns(vM / .9) - .5)); real = mix(real, vec3(.355, .322, .270) * (.78 + .34 * ns(vM / .16) * smoothstep(.25, .05, px) + .14 * ns(vM / 1.7)), yard); gB = mix(gB, ns(vM / .16) * .03 * smoothstep(.25, .05, px), yard);`
+          }
+          if (uNow * uHas > 0.) {
+            vec3 ph = texture2D(uPhoto, hq).rgb; float rim = smoothstep(.84, .98, max(abs(vM.x), abs(vM.y)) / (${n / 2} * uCell));
+            if (rim > 0.) ph = mix(ph, ${k < 3 ? `texture2D(uPhotoUp, (vM / uCell * .25 + ${HALF}.5) / ${n}.).rgb` : "todayColor(vW)"}, rim);
+            ph = mix(vec3(dot(ph, vec3(.3, .6, .1))), ph, .86); ph *= mix(1., .80 + .26 * ns(vM / .19) + .14 * ns(vM / .055), smoothstep(.22, .04, px)); ${
+              k || !q.real ? "" : `ph = mix(ph, vec3(.43, .41, .37) * (.86 + .16 * ns(vM / .3) + .12 * ns(vM / 2.1)), yard);`
+            }
+            ${q.real ? "" : "ph *= mix(1., clamp(dot(real, vec3(.3, .6, .1)) / .17, .55, 1.6), .5); // open ground keeps its grain of brush and gravel"}
+            ${k || q.real ? "" : "ph = mix(ph, real, yard); // the terrace is built, not photographed"}
+            real = mix(real, ph, uNow * uHas); gB *= 1. - ${q.real ? ".8" : ".3"} * uNow * uHas;
           }
           diffuseColor.rgb = mix(mapColor(vW), real, uReal);`,
           )
@@ -282,9 +312,12 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
     return g;
   }
 
-  return async function open(i, building) {
-    const q = { ...info.sites[i] },
-      b = await unpack("data/" + q.file),
+  return async function open(site, building, photo) {
+    const q = { ...site, photos: [0, 1, 2, 3].map(() => ({ value: blank })), has: { value: 0 } },
+      [b, town] = await Promise.all([
+        unpack("data/" + q.file),
+        q.around && unpack("data/" + q.around).then((v) => JSON.parse(new TextDecoder().decode(v))),
+      ]),
       th = ((90 - q.front) * Math.PI) / 180;
     let at = 0;
     q.foot = new THREE.Vector3(q.tower[0], q.pad - q.lake, -q.tower[1]);
@@ -347,26 +380,43 @@ export function makeSites({ S, info, surface, mapLook, waterLook, plants, part }
       near = new THREE.Group();
     g.position.set(q.x, 0, -q.y);
     levels.forEach((L, k) => g.add(landMesh(L, k, q)));
-    g.add(waterMesh(levels, q));
+    q.water = waterMesh(levels, q);
+    g.add(q.water);
     near.scale.setScalar(0.001);
     const model = building.model.clone(); // its own copy, because the site on screen may use the same building
     near.add(model);
     model.position.copy(q.foot);
     model.rotation.y = th;
-    const walls = terrace(q);
+    const walls = q.real ? null : terrace(q);
     if (walls) {
       near.add(walls);
       q.yard.x += info.apron - 3;
       q.yard.y += info.apron - 3;
     }
-    plants(near, q, !!walls);
+    q.near4 = { uPh0: q.photos[0], uPh1: q.photos[1] };
+    if (town) makeTown(near, town, q, plants.leaf);
+    else plants(near, q, !!walls);
     g.add(near);
     const e = (HALF * q.levels[3].cell) / 1000 - 0.7;
     q.group = g;
     q.building = { ...building, model };
     q.near = near;
     q.hole = new THREE.Vector4(q.x - e, -q.y - e, q.x + e, -q.y + e);
+    let asked = null,
+      gone = false;
+    const drop = () => q.photos.forEach((u) => u.value !== blank && u.value.dispose());
+    q.photograph = () =>
+      (asked ??= photograph("data/" + q.photo, q.photos).then(
+        () => (gone ? drop() : (q.has.value = 1)),
+        (e) => {
+          asked = null;
+          throw e;
+        },
+      ));
+    if (photo) await q.photograph();
     q.dispose = () => {
+      gone = true;
+      drop();
       near.remove(model);
       if (walls) {
         near.remove(walls);
@@ -498,12 +548,13 @@ export function makePlants() {
     tuft: [tuft(5)],
     stone: [stone(2), stone(9), stone(14)],
   };
-  const mat = patch(
-    new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, envMapIntensity: 0.35, side: THREE.DoubleSide }),
-    "plants",
-    {
+  const foliage = (leafy) => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.97, envMapIntensity: 0.35, side: THREE.DoubleSide });
+    m.dispose = () => {};
+    return patch(m, leafy ? "leaves" : "plants", {
       ve: false,
       edit: (s) => {
+        if (leafy) leaves(s);
         s.vertexShader = s.vertexShader
           .replace("varying vec3 vW;", "varying vec3 vW; attribute vec2 aSun; varying float vLit; uniform float uHour, uDay;")
           .replace(
@@ -515,10 +566,10 @@ export function makePlants() {
           .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nnormal *= faceDirection;")
           .replace("#include <aomap_fragment>", "reflectedLight.directDiffuse *= vLit; reflectedLight.directSpecular *= 0.;");
       },
-    },
-  );
-  mat.dispose = () => {};
-  return (near, q, walls) => {
+    });
+  };
+  const mat = foliage();
+  const plants = (near, q, walls) => {
     const r = rng(Math.round(q.pad * 100)),
       M = new THREE.Matrix4(),
       Q = new THREE.Quaternion(),
@@ -626,4 +677,6 @@ export function makePlants() {
       },
     );
   };
+  plants.leaf = foliage(true);
+  return plants;
 }

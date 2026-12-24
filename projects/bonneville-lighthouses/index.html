@@ -33,6 +33,10 @@
     <p class="k"><a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a> <span>Lake Bonneville</span></p>
     <h1>Twelve lighthouses the lake never had</h1>
     <p id="sub" aria-live="polite">The lake at its highest, about 18,000 years ago. Choose a light, or zoom in, to go to it.</p>
+    <div id="switches" role="group" aria-label="What to show">
+      <button id="real" type="button" role="switch" aria-checked="false">Real locations</button>
+      <button id="lake" type="button" role="switch" aria-checked="true">Lake</button>
+    </div>
   </header>
   <canvas id="c" role="img" aria-label="3D relief model of Lake Bonneville with twelve imagined lighthouses around it"></canvas>
   <div id="labels" role="group" aria-label="Lighthouses"></div>
@@ -60,10 +64,12 @@
     <div class="about">
       <p>These lighthouses are imagined. The buildings follow published measurements, mapped outlines and photographs of Utah temples and meetinghouses, with their tops opened up to hold a lamp. They are studies, not survey drawings.</p>
       <p>Every lighthouse is as large as the building it follows, from a 54-foot chapel to a 214-foot temple, and stands on the real shape of its hilltop. From above they are far too small to see, so each is a mark by day and a light by night. Zoom in to see one up close. The land is drawn five times too tall in the whole-lake view and settles to its true height on the way down.</p>
-      <p>The terraces they stand on are invented. The ground colors, brush and stones are a picture of the cold sagebrush country of the time, not a survey. The elevation data is from today, so some present-day roads and cuts still show in the ground.</p>
+      <p>Two switches change the picture. <strong>Real locations</strong> moves the buildings to where they stand today, from Logan to St. George. The ward house follows a common type rather than one building, so it is left out there. <strong>Lake</strong> drains the lake or brings it back. Without the lake, the ground comes from present-day satellite and aerial photographs.</p>
+      <p>With both on, the buildings in Salt Lake City, Logan, Provo and Brigham City are 540 to 900 feet under water, and those in Manti, Pine Valley and St. George are on dry land. The water is drawn far clearer than a real lake, which would be dark that far down. The neighboring buildings are plain blocks on mapped outlines, most with guessed heights. Trees stand where the aerial photographs show them, but their shapes are invented.</p>
+      <p>The hilltop terraces are invented. The ground colors, brush and stones are a picture of the cold sagebrush country of the time, not a survey. The elevation data is from today, so some present-day roads and cuts still show in the ground.</p>
       <p>The beams on the whole-lake view follow real sightlines, with the earth’s curve. Up close, a light you can see on the horizon really is above it. The sun follows its path for late September.</p>
       <p>The history of the lake itself is in <a href="/projects/lake-bonneville/">35,000 years of Lake Bonneville</a>.</p>
-      <p class="credit">Terrain: USGS 3D Elevation Program. Great Salt Lake bed: USGS topobathymetric model. Lake level and crustal rebound: a simple elastic plate model after Bills, Adams and Oviatt (2018). Sagebrush country: after the abstract of <a href="https://www.usgs.gov/publications/late-quaternary-environmental-change-bonneville-basin-western-usa">Madsen and others (2001)</a>. Reference photos for the buildings: Wikimedia Commons. Two building outlines: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+      <p class="credit">Terrain: USGS 3D Elevation Program. Great Salt Lake bed: USGS topobathymetric model. Lake level and crustal rebound: a simple elastic plate model after Bills, Adams and Oviatt (2018). Sagebrush country: after the abstract of <a href="https://www.usgs.gov/publications/late-quaternary-environmental-change-bonneville-basin-western-usa">Madsen and others (2001)</a>. Satellite picture: NASA Terra MODIS, September 24, 2025, from NASA GIBS. Aerial photographs: USDA National Agriculture Imagery Program and USGS. The one of Salt Lake City is from 2018, before the temple’s renovation. Reference photos for the buildings: Wikimedia Commons. Building outlines, positions and heights: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
       <p class="credit">Software: three.js (<a href="/projects/30-day-map-challenge-explorer/three/LICENSE">MIT</a>) and the Draco decoder (<a href="/projects/bonneville-lighthouses/three/draco/LICENSE">Apache 2.0</a>). Type: Source Sans 3 (<a href="/projects/bonneville-lighthouses/fonts/LICENSE.md">SIL Open Font License</a>).</p>
     </div>
   </details>

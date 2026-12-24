@@ -1,0 +1,348 @@
+{
+ "rows": 2513,
+ "sites": [
+  {
+   "name": "Salt Lake Temple",
+   "kind": "salt_lake",
+   "town": "Salt Lake City",
+   "file": "place-00.gz",
+   "around": "near-00.gz",
+   "photo": "photo-p00.webp",
+   "x": 72.406,
+   "y": 63.728,
+   "tower": [
+    23.42,
+    -0.3
+   ],
+   "pad": 1312.16,
+   "lake": 1585.06,
+   "wet": true,
+   "shore": 0.2,
+   "front": 90,
+   "view": 212,
+   "door": 90,
+   "tall": 65.3,
+   "lamp": 47.41,
+   "long": 57.2,
+   "wide": 36.5,
+   "mid": -23.17,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": -278.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": -300.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": -309.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -330.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "Logan Temple",
+   "kind": "logan",
+   "town": "Logan",
+   "file": "place-01.gz",
+   "around": "near-01.gz",
+   "photo": "photo-p01.webp",
+   "x": 76.696,
+   "y": 170.842,
+   "tower": [
+    19.58,
+    -0.28
+   ],
+   "pad": 1410.35,
+   "lake": 1575.27,
+   "wet": true,
+   "shore": 0.1,
+   "front": 90,
+   "view": 128,
+   "door": 90,
+   "tall": 51.8,
+   "lamp": 41.97,
+   "long": 53.7,
+   "wide": 30.2,
+   "mid": -20.0,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": -193.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": -208.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": -233.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -315.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "Manti Temple",
+   "kind": "manti",
+   "town": "Manti",
+   "file": "place-02.gz",
+   "around": "near-02.gz",
+   "photo": "photo-p02.webp",
+   "x": 96.272,
+   "y": -102.391,
+   "tower": [
+    14.72,
+    -0.05
+   ],
+   "pad": 1721.53,
+   "lake": 1554.5,
+   "wet": false,
+   "shore": 19.0,
+   "front": 90,
+   "view": 215,
+   "door": 230,
+   "tall": 54.6,
+   "lamp": 38.62,
+   "long": 65.0,
+   "wide": 44.5,
+   "mid": -14.42,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": 132.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": 116.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": 80.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -34.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "St. George Temple",
+   "kind": "st_george",
+   "town": "St. George",
+   "file": "place-03.gz",
+   "around": "near-03.gz",
+   "photo": "photo-p03.webp",
+   "x": -73.656,
+   "y": -343.799,
+   "tower": [
+    13.09,
+    -0.29
+   ],
+   "pad": 816.48,
+   "lake": 1553.2,
+   "wet": false,
+   "shore": 94.2,
+   "front": 90,
+   "view": 125,
+   "door": 85,
+   "tall": 53.4,
+   "lamp": 41.41,
+   "long": 53.7,
+   "wide": 30.6,
+   "mid": -13.08,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": -752.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": -778.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": -793.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -911.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "Provo City Center Temple",
+   "kind": "provo",
+   "town": "Provo",
+   "file": "place-04.gz",
+   "around": "near-04.gz",
+   "photo": "photo-p04.webp",
+   "x": 92.764,
+   "y": 4.196,
+   "tower": [
+    -0.47,
+    -0.17
+   ],
+   "pad": 1385.75,
+   "lake": 1562.92,
+   "wet": true,
+   "shore": 0.1,
+   "front": 90,
+   "view": 150,
+   "door": null,
+   "tall": 44.3,
+   "lamp": 25.05,
+   "long": 55.5,
+   "wide": 37.3,
+   "mid": 0.0,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": -184.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": -190.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": -198.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -213.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "Box Elder Tabernacle",
+   "kind": "box_elder",
+   "town": "Brigham City",
+   "file": "place-05.gz",
+   "around": "near-05.gz",
+   "photo": "photo-p05.webp",
+   "x": 61.356,
+   "y": 145.291,
+   "tower": [
+    -12.15,
+    -0.08
+   ],
+   "pad": 1361.33,
+   "lake": 1592.18,
+   "wet": true,
+   "shore": 0.2,
+   "front": 272,
+   "view": 250,
+   "door": null,
+   "tall": 30.3,
+   "lamp": 22.79,
+   "long": 34.7,
+   "wide": 16.2,
+   "mid": -11.87,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": -248.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": -292.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": -316.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -335.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  },
+  {
+   "name": "Pine Valley Chapel",
+   "kind": "pine_valley",
+   "town": "Pine Valley",
+   "file": "place-06.gz",
+   "around": "near-06.gz",
+   "photo": "photo-p06.webp",
+   "x": -67.737,
+   "y": -311.534,
+   "tower": [
+    -1.38,
+    -4.07
+   ],
+   "pad": 1989.54,
+   "lake": 1553.2,
+   "wet": false,
+   "shore": 61.5,
+   "front": 203,
+   "view": 240,
+   "door": null,
+   "tall": 16.5,
+   "lamp": 13.85,
+   "long": 21.2,
+   "wide": 13.4,
+   "mid": -4.37,
+   "levels": [
+    {
+     "cell": 1.5,
+     "lo": 424.0,
+     "step": 0.01
+    },
+    {
+     "cell": 6.0,
+     "lo": 404.0,
+     "step": 0.05
+    },
+    {
+     "cell": 24.0,
+     "lo": 140.0,
+     "step": 0.1
+    },
+    {
+     "cell": 96.0,
+     "lo": -694.0,
+     "step": 0.1
+    }
+   ],
+   "sees": []
+  }
+ ]
+}
