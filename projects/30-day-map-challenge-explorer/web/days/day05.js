@@ -685,7 +685,7 @@ export default async function build(ctx) {
   const o3 = V3(st.x, st.y, st.ground);
   const L = V3(st.x - 2600, st.y - 300, zAt(st.x - 2600, st.y - 300));
   world.view = { look: L, pos: new THREE.Vector3(o3.x + 4.2, o3.y + 3.1, o3.z + 2.4) };
-  world.panel = () => `<div style="background:rgba(11,15,28,.72);margin:-12px -14px;padding:12px 14px;border-radius:4px"><h4>Ground in sight</h4>
+  world.panel = () => `<h4>Ground in sight</h4>
     <div class="row"><span class="big" id="d05-area">${st.area.toFixed(2)}</span><span>km²<br><span id="d05-sub"></span></span></div>
     <div class="hint" id="d05-where"></div>
     <div class="row" style="margin-top:6px"><button id="d05-walk">Walk the trail</button><button id="d05-reset">Overlook</button></div>
@@ -699,7 +699,7 @@ export default async function build(ctx) {
     <div class="row"><label for="d05-eye">Eye</label> <input type="range" id="d05-eye" min="1.7" max="60" step="0.1" value="${st.eyeH}" style="flex:1"><span id="d05-eyev"></span></div>
     <div class="row"><label for="d05-r">Reach</label> <select id="d05-r">${[4000, 8000, 12000].map((r) => `<option value="${r}" ${r === st.radius ? 'selected' : ''}>${r / 1000} km</option>`).join('')}</select></div>
     <div class="hint">Bare ground, with no trees, at its true height. This model finds ${atPosted.toFixed(2)} km² within 8 km of the overlook, and the posted map found ${meta.posted.hybrid_2m_8km} km².</div></details>
-    <div class="credit">Elevation: USGS 3DEP. Color: USDA NAIP 2024. Trail: NPS (archived 2014). Names: GNIS.</div></div>`;
+    <div class="credit">Elevation: USGS 3DEP. Color: USDA NAIP 2024. Trail: NPS (archived 2014). Names: GNIS.</div>`;
   world.bind = () => {
     $('d05-walk').onclick = () => startWalk();
     $('d05-reset').onclick = () => { goPosted(); refreshPanel(); };

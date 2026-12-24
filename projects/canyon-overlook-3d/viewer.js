@@ -90,6 +90,7 @@ export async function start(onStep) {
     U.uKeep.value = 0;
     describe(areaFrom(ground, spot), "Off the trail", "Gold marks the ground in sight from this place. The number here is an estimate.");
     root.dataset.off = "true";
+    word();
     chart();
     changed();
   }
@@ -241,7 +242,7 @@ export async function start(onStep) {
   // Walking.
   function play(on = !playing) {
     playing = on;
-    if (on && (s >= walk.length - 0.5 || spot)) { look.own = false; place(spot ? s : 0); }
+    if (on && (s >= walk.length - 0.5 || spot)) { look.own = false; place(s >= walk.length - 0.5 ? 0 : s); }
     if (on) look.own = false;
     $("play").setAttribute("aria-pressed", String(playing));
     word();

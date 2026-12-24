@@ -28,7 +28,7 @@ The scene is lower than the posted map. The likely cause is the lidar on the far
 
 | Check | Result |
 |---|---|
-| Browser count against GDAL at all 155 places | Correlation 0.999. The browser runs about 5 percent high in the middle case and about 7 percent high at the overlook. Where a narrow gap is closing it can be off by more. |
+| Browser count against GDAL at all 155 places | Correlation 0.999. The browser runs about 6 percent high in the middle case and 7 percent high at the overlook. It is much less reliable in tight places: 1.8 times too high at 240 m, where little is in sight. At 400 m the mapped trail runs through a cliff in the 1 m grid, so the gold is missing there. The areas shown on the trail are GDAL's and are not affected. |
 | Summits in sight from the overlook | Bridge Mountain, Bee Hive, the Sundial and the West Temple. The East Temple and the Watchman are hidden. This agrees with the note. |
 
 `tests/canyon-overlook.test.mjs` repeats these checks at chosen places. The tests that read the grids are skipped where the files have not been pulled, as on GitHub.
@@ -40,7 +40,7 @@ The scripts are in `projects/canyon-overlook-3d/pipeline/`. They need Python wit
 1. `python fetch.py WORK` gets the elevation from the USGS and the photographs and lidar points from Microsoft Planetary Computer.
 2. `python sight.py WORK` works out what each place on the trail sees.
 3. `python build.py WORK` writes `local/web/`, which Git ignores, and `data/scene.json`. A part can be built by itself, such as `python build.py WORK trees`.
-4. `python bucket.py push v2` uploads `local/web/` as a new version, then updates `scene.js` and `manifest.json`. Commit both. `python bucket.py pull` gets the published files on another computer, with no sign-in.
+4. `python bucket.py push v2` uploads `local/web/` as a new version (the first is `v1`), then updates `scene.js` and `manifest.json`. Commit both. `python bucket.py pull` gets the published files on another computer, with no sign-in.
 
 `scripts/map-challenge-explorer/day05_ground.py` makes the ground color for the explorer from the same working folder.
 

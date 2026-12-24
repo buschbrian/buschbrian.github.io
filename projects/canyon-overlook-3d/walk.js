@@ -58,7 +58,6 @@ export function sees(ground, eye, p, spare = 0.002) {
   return true;
 }
 
-// Square meters of ground in sight within 8 km, counted along 1,440 directions.
 // Where to look on the walk. A walker looks ahead, but on this trail the rock ahead is often a few steps away, so the
 // view turns toward the open side. The turns are spread along the whole walk to keep them slow.
 export function outlook(walk, ground) {
@@ -95,6 +94,7 @@ export function outlook(walk, ground) {
   return (s) => { const t = min(n - 1.001, max(0, s / STEP)), i = Math.floor(t); return calm[i] + (calm[i + 1] - calm[i]) * (t - i); };
 }
 
+// Square meters of ground in sight within 8 km, counted along 1,440 directions.
 export function areaFrom(ground, eye) {
   let sum = 0;
   for (let i = 0; i < 1440; i++) {
