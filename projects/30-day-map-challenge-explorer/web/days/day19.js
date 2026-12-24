@@ -317,7 +317,7 @@ export default async function build(ctx) {
 
   // ---------------- state and panel ----------------
   let on = false, sweep = -1, opened = false, shown = TO, listed = "";
-  const world = { id: 19, scene, sky, lineMats, labels, portals: [], pickRev: 0, near: 0.5, far: 2000, minDist: 8, maxDist: 450,
+  const world = { id: 19, scene, sky, lineMats, labels, pickRev: 0, near: 0.5, far: 2000, minDist: 8, maxDist: 450,
     labelRange: 900, dof: false, bloomStrength: 0.06 };
   Object.defineProperty(world, "view", { get: view, enumerable: true });
 

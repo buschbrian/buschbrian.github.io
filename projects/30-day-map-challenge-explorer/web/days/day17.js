@@ -385,7 +385,7 @@ export default async function build(ctx) {
   }
 
   const world = {
-    id: 17, scene, sky, lineMats, portals: [], labels, pickRev: 0, labelRange: 40,
+    id: 17, scene, sky, lineMats, labels, pickRev: 0, labelRange: 40,
     near: 0.01, far: 80, minDist: 0.25, maxDist: 24, bloomStrength: 0.08,
     get view() {
       if (innerWidth <= 720) return phoneView();

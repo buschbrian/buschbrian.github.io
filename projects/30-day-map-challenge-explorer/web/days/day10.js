@@ -264,7 +264,7 @@ export default async function build(ctx) {
     st.move = { t: -0.8 };
   };
   world.stop = () => { endMove(); q.uPick.value.set(-1, 0, 1); };
-  // Put the land back on the way out, so the card's portal looks in on the map again.
+  // Put the land back on the way out, so the posted map opens on a map again.
   world.leave = () => { arriving = false; world.stop(); if (!ctx.reducedMotion.matches) setLand(0); };
   const look = new THREE.Vector3();
   world.update = (dt) => {

@@ -31,7 +31,7 @@ const clamp01 = (v) => Math.min(1, Math.max(0, v));
 const once = (make) => { let v; return () => v ??= make(); };
 const fmt = (v) => v.toLocaleString('en-US');
 
-// Selective HDR bloom passes (bright-pass extraction + separable 9-tap Gaussian blur) for glowing portal rims,
+// Selective HDR bloom passes (bright-pass extraction + separable 9-tap Gaussian blur) for glowing
 // embers, stream pulses, and sunlit highlights without washing out daylit maps.
 const FULL_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const BLOOM_PRE_FS = `
@@ -102,7 +102,7 @@ const POST_FS = `
     #include <colorspace_fragment>
   }`;
 
-// solo: one day's scene on a page of its own, without the hub, the portals to other days, the tours or the index.
+// solo: one day's scene on a page of its own, without the hub, the maps that open other days, the tours or the index.
 export async function startExplorer(startDay, { solo = false } = {}) {
   const VERSION = "?v=3";   // change it when a data file changes, so that no browser mixes old and new files
   const parts = getJson(XB + "assets/parts.json" + VERSION);
@@ -407,7 +407,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u, vertexShader: SKY_VS, fragmentShader: SKY_FS }));
     skyMesh.renderOrder = -1;
     scene.add(skyMesh);
-    return { lineMats: [], portals: [], update() {}, enter() {}, labels: [], far: 12000, labelTone: o.sky === 'day' ? 'day' : '',
+    return { lineMats: [], update() {}, enter() {}, labels: [], far: 12000, labelTone: o.sky === 'day' ? 'day' : '',
       bloomStrength: sky.bloom ?? 0.28, ...o,
       scene, sky: skyMesh, hv: o.geo ? o.geo.userData.hv : o.flat ? HVflat() : HV };
   }
@@ -747,11 +747,21 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     sharpPrint(d);
     return p;
   }
-  // Where a world lies under its map. A day whose print fits its scene says so in world.sheet; for the others, the middle
-  // of the first view goes to the middle of the map.
+  // Where each posted map lies on its world, fitted by hand from places marked on both: the height of the whole sheet in
+  // the world's units, its turn in radians, and the x and z under its middle. Most agree to 1% of the sheet, and Day 25,
+  // which is drawn in perspective, to 6%.
+  const PRINTS = {
+    1: [2953, -0.064, 168.2, -133.5], 5: [13.1, -0.349, 9.699, -12.08], 8: [199.4, -0.008, -44.46, -101.1], 10: [3652, 0.002, 322.2, 259.2],
+    4: [991.7, 0.01, -191, 60.77], 13: [990.5, 0.012, 36.38, 64.73], 20: [1219, 0.044, 68.97, 342.5], 22: [945.3, 0.007, -73.64, 220.3], 24: [852.8, 0.011, 142.8, 69.56],
+    25: [19.63, 0.033, 0.108, -5.484], 26: [23.55, 0.029, 0.035, -0.506], 28: [75.11, 0.003, -8.161, 2.572],
+  };
+  // Where a world lies under its map. Day 27 gives its own fit, with the land that rises from the paper. A map that does
+  // not show its scene from above goes with its middle to the middle of the first view.
   function link(p, world, view) {
     p.exact = world.sheet;
+    const fit = PRINTS[p.d.day];
     if (p.exact) p.link = { yaw: 0, k: p.exact.high / p.open, at: p.exact.at };
+    else if (fit) p.link = { yaw: fit[1], k: fit[0] / p.open, at: new THREE.Vector3(fit[2], Math.max(0, world.view.look.y), fit[3]) };
     else {
       const out = view.pos.clone().sub(view.look), above = hub.above(p);
       p.link = { yaw: Math.atan2(out.x, out.z) + 0.1, k: out.length() * 1.5 / above.pos.distanceTo(above.look), at: view.look.clone() };

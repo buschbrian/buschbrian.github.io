@@ -34,6 +34,8 @@ The explorer had five portal edges to choose from, carried over from Adam Cherni
 
 `web/portal.js` was written again for it and is about a third of its former length.
 
+On December 24 folded maps replaced the cards, the way back and the gates. Only the lens still uses the portal. See [Folded maps in the 30-day explorer](explorer-map-fold-2026-12-24.md).
+
 ## Rebuild
 
 Make a small picture with `cwebp -q 80 -m 6 -resize 833 0 name.jpg -o name-small.webp`, about a third of the full width. The relief uses `-q 60 -sharp_yuv -resize 1940 0`.
