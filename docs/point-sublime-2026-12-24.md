@@ -13,7 +13,7 @@ This note records the decisions and checks behind [the Point Sublime scene](/pro
 - **Colors from the sheets.** `inks.py` matches every point of a sheet to the ground it shows and takes three tones for each layer: shade, cliff and slope. The shades are drawn closer together than measured, and both tints are darkened slightly to make up for thinner pen lines. The two plant colors were picked by eye. The sky is a blurred copy of the skies on the sheets.
 - **Light by view.** No one sun explains the shading. The best correlations are 0.15, 0.15 and 0.06, and the second would need a sun in the north. Each stop starts at an hour chosen by eye. After someone moves the slider, the hour stays.
 - **Shared drawing code.** The viewer, ground, plants and shaders stay in `projects/holmes-zion-3d/` and take settings from `site.js`. The shaders have a `ROCKS` switch for the colored version.
-- **Data in the repository.** The scene loads about 11 MB. The sheets and the photo add 2.7 MB when asked for.
+- **Data in the repository.** The scene loads about 11 MB. The sheets and the photo add 3.5 MB when asked for.
 
 ## Checks
 
