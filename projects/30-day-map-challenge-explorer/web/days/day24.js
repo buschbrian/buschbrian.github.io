@@ -19,7 +19,7 @@ const OUTER = { "Colorado River": 13000, "Snake River": 13000, "Columbia River":
   "Pend Oreille River": 1100, "Spokane River": 900, "Deschutes River": 1100, "John Day River": 1100, "Owyhee River": 1100, "Boise River": 900, "Payette River": 800, "Kootenay River": 1300 };
 const LAKES = { "Great Salt Lake": 13000, "Lake Powell": 13000, "Lake Mead": 13000, "Sevier Lake": 1000, "Utah Lake": 1000, "Bear Lake": 700, "Flaming Gorge Reservoir": 900, "Strawberry Reservoir": 420 };
 const PLACES = [   // name, x and y in km, from how far it shows
-  ["Gulf of California", -155, -1065, 13000], ["Pacific Ocean", -1200, 260, 13000], ["Grand Canyon", -31, -426, 1500], ["Hells Canyon", -366, 614, 1300], ["Columbia River Gorge", -746, 676, 900],
+  ["Gulf of California", -155, -1065, 13000], ["Pacific Ocean", -1110, 200, 13000], ["Grand Canyon", -31, -426, 1500], ["Hells Canyon", -366, 614, 1300], ["Columbia River Gorge", -746, 676, 900],
   ["Colorado River Delta", -284, -863, 900], ["Las Vegas", -282, -422, 500], ["Phoenix", -7, -729, 900], ["Yuma", -246, -810, 500], ["Boise", -338, 411, 900], ["Portland", -831, 665, 900]];
 const DAMS = [["Glen Canyon Dam", 45.8, -341.5], ["Hoover Dam", -246, -440.5], ["Davis Dam", -233.6, -531.9], ["Parker Dam", -196.9, -633], ["Imperial Dam", -231.1, -788.8], ["Morelos Dam", -256.4, -807.7],
   ["Flaming Gorge Dam", 216, 105.2], ["American Falls Dam", -71.5, 310.6], ["Minidoka Dam", -121.1, 299], ["Brownlee Dam", -386.3, 550.2], ["Hells Canyon Dam", -368.4, 594.6], ["Lower Granite Dam", -415.8, 755.1],
@@ -437,7 +437,7 @@ export default async function build(ctx) {
     if (h.sea) return `<b>${M.names[h.sea]}</b><br>${M.share[h.sea]}% of Utah's stream miles drain here`;
     if (h.hit) {
       const r = h.hit.reach, k = order[DEST[r]], km = left[h.hit.v] + (left[h.hit.v + 1] - left[h.hit.v]) * h.hit.t;
-      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>${miles(km)} river miles to ${END[k]}${ABROAD[r] ? DEST[r] ? "<br>in Canada" : "<br>in Mexico, usually dry" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
+      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>${ABROAD[r] && DEST[r] ? "" : `mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>`}${miles(km)} river miles to ${END[k]}${ABROAD[r] ? DEST[r] ? "<br>in Canada" : "<br>in Mexico, usually dry" : ""}<br><span style="opacity:.7">press to let a drop go here</span>`;
     }
     if (h.lake) {
       const k = order[h.lake.dest];
