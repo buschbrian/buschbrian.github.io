@@ -22,13 +22,13 @@ export function unpack(bytes, cols, rows) {
 }
 
 export class Grid {
-  constructor(info, bytes, margin) {
+  constructor(info, bytes, margin, origin = ORIGIN) {
     const whole = unpack(bytes, info.cols, info.rows);
     this.z = new Float32Array(whole.length);
     for (let i = 0; i < whole.length; i++) this.z[i] = info.base + whole[i] * info.unit;
     Object.assign(this, { cols: info.cols, rows: info.rows, step: info.step, margin });
-    this.left = info.west - ORIGIN[0];
-    this.top = ORIGIN[1] - info.north;
+    this.left = info.west - origin[0];
+    this.top = origin[1] - info.north;
     this.width = info.cols * info.step;
     this.height = info.rows * info.step;
   }
