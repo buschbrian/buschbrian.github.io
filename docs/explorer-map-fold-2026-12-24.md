@@ -10,7 +10,7 @@ The 30 posted maps used to stand as flat cards over a dark West, and a portal op
 - **The 10 maps without a scene.** They open to be read. "Fold it up" or Escape puts them back.
 - **From one day to the next.** The next map opens on a table laid over the day you leave. The gates in Days 5, 6, 14 and 25 are folded maps that open from where they stand.
 - **Reduced motion.** Maps open and close at once, and the West does not unfold at the start.
-- **A scene that fails to load.** The map stays open to be read.
+- **A scene that fails to load.** From the West, the map stays open to be read. From another scene, it folds up again and you stay in that scene. A message says which day did not open.
 
 ## The paper
 

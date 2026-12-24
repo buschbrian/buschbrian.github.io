@@ -197,7 +197,7 @@ export function buildHub({ cam, days, tiles, surf, heights, relief, grid: { cols
     table.top.material.opacity = desk.top.material.opacity = 0.3;
     scene.add(d.sheet.mesh);
   }
-  const reading = (p) => from(p.spot.clone().setY((p.stage === hub ? d0(p) : 0) + p.open * (phone() ? 0.56 : 0.52)), 0, 0.1, fit(cam, p.open * p.d.cardAspect, p.open, phone() ? 1.25 : 1.34));
+  const reading = (p) => from(p.spot.clone().setY((p.stage === hub ? d0(p) : 0) + p.open * (phone() ? 0.62 : 0.52)), 0, 0.1, fit(cam, p.open * p.d.cardAspect, p.open, phone() ? 1.25 : 1.34));
   const d0 = (p) => p.d.anchor.y * amp.value;
   const above = (p) => from(p.spot.clone().setY(0), -0.12, 0.92, fit(cam, p.open * p.d.cardAspect, p.open * 0.86, phone() ? 1.42 : 1.2));
   // The camera over the table at p.t: from where it was, to where the open map can be read, over it as it lies down, and

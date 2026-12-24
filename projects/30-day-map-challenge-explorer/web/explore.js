@@ -18,7 +18,7 @@ const RIGHT = new THREE.Vector3(Math.cos(VIEW_AZ), 0, Math.sin(VIEW_AZ));
 const UP = new THREE.Vector3(0, 1, 0);
 let LIVE = [];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
-// module is skipped, and its card stays a card.
+// module is skipped, and its map only opens to be read.
 const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 27, 28];
 
 // Single scenes that bring their own ground, so they load none of the West.
@@ -657,7 +657,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     rtSheet?.setSize(size.x, size.y);
     cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix();
   }
-  addEventListener('resize', resize); resize();
+  addEventListener('resize', () => { resize(); if (reading && !flight) { setPose(hub.pose(reading)); flushControls(); } }); resize();
   // the top bar wraps to several rows on a phone; the title sits under whatever height it takes
   new ResizeObserver(() => document.documentElement.style.setProperty('--toph', Math.ceil($('top').getBoundingClientRect().bottom) + 'px')).observe($('top'));
 
@@ -808,15 +808,16 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   async function visit(n) {
     const d = days[n - 1];
     if (!d || flight && !flight.intro || active.day === d || reading?.d === d) return;
-    if (flight) hub.skipIntro(), flight = null;
+    const early = !!flight;   // the West was still unfolding
+    if (early) hub.skipIntro(), flight = null;
     if (active !== hub) {
       if (d.live) return openDay(n);
       await home(d.shot);
     } else if (reading) await foldUp();
-    if (active === hub && !flight && !reading) return unfold(d);
+    if (active === hub && !flight && !reading) return unfold(d, early);
   }
-  function unfold(d) {
-    const p = makePassage(d, hub, { peek: d.peek, home: hub, goal: d.live ? 1 : UPRIGHT, start: { pos: cam.position.clone(), look: controls.target.clone() } });
+  function unfold(d, early) {
+    const p = makePassage(d, hub, { early, peek: d.peek, home: hub, goal: d.live ? 1 : UPRIGHT, start: { pos: cam.position.clone(), look: controls.target.clone() } });
     if (d.live) fetchWorld(p);
     return begin(p);
   }
@@ -892,6 +893,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (p.failed && (reading === p || p.stage !== hub)) $("where").textContent = `Day ${p.d.day} could not be opened`;
     controls.enabled = true;
     flushControls();
+    if (p.early && p.stage === hub) {   // the camera set out from the middle of the opening
+      p.early = false;
+      if (p.t === 0) flyTo(hub.view);
+      else p.start = hub.view;
+    }
     if (document.activeElement === document.body) $("scene-name").focus({ preventScroll: true });   // the button that opened it may be gone
     p.finish();
   }
@@ -939,6 +945,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     }, { capture: true });
     canvas.addEventListener("pointermove", (e) => {
       if (!press || e.pointerId !== press.id) return;
+      if (flight && flight !== press.p) { press = null; return; }   // another map is opening
       const far = Math.hypot(e.clientX - press.x, e.clientY - press.y);
       if (!press.p && far > 8) { unfold(press.d); press.p = flight; press.p.pulling = true; }
       if (press.p) press.p.t = Math.min(UPRIGHT, far / Math.min(innerWidth, innerHeight) * 0.75);
@@ -957,7 +964,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       if (e.key !== "Escape" || document.querySelector("dialog[open]") || tours?.running()) return;
       if (flight?.intro) hub.skipIntro();
       else if (reading) foldUp();
-      else if (passage()?.goal && !flight.crossed && flight.home === hub) flight.goal = 0;
+      else if (passage()?.goal && !flight.crossed) flight.goal = 0;
     });
   }
   function flyTo(view, T = 1.6) {
@@ -1097,7 +1104,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         ${d.followUp ? `<a class="day-note" href="${d.followUp}">Read part two</a>` : ""}</div>`).join('');
     let indexInvoker;
     openIndex = () => {
-      if (flight || indexEl.open) return;
+      if (flight && !flight.intro || indexEl.open) return;
       indexInvoker = document.activeElement;
       indexEl.showModal();
     };
