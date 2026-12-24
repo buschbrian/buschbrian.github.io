@@ -354,10 +354,41 @@ export default async function build(ctx) {
   })();
   const swatch = (c, label) => `<span style="white-space:nowrap;margin-right:10px"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${c};margin-right:5px"></span>${label}</span>`;
 
+  // On a phone the whole walk is fitted between the title and the panel, from the side that brings it nearest.
+  function phoneView() {
+    const w = innerWidth, h = innerHeight, free = { left: 72, right: w - 40, top: 275, bottom: h * 0.64 - 34 }, pitch = 0.9;
+    const eye = new THREE.PerspectiveCamera(34, w / h, 0.01, 200), p = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3();
+    const spots = data.gps.filter((_, i) => i % 12 === 0).map(([a, b]) => V(a, b));
+    let best = null;
+    for (const bearing of [336, 0, 24, 48]) {
+      const a = bearing * Math.PI / 180, out = new THREE.Vector3(-Math.sin(a) * Math.cos(pitch), Math.sin(pitch), Math.cos(a) * Math.cos(pitch));
+      const look = V(2850, 5150);
+      let dist = 12;
+      for (let pass = 0; pass < 10; pass++) {
+        eye.position.copy(look).addScaledVector(out, dist);
+        eye.lookAt(look);
+        eye.updateMatrixWorld();
+        let left = 1e9, right = -1e9, top = 1e9, bottom = -1e9;
+        for (const s of spots) {
+          p.copy(s).project(eye);
+          const px = (p.x + 1) * w / 2, py = (1 - p.y) * h / 2;
+          left = Math.min(left, px); right = Math.max(right, px); top = Math.min(top, py); bottom = Math.max(bottom, py);
+        }
+        const scale = 2 * dist * Math.tan(17 * Math.PI / 180) / h;
+        x.setFromMatrixColumn(eye.matrixWorld, 0); y.setFromMatrixColumn(eye.matrixWorld, 1);
+        look.addScaledVector(x, (left + right - free.left - free.right) / 2 * scale).addScaledVector(y, -(top + bottom - free.top - free.bottom) / 2 * scale);
+        dist *= Math.max((right - left) / (free.right - free.left), (bottom - top) / (free.bottom - free.top));
+      }
+      if (!best || dist < best.dist) best = { dist, look, pos: look.clone().addScaledVector(out, dist) };
+    }
+    return { look: best.look, pos: best.pos };
+  }
+
   const world = {
     id: 17, scene, sky, lineMats, portals: [], labels, pickRev: 0, labelRange: 40,
-    near: 0.01, far: 80, minDist: 0.25, maxDist: 16, bloomStrength: 0.08,
+    near: 0.01, far: 80, minDist: 0.25, maxDist: 24, bloomStrength: 0.08,
     get view() {
+      if (innerWidth <= 720) return phoneView();
       // wide screens see the creek run left to right, as in the posted maps; narrow ones look up the canyon
       const tall = innerWidth / innerHeight < 0.9;
       const squeeze = Math.max(0, 1.6 * innerHeight / innerWidth - 1);   // the panel covers more of a squarer window

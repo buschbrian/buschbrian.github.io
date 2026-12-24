@@ -60,7 +60,8 @@
   "lat": 37.213,
   "scale": "site",
   "x": -83.18,
-  "y": -310.48
+  "y": -310.48,
+  "full": "/projects/canyon-overlook-3d/"
  },
  {
   "day": 6,
@@ -333,7 +334,8 @@
   "lat": 38.9,
   "scale": "region",
   "x": 112.18,
-  "y": -121.97
+  "y": -121.97,
+  "full": "/projects/san-rafael-swell/"
  },
  {
   "day": 28,
