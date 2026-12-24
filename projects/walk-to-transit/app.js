@@ -15,13 +15,29 @@ let map, net, plan, data, hours, playing = 0, walking = 0, blending = 0;
 const clock = s => { const m = Math.round(s / 60), h = Math.floor(m / 60) % 24; return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`; };
 const hourName = h => `${h % 12 || 12} ${h % 24 < 12 ? "am" : "pm"}`;
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
-const short = name => name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^To /, ""); // without the direction or the cross streets
+const short = name => name.replace(/\s*\([^)]*\)\s*$/, "").replace(/^To /, ""); // a sign without its cross streets
+const SIDES = { NB: "northbound", SB: "southbound", EB: "eastbound", WB: "westbound" };
+const stopName = name => name.replace(/\s*\(([NSEW]B)\)\s*$/, (_, side) => `, ${SIDES[side]}`);
 const phone = () => innerWidth <= 760 && innerHeight > 520, SHOWN = () => phone() || innerHeight <= 520 ? 1 : innerHeight <= 800 ? 3 : 4;
 const click = matchMedia("(pointer: coarse)").matches ? "Tap" : "Click";
 // Sunrise was about 7:05 am and sunset about 5:20 pm in early November.
 const night = s => { const h = s / 3600, step = (a, b) => ease(Math.min(1, Math.max(0, (h - a) / (b - a)))); return 1 - step(6.5, 7.4) + step(16.9, 18); };
 
 const wide = () => 175 * Math.max(1, 1.25 / (innerWidth / innerHeight)); // units away to see the whole city
+// The light moves toward the hour at a steady pace, so a jump on the clock is a short sunset and not a flash.
+let light = 0, lighting = 0;
+function dusk() {
+  if (lighting) return;
+  if (reduced.matches) return map.night(light = night(state.time));
+  let last = performance.now();
+  const step = now => {
+    const goal = night(state.time), most = (now - last) / 1000 * 2.2; last = now;
+    light += Math.max(-most, Math.min(most, goal - light)); map.night(light);
+    lighting = light === goal ? 0 : requestAnimationFrame(step);
+  };
+  lighting = requestAnimationFrame(step);
+}
+
 const tierCache = new Map();
 function tiers() {
   const hour = Math.floor(state.time / 3600), key = state.day + hour;
@@ -49,7 +65,7 @@ function list() {
     const li = document.createElement("li"), [route, type, head] = signs[f.sign], wait = Math.round((f.time - state.time) / 60), walk = Math.max(1, Math.round(f.meters / PACE / 60));
     const badge = document.createElement("b"), text = document.createElement("span"), small = document.createElement("small"), when = document.createElement("em");
     badge.textContent = type === "3" ? route : route.replace(" Line", ""); badge.className = type === "3" ? "bus" : "rail";
-    text.textContent = short(head); small.textContent = `${walk} min walk to ${short(stops[f.stop])}`; li.title = `${head}, from ${stops[f.stop]}`; text.append(small);
+    text.textContent = short(head); small.textContent = `${walk} min walk to ${stopName(stops[f.stop])}`; text.append(small);
     when.textContent = `${wait} min`; li.append(badge, text, when);
     return li;
   }));
@@ -64,7 +80,7 @@ function show() {
   $("#share").textContent = share && share < .1 ? `${(share * 100).toFixed(1)}%` : `${Math.round(share * 100)}%`;
   $("#hour").textContent = `of Wasatch Front residents are a 10‑minute walk from service every 15 minutes or better, from ${hourName(h)} to ${hourName(h + 1)}`;
   $("#cursor").style.left = `${(state.time / 3600 - FIRST) / (LAST - FIRST) * 100}%`;
-  map.night(night(state.time)); tiers(); list();
+  dusk(); tiers(); list();
 }
 
 function chart() {
@@ -131,10 +147,14 @@ function hover(stop, x, y) {
   const tip = $("#tip");
   tip.hidden = stop < 0;
   if (stop < 0) return;
-  const h = Math.floor(state.time / 3600), wait = plan.wait(state.day, h, stop), any = plan.tiers(state.day, h).any.has(stop);
+  const h = Math.floor(state.time / 3600), { count, ways, first, last, wait } = plan.hour(state.day, h, stop);
   const name = document.createElement("b"), text = document.createElement("span");
-  name.textContent = data.stops.stops[stop];
-  text.textContent = !any ? "No departures this hour" : wait <= 3600 ? `Longest wait this hour: ${Math.round(wait / 60)} min` : "Some service this hour, with a wait of over an hour";
+  name.textContent = stopName(data.stops.stops[stop]);
+  text.textContent = !count ? "No departures this hour"
+    : first >= h * 3600 ? `First departure of the day: ${clock(first)}`
+    : last < (h + 1) * 3600 ? `Last departure of the day: ${clock(last)}`
+    : wait < Infinity ? `Longest wait this hour: ${Math.round(wait / 60)} min${ways > 1 ? " in the best served direction" : ""}`
+    : `${plural(count, "departure")} this hour`;
   tip.replaceChildren(name, text);
   tip.style.left = `${Math.min(x + 14, innerWidth - tip.offsetWidth - 10)}px`; tip.style.top = `${Math.max(10, y - tip.offsetHeight - 12)}px`;
 }
@@ -161,7 +181,16 @@ async function open() {
   map.build(data, net);
   map.labels([{ name: "start", text: "Start", kind: "start", x: 0, y: 0, show: false, up: .3 },
     { name: "half", text: "Half a mile", kind: "half", x: 0, y: 0, show: false }, ...LABELS.map(([text, x, y, kind]) => ({ name: text, text, x, y, kind }))]);
-  fit(); addEventListener("resize", fit);
+  fit();
+  let shape = innerWidth / innerHeight;
+  addEventListener("resize", () => {
+    const now = innerWidth / innerHeight, turned = Math.max(now / shape, shape / now) > 1.15; // not for a phone's address bar
+    if (state.spot) list();
+    fit();
+    if (!turned) return;
+    shape = now;
+    if (state.spot) map.look(state.spot.x, state.spot.y, map.fit(18)); else map.look(data.ground.size[0] * .5, data.ground.size[1] * .47, wide());
+  });
   chart(); show();
   for (const [name, x, y] of STARTS) {
     const b = document.createElement("button"); b.type = "button"; b.textContent = name; b.setAttribute("aria-pressed", false);

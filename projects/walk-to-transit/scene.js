@@ -4,7 +4,7 @@ import * as glsl from "./shaders.js";
 
 const RAD = Math.PI / 180, WIDE = 512, M = 100; // one unit is 100 meters
 // The ground through the evening: paper, warm light, violet, night.
-const SKY = [[0, [.988, .972, .925]], [.3, [.965, .865, .785]], [.52, [.60, .47, .53]], [.68, [.27, .24, .37]], [1, [.075, .088, .165]]];
+const SKY = [[0, [.988, .972, .925]], [.3, [.975, .885, .80]], [.46, [.93, .785, .725]], [.56, [.29, .235, .365]], [.72, [.19, .175, .30]], [1, [.075, .088, .165]]];
 const sky = v => { const i = Math.max(1, SKY.findIndex(s => s[0] >= v)), [a, p] = SKY[i - 1], [b, q] = SKY[i]; return p.map((c, k) => c + (q[k] - c) * (v - a) / (b - a)); };
 const LOW = 4; // meters, for a building without a height on the map
 export const ease = t => t * t * (3 - 2 * t);
@@ -16,7 +16,7 @@ export function stage(root, { picked, hovered }) {
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // the shaders write screen colors
   const camera = new THREE.PerspectiveCamera(28, 1, .5, 700), scene = new THREE.Scene(), controls = new OrbitControls(camera, canvas);
   Object.assign(controls, { maxPolarAngle: 78 * RAD, minDistance: 4, maxDistance: 260, screenSpacePanning: false, zoomToCursor: true, enableDamping: false });
-  const shared = { uSize: { value: new THREE.Vector2() }, uNight: { value: 0 }, uDark: { value: 0 }, uPaper: { value: new THREE.Vector3(...sky(0)) }, uPixel: { value: .001 }, uSharp: { value: 1 },
+  const shared = { uSize: { value: new THREE.Vector2() }, uNight: { value: 0 }, uPaper: { value: new THREE.Vector3(...sky(0)) }, uPixel: { value: .001 }, uSharp: { value: 1 },
     uWalk: { value: 0 }, uFocus: { value: 0 }, uMix: { value: 1 }, uNow: { value: null }, uWas: { value: null }, uDoor: { value: new THREE.Vector4(-1, -1, 0, 0) } };
   let W = 1, H = 1, width = 1, height = 1, queued = 0, labels = [], city, flight = null, free = { left: 0, top: 0, bottom: 0 };
   const material = (vertexShader, fragmentShader, more = {}, uniforms = {}) => new THREE.ShaderMaterial({ uniforms: { ...shared, ...uniforms }, vertexShader, fragmentShader, transparent: true, depthWrite: false, ...more });
@@ -149,8 +149,8 @@ export function stage(root, { picked, hovered }) {
     },
     mix(v) { shared.uMix.value = v; api.draw(); },
     night(v) {
-      shared.uDark.value = v; shared.uPaper.value.set(...sky(v));
-      v = shared.uNight.value = ease(clamp((v - .44) / .12));
+      shared.uPaper.value.set(...sky(v));
+      v = shared.uNight.value = ease(clamp((v - .47) / .08));
       renderer.setClearColor(new THREE.Color().setRGB(...shared.uPaper.value, THREE.LinearSRGBColorSpace), 1);
       stems?.material.color.setRGB(...[.1, .1, .2].map((c, i) => c + ([1, .95, .82][i] - c) * v), THREE.LinearSRGBColorSpace);
       root.classList.toggle("dark", v > .5);
@@ -206,7 +206,7 @@ export function stage(root, { picked, hovered }) {
   }
   new ResizeObserver(resize).observe(root);
   controls.addEventListener("change", () => api.draw());
-  controls.listenToKeyEvents(canvas);
+  controls.keyPanSpeed = 45; controls.listenToKeyEvents(canvas);
   let down = null;
   canvas.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; flight = null; });
   canvas.addEventListener("pointerup", e => {

@@ -81,3 +81,10 @@ test("a walk does not start on a path that touches nothing else", () => {
   const data = { a: [0, 1, 3], b: [1, 2, 4], length: [50, 50, 10], x: [0, 50, 100, 40, 50], y: [0, 0, 0, 5, 5], sx: [], sy: [], count: [0, 0, 0] };
   assert.equal(network(data, 1).snap(45, 6).edge, 0);
 });
+
+test("a stop's hour gives no wait when service starts or ends in it", () => {
+  const { hour: at } = small([[[hour + 600, 0], [hour + 2400, 0], [hour + 4200, 0], [hour + 7800, 0]], [[hour, 1]]]);
+  assert.deepEqual(at("weekday", 12, 0), { count: 2, ways: 1, first: hour + 600, last: hour + 7800, wait: Infinity });
+  assert.equal(at("weekday", 13, 0).wait, 3600);
+  assert.equal(at("weekday", 15, 0).count, 0);
+});

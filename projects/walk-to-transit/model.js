@@ -170,7 +170,13 @@ export function schedule(data) {
     for (const t of trips.values()) if (!(best.get(t.sign)?.first <= t.first)) best.set(t.sign, t);
     return [...best.values()].sort((m, n) => m.time - n.time);
   }
-  // The longest wait at a stop in an hour, toward its best served next stop.
-  const wait = (day, hour, stop) => Math.min(Infinity, ...days[day].byStop[stop].map(g => longestWait(g.times, hour * 3600, hour * 3600 + 3600)));
-  return { tiers, next, wait };
+  // One stop in one hour: its departures, the longest wait toward the best served next stop, and the first and last of the day.
+  // The wait is Infinity when service starts or ends in the hour, because one side of it is missing.
+  function hour(day, h, stop) {
+    const groups = days[day].byStop[stop], w0 = h * 3600, w1 = w0 + 3600, all = groups.flatMap(g => [...g.times]);
+    const busy = groups.filter(g => g.times.some(t => t >= w0 && t < w1));
+    return { count: all.filter(t => t >= w0 && t < w1).length, ways: busy.length, first: Math.min(...all), last: Math.max(...all),
+      wait: Math.min(Infinity, ...busy.map(g => longestWait(g.times, w0, w1))) };
+  }
+  return { tiers, next, hour };
 }

@@ -1,13 +1,13 @@
-// Every surface is flat color. The ground follows uDark smoothly through dusk. Streets and stops change to their night colors
-// with uNight, which turns quickly halfway, so they always stand out from the ground.
+// Every surface is flat color. uPaper is the ground at this moment. uNight turns from 0 to 1 halfway through dusk, in the same
+// moment that the ground goes from light to dark, so nothing has to stand out against a middle gray.
 const common = `
-uniform vec2 uSize; uniform float uNight, uDark; uniform vec3 uPaper;
+uniform vec2 uSize; uniform float uNight; uniform vec3 uPaper;
 float inside(vec2 p) { vec2 d = min(p, uSize - p); return smoothstep(1., 9., min(d.x, d.y)); }
 `;
 
 export const flatVertex = `${common}
 attribute vec3 aColor, aDark; varying vec3 vColor; varying vec2 vAt;
-void main() { vColor = mix(aColor, aDark, uDark); vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
+void main() { vColor = mix(aColor * uPaper / vec3(.988, .972, .925), aDark + uPaper - vec3(.075, .088, .165), uNight); vAt = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`;
 export const flatFragment = `${common}
 varying vec3 vColor; varying vec2 vAt;
 void main() { gl_FragColor = vec4(vColor, inside(vAt)); }`;
@@ -22,8 +22,8 @@ void main() {
 export const blockFragment = `${common}
 uniform float uShadow; varying float vSide; varying vec2 vAt;
 void main() {
-  if (uShadow > .5) { gl_FragColor = vec4(mix(vec3(.30, .27, .33), vec3(.02, .03, .08), uDark), .17 * inside(vAt)); return; }
-  vec3 c = uPaper * mix(mix(.80, 1.02, vSide), 1.12, uDark) + uDark * vSide * vec3(.10, .105, .145);
+  if (uShadow > .5) { gl_FragColor = vec4(mix(vec3(.30, .27, .33), vec3(.02, .03, .08), uNight), .17 * inside(vAt)); return; }
+  vec3 c = uPaper * mix(mix(.80, 1.02, vSide), 1.12, uNight) + uNight * vSide * vec3(.10, .105, .145);
   gl_FragColor = vec4(mix(uPaper, c, inside(vAt)), 1.);
 }`;
 
@@ -62,7 +62,7 @@ void main() {
   vec4 c = mix(tier(vWasA, vWasB), tier(vA, vB), uMix);
   float door = min(vA.w + vRun, vB.w + vLength - vRun);
   if (distance(vStreet, uDoor.xy) < .5 && abs(vLength - uDoor.w) < .01) door = min(door, abs(vRun - uDoor.z));
-  c.rgb = mix(c.rgb, uPaper, .62 * uFocus);
+  c.rgb = mix(c.rgb, uPaper, .54 * uFocus);
   if (uFocus > 0. && door <= min(uWalk, 800.)) {
     float front = smoothstep(90., 0., uWalk - door) * step(uWalk, 830.);
     vec3 ink = mix(vec3(.76, .27, .09), vec3(1., .95, .82), uNight);
