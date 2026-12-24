@@ -34,6 +34,8 @@ Reclamation's [2022 capacity sheet](https://www.usbr.gov/lc/region/g4000/LakeMea
 
 The gap at each lake is close to the water below the lowest outlets, which the readings leave out: 2.547 million at Lake Mead and about 1.6 million in this scene's Lake Powell basin. The recent normal is 2015–2024 for monthly values and 2015–2025 for the dashboard's daily comparison.
 
+The card in the scene names the basis under every percentage. For Lake Mead and Lake Powell it also gives the share of Reclamation's full level. Day 1 of the explorer, the two lakes scene and the Day 2 note say the same and link to the Day 1 note.
+
 The percentages did not change, so the scene, the video and the dashboard still agree. Changing the two capacities would start in the dashboard.
 
 ## Results of the checks

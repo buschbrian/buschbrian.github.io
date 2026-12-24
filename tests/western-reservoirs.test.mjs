@@ -139,6 +139,13 @@ test("the page and the note divide the September water the same four ways", () =
     const row = `<tr><th scope="row">${title}</th><td>${of("Lake Mead", mead)}</td><td>${of("Lake Powell", powell)}</td></tr>`;
     for (const text of [page, note]) assert.ok(text.includes(row), row);
   }
+  // The card uses the same full levels, and the other pages lead here.
+  const app = read("projects/western-reservoirs-3d/app.js").toString();
+  assert.ok(app.includes(`"Lake Mead": ${rows[1][1] / 1e6}e6, "Lake Powell": ${rows[1][2] / 1e6}e6`));
+  for (const path of ["projects/two-lakes/index.html", "notes/two-lakes-two-river-systems/index.html", "projects/30-day-map-challenge-explorer/web/explore.js"]) {
+    assert.ok(read(path).includes("/notes/western-reservoir-storage/#percentages"), path);
+  }
+  assert.ok(note.includes('id="percentages"') && page.includes('id="percentages"'));
   const cap = all.cap - named("Lake Mead").cap - named("Lake Powell").cap + 26.12e6 + 23.31e6;
   assert.ok(note.includes(`would be ${(all.series[10] / cap * 100).toFixed(1)}% instead of ${(share(all, 10) * 100).toFixed(1)}%`));
   assert.ok(note.includes(`Lake Oroville averaged ${of("Lake Oroville", named("Lake Oroville").cap)} full that month, which was ${of("Lake Oroville", 1768286.43)} of its`));
