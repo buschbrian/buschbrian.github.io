@@ -114,7 +114,7 @@ vec3 printed() {
   float worn = (1. - smoothstep(0., max(.13, px * 1.2), away)) * smoothstep(.35, .75, rub) * min(1., .16 / px);
   if (!gl_FrontFacing) ink = mix(PAPER, ink, .07);
   ink = mix(ink, PAPER, worn * .5 * (1. - uFlatten));
-  if (gl_FrontFacing) ink = mix(ink, vec3(.62, .13, .03), uMark * uShut * step(vFlat.y, .06));   // a red edge: this map opens into its land
+  if (gl_FrontFacing) ink = mix(ink, vec3(.62, .13, .03), uMark * uShut * step(vFlat.y, .07));   // a red edge: this map opens into its land
   ink *= 1. - .34 * uShut * exp(-away * .55);
   return ink * (1. + .05 * (mottle(vGrid * vec2(40., 12.)) - .5) * clamp(1.6 - 40. * px, 0., 1.) * (1. - uFlatten));
 }

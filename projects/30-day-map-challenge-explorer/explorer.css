@@ -151,7 +151,7 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
 
 /* the West on paper: light panels and dark text */
 .west { --paper: #2b2620; --warm: #8f3f1b; --ink: #fff; --glass: rgba(250, 247, 238, .92); --rule: rgba(70, 50, 25, .22); color: var(--paper); }
-.west :is(button, select, #back, .scene-note) { border-color: rgba(70, 50, 25, .3); }
+.west button, .west select, .west :is(#back, .scene-note) { border-color: rgba(70, 50, 25, .3); }
 .west #panel { box-shadow: 0 2px 14px rgba(70, 50, 25, .16); }
 .west :is(#where, .kicker, #title) { text-shadow: none; }
 .west select option { background: #faf7ee; }
@@ -159,6 +159,7 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
 .west .hub-live .sw { background: #a5421a; }
 .west .hub-live:hover, .west .hub-live:focus-visible { background: rgba(143, 63, 27, .1); border-color: rgba(143, 63, 27, .4); }
 .west #tip { background: rgba(250, 247, 238, .96); box-shadow: 0 4px 18px rgba(70, 50, 25, .2); }
+@media (max-aspect-ratio: 1) { .west #panel { max-height: 24vh; } }   /* room for all thirty maps */
 .opens { color: var(--warm); }
 .west :is(#index, #lightbox) { --paper: #f4efe6; --warm: #ffc79a; --glass: rgba(12, 16, 28, .62); --rule: rgba(244, 239, 230, .16); }
 #title, #panel { transition: opacity .3s; }

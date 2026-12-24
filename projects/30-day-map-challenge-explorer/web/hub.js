@@ -33,12 +33,14 @@ export function blend(a, b, u) {
 
 // A table to open maps on: sun, sky and the shadows on it. Sun and sky add up to 1 on level paper, so a sheet that lies
 // flat has the colors of its print.
+// Three.js turns its shadow samples at random from pixel to pixel, which shows as grain on pale paper. Here they keep still.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll("interleavedGradientNoise( gl_FragCoord.xy ) * PI2", "0.6");
 const SUN = V(-0.52, 0.72, 0.46).normalize();
 function makeTable() {
   const scene = new THREE.Scene(), sun = new THREE.DirectionalLight("#fff4e2", 0.66 * Math.PI / SUN.y);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.radius = 3;
+  sun.shadow.radius = 1.7;
   const fill = new THREE.DirectionalLight("#ffffff", 0.36 * Math.PI);   // from the viewer's side: it lights sheets that stand and leaves level ground alone
   fill.position.set(0, 0, 1);
   const top = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ color: "#4a3a28", opacity: 0.3, depthWrite: false }));
@@ -57,7 +59,7 @@ function makeTable() {
       c.left = c.bottom = -reach; c.right = c.top = reach; c.near = reach; c.far = reach * 5;
       c.updateProjectionMatrix();
       sun.shadow.normalBias = reach * 0.009;
-      sun.shadow.bias = -0.0004;
+      sun.shadow.bias = -0.0012;
     },
     haze(dist) { scene.fog.near = dist * 1.2; scene.fog.far = dist * 1.6 + 900; },
   };
@@ -108,8 +110,8 @@ export function buildHub({ cam, days, tiles, surf, heights, relief, grid: { cols
   // ---- views ----
   const center = V(-20, 0, -70);
   const view = () => {
-    const wide = innerWidth > 1100;
-    return from(V(wide ? 75 : 0, 0, phone() ? -10 : 5), -0.1, phone() ? 0.8 : 0.7, fit(cam, phone() ? 640 : wide ? 1000 : 860, phone() ? 900 : 740, 1));
+    const tall = innerHeight >= innerWidth, wide = innerWidth > 1100;   // the list of maps lies below them, or beside them
+    return from(V(tall ? 0 : wide ? 50 : 135, 0, tall ? 95 : wide ? 15 : 50), -0.1, tall ? 0.8 : 0.7, fit(cam, tall ? 680 : wide ? 1000 : 1150, tall ? 900 : 740, 1));
   };
   const shot = (d) => from(d.anchor.clone().add(V(0, d.size * 0.25, 0)), -0.1, 0.5, fit(cam, d.size * d.cardAspect, d.size, phone() ? 2.4 : 3.2));
   for (const d of days) Object.defineProperty(d, "shot", { get: () => shot(d) });
@@ -153,7 +155,7 @@ export function buildHub({ cam, days, tiles, surf, heights, relief, grid: { cols
   // ---- one frame of the West: `p` is the map that is opening or open, `focus` the one under the pointer ----
   function dress(p, focus, dt, still) {
     const t = p?.t ?? 0, out = p ? ease(t, 0.02, 0.26) : 0, here = p?.stage === hub;
-    amp.value = here && p.d.live ? 1 - ease(t, 0.12, 0.42) : 1;
+    amp.value = here ? 1 - ease(t, 0.12, p.d.live ? 0.42 : HALF) : 1;
     gone.value = here ? ease(t, 0.72, 0.88) : 0;
     lines.material.opacity = 0.55 * (1 - out) * ease(clock, 0.84, 1);
     for (const d of days) {

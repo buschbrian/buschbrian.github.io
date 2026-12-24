@@ -879,9 +879,10 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (p.t === UPRIGHT) { reading = p; p.leave = null; }
     else hub.putBack(p.d);
     showHud(active);
-    if (p.failed) $("where").textContent = `Day ${p.d.day} could not be opened`;
+    if (p.failed && (reading === p || p.stage !== hub)) $("where").textContent = `Day ${p.d.day} could not be opened`;
     controls.enabled = true;
     flushControls();
+    if (document.activeElement === document.body) $("scene-name").focus({ preventScroll: true });   // the button that opened it may be gone
     p.finish();
   }
   function introStep(dt) {
