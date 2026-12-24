@@ -256,13 +256,13 @@ export function createTours(api) {
           holdRemaining = HOLD_MS;
           const arrived = await travelToDay(step.day, token);
           if (!arrived || token !== runToken) return;
-          // an earlier visit may have left the day in another state than the caption describes
-          await api.active()?.tour?.();
-          if (token !== runToken) return;
         } else {
           const settled = await waitUntilSettled(token);
           if (!settled || token !== runToken) return;
         }
+        // an earlier visit, or a pause, may have left the day in another state than the caption describes
+        await api.active()?.tour?.();
+        if (token !== runToken) return;
 
         phase = "hold";
         api.caption(step.caption);

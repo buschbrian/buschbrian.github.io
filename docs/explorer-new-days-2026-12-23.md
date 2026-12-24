@@ -17,6 +17,10 @@ Several challenge maps had a separate 3D page but were still flat cards in [the 
 
 Each day has one main idea and links to its full scene. The link comes from `full` in `assets/days.json`.
 
+## Added next: Day 27
+
+Day 27, the San Rafael Swell, opened after [its 3D page](san-rafael-swell-3d-2026-12-23.md) was published, which makes 20 live days. It reads a 0.78 MB grid, `assets/explore/day27.bin`, averaged to 100 m from that page's own files by `scripts/map-challenge-explorer/day27_grid.py`. Heights in the hover notes are those averages. The layers above today's ground are estimates, as on the full page.
+
 ## Decisions
 
 - **One set of numbers.** The days read the same files as the full scenes, so the counts and measurements agree.
