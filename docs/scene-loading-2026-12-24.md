@@ -8,7 +8,7 @@ These scenes waited for all of their files before they showed anything. They now
 |---|---|---|---|---|
 | Grand Wash, in the canyon | 37.2 s | 9.8 s | 26 MB | 2.9 MB |
 | The Narrows, from above | 22.9 s | 3.6 s | 20 MB | 4 MB |
-| The Narrows, start of the way down to the river | 22.9 s | 18.4 s | 20 MB | 19 MB |
+| The Narrows, start of the way down to the river | 22.9 s | 18.4 s | 20 MB | 18 MB |
 | Wasatch avalanche paths, last file | 12.1 s | 8.0 s | 11.2 MB | 7.8 MB |
 
 These are single runs against a local copy of the site, with the large files from the public bucket, in Chrome with a 412 by 915 phone screen, its "Fast 4G" setting and a processor slowed four times. For Grand Wash and the Narrows, the time starts at a tap two seconds after the page loaded. The Wasatch page has no start button, so its time starts when the page does. No real phone was tested.
@@ -25,5 +25,5 @@ Nothing in the bucket changed. `pack_first.py` in each `pipeline/` folder makes 
 ## Limits
 
 - Most of the 10 seconds left in Grand Wash is work on the phone, building the walls, stones and water, and not the download.
-- The whole download is a little larger, because the small copies come first: about 1 MB for Grand Wash's pictures and 2 MB for the Narrows.
+- The whole Narrows download is about 2 MB larger, because the rough copy and the small pictures come first. The Grand Wash canyon downloads about 10 MB less in all, because its grids are packed.
 - Lake Bonneville was left alone. It already opens on small pictures, and its 10 MB of ground, shoreline and flood grids are packed.
