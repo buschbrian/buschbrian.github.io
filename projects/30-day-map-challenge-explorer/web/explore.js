@@ -23,7 +23,7 @@ const SCALE = {
 let LIVE = [1, 20, 21, 24];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
 // module is skipped, and its card stays a card.
-const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 28];
+const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 27, 28];
 const WARM = new THREE.Color('#ffc79a');
 
 const $ = (id) => document.getElementById(id);
