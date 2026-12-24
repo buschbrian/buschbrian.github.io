@@ -2,15 +2,18 @@
 import os, json, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 ROOT = Path(os.environ["ZION_FLOOD"])          # the working folder: source/ and work/
 files = json.loads((HERE / (sys.argv[1] if len(sys.argv) > 1 else "manifest.json")).read_text())["files"]
 
+LIDAR = "usgslidareuwest.blob.core.windows.net"
+
 
 def signed(url):
     """Planetary Computer files need a short-lived anonymous token."""
-    if "blob.core.windows.net" not in url:
+    if urlsplit(url).hostname != LIDAR:
         return url
     api = "https://planetarycomputer.microsoft.com/api/sas/v1/token/3dep-lidar-copc"
     with urllib.request.urlopen(api, timeout=60) as r:
@@ -53,7 +56,7 @@ def run(group, workers):
     return bad
 
 
-lidar = [f for f in files if "blob.core.windows.net" in f["url"]]
+lidar = [f for f in files if urlsplit(f["url"]).hostname == LIDAR]
 aws = [f for f in files if f not in lidar]
 with ThreadPoolExecutor(2) as ex:
     a, b = ex.submit(run, aws, 12), ex.submit(run, lidar, 8)
