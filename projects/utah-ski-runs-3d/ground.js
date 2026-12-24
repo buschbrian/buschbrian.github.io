@@ -131,13 +131,13 @@ export function ground(place, { small, uniforms, changed }) {
     const urls = Array.from({ length: n * n }, (_, i) => PHOTO(deep, x * n + i % n, y * n + Math.floor(i / n)));
     let answer;
     const again = () => { node.plain = (node.plain || 0) + 1; setTimeout(() => { if (!gone && !node.dropped) photo(node); }, Math.min(60, 1.5 * 2 ** node.plain) * 1000); };
-    try { answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + node.far / node.size); } catch {
+    try { answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + (node.plain || 0) * 50 + node.far / node.size); } catch {
       if (gone || node.dropped) return;
       again();
       return changed();
     }
     if (gone || node.dropped) return answer?.picture.close();
-    // A photo with a part missing is shown, and asked for again.
+    // A photo with a part missing is shown, and asked for again after the photos that were not tried yet.
     if (answer?.failed) again(); else node.plain = 0;
     changed();
     if (!answer) return;

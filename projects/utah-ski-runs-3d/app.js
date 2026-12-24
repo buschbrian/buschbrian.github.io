@@ -132,6 +132,7 @@ async function open(slug, seconds = 2) {
     if (mine === work) {
       console.error(error);
       stopStory();
+      say();
       get("load").replaceChildren("The terrain did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => { restart(); open(slug, 0).catch(quit); } }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
     }
     throw STOP;
