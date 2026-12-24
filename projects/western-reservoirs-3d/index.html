@@ -89,15 +89,34 @@
 <dialog id="details" aria-labelledby="about-title">
   <button type="button" id="close" aria-label="Close">×</button>
   <h2 id="about-title">About the data</h2>
-  <p>This is the 3D version of my <a href="/notes/western-reservoir-storage/">Day 1 map</a> for the 2026 30 Day Map Challenge. It shows monthly mean storage at 405 reservoirs from November 2025 through September 2026, from the nine public sources behind my Western Water Dashboard.</p>
+  <p>This is the 3D version of my <a href="/notes/western-reservoir-storage/">Day 1 map</a> for the 2026 30 Day Map Challenge. It shows monthly mean storage at 405 reservoirs from November 2025 through September 2026 (109 of them report once a month, so that one reading stands for the month), from the nine public sources behind my Western Water Dashboard.</p>
   <h3>How to read a cylinder</h3>
   <p>Every cylinder has the same proportions and the same scale. Its volume is the reservoir's capacity, and the water in it is what was stored that month. Joining cylinders keeps the scale, so the water in the single tank is the same water that stood in the small ones. A cylinder is a symbol and not the shape of the lake. A few stand slightly beside their reservoir, because crowded ones would overlap. Some reservoirs held a little more than their listed capacity, and their cylinders are drawn full.</p>
   <p>Totals and the joined tanks use the 388 reservoirs with a value for every month. The model ends at the Continental Divide because the dashboard covers the five river regions west of it.</p>
+  <h3>What the percentages mean</h3>
+  <p>Every percentage here is the water stored divided by the reservoir's listed capacity. It says how full a reservoir is. It is not a percent of normal, and no climate normal goes into this scene. Other sites, and my own dashboard, also divide the same water by other numbers, so their percentages differ.</p>
+  <table>
+    <caption>The same September 2026 water, divided four ways</caption>
+    <thead><tr><th scope="col">Divided by</th><th scope="col">Lake Mead</th><th scope="col">Lake Powell</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Listed capacity, used on this map</th><td>24%</td><td>20%</td></tr>
+      <tr><th scope="row">Reclamation’s own full level</th><td>26%</td><td>22%</td></tr>
+      <tr><th scope="row">Normal for September, 1991–2020</th><td>49%</td><td>35%</td></tr>
+      <tr><th scope="row">Normal for September, 2015–2024</th><td>71%</td><td>45%</td></tr>
+    </tbody>
+  </table>
+  <h3>Where the capacities come from</h3>
+  <p>For 335 of the 405 reservoirs, the capacity is from the National Inventory of Dams: normal storage for 239, maximum storage for 95 and the inventory's largest figure for one. Another 68 use the full level published by the operator or the agency that reports the readings. One uses a government water report, and one uses a dam safety limit.</p>
+  <p>These figures do not all mean the same thing. The inventory's <a href="https://floridadep.gov/sites/default/files/NID_DataDictionary2018.pdf">normal storage</a> includes water below the lowest outlets, while some agencies leave that water out of their readings. Maximum storage includes room above the normal full level. Both can make a reservoir look emptier than its operator says it is.</p>
+  <p>That happens at the two largest lakes. This scene uses 28.26 million acre-feet for Lake Mead and 25.03 million for Lake Powell. Reclamation counts <a href="https://www.usbr.gov/ColoradoRiverBasin/post2026/final-eis/docs/Vol-III/P26-FEIS_TA_03_Hydro_508.pdf">26.12 and 23.31 million</a>, only the water above the lowest outlets, and its readings count the same way. The differences are close to the amount of water below those outlets. I have compared the two kinds of figures at these lakes, but not at all 405 reservoirs.</p>
+  <h3>Where climate normals come in</h3>
+  <p>A percent of normal answers a different question: is this a usual amount of water for the time of year? The dashboard answers it with two periods. For 1991–2020, the 30-year standard that snow measurements also use, I took each reservoir's average storage for a calendar month in each year, then the middle value of those years. Every year counts once, whether a reservoir reports daily or monthly. The dashboard gives a reservoir's percent of normal only when the period has at least 10 years of data.</p>
+  <p>The second period starts in 2015, when the dashboard's record begins. It runs through 2025 for the dashboard's daily comparison and through 2024 for the monthly values in this table. Those years were dry, so the same water looks closer to normal. In September, Lake Powell held 35% of its 1991–2020 normal but 45% of its 2015–2024 normal. Both are correct. The dashboard opens on 1991–2020, and its <a href="https://buschbrian.github.io/western-water-dashboard/methods.html">methods page</a> has the details.</p>
   <h3>Lake Powell and Lake Mead</h3>
   <p>These two views show the real basins. The shorelines are the ground at each month's mean lake level, as recorded by the Bureau of Reclamation. The orange ground is what a full lake would cover.</p>
   <p>Filled to the top, these basins hold 24.97 million acre-feet in Lake Powell, within 1 percent of the USGS table for 2018, and 29.60 million in Lake Mead, about 2 percent under Reclamation's table for 2009.</p>
   <h3>Limits</h3>
-  <p>The storage of these two lakes counts only the water above the lowest outlets in the dam, but the capacities behind the percentages are larger than the space above them. Measured against that space, September would read about 22% at Lake Powell and 25% at Lake Mead, instead of 20% and 24%. I kept the posted numbers so that this scene agrees with the map and the dashboard.</p>
+  <p>The storage of these two lakes counts only the water above the lowest outlets in the dam, but the capacities behind the percentages are larger than the space above them. Measured against that space, including the room kept for floods at Lake Mead, September would read about 22% at Lake Powell and 25% at Lake Mead, instead of 20% and 24%. I kept the posted numbers so that this scene agrees with the map and the dashboard.</p>
   <p>The basins use 60-meter cells, so narrow side canyons are rough and each dam is a simple wall. Lake Powell's bed is from surveys up to 2018 and Lake Mead's is from 2001, and sediment has moved since then. Heights are drawn 7 times larger than life in the West and 5 times around the lakes.</p>
   <h3>Sources</h3>
   <p>Storage comes from the Day 1 data. Lake levels are Reclamation daily records. Land elevation comes from the USGS 3D Elevation Program, the bed of Lake Powell from <a href="https://doi.org/10.5066/P9XX0J1Y">Poppenga and others</a>, and the bed of Lake Mead from <a href="https://pubs.usgs.gov/of/2003/of03-320/">USGS Open-File Report 03-320</a>. River regions are from the USGS Watershed Boundary Dataset, state lines from the U.S. Census Bureau, and rivers and lakes from Natural Earth. I worked through the data and the page with Claude.</p>

@@ -776,7 +776,7 @@ body.lightbox-open { overflow: hidden; }
 .section-nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 36px; }
 .section-nav a, .day-nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
 .section-nav a:hover, .day-nav a:hover { background: var(--fa-sand); border-color: var(--cosmic); }
-.project-group, .section-heading[id], #contact { scroll-margin-top: 104px; }
+.project-group, .section-heading[id], #percentages, #contact { scroll-margin-top: 104px; }
 .project-group + .project-group { margin-top: 32px; }
 .project-group .section-heading { padding-top: 0; }
 .section-heading p a, .note-entry p a, .fa-topics > p a { text-decoration: underline; text-underline-offset: 3px; }

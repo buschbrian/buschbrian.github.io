@@ -17,7 +17,24 @@ This note records the decisions and checks behind [the 3D scene](/projects/weste
 
 ## Usable storage
 
-The posted storage of Lake Powell and Lake Mead counts only the water above the lowest outlets in the dam. The capacities behind the percentages, 25.03 and 28.26 million acre-feet, are larger than the space above those outlets, which measures 23.4 and 27.1 million acre-feet in the basins of this scene. Against that space, September 2026 would read about 22 percent at Lake Powell and 25 percent at Lake Mead, instead of 20 and 24. The source of the 28.26 figure for Lake Mead was not found. The scene keeps the posted numbers so that it agrees with the Day 1 map and the dashboard, and the page explains the difference.
+The posted storage of Lake Powell and Lake Mead counts only the water above the lowest outlets in the dam. The capacities behind the percentages, 25.03 and 28.26 million acre-feet, are larger than the space above those outlets, which measures 23.4 and 27.1 million acre-feet in the basins of this scene. Against that space, September 2026 would read about 22 percent at Lake Powell and 25 percent at Lake Mead, instead of 20 and 24. The 28.26 figure for Lake Mead is the normal storage of Hoover Dam (NV10122) in the National Inventory of Dams, and the 25.03 figure for Lake Powell is the maximum storage of Glen Canyon Dam (AZ10307), which has no normal storage there. The scene keeps the posted numbers so that it agrees with the Day 1 map and the dashboard, and the page explains the difference.
+
+## Percent of capacity and percent of normal
+
+Added on December 24, 2026, after a reader said the percentages were wrong. The scene and the Day 1 map show percent of capacity. No climate normal goes into them. The page and the note now say so, and compare four ways to divide the September water.
+
+| Divided by | Lake Mead, million acre-feet | Lake Powell, million acre-feet | Source |
+|---|---|---|---|
+| Listed capacity | 28.255 | 25.026 | National Inventory of Dams |
+| Reclamation's full level | 26.12 | 23.31 | [Final EIS, Technical Appendix 3](https://www.usbr.gov/ColoradoRiverBasin/post2026/final-eis/docs/Vol-III/P26-FEIS_TA_03_Hydro_508.pdf) |
+| September normal, 1991–2020 | 13.973 | 14.591 | Dashboard snapshot `b5627547`, 30 years |
+| September normal, 2015–2024 | 9.723 | 11.394 | Dashboard snapshot `b5627547`, 10 years |
+
+Reclamation's [2022 capacity sheet](https://www.usbr.gov/lc/region/g4000/LakeMeadReservoirCapacityAllocations_2022.pdf) gives Lake Mead 30.167 million acre-feet in total at 1,229 feet: 27.620 million above the lowest outlets, with 1.5 million of that kept for floods, and 2.547 million below them. Its weekly report for December 13, 2026 gives 27 percent for Lake Mead and 28 percent for Lake Powell, which fits 26.12 and 23.31.
+
+The gap at each lake is close to the water below the lowest outlets, which the readings leave out: 2.547 million at Lake Mead and about 1.6 million in this scene's Lake Powell basin. The recent normal is 2015–2024 for monthly values and 2015–2025 for the dashboard's daily comparison.
+
+The percentages did not change, so the scene, the video and the dashboard still agree. Changing the two capacities would start in the dashboard.
 
 ## Results of the checks
 
@@ -29,7 +46,7 @@ The posted storage of Lake Powell and Lake Mead counts only the water above the 
 | Lake Mead when full, million acre-feet | About 30.17 (Reclamation, 2009) | 29.60 |
 
 - The posted monthly storage of both lakes is the mean of the daily Reclamation records, so the lake levels come from the same source.
-- The Reclamation figure for Lake Mead adds the usable water and the water below the outlets. Both parts were read from search results and not from the table itself.
+- The Reclamation figure for Lake Mead adds the usable water and the water below the outlets. Both parts match Reclamation's 2022 capacity sheet.
 - The levels for power and for the lowest outlets (3,490 and 3,370 feet at Lake Powell, 950 and 895 feet at Lake Mead) come from the Arizona Department of Water Resources and news reports. They were not confirmed on a Reclamation page.
 - `tests/western-reservoirs.test.mjs` repeats these comparisons and checks the numbers in the guided tour against the data.
 - On a MacBook Pro with an M6 chip, a flight across the full map held 60 frames a second at 2880 by 1800 pixels. On a slower computer the page lowers its resolution. That part was not tested on a slow computer.
