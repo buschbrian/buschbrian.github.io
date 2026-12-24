@@ -411,7 +411,7 @@ export default async function build(ctx) {
       <div style="display:flex;gap:6px;margin:8px 0"><button id="d17-play" type="button">Play the walk</button><button id="d17-light" type="button" aria-pressed="${natural}" class="${natural ? "on" : ""}">Natural light</button></div>
       <div>Walk in: <b>${legs.walk_in.model_sun_minutes_eye_1_7_m} of ${legs.walk_in.minutes} min</b> in sun<br>Walk out: <b>${legs.walk_out.model_sun_minutes_eye_1_7_m} of ${legs.walk_out.minutes} min</b> in sun</div>
       <div style="margin-top:5px">${natural ? "" : swatch(SUN_C, "Sun") + swatch(SHADE_C, "Shade")}${swatch("#f6ecdd", "GPS track")}◎ Photos</div>
-      <div class="hint" style="margin-top:4px">Ground shade: 12.5 m mesh. Bar, walker, and minutes: the posted, finer model.</div>
+      <div class="hint" style="margin-top:4px">The ground is shaded here on a 12.5 m mesh. The minutes are the posted totals; the bar and the walker are read off the posted chart.</div>
       <div class="credit" style="margin-top:7px;padding-top:6px">USGS 3DEP and NHD · © OpenStreetMap contributors · pvlib · my GPS track · photos: Dust &amp; Starlight</div>`,
     bind() {
       $("d17-time").oninput = (e) => { playing = false; setTime(+e.target.value); };

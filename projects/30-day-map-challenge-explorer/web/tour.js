@@ -8,11 +8,15 @@ const TOURS = [
   {
     id: "follow-the-water",
     name: "Follow the water",
-    blurb: "Utah streams to Great Salt Lake and Western reservoirs.",
+    blurb: "Utah streams to old river bends, Great Salt Lake and Western reservoirs.",
     steps: [
       {
         day: 24,
         caption: "Follow the dots showing which way water runs along Utah's streams, coloured by where their water ends up and widened by mean annual flow.",
+      },
+      {
+        day: 26,
+        caption: "Watch the water rise on the Sevier River and fill its old bends from the channel outward. It shows height above the river, not a flood forecast.",
       },
       {
         day: 8,
@@ -27,7 +31,7 @@ const TOURS = [
   {
     id: "inside-zion",
     name: "Inside Zion",
-    blurb: "Holmes's 1882 panorama, true-scale viewshed and lidar in Zion, then an 80-second walk through the Subway.",
+    blurb: "Holmes's 1882 panorama, true-scale viewshed and lidar in Zion, then the light on the way to the Subway and an 80-second walk through it.",
     steps: [
       {
         day: 6,
@@ -42,8 +46,46 @@ const TOURS = [
         caption: "Look down into the Narrows rendered from lidar points at true scale, coloured by height above the river with trees and shrubs set apart.",
       },
       {
+        day: 17,
+        caption: "Follow the walk up the Left Fork on November 12. The creek was in shade all the way in, and the sun reached it on the way out.",
+      },
+      {
         day: 25,
         caption: "Follow the camera path through 986,045 splats rebuilt from an 80-second walk up the canyon, where time along the recording is the only measure.",
+      },
+    ],
+  },
+  {
+    id: "dry-years",
+    name: "Dry years",
+    blurb: "Drought in the West since 2000 and 33 years of Utah wildfire starts.",
+    steps: [
+      {
+        day: 3,
+        caption: "Each layer of this block is one week of the U.S. Drought Monitor, with the oldest at the bottom, so a long drought is a tall shape.",
+      },
+      {
+        day: 4,
+        caption: "Every light is a wildfire start, yellow for natural causes and red for people. Each one rises as the years pass, so height is time.",
+      },
+    ],
+  },
+  {
+    id: "sound-smell-feeling",
+    name: "Sound, smell, feeling",
+    blurb: "Decibels in five national parks, plants on the Grand Staircase and cliff edges near Moab.",
+    steps: [
+      {
+        day: 11,
+        caption: "The bright ground is where people add the most sound. In Bryce Canyon it follows the park road.",
+      },
+      {
+        day: 19,
+        caption: "The lit band climbs 200 feet at a time from Kanab to Bryce Canyon, and the plants and their smells change with it.",
+      },
+      {
+        day: 28,
+        caption: "Every glowing rim is ground that falls at least 164 feet within 164 feet.",
       },
     ],
   },

@@ -353,12 +353,13 @@ export default async function build(ctx) {
       .map(([name, color]) => `<span style="display:flex;align-items:center;gap:4px;white-space:nowrap"><i class="sw" style="width:8px;height:8px;background:${color}"></i>${name}</span>`).join("");
     }
   const setBand = (ft) => { uniforms.band.value = ft; shown = Math.round(ft / 100) * 100; on = true; refresh(); };
-  const finish = () => { if (sweep >= 0) { sweep = -1; uniforms.lit.value = 1; setBand(TO); } };
+  const showAll = () => { sweep = -1; on = false; uniforms.lit.value = 0; refresh(); };
+  const finish = () => { if (sweep >= 0) showAll(); };
 
   world.enter = () => {
     if (opened) return;
     opened = true;
-    if (reducedMotion.matches) { uniforms.lit.value = 1; setBand(TO); } else { sweep = 0; setBand(FROM); }
+    if (reducedMotion.matches) showAll(); else { sweep = 0; setBand(FROM); }
   };
   world.stop = finish;
   world.leave = () => {
@@ -369,10 +370,10 @@ export default async function build(ctx) {
     if (sweep < 0) return;
     if (reducedMotion.matches) return finish();
     sweep += dt;
-    uniforms.lit.value = Math.min(1, sweep / 0.6);
+    uniforms.lit.value = Math.min(1, sweep / 0.6, Math.max(0, (9.6 - sweep) / 0.8));
     const t = Math.min(1, Math.max(0, (sweep - 0.8) / 7));
     setBand(FROM + (TO - FROM) * t * t * (3 - 2 * t));
-    if (t >= 1) finish();
+    if (sweep >= 9.6) finish();
   };
   world.panel = () => `<h4 style="margin-bottom:2px">200-foot elevation band</h4>
     <div class="row" style="justify-content:space-between;margin:0"><b id="d19-range" style="font-size:18px;font-stretch:75%"></b><button type="button" id="d19-all" style="padding:3px 9px">All</button></div>
@@ -384,7 +385,7 @@ export default async function build(ctx) {
     <div class="credit" style="margin-top:6px;padding-top:5px;font-size:9.5px;line-height:1.35">USGS 3DEP, 4x vertical · LANDFIRE 2025 · Rock as dipping layers: UGS and NPS maps via Macrostrat · Scents: NPS, USDA, Utah State, Virginia Tech, Flora of North America · Plates: Codex</div>`;
   world.bind = () => {
     $("d19-band").oninput = (e) => { sweep = -1; uniforms.lit.value = 1; setBand(+e.target.value); };
-    $("d19-all").onclick = () => { sweep = -1; on = false; uniforms.lit.value = 0; refresh(); };
+    $("d19-all").onclick = showAll;
     $("d19-rock").onclick = () => { uniforms.plants.value = 0; refresh(); };
     $("d19-plants").onclick = () => { uniforms.plants.value = 1; refresh(); };
     refresh();
