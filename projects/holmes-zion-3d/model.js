@@ -8,18 +8,18 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 
 export const drop = r => DROP * r * r;
 
-export async function get(name, kind) {
-  const response = await fetch(new URL(name, HOME));
+export async function get(name, kind, home = HOME) {
+  const response = await fetch(new URL(name, home));
   if (!response.ok) throw Error(name);
   if (kind === "json") return response.json();
   return new Uint8Array(await new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 }
 
-export async function load(progress = () => {}) {
-  const info = await get("scene.json", "json");
+export async function load(progress = () => {}, home = HOME) {
+  const info = await get("scene.json", "json", home);
   let done = 0;
   const files = await Promise.all([...info.grids.map(g => g.name + ".gz"), "plants.gz"].map(async name => {
-    const bytes = await get(name);
+    const bytes = await get(name, "", home);
     progress(++done / (info.grids.length + 1));
     return bytes;
   }));

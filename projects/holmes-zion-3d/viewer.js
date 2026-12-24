@@ -10,26 +10,35 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const ease = t => t * t * (3 - 2 * t);
 const wrap = a => a - 360 * Math.round(a / 360);
 
-export function stage(root, model, { small, moved = () => {}, split = () => {} }) {
+// Where the camera may go, and how a page may differ: more uniforms, and a switch for the shaders.
+const ZION = { defines: {}, uniforms: () => ({}), reach: [-1300, 1500], tilt: [-38, 30], area: [-24000, 24000, -27000, 7000], hour: 9.5, coarse: ["core"], crest(wide, tall, { frame }) {
+  // On a tall screen, a closer view with the West Temple in the middle.
+  if (wide / tall < 1.1) return { turn: 13, pitch: -4, half: 19 };
+  const half = Math.min(27.8, 49.4 / (wide / tall));
+  return { turn: (frame.left + frame.right) / 2, pitch: frame.bottom + .3 + half, half };
+} };
+
+export function stage(root, model, { small, moved = () => {}, site = ZION }) {
+  site = { ...ZION, ...site };
   const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels"), { info } = model;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   if (!renderer.extensions.has("EXT_color_buffer_float")) throw Error("This graphics card cannot draw the scene");
   renderer.autoClear = false;
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const grids = textures(model), camera = new THREE.Camera(), scene = new THREE.Scene();
-  const frame = new THREE.Vector4(info.frame.left, info.frame.right, info.frame.top, info.frame.bottom).multiplyScalar(RAD);
+  const { frame = { left: 0, right: 1, top: 1, bottom: 0 }, sky = [[0, 0], [1, 0]] } = info, edges = new THREE.Vector4(frame.left, frame.right, frame.top, frame.bottom).multiplyScalar(RAD);
   const uniforms = {
     uEye: { value: new THREE.Vector3() }, uTurn: { value: new THREE.Vector2() }, uHalf: { value: new THREE.Vector2(1, 1) }, uJitter: { value: new THREE.Vector2() },
     uBend: { value: 1 }, uLift: { value: 1 }, uSun: { value: new THREE.Vector3() }, uPixel: { value: 1 }, uSplit: { value: 0 }, uAngle: { value: .001 }, uPhoto: { value: 0 }, uAerial: { value: null },
-    uBox: { value: grids.map(g => g.box) }, uCell: { value: grids.map(g => g.cell) }
+    uBox: { value: grids.map(g => g.box) }, uCell: { value: grids.map(g => g.cell) }, ...site.uniforms(model)
   };
   grids.forEach((g, i) => { uniforms["uH" + i] = { value: g.height }; uniforms["uN" + i] = { value: g.normal }; });
-  const shades = model.grids.map((g, i) => { const k = g.name === "core" || small ? 2 : 1; return uniforms["uS" + i] = { value: new THREE.WebGLRenderTarget(g.cols / k, g.rows / k, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false }) }; });
+  const shades = model.grids.map((g, i) => { const k = site.coarse.includes(g.name) || small ? 2 : 1; return uniforms["uS" + i] = { value: new THREE.WebGLRenderTarget(g.cols / k, g.rows / k, { format: THREE.RedFormat, type: THREE.UnsignedByteType, depthBuffer: false }) }; });
   const targets = shades.map(s => s.value);
   shades.forEach((s, i) => { s.value = targets[i].texture; });
-  const surface = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms, vertexShader, fragmentShader, ...more });
-  const land = terrain(surface(landVertex, landFragment), grids.at(-1).box);
-  const brush = plants(model, uniforms, small);
+  const surface = (vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: site.defines, uniforms, vertexShader, fragmentShader, ...more });
+  const land = terrain(surface(landVertex, landFragment), grids.at(-1).box, site.reach);
+  const brush = plants(model, uniforms, small, site.defines);
   scene.add(land, brush);
 
   // The river: a ribbon along the traced line.
@@ -51,19 +60,19 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
   scene.add(river);
 
   // Holmes's skyline, as an angle for each bearing across the plate.
-  const line = new Float32Array(1024), sky = info.sky;
+  const line = new Float32Array(1024);
   for (let i = 0, k = 0; i < 1024; i++) {
-    const b = info.frame.left + (info.frame.right - info.frame.left) * (i + .5) / 1024;
+    const b = frame.left + (frame.right - frame.left) * (i + .5) / 1024;
     while (k < sky.length - 2 && sky[k + 1][0] < b) k++;
     const t = clamp((b - sky[k][0]) / (sky[k + 1][0] - sky[k][0]), 0, 1);
     line[i] = (sky[k][1] + (sky[k + 1][1] - sky[k][1]) * t) * RAD;
   }
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), paper = new THREE.Scene().add(quad), ortho = new THREE.Camera();
   quad.frustumCulled = false;
-  const screen = (fragmentShader, own, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: flat, fragmentShader, uniforms: own, depthTest: false, depthWrite: false, ...more });
+  const screen = (fragmentShader, own, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines: site.defines, vertexShader: flat, fragmentShader, uniforms: own, depthTest: false, depthWrite: false, ...more });
   const pressed = screen(press, {
     ...uniforms, uMark: { value: null }, uShape: { value: null }, uPlate: { value: null }, uSky: { value: data2d(halves(line), 1024, 1, THREE.RedFormat, THREE.HalfFloatType) }, uSize: { value: new THREE.Vector2() },
-    uFrame: { value: frame }, uStones: { value: new THREE.Vector3(1, 1, 1) }, uUsePlate: { value: 0 }, uLine: { value: 0 }, uDrawn: { value: -3 }, uTint: { value: 1 }
+    uFrame: { value: edges }, uStones: { value: new THREE.Vector3(1, 1, 1) }, uUsePlate: { value: 0 }, uLine: { value: 0 }, uDrawn: { value: -3 }, uTint: { value: 1 }
   });
   const laid = screen(lay, { uPage: { value: null }, uShare: { value: 1 } }, { transparent: true }), shown = screen(show, { uPage: { value: null } });
   const cast = screen(shadow, { ...Object.fromEntries(Object.entries(uniforms).filter(([k]) => !k.startsWith("uS") || k === "uSun")), uLevel: { value: 0 } });
@@ -100,13 +109,8 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
 
   // The camera. At the crest it stands still and turns; elsewhere it goes around a point on the ground.
   // half is half the height of the view, in degrees. bend 1 is the plate's rolled-out view.
-  const crest = () => {
-    // On a tall screen, a closer view with the West Temple in the middle.
-    if (wide / tall < 1.1) return { x: 0, y: 0, z: 0, turn: 13, pitch: -4, half: 19, bend: 1, dist: 0 };
-    const half = Math.min(27.8, 49.4 / (wide / tall)), base = info.frame.bottom + .3;
-    return { x: 0, y: 0, z: 0, turn: (info.frame.left + info.frame.right) / 2, pitch: base + half, half, bend: 1, dist: 0 };
-  };
-  let pose = crest(), at = "crest", lift = 1, hour = 9.5, share = .5, dirty = true, count = 0, frameId = 0, moving = 0, slow = 0, busy = 0, resting = false;
+  const crest = name => ({ x: 0, y: 0, z: 0, bend: 1, dist: 0, ...site.crest(wide, tall, info, name) });
+  let pose = crest(), rest = crest, lift = 1, hour = site.hour, share = .5, dirty = true, count = 0, frameId = 0, moving = 0, slow = 0, busy = 0, resting = false;
   const direction = v => [Math.sin(v.turn * RAD) * Math.cos(v.pitch * RAD), Math.sin(v.pitch * RAD), -Math.cos(v.turn * RAD) * Math.cos(v.pitch * RAD)];
   const groundAt = (x, z) => (model.heightAt(x, z) - model.eye) * lift;
   // A view of a place: look along a bearing from a distance.
@@ -126,12 +130,12 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     for (const step of [...queue]) step(now);
     if (dirty) { count = 0; dirty = false; busy = now; }
     // At rest, one moment after the last change, start again at full size.
-    const rest = !queue.length && !moving && now - busy > 140;
-    if (rest && !resting) count = 0;
-    resting = rest;
-    if (!rest) { adapt(now); if (count < 1) { paint(sets[drawing() ? 1 : 0], 0); count = 1; } }
+    const calm = !queue.length && !moving && now - busy > 140;
+    if (calm && !resting) count = 0;
+    resting = calm;
+    if (!calm) { adapt(now); if (count < 1) { paint(sets[drawing() ? 1 : 0], 0); count = 1; } }
     else if (count < STILL) paint(sets[1], count++);
-    if (dirty || queue.length || !rest && !moving || rest && count < STILL) frameId ||= requestAnimationFrame(tick);
+    if (dirty || queue.length || !calm && !moving || calm && count < STILL) frameId ||= requestAnimationFrame(tick);
   }
   // While the pen works the view stands still, so a quick computer can show it at full size.
   const drawing = () => quality === 1 && !moving && !fly && (queue.includes(drawRun) || queue.includes(tintRun));
@@ -162,7 +166,7 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     cull.lookAt(look.set(pose.x + v[0], pose.y + v[1], pose.z + v[2]));
     const right = level ? Math.max(Math.tan(across), tan * aspect) : tan * aspect * 1.03;
     const top = level ? Math.max(Math.tan(Math.min(1.35, Math.abs(pose.pitch * RAD) + h)) / Math.cos(across), tan) * 1.05 : tan * 1.03;
-    cull.projectionMatrix.makePerspective(-right, right, top, -top, 1, 9e4);
+    cull.projectionMatrix.makePerspective(-right, right, top, -top, 1, 1.4e5);
     cull.updateMatrixWorld();
     frustum.setFromProjectionMatrix(plane.multiplyMatrices(cull.projectionMatrix, cull.matrixWorldInverse));
     land.choose(frustum, uniforms.uEye.value, Math.max(0, pose.y - groundAt(pose.x, pose.z)), lift, small ? 6 : 10);
@@ -172,7 +176,7 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     if (!sets) return;
     use(next);
     if (!lit) { targets.forEach((target, i) => { cast.uniforms.uLevel.value = i; pass(cast, target); }); lit = true; }
-    if (!n) { aim(); place(); moved(pose, at); }
+    if (!n) { aim(); place(); moved(pose); }
     uniforms.uJitter.value.set(n ? (halton(n + 1, 2) - .5) * 2 / set.w : 0, n ? (halton(n + 1, 3) - .5) * 2 / set.h : 0);
     renderer.setRenderTarget(set.buffers);
     renderer.setClearColor(0, 0);
@@ -254,15 +258,16 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     return run;
   }
   function stop(run) { const i = queue.indexOf(run); if (i >= 0) queue.splice(i, 1); }
-  let fly = null, flown = 0, sunRun = null, liftRun = null, drawRun = null, tintRun = null;
+  let fly = null, flown = 0, toCrest = true, sunRun = null, liftRun = null, drawRun = null, tintRun = null;
   // Rise, cross and come down, turning on the way. aimed gives the view to reach. It is asked again on the way,
   // because the heights or the size of the picture may change during a flight.
-  function go(aimed, name, seconds = 3.6) {
+  function go(aimed, seconds = 3.6) {
     stop(fly);
     let to = aimed();
+    toCrest = to.bend === 1;
+    if (toCrest) rest = aimed;
     flown = 0;
     const from = { ...pose }, span = Math.hypot(to.x - from.x, to.z - from.z), hop = Math.min(1500, span * .16);
-    at = name;
     fly = animate(t => {
       const k = ease(t), s = ease(k), v = {};
       to = aimed();
@@ -274,15 +279,15 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
       if (span > 1) v.bend = to.bend > from.bend ? ease(clamp((s - .8) / .2, 0, 1)) : from.bend * (1 - ease(clamp(s / .2, 0, 1)));
       if (t < 1 && span > 1) v.y = Math.max(v.y, groundAt(v.x, v.z) + Math.min(6, 6 * Math.min(s, 1 - s) * 40));
       pose = t === 1 ? { ...to } : v;
-    }, span > 1 ? seconds : Math.min(1, seconds), () => { fly = null; draw(); });
+    }, span > 1 ? seconds : Math.min(Math.max(1, Math.abs(wrap(to.turn - from.turn)) / 45), seconds), () => { fly = null; draw(); });
   }
   // A touch stops a flight where it is, but not on the way to the crest or while the view is still rolled out.
-  const free = () => { if (fly && (at === "crest" || flown < .2)) return false; stop(fly); fly = null; return true; };
+  const free = () => { if (fly && (toCrest || flown < .2)) return false; stop(fly); fly = null; return true; };
   const home = () => pose.bend > .5 && Math.hypot(pose.x, pose.z) < 1;
   function turn(dx, dy) {
     if (!free()) return;
     if (home()) {
-      pose = { ...pose, bend: 1, x: 0, y: 0, z: 0, turn: pose.turn - dx * 2 * pose.half / tall, pitch: clamp(pose.pitch + dy * 2 * pose.half / tall, -38, 30) };
+      pose = { ...pose, bend: 1, x: 0, y: 0, z: 0, turn: pose.turn - dx * 2 * pose.half / tall, pitch: clamp(pose.pitch + dy * 2 * pose.half / tall, ...site.tilt) };
       return draw();
     }
     const v = { ...pose, bend: 0, turn: pose.turn + dx * .22, pitch: clamp(pose.pitch - dy * .22, -88, 12) }, a = direction(pose), b = direction(v);
@@ -293,13 +298,13 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     if (home()) return turn(dx, dy);
     if (!free()) return;
     const k = 2 * Math.tan(pose.half * RAD) * pose.dist / tall, t = pose.turn * RAD, x = pose.x + (-dx * Math.cos(t) + dy * Math.sin(t)) * k, z = pose.z + (-dx * Math.sin(t) - dy * Math.cos(t)) * k;
-    if (Math.abs(x) > 24000 || z < -27000 || z > 7000) return;
+    if (x < site.area[0] || x > site.area[1] || z < site.area[2] || z > site.area[3]) return;
     pose = settle({ ...pose, bend: 0, x, z });
     draw();
   }
   function zoom(factor) {
     if (!free()) return;
-    if (home()) { pose = { ...pose, bend: 1, half: clamp(pose.half * factor, 3, crest().half * 1.15) }; return draw(); }
+    if (home()) { pose = { ...pose, bend: 1, half: clamp(pose.half * factor, 3, rest().half * 1.15) }; return draw(); }
     const dist = clamp(pose.dist * factor, Math.min(120, pose.dist), 30000), d = direction(pose), k = pose.dist - dist;
     pose = settle({ ...pose, bend: 0, dist, x: pose.x + d[0] * k, y: pose.y + d[1] * k, z: pose.z + d[2] * k });
     draw();
@@ -352,7 +357,7 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
   const p = pressed.uniforms;
   setSun(hour);
   // A view that has been turned or zoomed by hand stays as it is.
-  new ResizeObserver(() => { const c = crest(), still = !fly && ["x", "z", "turn", "pitch", "half", "bend"].every(k => Math.abs(pose[k] - c[k]) < .001); resize(); if (still) { pose = crest(); draw(); } }).observe(root);
+  new ResizeObserver(() => { const c = rest(), still = !fly && ["x", "z", "turn", "pitch", "half", "bend"].every(k => Math.abs(pose[k] - c[k]) < .001); resize(); if (still) { pose = rest(); draw(); } }).observe(root);
   resize();
   pose = crest();
   canvas.addEventListener("webglcontextlost", () => root.dispatchEvent(new Event("lost")));

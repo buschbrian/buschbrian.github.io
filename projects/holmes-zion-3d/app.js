@@ -38,7 +38,7 @@ try {
     here = p.id;
     if (here !== "crest" && side === "plate") compare(null);
     if (here !== "crest" && line) skyline(false);
-    view.go(() => target(p), here, seconds);
+    view.go(() => target(p), seconds);
     $("text").textContent = p.text;
     for (const b of $("places").children) b.setAttribute("aria-current", b.dataset.id === here);
   }

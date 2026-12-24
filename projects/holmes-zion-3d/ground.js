@@ -25,7 +25,7 @@ export function textures(model) {
 
 // Terrain with more detail near the camera: a tree of squares, all drawn with one small patch.
 // The same idea as in lake-bonneville/terrain.js, but the camera here can bend a wide view flat.
-export function terrain(material, far) {
+export function terrain(material, far, [low, high] = [-1300, 1500]) {
   const side = PATCH + 1, corners = new Float32Array(side * side * 3), index = [];
   for (let i = 0; i < side * side; i++) corners.set([i % side, Math.floor(i / side), 0], i * 3);
   for (let y = 0; y < PATCH; y++) for (let x = 0; x < PATCH; x++) {
@@ -39,21 +39,21 @@ export function terrain(material, far) {
   geometry.setAttribute("aNode", nodes);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
-  const box = new THREE.Box3(), [left, top, width, height] = far.toArray();
+  const box = new THREE.Box3(), [left, top, width, height] = far.toArray(), half = Math.max(65536, 2 ** Math.ceil(Math.log2(Math.max(-left, -top, left + width, top + height))));
   mesh.choose = (frustum, eye, above, lift, reach) => {
     let count = 0;
     const found = [];
     (function visit(x, z, size) {
       if (x > left + width || z > top + height || x + size < left || z + size < top) return;
-      box.min.set(x, -1300 * lift, z);
-      box.max.set(x + size, 1500 * lift, z + size);
+      box.min.set(x, low * lift, z);
+      box.max.set(x + size, high * lift, z + size);
       if (!frustum.intersectsBox(box)) return;
       const dx = Math.max(x - eye.x, 0, eye.x - x - size), dz = Math.max(z - eye.z, 0, eye.z - z - size), range = size * reach;
       if (size > 64 && Math.hypot(dx, above, dz) < range / 2) {
-        const half = size / 2;
-        for (const a of [0, half]) for (const b of [0, half]) visit(x + a, z + b, half);
+        const part = size / 2;
+        for (const a of [0, part]) for (const b of [0, part]) visit(x + a, z + b, part);
       } else found.push([Math.hypot(dx, dz), x, z, size, range]);
-    })(-65536, -65536, 131072);
+    })(-half, -half, 2 * half);
     // Nearest first, so that hidden ground costs little.
     found.sort((a, b) => a[0] - b[0]).slice(0, MOST).forEach(([, ...node]) => nodes.array.set(node, 4 * count++));
     nodes.clearUpdateRanges();

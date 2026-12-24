@@ -79,12 +79,12 @@ function juniper(seed, clumps, detail, trunk) {
 
 // The plants stand in square plots. Each plot is drawn with a shape that suits its distance, and from
 // far off only some of its plants are drawn, or they would blacken the page.
-export function plants(model, uniforms, small) {
+export function plants(model, uniforms, small, defines) {
   const group = new THREE.Group(), plots = new Map(), CLOSE = 45, WIDE = 240;
   const shapes = [juniper(11, 52, 2, true), juniper(29, 52, 2, true), juniper(5, 7, 1, false), juniper(3, 1, 1, false), juniper(4, 1, 0, false)].map((shape, i) => ({
     position: new THREE.Float32BufferAttribute(shape.position, 3), normal: new THREE.Float32BufferAttribute(shape.normal, 3), wood: new THREE.Float32BufferAttribute(shape.wood, 1), index: new THREE.Uint32BufferAttribute(shape.index, 1), fine: i < 3 ? 1 : 0
   }));
-  const materials = shapes.map(({ fine }, i) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...uniforms, uFine: { value: fine } }, vertexShader: plantVertex, fragmentShader: plantFragment, side: i < 2 ? THREE.DoubleSide : THREE.FrontSide }));
+  const materials = shapes.map(({ fine }, i) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, defines, uniforms: { ...uniforms, uFine: { value: fine } }, vertexShader: plantVertex, fragmentShader: plantFragment, side: i < 2 ? THREE.DoubleSide : THREE.FrontSide }));
   for (const p of model.plants) {
     const near = Math.abs(p.x) < WIDE && Math.abs(p.y) < WIDE, size = near ? CLOSE : WIDE, c = Math.floor(p.x / size), r = Math.floor(p.y / size), key = [near, c, r].join();
     if (!plots.has(key)) plots.set(key, { near, list: [], box: new THREE.Box3(new THREE.Vector3(c * size, 0, r * size), new THREE.Vector3((c + 1) * size, 0, (r + 1) * size)) });

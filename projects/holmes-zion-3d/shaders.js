@@ -1,6 +1,8 @@
 // The drawing is made in two steps. First each surface writes what a pen and two tint stones would
 // put on it: strokes that hang down the slope, bedding lines on steep faces, shade. Then the press
 // adds outlines where one thing stands in front of another and lays the inks on paper.
+// With ROCKS defined, the second tint stone gives way to one color for each rock layer. The Point Sublime
+// page uses that.
 
 const noise = `
 float hash(vec2 p){ p = fract(p * vec2(.1031, .1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
@@ -16,7 +18,7 @@ float noise3(vec3 p){ vec3 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
 // equal steps down are equal angles. uBend 0 is an ordinary camera.
 const project = `
 uniform vec3 uEye; uniform vec2 uTurn, uHalf, uJitter; uniform float uBend, uLift;
-const float FAR = 90000.;
+const float FAR = 140000.;
 vec4 project(vec3 w){
   vec3 d = w - uEye;
   float r = max(length(d.xz), 1e-3), sy = sin(uTurn.x), cy = cos(uTurn.x), sp = sin(uTurn.y), cp = cos(uTurn.y);
@@ -63,6 +65,14 @@ export const landFragment = `
 precision highp float; precision highp sampler2D;
 in vec3 vWorld; in float vHigh; ${outputs}
 uniform vec3 uSun; uniform float uPixel, uSplit, uPhoto, uAngle; uniform sampler2D uAerial, ${LEVELS.map(i => `uS${i}`).join(", ")};
+// The grid that the photo covers.
+#ifdef ROCKS
+const int PHOTO = 2;
+const float PEN = .62, GAP = .7, BED = .55, FULL = .72, BRUSH = 0.; // a finer pen and closer beds than on the Zion plate
+#else
+const int PHOTO = 3;
+const float PEN = 1., GAP = 1., BED = 1., FULL = 1.05, BRUSH = 420.;
+#endif
 ${noise}${project}${ground}
 vec2 slopeAt(vec2 p, vec2 gx, vec2 gy, float blur){
   vec2 s = vec2(0.), t; float left = 1., w;
@@ -104,8 +114,8 @@ void main(){
   float id = 1.;
   oShape = vec4(log(d), id, n.xz);
   if (uPhoto > .5 && gl_FragCoord.x > uSplit) {
-    vec2 q = (p - uBox[3].xy) / uBox[3].zw; vec3 rock = texture(uAerial, q).rgb;
-    rock = mix(vec3(.55, .47, .39), rock, within(p, 3)); rock *= rock;
+    vec2 q = (p - uBox[PHOTO].xy) / uBox[PHOTO].zw; vec3 rock = texture(uAerial, q).rgb;
+    rock = mix(vec3(.55, .47, .39), rock, within(p, PHOTO)); rock *= rock;
     vec3 c = rock * (vec3(1.5, 1.32, 1.1) * sun * 1.5 + vec3(.42, .52, .7) * (.55 + .4 * n.y + .25 * high));
     c = mix(c, vec3(.50, .61, .74), 1. - exp(-d / 60000.));
     oMark = vec4(sqrt(1. - exp(-c * 1.5)), 2.);
@@ -135,18 +145,18 @@ void main(){
   float cliff = smoothstep(.62, 1.15, steep), talus = smoothstep(.16, .42, steep) * (1. - cliff);
   float far = smoothstep(9000., 32000., d), ink = 0., tall = 1. - smoothstep(3. / uPixel, 8. / uPixel, fz);
   if (cliff > .01) {
-    ink = max(ink, hang(u, fu, z, fz, 4.4, 26., cliff * mix(.26, 1.05, dark), mix(.8, 1.55, dark), salt));
-    ink = max(ink, hang(u, fu, z, fz, 11., 64., cliff * .55, 1.35, salt + 9.) * tall);
+    ink = max(ink, hang(u, fu, z, fz, 4.4 * GAP, 26. * BED, cliff * mix(.26, FULL, dark), mix(.8, 1.55, dark) * PEN, salt));
+    ink = max(ink, hang(u, fu, z, fz, 11. * GAP, 64. * BED, cliff * .55, 1.35 * PEN, salt + 9.) * tall);
     // Beds: contour lines, broken where the pen lifts.
-    float want = log2(max(fz, 1e-3) * 13. * uPixel), k = floor(want), I = exp2(k) * 1.25, zz = z + (noise(vec2(u / (fu * 60. * uPixel + 1.), k)) - .5) * I * .5;
+    float want = log2(max(fz, 1e-3) * 13. * BED * uPixel), k = floor(want), I = exp2(k) * 1.25, zz = z + (noise(vec2(u / (fu * 60. * uPixel + 1.), k)) - .5) * I * .5;
     float row = floor(zz / I + .5), keep = mod(row, 2.) < .5 ? 1. : 1. - smoothstep(.3, .9, want - k);
-    float lift = smoothstep(.5, .66, noise(vec2(u / exp2(floor(log2(fu * 46. * uPixel))), row * 7.1)));
-    ink = max(ink, tall * cliff * lift * keep * clamp(.45 * uPixel + .5 - abs(zz - row * I) / fz, 0., 1.) * mix(.45, .9, dark));
+    float lift = smoothstep(.5 * BED, .66 * BED, noise(vec2(u / exp2(floor(log2(fu * 46. * uPixel))), row * 7.1)));
+    ink = max(ink, tall * cliff * lift * keep * clamp(.45 * uPixel * mix(PEN, 1., .5) + .5 - abs(zz - row * I) / fz, 0., 1.) * mix(.45, .9, dark));
   }
-  if (talus > .01) ink = max(ink, hang(u, fu, z, fz, 6.5, 30., talus * mix(.14, .85, dark * dark) * mix(1., .6, cloud), mix(.7, 1.1, dark), salt + 3.));
+  if (talus > .01) ink = max(ink, hang(u, fu, z, fz, 6.5 * GAP, 30., talus * mix(.14, .85, dark * dark) * mix(1., .6, cloud), mix(.7, 1.1, dark) * PEN, salt + 3.));
   // Level ground: a few short marks for brush.
   float open = 1. - smoothstep(.1, .3, steep);
-  if (open > .01 && d > 420.) {
+  if (open > .01 && d > BRUSH) {
     float size = exp2(floor(log2(foot * 9. * uPixel + 2.))), low = max(abs(dot(n, view)), .02);
     vec2 w = mat2(.82, .57, -.57, .82) * p / size, c = floor(w), o = vec2(hash(c), hash(c + 31.7)) - .5, q = (w - (c + .5 + o * .9)) * size * mat2(.82, .57, -.57, .82);
     vec2 across = normalize(vec2(-away.z, away.x)); float grove = smoothstep(.46, .72, noise(p / 330.) * .6 + noise(p / 90.) * .4);
@@ -159,29 +169,58 @@ void main(){
   ink = max(ink, gully * .9 * thin * (1. - cliff) * smoothstep(.22, .5, noise(vec2(u, z) / (foot * 26. * uPixel))));
   ink *= mix(1., .5, far);
   olive *= mix(1., .62, far);
+  #ifdef ROCKS
+  // Holmes left the rock at his feet in shade, broken into ledges and cracks. The ledges follow the lay of the
+  // measured ground, but their edges are drawn.
+  float feet = 1. - smoothstep(60., 260., length(p) + 60. * noise(p / 20.));
+  olive = max(shade, .7 * feet) * mix(1., .75, far);
+  if (feet > .01) {
+    vec2 w = p + (vec2(noise(p * 1.1), noise(p * 1.1 + 17.)) - .5) * 1.1 + (vec2(noise(p * 3.1), noise(p * 3.1 + 17.)) - .5) * .3;
+    float a = abs(noise(w * vec2(1.1, 1.9)) - .5), b = abs(noise(w * vec2(3.4, 2.6) + 31.) - .5), chip = noise(p * 2.6);
+    float line = .85 * max(1. - smoothstep(.5, 1.6, a / max(fwidth(a), 1e-4) / uPixel), .8 * smoothstep(.45, .6, noise(p * .7 + 9.)) * (1. - smoothstep(.4, 1.3, b / max(fwidth(b), 1e-4) / uPixel)));
+    float rise = z + noise(p * .45) * .5 + noise(p * 1.7 + 5.) * .16 + noise(p * 7.) * .035, step_ = fract(rise / .3), wide_ = max(fwidth(rise) / .3, 1e-4);
+    float lip = min(step_, 1. - step_) / wide_, keep = smoothstep(.30, .42, noise(p * .9 + 21.));
+    if (steep < 1.4 && wide_ < .35) { line = max(line * .6, keep * (1. - smoothstep(.6, 1.7, lip / uPixel))); olive = clamp(olive + keep * feet * .55 * (1. - smoothstep(.0, .28, 1. - step_)), 0., 1.); }
+    ink = max(ink, feet * line * smoothstep(.25, .4, chip) * (1. - smoothstep(.02, .10, foot)));
+    olive = clamp(olive + ((noise(w * 1.3 + 3.) - .5) * .5 + (noise(w * 5. + 3.) - .5) * .3) * feet, 0., 1.);
+  }
+  oMark = vec4(ink * mix(1., .8, far), olive, smoothstep(.5, 1.2, steep), 1.); // the press finds the rock layer
+  #else
   oMark = vec4(ink, olive, pale, 1.);
+  #endif
 }`;
 
 // How much of the sun reaches each cell of a grid. Walk toward the sun and see how closely the land
 // comes to the line. This runs once for each place of the sun.
 export const shadow = `
 precision highp float; precision highp sampler2D; in vec2 vUv; out vec4 color; uniform vec3 uSun; uniform int uLevel;
+#ifdef ROCKS
+const int STEPS = 34; const float STRIDE = 1.24; // the canyon walls throw long, broken shadows
+#else
+const int STEPS = 34; const float STRIDE = 1.3;
+#endif
 ${ground}
 void main(){
   vec4 b = uBox[uLevel]; float cell = uCell[uLevel], open = 1.; vec2 p = b.xy + vUv * b.zw;
   float z = heightAt(p, cell), t = max(cell * 1.6, 3.), rise = uSun.y / max(length(uSun.xz), .001); vec2 way = normalize(uSun.xz);
-  for (int i = 0; i < 34; i++) {
+  for (int i = 0; i < STEPS; i++) {
     float gap = z + t * rise - heightAt(p + way * t, max(cell, t * .025));
     open = min(open, .5 + gap / (t * .035 + cell * .6));
     if (open <= 0. || t > 16000.) break;
-    t *= 1.3;
+    t *= STRIDE;
   }
   color = vec4(clamp(open, 0., 1.));
 }`;
 
-export const waterVertex = `in vec3 aNext; in float aSide; out vec3 vWorld; ${project}${ground}
+export const waterVertex = `
+#ifdef ROCKS
+const float BANK = 38.; // half the width of the Colorado, in meters
+#else
+const float BANK = 7.;
+#endif
+in vec3 aNext; in float aSide; out vec3 vWorld; ${project}${ground}
 void main(){
-  vec2 way = normalize(aNext.xy - position.xy + 1e-4), p = position.xy + vec2(-way.y, way.x) * aSide * max(7., distance(position.xy, uEye.xz) * .0009);
+  vec2 way = normalize(aNext.xy - position.xy + 1e-4), p = position.xy + vec2(-way.y, way.x) * aSide * max(BANK, distance(position.xy, uEye.xz) * .0009);
   vWorld = vec3(p.x, (heightAt(position.xy, 10.) + 2. + distance(position.xy, uEye.xz) * .0006) * uLift, p.y);
   gl_Position = project(vWorld);
 }`;
@@ -239,7 +278,11 @@ void main(){
     float size = log2(1. / (px * 9. * uPixel)), step_ = floor(size), part = smoothstep(.35, .65, size - step_);
     ink = mix(tufts(vLocal * exp2(step_), light), tufts(vLocal * exp2(step_ + 1.), light), part);
   } else ink = mix(.95, .30, smoothstep(.15, .8, light));
+  #ifdef ROCKS
+  oMark = vec4(ink * .92, 1. - smoothstep(.1, .75, light), vWood > .5 ? 12. : 11., 1.);
+  #else
   oMark = vec4(ink, 1., 1., 1.);
+  #endif
 }`;
 
 export const flat = `out vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
@@ -249,6 +292,9 @@ precision highp float; precision highp sampler2D;
 in vec2 vUv; out vec4 color;
 uniform sampler2D uMark, uShape, uPlate, uSky; uniform vec2 uSize, uTurn, uHalf; uniform vec4 uFrame; uniform vec3 uStones, uSun;
 uniform float uPixel, uBend, uSplit, uUsePlate, uPhoto, uLine, uDrawn, uTint;
+#ifdef ROCKS
+uniform sampler2D uDome, uRocks[3]; uniform vec3 uTones[39], uEye; uniform vec4 uSheets[3], uRockBox; uniform float uLift;
+#endif
 ${noise}
 const vec3 PAPER = vec3(.992, .925, .765), BUFF = vec3(.925, .795, .545), OLIVE = vec3(.600, .492, .290), INK = vec3(.105, .078, .048);
 vec2 ray(vec2 uv){ // bearing and angle above level, in radians
@@ -257,6 +303,18 @@ vec2 ray(vec2 uv){ // bearing and angle above level, in radians
   vec2 plain = vec2(atan(v.x, v.z), atan(v.y, length(v.xz))), rolled = vec2(q.x, q.y + uTurn.y);
   return mix(plain, rolled, uBend) + vec2(uTurn.x, 0.);
 }
+#ifdef ROCKS
+// Which rock layer a point belongs to, from the heights where one layer gives way to the next. Away from the mapped
+// area all ground counts as the top layer.
+int layerAt(vec2 look, float d, out float high){
+  float far = d * cos(look.y), z = (uEye.y + d * sin(look.y)) / uLift + .87 * far * far / 12742000.;
+  high = z;
+  vec2 p = uEye.xz + vec2(sin(look.x), -cos(look.x)) * far, q = (p - uRockBox.xy) / uRockBox.zw;
+  if (max(max(-q.x, q.x - 1.), max(-q.y, q.y - 1.)) > .04) return 0;
+  vec4 at = vec4(z + (noise(p / 70.) - .5) * 9.);
+  return int(dot(step(at, textureLod(uRocks[0], q, 0.)) + step(at, textureLod(uRocks[1], q, 0.)) + step(at, textureLod(uRocks[2], q, 0.)), vec4(1.)) + .5);
+}
+#endif
 float near(vec2 uv){ vec4 m = texture(uMark, uv); return m.a < .25 ? 0. : exp(-texture(uShape, uv).x); }
 void main(){
   vec2 px = 1. / uSize, at = gl_FragCoord.xy / uPixel;
@@ -264,10 +322,23 @@ void main(){
   vec2 uv = vUv + (vec2(noise(at / 9.), noise(at / 9. + 40.)) - .5) * px * uPixel * 1.1;
   uv = (floor(uv * uSize) + .5) * px; // whole pixels, so that no point is compared with itself
   vec4 mark = texture(uMark, uv), shape = texture(uShape, uv); vec2 look = ray(vUv);
+  #ifdef ROCKS
+  // Angles at true height, which is how the sheets and their skies are measured.
+  float level = atan(tan(clamp(look.y, -1.5, 1.5)) / uLift);
+  if (gl_FragCoord.x < uSplit && uUsePlate > .5) {
+    color = vec4(PAPER, 1.);
+    for (int i = 0; i < 3; i++) {
+      vec4 s = uSheets[i]; vec2 size = vec2(s.y - s.x, s.z - s.w), q = vec2(mod(look.x - s.x, 6.2831853), level - s.w) / size;
+      if (q.x > .001 && q.x < .999 && q.y > .002 && q.y < .998) color.rgb = textureGrad(uPlate, vec2(q.x, (q.y + 2. - float(i)) / 3.), vec2(2. * uHalf.x * px.x / size.x, 0.), vec2(0., 2. * uHalf.y * px.y / size.y / uLift / 3.)).rgb;
+    }
+    return;
+  }
+  #else
   if (gl_FragCoord.x < uSplit && uUsePlate > .5) {
     vec2 q = vec2((look.x - uFrame.x) / (uFrame.y - uFrame.x), (look.y - uFrame.w) / (uFrame.z - uFrame.w));
     color = vec4(q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. ? PAPER : texture(uPlate, q).rgb, 1.); return;
   }
+  #endif
   bool photo = uPhoto > .5 && gl_FragCoord.x > uSplit;
   vec3 dir = vec3(sin(look.x) * cos(look.y), sin(look.y), -cos(look.x) * cos(look.y));
   if (photo) {
@@ -301,7 +372,29 @@ void main(){
   // Lithographic crayon: tint breaks up on the grain of the stone.
   float o = clamp(olive * uTint, 0., 1.) * uStones.y; o = clamp(o * (.88 + .24 * smoothstep(.25, .75, grain)), 0., 1.) * smoothstep(.0, .35, o + grain * .18);
   float buff = clamp(pale * uTint, 0., 1.) * uStones.z * (.86 + .22 * grain);
+  #ifdef ROCKS
+  vec3 edgeOfSky = texture(uDome, vec2(look.x / 6.2831853, .5 / 6.)).rgb, page;
+  if (mark.a < .25) {
+    page = texture(uDome, vec2(look.x / 6.2831853, (.5 + 5. * clamp(level / .122, 0., 1.)) / 6.)).rgb;
+    vec3 q = dir / (abs(dir.y) + .16);
+    float bank = noise3(q * vec3(1.1, 6., 1.7) + 5.) * .5 + noise3(q * vec3(3.1, 17., 5.) + 2.) * .3 + noise3(q * vec3(9., 40., 14.)) * .2;
+    page *= mix(vec3(1.), vec3(.90, .82, .76), smoothstep(.52, .70, bank) * smoothstep(.0, .05, look.y) * .8);
+    page = mix(PAPER, page, uTint * uStones.z);
+  } else if (mark.a > 1.25 && mark.a < 1.75) page = mix(PAPER, vec3(.80, .66, .47), uTint * uStones.z);
+  else {
+    float d = exp(shape.x), cliff = mark.b > 10. ? 0. : mark.b; float high = 0.; int n = 3 * (mark.b > 10. ? int(mark.b + .5) : layerAt(ray(uv), d, high));
+    vec3 pure = mix(uTones[n + 2], uTones[n + 1], cliff), dim = uTones[n] * mix(vec3(1.), uTones[n + 1] / uTones[n + 2] * 1.12, cliff);
+    // Thinner beds within a layer differ a little. These are drawn, not mapped.
+    if (mark.b < 10.) { float band = (noise(vec2(high / 6.5, 3.)) - .5) * .20 + (noise(vec2(high / 19., 8.)) - .5) * .16; pure *= 1. + band * mix(.35, 1., cliff) * (1. - smoothstep(9000., 24000., d)); }
+    pure *= vec3(.98, .94, .90); dim *= vec3(.86, .82, .80);
+    pure = mix(PAPER, pure, uTint * uStones.z); dim = mix(PAPER * .66, dim, uStones.z);
+    page = mix(pure, dim, o);
+    page = mix(page, edgeOfSky, (1. - exp(-d / 55000.)) * uTint * uStones.z);
+  }
+  page *= .965 + .07 * grain;
+  #else
   vec3 page = PAPER * mix(vec3(1.), BUFF / PAPER, buff) ; page *= mix(vec3(1.), OLIVE / BUFF, o);
+  #endif
   page = mix(page, INK, ink * uStones.x * (.9 + .1 * grain));
   if (uLine > .5) { float y = texture(uSky, vec2((look.x - uFrame.x) / (uFrame.y - uFrame.x), .5)).r;
     if (look.x > uFrame.x && look.x < uFrame.y) page = mix(page, vec3(.70, .16, .08), clamp(1.1 * uPixel + .5 - abs(look.y - y) / (uHalf.y * 2. * px.y), 0., 1.)); }
