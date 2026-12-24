@@ -371,7 +371,7 @@ export function stage(root, model, { small, moved = () => {}, site = ZION }) {
     // side: "plate", "today" or null. The picture is split at share of its width.
     compare(side, part = share) { share = part; p.uUsePlate.value = side === "plate" ? 1 : 0; uniforms.uPhoto.value = side === "today" ? 1 : 0; draw(); },
     async plate(url) { p.uPlate.value ??= await picture(url); },
-    async aerial(url) { uniforms.uAerial.value ??= await picture(url); },
+    async aerial(url) { uniforms.uAerial.value ??= await picture(url, false); },
     // The pen works from the skyline forward, then the tints go on.
     begin(done) {
       stop(drawRun); stop(tintRun);
@@ -381,9 +381,10 @@ export function stage(root, model, { small, moved = () => {}, site = ZION }) {
     }
   };
 
-  async function picture(url) {
+  // The rows of the photo run south from the north edge, like y on the ground, so it is not turned over.
+  async function picture(url, flipY = true) {
     const texture = await new THREE.TextureLoader().loadAsync(url);
-    Object.assign(texture, { colorSpace: THREE.NoColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
+    Object.assign(texture, { flipY, colorSpace: THREE.NoColorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8 });
     renderer.initTexture(texture);
     return texture;
   }
