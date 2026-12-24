@@ -49,7 +49,7 @@ try {
   const facing = () => SHEETS[sheets.findIndex(([left, right]) => bearing >= left - 5 && bearing < right + 4)];
   // After a turn by hand, the text and the light follow the sheet in view.
   function follow() {
-    if (!onRim()) return;
+    if (!onRim() || view.flying) return;
     const sheet = facing();
     $("text").textContent = sheet?.text ?? "The three sheets leave out this side, toward the plateau behind the point.";
     if (!sheet || sheet.id === here) return;

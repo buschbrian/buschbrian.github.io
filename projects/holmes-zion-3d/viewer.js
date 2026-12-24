@@ -364,7 +364,7 @@ export function stage(root, model, { small, moved = () => {}, site = ZION }) {
 
   return {
     draw, go, around, crest, zoom, turn, setSun, setLift, setLabels,
-    get pose() { return { ...pose }; }, get size() { return [wide, tall, ratio]; }, get still() { return resting && count >= STILL; },
+    get pose() { return { ...pose }; }, get size() { return [wide, tall, ratio]; }, get flying() { return !!fly; }, get still() { return resting && count >= STILL; },
     names(on) { named = on; draw(); },
     stones(ink, dark, pale) { p.uStones.value.set(ink, dark, pale); draw(); },
     skyline(on) { p.uLine.value = on ? 1 : 0; draw(); },
