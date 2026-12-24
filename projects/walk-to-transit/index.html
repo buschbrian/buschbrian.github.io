@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="description" content="Pick a street in Salt Lake City, walk ten minutes in every direction, and see which buses and trains you can catch at any hour.">
+  <title>Ten minutes from your door | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="stylesheet" href="/projects/walk-to-transit/walk.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/walk-to-transit/app.js"></script>
+</head>
+<body>
+<main>
+  <section id="map" aria-label="3D map">
+    <canvas role="img" aria-label="Model of Salt Lake City. Streets are colored by the walk to a bus or train stop. Click a street to start a walk."></canvas>
+    <div class="labels" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div><button type="button" id="city">Whole city</button><a href="/notes/wasatch-front-walk-to-transit/">Map notes</a></div>
+  </header>
+  <section id="card" aria-label="Your walk">
+    <h1>Ten minutes from your&nbsp;door</h1>
+    <p id="hint">Click any street to start a walk.</p>
+    <div id="starts" role="group" aria-label="Places to start"></div>
+    <div id="door" hidden>
+      <p id="walked"><strong id="minutes">0 min</strong> <span id="stops"></span></p>
+      <h2 id="found">Routes to catch</h2>
+      <ol id="list"></ol>
+      <p id="more"></p>
+    </div>
+    <div id="key">
+      <p>Minutes’ walk to a stop with service</p>
+      <div><i class="ten"></i><span>every 10 minutes or better</span></div>
+      <div><i class="fifteen"></i><span>every 15 minutes or better</span></div>
+      <div><i class="any"></i><span>at least once this hour</span></div>
+    </div>
+  </section>
+  <section id="deck" aria-label="Day and time">
+    <div id="now"><strong id="when"></strong><span id="date"></span></div>
+    <div id="days" role="group" aria-label="Day">
+      <button type="button" data-day="weekday" aria-pressed="true">Weekday</button><button type="button" data-day="saturday" aria-pressed="false">Saturday</button><button type="button" data-day="sunday" aria-pressed="false">Sunday</button>
+    </div>
+    <div id="chart">
+      <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"><path id="any"/><path id="fifteen"/><path id="ten"/></svg>
+      <i id="cursor" aria-hidden="true"></i>
+      <input id="time" type="range" min="14400" max="89940" step="300" value="43200" aria-label="Time of day">
+      <div id="ticks" aria-hidden="true"><span>6 am</span><span>9 am</span><span>Noon</span><span>3 pm</span><span>6 pm</span><span>9 pm</span><span>Midnight</span></div>
+    </div>
+    <button type="button" id="play" aria-pressed="false">Play the day</button>
+    <p id="region"><strong id="share"></strong> <span id="hour"></span></p>
+  </section>
+  <p id="load" role="status">Loading the city…</p>
+</main>
+</body>
+</html>

@@ -31,8 +31,8 @@ def services(work, day):
   return on
 
 
-def load(work):
-  """Stops, routes, and for each day the departures {(stop, next stop): [(minute, route), ...]}."""
+def load(work, sign=lambda trip: trip["route_id"]):
+  """Stops, routes, and for each day the departures {(stop, next stop): [(minute, sign), ...]}. The sign is the route by default."""
   stops = {r["stop_id"]: r for r in rows(work, "stops")}
   routes = {r["route_id"]: r for r in rows(work, "routes")}
   trips = {r["trip_id"]: r for r in rows(work, "trips")}
@@ -50,7 +50,7 @@ def load(work):
         continue
       for day, on in running.items():
         if t["service_id"] in on:
-          out[day][stop, following].append((minutes(dep), t["route_id"]))
+          out[day][stop, following].append((minutes(dep), sign(t)))
   for groups in out.values():
     for times in groups.values():
       times.sort()
