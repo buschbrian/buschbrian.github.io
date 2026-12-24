@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Every weekly U.S. Drought Monitor map of the West since January 2000, stacked into one solid block. Height is time, so each long drought is a shape you can walk around, cut and core.">
+  <meta name="theme-color" content="#f4ecdd">
+  <title>A block of drought | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/drought-block/">
+  <meta property="og:title" content="A block of drought | Brian Busch, GISP">
+  <meta property="og:description" content="Every weekly U.S. Drought Monitor map of the West since January 2000, stacked into one solid block. Height is time, so each long drought is a shape you can walk around, cut and core.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/drought-block-scene.jpg">
+  <meta property="og:image:alt" content="Orange and red layers of severe drought stacked over a pale map of the West, from 2000 at the floor to 2026 at the top">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/drought-block/">
+  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="/projects/drought-block/block.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+</head>
+<body>
+<main id="intro">
+  <picture>
+    <source type="image/webp" srcset="/assets/images/r/drought-block-scene-480.webp 480w, /assets/images/r/drought-block-scene-960.webp 960w, /assets/images/r/drought-block-scene-1440.webp 1440w" sizes="100vw">
+    <img src="/assets/images/drought-block-scene.jpg" alt="Orange and red layers of severe drought stacked over a pale map of the West, from 2000 at the floor to 2026 at the top" width="1440" height="900">
+  </picture>
+  <div id="intro-copy">
+    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+    <h1>A block of drought</h1>
+    <p>Every week since January 2000, someone has drawn the U.S. Drought Monitor map by hand. Here are all 1,407 of those maps for the West, stacked in order. The floor is the map and height is time, so a long drought becomes a solid shape.</p>
+    <div id="intro-actions">
+      <button id="launch" type="button" hidden>Open the 3D scene</button>
+      <a href="/notes/drought-in-western-basins/">See the Day 3 maps</a>
+    </div>
+    <p class="hint">The scene is about 4 MB. It works best on a computer with a graphics card.</p>
+    <p id="status" role="status"></p>
+    <noscript><p>The 3D scene needs JavaScript.</p></noscript>
+  </div>
+</main>
+<div id="experience" class="drought" hidden>
+  <canvas id="view"></canvas>
+  <div id="labels"></div>
+  <div id="top" class="hud">
+    <div><a id="back" href="/3d/#scenes">&larr; <span class="long">All </span>3D maps</a> <a class="scene-note" href="/notes/drought-in-western-basins/">Day 3 maps</a></div>
+    <div id="nav" role="group" aria-label="View"></div>
+  </div>
+  <section id="panel" class="hud" aria-label="About this view">
+    <h2 id="view-name" tabindex="-1">27 years of maps</h2>
+    <div id="view-text"></div>
+    <div id="classes" role="group" aria-label="Show drought at this class or worse"></div>
+    <p class="hint" id="class-note"></p>
+    <div id="core">
+      <div id="core-head"><h3 id="core-name">Core sample</h3><button type="button" id="core-close" hidden>Remove</button></div>
+      <p class="hint" id="core-hint">Click the block, or pick a city, to drill down through all the years.</p>
+      <label class="visually-hidden" for="core-city">City for the core sample</label>
+      <select id="core-city"><option value="">Pick a city</option></select>
+      <div id="core-body" hidden>
+        <dl id="core-facts"></dl>
+        <canvas id="core-chart" width="280" height="270" role="img" aria-label=""></canvas>
+        <p id="core-read" class="hint" aria-hidden="true"></p>
+      </div>
+    </div>
+    <button type="button" id="about-open">About this scene</button>
+  </section>
+  <div id="clock" class="hud" role="group" aria-label="Time">
+    <button type="button" id="play" aria-label="Play"></button>
+    <div id="track">
+      <svg id="bars" aria-hidden="true" preserveAspectRatio="none"></svg>
+      <input id="time" type="range" min="0" max="1406" step="1" value="1406" aria-label="Week at the top of the block">
+    </div>
+    <output id="when" for="time"></output>
+  </div>
+  <div id="tip" role="status"></div>
+  <p id="say" class="visually-hidden" role="status"></p>
+  <dialog id="about" aria-labelledby="about-title">
+    <div class="dialog-header"><h2 id="about-title">About this scene</h2><button type="button" id="about-close">Close</button></div>
+    <h3>How it is made</h3>
+    <ul>
+      <li>The Drought Monitor's authors draw its lines by hand each week from many indicators and local reports. This scene uses all 1,407 weekly maps from January 4, 2000 through December 15, 2026, clipped to the 75 drainage basins of the posted Day 3 map.</li>
+      <li>Each map is one thin layer. The colors are the Drought Monitor's own, from D1, moderate drought, to D4, exceptional drought. D0 means abnormally dry and is not drought.</li>
+      <li>The face at the top is the map of one week on a 2 km grid. The solid below averages the maps into cells <span id="cell-size">6 km wide and 2 weeks tall</span>, so its surface is smoother than the drawn lines.</li>
+      <li>Shares of land come from a 250 m grid and use the same basin areas as the posted maps, which include about 1% coastal water. For the ten years behind those maps, the two agree to within about 0.3 of a percentage point in every week but one.</li>
+    </ul>
+    <h3>What to keep in mind</h3>
+    <ul>
+      <li>Height is time, not altitude. One year is as tall as about 58 km on the floor.</li>
+      <li>The lines are judgments made each week, and the tools behind them have changed since 2000. Compare the shapes with that in mind.</li>
+      <li>Drought does not stop at the edge of the block. The maps here end at the basins, the coast and the borders.</li>
+      <li>A connected drought in the text means cells at D3 or worse that touch side by side or from one week to the next, on a 6 km grid. It describes the drawings, not a separate climate event.</li>
+      <li>The thin columns off California are the Channel Islands.</li>
+      <li>A core sample reads one 2 km cell. The class there can differ from conditions on a given farm or street.</li>
+    </ul>
+    <h3>Sources</h3>
+    <p>The U.S. Drought Monitor is jointly produced by the National Drought Mitigation Center at the University of Nebraska-Lincoln, the U.S. Department of Agriculture, the National Oceanic and Atmospheric Administration and NASA. Data courtesy of NDMC, via <a href="https://droughtmonitor.unl.edu/">droughtmonitor.unl.edu</a>.</p>
+    <p>Basins: USGS Watershed Boundary Dataset. State lines, coast and city locations: U.S. Census Bureau. Map projection: Contiguous USA Albers equal area.</p>
+  </dialog>
+</div>
+<script type="module" src="/projects/drought-block/main.js"></script>
+</body>
+</html>
