@@ -48,3 +48,36 @@ test("frequent service shrinks in the evening, in the model and in the resident 
   assert.equal(plan.tiers("weekday", 20).fifteen.size, 72);
   assert.ok(clock.weekday[20][1] < clock.weekday[12][1] / 3);
 });
+
+// Two stops on one line, 100 and 700 m away. Trip 0 passes the far stop first.
+const small = departures => {
+  const data = { stops: ["far", "near"], signs: [["1", "3", "Downtown"]], tripSign: [0, 0, 0] };
+  for (const day of ["weekday", "saturday", "sunday"]) {
+    data[`${day}Stop`] = [0, 1]; data[`${day}Size`] = departures.map(d => d.length);
+    data[`${day}Time`] = Uint32Array.from(departures.flat(), ([time, trip]) => time | trip << 17);
+  }
+  return schedule(data);
+};
+const reach = [[0, 700], [1, 100]], hour = 12 * 3600;
+
+test("the list gives the soonest trip, from the shortest walk to it", () => {
+  const [only, ...rest] = small([[[hour + 900, 0], [hour + 1800, 1]], [[hour + 1000, 0], [hour + 1900, 1]]]).next("weekday", hour, reach);
+  assert.deepEqual([only.stop, only.time, rest.length], [1, hour + 1000, 0]);
+});
+
+test("a departure that leaves during the walk is not offered", () => {
+  const plan = small([[[hour + 500, 0]], [[hour + 60, 1], [hour + 2000, 2]]]);
+  assert.deepEqual(plan.next("weekday", hour, reach).map(f => [f.stop, f.time]), [[1, hour + 2000]]);
+  assert.equal(small([[[hour + 500, 0]], [[hour + 60, 1]]]).next("weekday", hour, reach).length, 0);
+});
+
+test("an hour runs up to its end, and 10 and 15 minutes are different limits", () => {
+  const every = minutes => Array.from({ length: 12 }, (_, i) => [hour - 1800 + i * minutes * 60, 0]);
+  const { any, fifteen, ten } = small([every(12), [[hour + 3600, 1]]]).tiers("weekday", 12);
+  assert.deepEqual([[...any], [...fifteen], [...ten]], [[0], [0], []]);
+});
+
+test("a walk does not start on a path that touches nothing else", () => {
+  const data = { a: [0, 1, 3], b: [1, 2, 4], length: [50, 50, 10], x: [0, 50, 100, 40, 50], y: [0, 0, 0, 5, 5], sx: [], sy: [], count: [0, 0, 0] };
+  assert.equal(network(data, 1).snap(45, 6).edge, 0);
+});

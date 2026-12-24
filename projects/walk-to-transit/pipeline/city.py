@@ -91,20 +91,23 @@ def network(work, stops, ids):
 
 
 def schedule(stops, routes, days, ids, stop_node):
-  """For each day: groups of departures from a stop toward the same next stop, as seconds with a sign number above bit 17."""
-  signs, at, arrays = {}, {s: i for i, s in enumerate(ids)}, {}
+  """For each day: groups of departures from a stop toward the same next stop, as seconds with a trip number above bit 17."""
+  signs, trips, at, arrays = {}, {}, {s: i for i, s in enumerate(ids)}, {}
   for day, groups in days.items():
     owner, size, deps = [], [], []
     for (s, _), d in sorted(groups.items(), key=lambda g: at.get(g[0][0], -1)):
       if s in at:
         owner.append(at[s]); size.append(len(d))
-        deps += [round(t * 60) | signs.setdefault(sign, len(signs)) << 17 for t, sign in d]
+        deps += [round(t * 60) | trips.setdefault(trip, len(trips)) << 17 for t, trip in d]
     arrays |= {f"{day}Stop": np.array(owner, np.uint16), f"{day}Size": np.array(size, np.uint16), f"{day}Time": np.array(deps, np.uint32)}
+  assert len(trips) < 1 << 15, "too many trips for 15 bits"
+  arrays["tripSign"] = np.array([signs.setdefault((route, head), len(signs)) for route, head, _ in trips], np.uint16)
   x, y = grid(*to.transform([float(stops[s]["stop_lon"]) for s in ids], [float(stops[s]["stop_lat"]) for s in ids]))
-  rail = {s for g in days.values() for (s, _), d in g.items() if any(routes[r]["route_type"] != "3" for _, (r, _) in d)}
+  rail = {s for g in days.values() for (s, _), d in g.items() if any(routes[r]["route_type"] != "3" for _, (r, _, _) in d)}
   head = {"signs": [[routes[r]["route_short_name"], routes[r]["route_type"], head] for r, head in signs],
           "stops": [stops[s]["stop_name"].strip() for s in ids], "rail": [int(s in rail) for s in ids]}
   pack("stops.bin.gz", head, {"node": np.array(stop_node, np.uint32), "x": x.astype(np.int32), "y": y.astype(np.int32), **arrays})
+  print("trips", len(trips))
 
 
 def rings(geometry, least=0, tolerance=1):
@@ -179,7 +182,7 @@ def main(work, part):
   if part == "background":
     return background(work)
   stops, routes, _ = service.load(work)
-  _, _, days = service.load(work, sign=lambda t: (t["route_id"], t["trip_headsign"].strip()))
+  _, _, days = service.load(work, sign=lambda t: (t["route_id"], t["trip_headsign"].strip(), t["trip_id"]))
   ids = sorted({s for g in days.values() for s, _ in g})
   ids, nodes = network(work, stops, ids)
   schedule(stops, routes, days, ids, nodes)

@@ -132,7 +132,7 @@ export function schedule(data) {
   for (const day of ["weekday", "saturday", "sunday"]) {
     const owner = data[`${day}Stop`], size = data[`${day}Size`], raw = data[`${day}Time`], groups = [], byStop = data.stops.map(() => []);
     for (let g = 0, at = 0; g < owner.length; at += size[g++]) {
-      const part = raw.subarray(at, at + size[g]), group = { stop: owner[g], times: part.map(v => v & 131071), signs: part.map(v => v >>> 17) };
+      const part = raw.subarray(at, at + size[g]), group = { stop: owner[g], times: part.map(v => v & 131071), trips: part.map(v => v >>> 17) };
       groups.push(group); byStop[owner[g]].push(group);
     }
     days[day] = { groups, byStop };
@@ -152,17 +152,22 @@ export function schedule(data) {
     }
     return cache.get(key);
   }
-  // What a person can still catch: reach is [stop, meters]. One line for each route and direction, soonest first.
+  // What a person can still catch: reach is [stop, meters]. For each route and direction, the soonest trip, from the
+  // shortest walk among the stops where that trip can be caught.
   function next(day, now, reach, within = 3600) {
-    const best = new Map();
-    for (const [stop, meters] of reach) for (const { times, signs } of days[day].byStop[stop]) {
-      for (let i = 0; i < times.length; i++) {
-        if (times[i] < now + meters / PACE) continue;
-        if (times[i] > now + within) break;
-        const old = best.get(signs[i]);
-        if (!old || times[i] < old.time || (times[i] === old.time && meters < old.meters)) best.set(signs[i], { sign: signs[i], stop, meters, time: times[i] });
+    const trips = new Map(), best = new Map();
+    for (const [stop, meters] of reach) for (const group of days[day].byStop[stop]) for (let i = 0; i < group.times.length; i++) {
+      const time = group.times[i], trip = group.trips[i];
+      if (time < now + meters / PACE) continue;
+      if (time > now + within) break;
+      const old = trips.get(trip);
+      if (!old) trips.set(trip, { sign: data.tripSign[trip], stop, meters, time, first: time });
+      else {
+        old.first = Math.min(old.first, time);
+        if (meters < old.meters) Object.assign(old, { stop, meters, time });
       }
     }
+    for (const t of trips.values()) if (!(best.get(t.sign)?.first <= t.first)) best.set(t.sign, t);
     return [...best.values()].sort((m, n) => m.time - n.time);
   }
   return { tiers, next };

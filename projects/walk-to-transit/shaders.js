@@ -64,8 +64,8 @@ void main() {
   c.rgb = mix(c.rgb, uPaper, .62 * uFocus);
   if (uFocus > 0. && door <= min(uWalk, 800.)) {
     float front = smoothstep(90., 0., uWalk - door) * step(uWalk, 830.);
-    vec3 ink = mix(vec3(.10, .10, .20), vec3(1., .95, .82), uNight);
-    c = vec4(mix(c.rgb, mix(ink, vec3(.93, .36, .16), front), uFocus), 1.);
+    vec3 ink = mix(vec3(.76, .27, .09), vec3(1., .95, .82), uNight);
+    c = vec4(mix(c.rgb, mix(ink, vec3(1., .55, .25), front), uFocus), 1.);
   }
   gl_FragColor = vec4(c.rgb, c.a * inside(vAt) * (1. - smoothstep(vHalf, 1., abs(vSide))));
 }`;
@@ -83,7 +83,7 @@ void main() {
 }`;
 
 export const stopVertex = `
-attribute float aTier, aWalk; uniform float uSharp, uWalk, uFocus; varying float vTier, vOn; 
+attribute float aTier, aWalk; uniform float uSharp, uWalk, uFocus; varying float vTier, vOn;
 void main() {
   vTier = aTier; vOn = uFocus * step(aWalk, min(uWalk, 800.));
   vec3 p = position; p.y = mix(.03, .55, vOn);
