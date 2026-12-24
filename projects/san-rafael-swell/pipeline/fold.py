@@ -19,6 +19,7 @@ import numpy as np
 from scipy.ndimage import map_coordinates
 from scipy.sparse import coo_matrix, diags, eye, kron
 from scipy.sparse.linalg import splu
+from scipy.spatial import cKDTree
 import shapely
 
 from frame import GROUPS, WIDE
@@ -144,10 +145,12 @@ def predict(R, C, points):
 
 def held_out(args):
   points, fold = args
-  # Leave out whole 10 km squares, so no close neighbor gives the answer away.
+  # Leave out whole 10 km squares, and score only the points more than 2 km from any point that stays.
   square = (points[:, 1] // 10000 * 7 + points[:, 2] // 10000 * 3).astype(int) % 5
   test = square == fold
   R, C = fit(points[~test])
+  far = cKDTree(points[~test, 1:3]).query(points[test, 1:3])[0] > 2000
+  test[test] = far
   return np.column_stack([points[test, 0], points[test, 3] - predict(R, C, points[test])])
 
 

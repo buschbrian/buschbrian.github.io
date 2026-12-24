@@ -12,18 +12,21 @@ This note records the decisions and checks behind [the 3D scene](/projects/san-r
 - **The stop at the Mancos Shale.** The Mesaverde Group and younger rock near the plateau are drawn where they are today, but are not put back over the dome. Some of that rock was laid down while the Swell was rising, so a simple stack would be wrong.
 - **How the ground wears away is drawn.** A level surface sinks and slowly takes the shape of today's ground. It gives the right rings of rock, but it is not a model of erosion.
 - **Height.** The page opens at twice the true height and the cut opens at four times. The true height is one button away.
+- **Small screens.** They average the ground to 50 m cells to save memory. Larger screens use 25 m.
 - **Data in the repository.** The grids take 8 MB in three files, so nothing loads from Cloudflare R2.
 
 ## Results of the checks
 
 | Check | Result |
 |---|---|
-| Contacts in 10 km squares left out of the fit, 14 layers | Median miss 17 to 45 m; nine in ten within 66 to 226 m |
+| Contacts in 10 km squares left out of the fit, more than 2 km from any point used, 14 layers | Median miss 25 to 54 m; nine in ten within 86 to 232 m |
 | Base of the Chinle contours, not used in the test fit | Median miss 19 m, bias 5 m, 2,634 points |
 | Top of the Navajo contours, not used in the test fit | Median miss 63 m, bias -50 m, 5,115 points |
 | Same Navajo contours within 2 km of a mapped contact | Median bias -15 m |
 | Layer at the ground on bare rock | Same as the map for 87%, within one layer for 99.8% |
 | Rock missing up to the top of the Mancos Shale | About 2,460 cubic miles, up to 7,800 feet |
+
+The smoothing was chosen with the same left-out squares, so those misses may be slightly low for new ground.
 
 The Navajo contours fit worse in the southeast desert, where the rock is buried and only the contours describe it. The final fit uses them, so that part follows the published lines.
 
