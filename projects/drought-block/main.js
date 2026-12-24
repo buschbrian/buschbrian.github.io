@@ -1,18 +1,22 @@
 const $ = (id) => document.getElementById(id);
-const launch = $("launch"), status = $("status");
+const launch = $("launch"), status = $("status"), loading = $("loading");
 launch.hidden = false;
 const ask = new URLSearchParams(location.search);
 
 async function open(focus) {
   launch.disabled = true;
   status.textContent = "Loading the scene…";
+  loading.value = 0;
+  loading.hidden = false;
   try {
     const { start } = await import("./viewer.js");
-    await start((share) => { status.textContent = `Stacking the maps… ${Math.round(share * 100)}%`; });
+    await start((share) => { status.textContent = "Stacking the maps…"; loading.value = share; });
+    loading.hidden = true;
     $("intro").hidden = true;
     if (focus) $("view").focus({ preventScroll: true });
   } catch (error) {
     console.error(error);
+    loading.hidden = true;
     $("experience").hidden = true;
     $("intro").hidden = false;
     // A dropped connection arrives as a TypeError with the browser's own wording.

@@ -15,6 +15,9 @@ This note records the decisions and checks behind [the 3D scene](/projects/droug
 - **Ray marching, not a mesh.** The block is a 3D texture that the graphics card steps through, so the class and the week can change on every frame. The picture sharpens over 64 frames when it stops moving.
 - **The explorer has less.** It has the class buttons and the time cut, and uses the phone-sized block. It reads the same files and adds none.
 
+- **The view stays where it is put.** The first version gave the camera controls their tilt limits upside down, so any click or drag swung the view down to the horizon. The limits are angles of the line of sight from straight up.
+- **The chart is the slider.** The band behind it, and the line beside the years, mark the dates of the mass in the text.
+
 ## Sources
 
 | Data | Source |
