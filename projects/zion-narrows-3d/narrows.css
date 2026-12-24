@@ -58,7 +58,7 @@
 #sliders > div { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; min-height: 28px; }
 #sliders output { min-width: 5.6em; font-weight: 650; text-align: right; }
 
-.canyon #caption { position: absolute; box-sizing: border-box; width: max-content; top: auto; bottom: 252px; }
+.canyon #caption { position: absolute; pointer-events: none; box-sizing: border-box; width: max-content; top: auto; bottom: 252px; }
 .canyon.shot .hud, .canyon.shot #labels, .canyon.shot #caption { display: none !important; }
 .canyon.shot #view:focus-visible { outline: none; }
 
