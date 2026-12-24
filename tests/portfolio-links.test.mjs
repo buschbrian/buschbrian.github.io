@@ -112,6 +112,7 @@ test("Interactive maps and standalone 3D apps appear in the Projects catalog", (
     "/projects/mule-deer-migration/",
     "/projects/four-rivers/",
     "/projects/moab-exposure/",
+    "/projects/san-rafael-swell/",
     "/projects/wildfire-starts/",
     "/projects/wasatch-avalanches/",
     "/projects/great-salt-lake-sculpture/",

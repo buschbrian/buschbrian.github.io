@@ -1,0 +1,213 @@
+import { FT, FULL, TODAY, load, restored, stateAt } from "./model.js";
+import { LABELS, PLACES, ROCK, story } from "./places.js";
+import { ease, stage } from "./scene.js";
+
+const get = id => document.getElementById(id), whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const small = matchMedia("(max-width: 900px)"), asked = new URLSearchParams(location.search);
+const make = (name, more, ...inside) => { const e = Object.assign(document.createElement(name), more); e.append(...inside); return e; };
+const round = (value, step) => whole.format(Math.round(value / step) * step);
+let view, data, time = TODAY, back = null, playing = false, cut = null, place = PLACES[0], restoring = 0;
+
+function say() {
+  const [name, when, text] = story(time);
+  const layer = back === null ? null : ROCK[back];
+  get("stage").textContent = layer ? layer[0] + " put back" : name;
+  get("when").textContent = layer ? about(back) : when || "Drag back in time, or choose a layer to put back";
+  get("title").textContent = back === null && time < TODAY ? name : place.title;
+  get("text").textContent = back === null && time < TODAY ? text : place.text;
+  get("time").setAttribute("aria-valuetext", name + (when ? ", " + when.toLowerCase() : ""));
+  document.querySelectorAll("#column button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.layer === back)));
+  get("today").disabled = back === null && time === TODAY;
+}
+function about(k) {
+  const { cubicMiles, most } = data.info.gone[k];
+  return `About ${cubicMiles < 100 ? round(cubicMiles, 5) : round(cubicMiles, 10)} cubic miles of rock, up to ${round(most / FT, 100)} feet thick`;
+}
+
+function setTime(value, fromSlider) {
+  time = Math.min(TODAY, Math.max(0, value));
+  back = null;
+  if (!fromSlider) get("time").value = Math.round(time * 1000);
+  view.setState(stateAt(time, data.info.thickness));
+  say();
+}
+function finish() {
+  playing = false;
+  get("play").textContent = "Play the story";
+}
+function halt() {
+  view.stop();
+  finish();
+}
+function play() {
+  if (playing) return halt();
+  halt();
+  playing = true;
+  get("play").textContent = "Stop";
+  get("tip").hidden = true;
+  const from = time >= TODAY - .01 || back !== null ? 0 : time, camera = view.pose(), to = cut === null ? view.home(-28, 25) : camera;
+  view.animate((TODAY - from) * 7, t => {
+    if (cut === null && t < .12) view.place(view.between(camera, to, ease(t / .12)));
+    setTime(from + (TODAY - from) * t);
+  }, finish);
+}
+// Put one layer after another back on today's ground.
+function putBack(k) {
+  halt();
+  document.body.classList.remove("open");
+  get("show").setAttribute("aria-expanded", "false");
+  if (back === k) return setTime(TODAY);
+  const from = back === null ? null : restoring;
+  back = k;
+  if (time !== TODAY) { time = TODAY; get("time").value = TODAY * 1000; }
+  say();
+  const start = from ?? 0;
+  view.animate(Math.min(2.6, .7 + Math.abs(k - start) * .16), t => {
+    restoring = start + (k - start) * ease(t);
+    view.setState(restored(restoring));
+  });
+}
+
+function setCut(value) {
+  cut = value;
+  view.setCut(value);
+  const on = value !== null;
+  get("cut").setAttribute("aria-pressed", String(on));
+  get("cut-at").hidden = !on;
+  if (on) get("where-cut").value = Math.round(value * 1000);
+}
+// The layers are thin next to the width of the Swell, so the cut opens with more height.
+function toggleCut() {
+  halt();
+  if (cut !== null) {
+    setCut(null);
+    if (view.uniforms.uLift.value === 4) scale(2);
+    return;
+  }
+  const from = view.uniforms.uLift.value, lift = 4;
+  view.uniforms.uLift.value = lift;
+  const to = view.home(24, 22, .36);
+  view.uniforms.uLift.value = from;
+  setCut(.02);
+  mark(lift);
+  view.go(to, 2.4, t => {
+    view.uniforms.uLift.value = from + (lift - from) * t;
+    setCut(.02 + .34 * t);
+  });
+}
+const mark = factor => document.querySelectorAll("#scale button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.lift === factor)));
+function tone(elevation) {
+  const from = view.uniforms.uTone.value, to = elevation ? 1 : 0;
+  get("rock").setAttribute("aria-pressed", String(!elevation));
+  get("elevation").setAttribute("aria-pressed", String(elevation));
+  document.body.classList.toggle("tinted", elevation);
+  halt();
+  view.animate(.5, t => { view.uniforms.uTone.value = from + (to - from) * t; });
+}
+function scale(factor) {
+  const from = view.uniforms.uLift.value;
+  mark(factor);
+  halt();
+  view.animate(.7, t => { view.uniforms.uLift.value = from + (factor - from) * ease(t); });
+}
+function visit(id, quick) {
+  place = PLACES.find(p => p.id === id) || PLACES[0];
+  halt();
+  if (cut !== null) {
+    setCut(null);
+    view.uniforms.uLift.value = 2;
+    mark(2);
+  }
+  setTime(TODAY);
+  document.querySelectorAll("#places button").forEach(b => b.dataset.place === place.id ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current"));
+  const to = place.view ? view.spot(place) : view.home();
+  if (quick) view.place(to); else view.go(to);
+  history.replaceState(null, "", place === PLACES[0] ? location.pathname : "?place=" + place.id);
+}
+
+function tip(spot, x, y) {
+  const box = get("tip");
+  box.hidden = !spot;
+  if (!spot) return;
+  const ground = data.ground(spot.x, spot.y), today = back === null && time === TODAY, bare = spot.top - ground.h < 5;
+  const k = !spot.face && today || !spot.face && bare && back !== null ? ground.rock : data.layerAt(spot.h - (spot.face ? 0 : 2), spot.x, spot.y);
+  const lines = [ROCK[k][2]];
+  if (today || back !== null) {
+    if (!spot.face) lines.push(`Ground at ${whole.format(ground.h / FT)} ft today`);
+    const missing = data.topOf(FULL, spot.x, spot.y) - ground.h;
+    if (missing > 60 && !spot.face) lines.push(`About ${round(missing / FT, 100)} ft of rock is gone above it`);
+    if (spot.face) lines.push(spot.h > 0 ? `${round(spot.h / FT, 100)} ft above sea level` : `${round(-spot.h / FT, 100)} ft below sea level`);
+  } else if (time < 1) k > 12 && lines.splice(0);
+  box.replaceChildren(make("strong", { textContent: ROCK[k][0] }), ...lines.filter(Boolean).map(textContent => make("span", { textContent })));
+  box.style.left = Math.min(x + 16, innerWidth - 260) + "px";
+  box.style.top = Math.min(Math.max(70, y - 20), innerHeight - 130) + "px";
+}
+
+// Tell the scene which part of the window no panel covers.
+function layout() {
+  const card = get("card").getBoundingClientRect(), deck = get("deck").getBoundingClientRect(), column = get("column").getBoundingClientRect(), wide = !small.matches;
+  view.room({ left: wide ? card.right + 24 : 14, right: wide ? column.left - 24 : innerWidth - 14, top: wide ? 78 : card.bottom + 14, bottom: deck.top - 18 });
+}
+
+function column() {
+  const { thickness } = data.info, list = get("layers");
+  for (let k = 14; k >= 0; k--) {
+    const swatch = make("i", {}), name = make("span", { textContent: ROCK[k][0] });
+    swatch.style.background = "#" + ROCK[k][1];
+    const feet = k && k < 13 ? make("small", { textContent: round(thickness[k - 1] / FT, 10) + " ft" }) : "";
+    const row = k && k <= FULL ? make("button", { type: "button", title: "Put the rock back up to the top of this layer" }, swatch, name, feet) : make("p", {}, swatch, name, feet);
+    if (k && k <= FULL) {
+      row.dataset.layer = k;
+      row.onclick = () => putBack(k);
+    }
+    row.style.setProperty("--thick", Math.round(18 + Math.sqrt(k && k < 14 ? thickness[k - 1] : 250) * .42) + "px");
+    list.append(row);
+  }
+  for (const k of [15, 16]) {
+    const swatch = make("i", {});
+    swatch.style.background = "#" + ROCK[k][1];
+    get("cover").append(make("p", {}, swatch, make("span", { textContent: ROCK[k][0] })));
+  }
+}
+
+async function start() {
+  data = await load();
+  await new Promise(requestAnimationFrame);
+  view = stage(get("map"), data, { small: small.matches, hovered: tip, touched: () => { if (playing) finish(); get("tip").hidden = true; } });
+  column();
+  for (const p of PLACES) {
+    const button = make("button", { type: "button", textContent: p.name });
+    button.dataset.place = p.id;
+    button.onclick = () => visit(p.id);
+    get("places").append(button);
+  }
+  for (const label of LABELS) view.tag(...label);
+  get("time").oninput = event => { halt(); setTime(event.target.value / 1000, true); };
+  get("where-cut").oninput = event => { halt(); setCut(event.target.value / 1000); };
+  get("play").onclick = play;
+  get("today").onclick = () => { halt(); setTime(TODAY); };
+  get("cut").onclick = toggleCut;
+  get("rock").onclick = () => tone(false);
+  get("elevation").onclick = () => tone(true);
+  document.querySelectorAll("#scale button").forEach(b => { b.onclick = () => scale(+b.dataset.lift); });
+  get("in").onclick = () => { halt(); view.zoom(.72); };
+  get("out").onclick = () => { halt(); view.zoom(1.38); };
+  get("reset").onclick = () => visit(place.id);
+  get("show").onclick = () => { const open = document.body.classList.toggle("open"); get("show").setAttribute("aria-expanded", String(open)); };
+  get("about").onclick = () => get("details").showModal();
+  get("close").onclick = () => get("details").close();
+  addEventListener("resize", layout);
+  document.addEventListener("visibilitychange", () => { if (document.hidden && playing) halt(); });
+  setTime(TODAY);
+  layout();
+  visit(asked.get("place"), true);
+  get("load").hidden = true;
+  document.body.classList.add("ready");
+  window.swell = { view, data, setTime, putBack, setCut, visit, tone, scale };
+}
+start().catch(error => {
+  console.error(error);
+  document.body.classList.add("failed");
+  get("load").hidden = false;
+  get("load").replaceChildren("The 3D map could not open here. ", make("a", { href: "/notes/shading-the-san-rafael-swell/", textContent: "The Day 27 map shows the same ground." }));
+});
