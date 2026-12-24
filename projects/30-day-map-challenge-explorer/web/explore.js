@@ -686,7 +686,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     hub.portals.push(p); allPortals.push(p);
   });
   beaconGeo.attributes.aLive.needsUpdate = true;
-  hub.title.note = `Lit cards are portals: Days ${LIVE.slice(0, -1).join(', ')} and ${LIVE.at(-1)}. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
+  hub.title.note = `The ${LIVE.length} lit cards are portals. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
   dress(1, w01);
 
   // ---------------- camera, controls, rendering ----------------
@@ -770,6 +770,28 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (worlds[p.day.day]) link(p, worlds[p.day.day], worlds[p.day.day].view, p.fit);   // the rest link once built
   }
 
+  // Only the last few worlds keep their buffers and textures on the graphics card. Three.js sends the others again
+  // from memory when they are next drawn.
+  const KEEP = 4, onCard = [];
+  const shared = new Set([...tilesReal, ...tilesFlat, realGeo, reliefTex, normTex, rimTex, dummy]);
+  function release(w) {
+    const drop = (x) => { if (x && !shared.has(x) && !x.isRenderTargetTexture) x.dispose(); };
+    w.scene.traverse((o) => {
+      drop(o.geometry);
+      if (o.isInstancedMesh) o.dispose();
+      for (const m of [o.material ?? []].flat()) {
+        for (const v of [...Object.values(m), ...Object.values(m.uniforms ?? {}).map((u) => u?.value)].flat()) if (v?.isTexture) drop(v);
+      }
+    });
+  }
+  function drawn(w) {
+    if (w === hub || onCard[0] === w) return;
+    const i = onCard.indexOf(w);
+    if (i >= 0) onCard.splice(i, 1);
+    onCard.unshift(w);
+    if (onCard.length > KEEP) release(onCard.splice(onCard.findLastIndex((v) => v !== active), 1)[0]);
+  }
+
   // Fat-line widths are given in CSS pixels, so their resolution is the target's size in CSS pixels.
   // (Fat lines need no resolution from here: LineSegments2.onBeforeRender sets it to the canvas size on every draw.)
   function renderWorld(w, camera, target, wpx, hpx) {
@@ -781,6 +803,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (flight) near = minNear;   // flying up to and through a card: never clip it before the crossing
     near = Math.max(near, minNear);
     if (Math.abs(camera.near - near) > near * 0.02 || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
+    drawn(w);
     if (w.beforeRender) w.beforeRender(camera, renderer, wpx, hpx);
     w.sky.position.copy(camera.position);
     renderer.setRenderTarget(target);
@@ -796,6 +819,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     pcam.updateProjectionMatrix();
     oblique(pcam, _fw.set(0, 0, -1).applyQuaternion(p.A.q), p.A.p);
     for (const q of allPortals) { q.mat.uniforms.view.value = dummy; q.mat.uniforms.linked.value = 0; }
+    drawn(w);
     if (w.beforeRender) w.beforeRender(pcam, renderer, rtPortal.width, rtPortal.height);
     w.sky.position.copy(pcam.position);
     renderer.setRenderTarget(rtPortal);

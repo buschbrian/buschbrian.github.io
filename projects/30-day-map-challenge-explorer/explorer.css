@@ -59,6 +59,7 @@ select option { background: #141a2e; }
 .hub-live { width: 100%; text-align: left; text-transform: none; letter-spacing: normal; font-stretch: 100%;
   font-size: 13px; font-weight: 400; background: transparent; border: 1px solid transparent; padding: 4px 6px;
   border-radius: 6px; backdrop-filter: none; }
+@media (pointer: fine) { .hub-live { font-size: 12.5px; line-height: 1.25; margin: 1px 0; padding: 2px 6px; } }
 .hub-live:hover, .hub-live:focus-visible { background: rgba(255, 199, 154, .12); border-color: rgba(255, 199, 154, .45); color: var(--paper); }
 .row > span { min-width: 0; }
 #panel select { max-width: 100%; }
@@ -138,7 +139,7 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
 :is(#back, .scene-note):focus-visible { outline: 2px solid var(--warm); outline-offset: 2px; }
 [data-day] #experience #title { padding: 12px 16px; color: var(--paper); text-shadow: none; background: var(--glass); border: 1px solid var(--rule); border-radius: 10px; }
 [data-day] #experience #title .theme { color: var(--warm); }
-[data-day] #scene-name:focus { outline: none; }
+#scene-name:focus { outline: none; }
 [data-day] #intro picture::after { background: linear-gradient(35deg, rgba(11,15,28,.95) 0%, rgba(11,15,28,.82) 38%, transparent 74%); }
 [data-day] #intro-copy .hint { margin: 12px 0 0; }
 [data-day] #title { box-sizing: border-box; }
