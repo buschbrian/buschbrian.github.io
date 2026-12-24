@@ -214,7 +214,7 @@ export default async function build(ctx) {
   // ---- view: the whole block, fitted to the part of the window that no panel covers ----
   function fit() {
     const W = innerWidth, H = innerHeight, phone = W <= 720;
-    const free = phone ? { left: 6, right: W - 6, top: 240, bottom: H * 0.64 - 40 } : { left: 30, right: W - 340, top: 90, bottom: H - 110 };
+    const free = phone ? { left: 6, right: W - 6, top: 240, bottom: H * 0.64 - 40 } : { left: 30, right: W - 366, top: 90, bottom: H - 110 };
     const cam = new THREE.PerspectiveCamera(34, W / H, 1, 2000), turn = 24 * RAD, pitch = (phone ? 34 : 20) * RAD;
     const out = new THREE.Vector3(-Math.sin(turn) * Math.cos(pitch), Math.sin(pitch), Math.cos(turn) * Math.cos(pitch));
     const d = near + (far - near) * CUT / 1000, [x0, z0, x1, z1] = cutEnds(d);
