@@ -100,6 +100,19 @@ def recipe(name, data):
     return lidar(data, [0, read("explore/day14.json")["near"]["tiles"][Path(name).stem[1:]]])
   if name.startswith("explore/day25/"):
     return splats(data, read("explore/day25/day25.json")["kinds"][Path(name).stem[6:]]["n"])
+  if name in ("explore/day24-heights.bin", "explore/day24-runoff.bin", "explore/day24-basins.bin"):
+    cols = read("explore/day24.json")["grid"]["cols"]
+    if name.endswith("heights.bin"):
+      return grid(data, "u2", cols)
+    a = np.frombuffer(data, "u1").reshape(-1, 1)
+    return len(a), None, [field(a, "u1", delta=False)]
+  if name == "explore/day24-streams.bin":
+    a = np.frombuffer(data, "<f4").reshape(-1, 2)
+    return len(a), None, [field(a, "f4", .01)]
+  if name == "explore/day24-reaches.bin":
+    n = read("explore/day24.json")["reaches"]
+    kinds = [("f4", 1), ("f4", .1), ("f4", .1), ("f4", .01), ("f4", .001), ("u2", None), ("u2", None), ("u2", None), ("u2", None), ("u1", None)]
+    return n, None, [field(a, kind, step) for a, (kind, step) in zip(columns(data, n, *((kind, 1) for kind, _ in kinds)), kinds)]
   raise SystemExit("No recipe for " + name)
 
 

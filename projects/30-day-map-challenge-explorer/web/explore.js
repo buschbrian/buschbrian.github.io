@@ -23,6 +23,8 @@ const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 
 
 // Single scenes that bring their own ground, so they load none of the West.
 const OWN_GROUND = [5, 6];
+// Scenes that shade the West themselves, so on their own page they do not load its picture.
+const OWN_LIGHT = [24];
 
 const $ = (id) => document.getElementById(id);
 const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
@@ -196,7 +198,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     getJson(XB + "assets/days.json"),
     west && buffer("assets/heights.bin"),
     west && buffer("assets/explore/utah-mask.bin"),
-    west ? picture("assets/relief.webp") : dummy,
+    west && !(solo && OWN_LIGHT.includes(startDay)) ? picture("assets/relief.webp") : dummy,
     !solo && buffer("assets/paper.bin"),
     document.fonts.load("600 20px Bahn"),
   ]);

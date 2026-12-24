@@ -1,389 +1,457 @@
-// Day 24, Network: where a raindrop in Utah ends up. Every NHDPlus V2 flowline in Utah, coloured by where its water
-// ends up and drawn wider for more mean annual flow; lakes filled as on the card (their drainage's colour over the land);
-// the card's grey context rivers past the state line. Hover a stream for its name, flow and river miles still to go;
-// click it to follow the water downstream to its end; the legend isolates a destination. Moving dots show the
-// direction water runs along the network: their speed and density step with flow class and are illustrative only.
-// Data: src/explore_prep_day24.py (the posted map's own prepare(), shares and exit miles asserted).
-// Asked for as soon as the page opens on this day, before the shared terrain is ready.
-export const files = ["assets/explore/day24-net.json", "assets/explore/day24-net.bin"];
+// Day 24, Network: where a raindrop in Utah ends up. Every stream in Utah as NHDPlus V2 has it, colored by the place where
+// its water ends and wider for more mean annual flow, on 300 m ground. The streams go on through the reservoirs and past
+// the state line, to the end of the data. A press lets a drop fall: it runs downhill to a stream, then to the end.
+// Data: scripts/map-challenge-explorer/day24_streams.py.
+import { makeGround } from "./day24-ground.js";
+import { makeDrops, makeStreams } from "./day24-water.js";
+
+export const files = ["assets/explore/day24.json", "assets/explore/day24-heights.bin", "assets/explore/day24-runoff.bin", "assets/explore/day24-basins.bin", "assets/explore/day24-streams.bin", "assets/explore/day24-reaches.bin"];
+
+const MILE = 0.621371, STREAM = 8, OUT = 8;   // OUT: added to the basin of a cell outside Utah
+const DR = [0, 1, 1, 1, 0, -1, -1, -1], DC = [1, 1, 0, -1, -1, -1, 0, 1];   // the eight ways down from a cell
+const END = { gulf: "the Mexico border, on the way to the Gulf of California", pacific: "the Pacific Ocean", gsl: "Great Salt Lake", sevier: "Sevier Lake", closed: "a desert sink" };
+const RIVERS = ["Green River", "Colorado River", "San Juan River", "Sevier River", "Bear River", "Weber River", "Provo River", "Virgin River", "Escalante River",
+  "Raft River", "Price River", "San Rafael River", "Dirty Devil River", "Duchesne River", "White River", "Jordan River", "Beaver River", "Paria River", "Fremont River", "Snake River", "Columbia River"];
+const LAKES = ["Great Salt Lake", "Lake Powell", "Sevier Lake", "Utah Lake", "Bear Lake", "Flaming Gorge Reservoir", "Strawberry Reservoir"];
 
 export default async function build(ctx) {
-  const { THREE, makeWorld, viewOf, look, surf, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
-  const meta = await json(XB + 'assets/explore/day24-net.json');
-  const buf = await ctx.buffer('assets/explore/day24-net.bin');
-  const XY = new Float32Array(buf, 0, meta.vertices * 2);
-  const PT = new Int32Array(buf, meta.vertices * 8, meta.parts * 3);
-  const rows = meta.rows, NF = rows.length, NP = meta.parts;
-  const NAME = 0, DEST = 1, CLS = 2, DOWN = 3, FLOW = 4, PATH = 5, LEN = 6;
-  const order = meta.order, destCol = order.map((k) => new THREE.Color(meta.colors[k]));
+  const { THREE, makeWorld, viewOf, look, json, buffer, $, fmt } = ctx;
+  const texture = async (path) => new THREE.TextureLoader().loadAsync(XB + path);
+  const [M, heights, runoff, basins, points, reaches, light, lakes] = await Promise.all([json(XB + files[0]), ...files.slice(1).map(buffer),
+    ctx.picture("assets/explore/day24-ground.webp"), texture("assets/explore/day24-lakes.webp")]);
+  light.anisotropy = lakes.anisotropy = 8;
+  const N = M.reaches, V = M.vertices, order = M.order, color = order.map((k) => new THREE.Color(M.colors[k]));
+  const XY = new Float32Array(points), way = new Uint8Array(runoff), basin = new Uint8Array(basins);
+  let at = 0;
+  const take = (Type) => { const a = new Type(reaches, at, N); at += a.byteLength; return a; };
+  const [step, FLOW, PATH, LEN, DAYS] = Array.from({ length: 5 }, () => take(Float32Array));
+  const [COUNT, NAME, TOP, BOTTOM] = Array.from({ length: 4 }, () => take(Uint16Array)), kind = take(Uint8Array);
+  const DEST = kind.map((k) => k & 7), IN = kind.map((k) => k >> 3), DOWN = Int32Array.from(step, (d, i) => i + d < 0 ? -1 : i + d);
 
-  const world = makeWorld({ id: 24, sky: 'night', tint: [0.34, 0.38, 0.44], sat: 0.25, fog: 0.0006, relief: 0.35 });
-  const hv = world.hv;
-  world.view = viewOf(look(25, -60), 760, 0.9);
+  const world = makeWorld({ id: 24, sky: "night", fog: 0.00042, dof: false });
+  const ground = makeGround(ctx, world, M, { heights: new Uint16Array(heights), light, lakes, basins: basin });
+  const G = ground.grid, height = ground.height;
+  const tall = innerHeight > innerWidth;
+  world.view = viewOf(look(tall ? -10 : 75, tall ? -150 : -72), tall ? 1850 : 920, 0.93);
 
-  // ---- streams: each part draped on the mesh (≤1.2 km steps), one fat-line object per flow class ----
-  const MAXSTEP = 1.2, LIFT = 0.05;
-  const DP = [], CUM = [], partStart = new Int32Array(NP), partCount = new Int32Array(NP), partLen = new Float32Array(NP);
-  const segPos = [[], [], [], [], [], []], segFlow = [[], [], [], [], [], []];
-  for (let p = 0; p < NP; p++) {
-    const f = PT[3 * p], v0 = PT[3 * p + 1], n = PT[3 * p + 2], cls = rows[f][CLS];
-    partStart[p] = DP.length / 3;
-    let px = XY[2 * v0], pz = -XY[2 * v0 + 1], py = surf(hv, px, pz) + LIFT, acc = 0;
-    DP.push(px, py, pz); CUM.push(0);
-    for (let i = 1; i < n; i++) {
-      const x = XY[2 * (v0 + i)], z = -XY[2 * (v0 + i) + 1], dx = x - px, dz = z - pz, L = Math.hypot(dx, dz);
-      const k = Math.max(1, Math.ceil(L / MAXSTEP));
-      for (let s = 1; s <= k; s++) {
-        const xx = px + dx * s / k, zz = pz + dz * s / k, yy = surf(hv, xx, zz) + LIFT;
-        const j = DP.length - 3;
-        segPos[cls].push(DP[j], DP[j + 1], DP[j + 2], xx, yy, zz); segFlow[cls].push(f);
-        acc += L / k;
-        DP.push(xx, yy, zz); CUM.push(acc);
-      }
-      px = x; pz = z;
-    }
-    partCount[p] = DP.length / 3 - partStart[p];
-    partLen[p] = acc;
+  // ---- the lines: the reaches, then the state line and the divides between the basins ----
+  const extra = [M.outline, ...M.divides], lines = N + extra.length, total = V + extra.reduce((s, l) => s + l.length / 2, 0);
+  const xy = new Float32Array(total * 2), left = new Float32Array(total).fill(-1), counts = new Uint32Array(lines), starts = new Uint32Array(lines), owner = new Uint16Array(V);
+  xy.set(XY); counts.set(COUNT);
+  for (let i = 0, v = 0; i < lines; i++) {
+    starts[i] = v;
+    if (i >= N) { xy.set(extra[i - N], 2 * v); counts[i] = extra[i - N].length / 2; v += counts[i]; continue; }
+    const n = COUNT[i], last = v + n - 1;
+    left[last] = 0;
+    for (let k = last - 1; k >= v; k--) left[k] = left[k + 1] + Math.hypot(XY[2 * k + 2] - XY[2 * k], XY[2 * k + 3] - XY[2 * k + 1]);
+    const scale = LEN[i] / (left[v] || 1);   // the drawn line is a little simpler than the river
+    for (let k = v; k <= last; k++) { left[k] = left[k] * scale + PATH[i]; owner[k] = i; }
+    v += n;
   }
-  const DPa = new Float32Array(DP), CUMa = new Float32Array(CUM);
-  const lineObjs = [];
-  for (let c = 0; c < 6; c++) {
-    if (!segPos[c].length) continue;
-    const g = new LineSegmentsGeometry();
-    g.setPositions(new Float32Array(segPos[c]));
-    const m = new LineMaterial({ color: 0xffffff, vertexColors: true, linewidth: Math.max(0.7, meta.widths[c] * 1.2), worldUnits: false, fog: true });
-    m.alphaToCoverage = true;
-    const obj = new LineSegments2(g, m); obj.frustumCulled = false;
-    world.scene.add(obj);
-    lineObjs.push({ g, c, flow: Int32Array.from(segFlow[c]) });
-  }
-  segPos.length = 0;
+  const byFlow = [...Array.from(extra, (_, i) => N + i), ...Array.from(FLOW.keys()).sort((a, b) => FLOW[b] - FLOW[a])];
+  const streams = makeStreams(ctx, world, ground, { order: byFlow, starts, counts, xy, left, lines });
+  const drops = makeDrops(ctx, world, ground, streams, 14000);
 
-  // ---- what is lit: everything, one destination, or one traced path ----
-  let iso = -1, trace = null, traceInfo = null, flowOn = !ctx.reducedMotion.matches;
-  const _c = new THREE.Color(), WHITE = new THREE.Color(1, 1, 1);
-  function recolor() {
-    for (const o of lineObjs) {
-      const col = new Float32Array(o.flow.length * 6);
-      for (let s = 0; s < o.flow.length; s++) {
-        const f = o.flow[s], d = rows[f][DEST];
-        _c.copy(destCol[d]);
-        if (trace) { if (trace.has(f)) _c.lerp(WHITE, 0.3); else _c.multiplyScalar(0.16); }
-        else if (iso >= 0 && d !== iso) _c.multiplyScalar(0.12);
-        col[6 * s] = col[6 * s + 3] = _c.r; col[6 * s + 1] = col[6 * s + 4] = _c.g; col[6 * s + 2] = col[6 * s + 5] = _c.b;
-      }
-      o.g.setColors(col);
+  // ---- what is lit: everything, one destination, or the way of one drop ----
+  let iso = -1, drop = null, flowOn = !ctx.reducedMotion.matches;
+  function paint() {
+    const T = streams.table, gray = new THREE.Color("#4a5666"), on = drop && new Set(drop.reaches);
+    for (let i = 0; i < N; i++) {
+      const c = IN[i] || beyond[i] || on?.has(i) ? color[DEST[i]] : gray;
+      let k = IN[i] ? 1.15 : 0.8, w = 0.3 * Math.pow(FLOW[i] + 1, 0.28);
+      if (on) { if (on.has(i)) { k = 1.5; w = Math.max(w * 1.2, 2.2); } else k *= 0.22; }
+      else if (iso >= 0 && DEST[i] !== iso) k *= 0.1;
+      T.set([c.r * k, c.g * k, c.b * k, w], 4 * i);
     }
-    respawnAll();
+    extra.forEach((_, i) => T.set(i ? [0.34, 0.36, 0.40, 0.7] : [0.30, 0.31, 0.33, 0.9], 4 * (N + i)));
+    streams.style.needsUpdate = true;
     world.pickRev = (world.pickRev ?? 0) + 1;
   }
+  // the reaches past the state line that Utah's water goes through
+  const beyond = new Uint8Array(N);
+  for (let i = 0; i < N; i++) if (IN[i]) for (let j = DOWN[i]; j >= 0 && !beyond[j]; j = DOWN[j]) beyond[j] = 1;
 
-  // ---- lakes, filled and (except Great Salt Lake, whose edge would outline the causeways) edged as on the card ----
-  const SUB = 1.5;
-  for (const lake of meta.lakes) {
-    const pos = [];
-    const put = (a) => pos.push(a[0], surf(hv, a[0], -a[1]) + 0.04, -a[1]);
-    const split = (a, b, c, depth) => {
-      const ab = Math.hypot(a[0] - b[0], a[1] - b[1]), bc = Math.hypot(b[0] - c[0], b[1] - c[1]), ca = Math.hypot(c[0] - a[0], c[1] - a[1]);
-      const m = Math.max(ab, bc, ca);
-      if (m <= SUB || depth > 12) { put(a); put(b); put(c); return; }
-      if (m === ab) { const q = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; split(a, q, c, depth + 1); split(q, b, c, depth + 1); }
-      else if (m === bc) { const q = [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2]; split(a, b, q, depth + 1); split(a, q, c, depth + 1); }
-      else { const q = [(c[0] + a[0]) / 2, (c[1] + a[1]) / 2]; split(a, b, q, depth + 1); split(q, b, c, depth + 1); }
-    };
-    for (const rings of lake.polys) {
-      const vec = rings.map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push(new THREE.Vector2(r[i], r[i + 1])); return o; });
-      const all = vec.flat();
-      for (const t of THREE.ShapeUtils.triangulateShape(vec[0], vec.slice(1))) {
-        split([all[t[0]].x, all[t[0]].y], [all[t[1]].x, all[t[1]].y], [all[t[2]].x, all[t[2]].y], 0);
-      }
-      if (lake.edge) ctx.draped(world, rings.map((r) => r.concat(r.slice(0, 2))), { color: meta.colors[lake.dest], px: 1.1, lift: 0.07, maxStep: 1.0 });
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: lake.fill, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
-    world.scene.add(mesh);
-  }
-
-  // ---- context rivers past the state line, grey as on the card ----
-  const byW = {};
-  for (const s of meta.context) (byW[s.w] ??= []).push(s.xy);
-  for (const [w, ls] of Object.entries(byW)) ctx.draped(world, ls, { color: '#3b4652', px: Math.max(0.6, +w * 1.1), lift: 0.04, maxStep: 1.5 });
-
-  // ---- flow: dots moving downstream along the parts, density and speed stepping with flow class ----
-  const N = 10000;
-  const DENS = [0.03, 0.08, 0.3, 0.9, 1.6, 2.6];          // dots per km of stream, by class
-  const SPEED = [2.5, 3.5, 5, 7, 10, 14];                 // km per second on screen, by class: illustrative
-  const SIZE = [3.2, 3.8, 4.6, 5.6, 7.0, 8.6];            // px
-  const partFlow = new Int32Array(NP), nextPart = new Int32Array(NP), firstPart = new Int32Array(NF).fill(-1);
-  for (let p = 0; p < NP; p++) { partFlow[p] = PT[3 * p]; if (firstPart[partFlow[p]] < 0) firstPart[partFlow[p]] = p; }
-  for (let p = 0; p < NP; p++) {
-    const f = partFlow[p];
-    if (p + 1 < NP && partFlow[p + 1] === f) nextPart[p] = p + 1;
-    else { const dn = rows[f][DOWN]; nextPart[p] = dn >= 0 ? firstPart[dn] : -1; }
-  }
-  let cdf = new Float64Array(NP), total = 0, totalAll = 0, activeN = N;
-  const partSpeed = new Float32Array(NP), partOk = new Uint8Array(NP);
-  for (let p = 0; p < NP; p++) { const cls = rows[partFlow[p]][CLS]; totalAll += partLen[p] * DENS[cls]; partSpeed[p] = SPEED[cls]; }
-  function rebuildCdf() {
-    total = 0;
-    for (let p = 0; p < NP; p++) {
-      const f = partFlow[p], r = rows[f];
-      const ok = trace ? trace.has(f) : iso < 0 || r[DEST] === iso;
-      partOk[p] = ok ? 1 : 0;
-      total += ok ? partLen[p] * DENS[r[CLS]] * (trace ? 4 : 1) : 0;
-      cdf[p] = total;
-    }
-    // keep the spacing of dots the same when only part of the network is lit (a traced path gets a few more)
-    activeN = Math.round(N * Math.min(1, Math.max(trace ? 0.08 : 0.02, total / totalAll)));
-    pg?.setDrawRange(0, activeN);
-  }
-  const pPart = new Int32Array(N), pSeg = new Int32Array(N), pDist = new Float32Array(N);
-  const pos = new Float32Array(N * 3), pcol = new Float32Array(N * 3), psize = new Float32Array(N), palpha = new Float32Array(N);
-  let seed = 24;
-  const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-  function spawn(i) {
-    if (total <= 0) { pPart[i] = -1; palpha[i] = 0; return; }
-    const t = rnd() * total;
-    let lo = 0, hi = NP - 1;
-    while (lo < hi) { const mid = (lo + hi) >> 1; if (cdf[mid] < t) lo = mid + 1; else hi = mid; }
-    pPart[i] = lo; pDist[i] = rnd() * partLen[lo]; pSeg[i] = 0;
-    setLook(i);
-  }
-  function setLook(i) {
-    const r = rows[partFlow[pPart[i]]], c = destCol[r[DEST]];
-    pcol[3 * i] = c.r; pcol[3 * i + 1] = c.g; pcol[3 * i + 2] = c.b; psize[i] = SIZE[r[CLS]]; palpha[i] = 1;
-  }
-  function respawnAll() { rebuildCdf(); for (let i = 0; i < activeN; i++) spawn(i); dirtyLook = true; }
-  let dirtyLook = true;
-  var pg = new THREE.BufferGeometry();
-  const attr = (a, n) => { const b = new THREE.BufferAttribute(a, n); b.setUsage(THREE.DynamicDrawUsage); return b; };
-  pg.setAttribute('position', attr(pos, 3)); pg.setAttribute('pcol', attr(pcol, 3)); pg.setAttribute('psize', attr(psize, 1)); pg.setAttribute('palpha', attr(palpha, 1));
-  const pmat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { pr: { value: 1 } }]),
-    fog: true, transparent: true, depthWrite: false,
-    vertexShader: `#include <fog_pars_vertex>
-      attribute vec3 pcol; attribute float psize; attribute float palpha; uniform float pr; varying vec3 vC; varying float vA;
-      void main() {
-        vC = pcol; vA = palpha;
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        gl_PointSize = psize * pr;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `#include <fog_pars_fragment>
-      varying vec3 vC; varying float vA;
-      void main() {
-        float r = length(gl_PointCoord - 0.5);
-        float a = smoothstep(0.5, 0.12, r) * vA;
-        if (a < 0.02) discard;
-        // a pale core in the stream's own hue, so a dot reads against its line without changing the line's colour
-        gl_FragColor = vec4(mix(vC, vec3(1.0), 0.35 + 0.5 * smoothstep(0.3, 0.0, r)), a);
-        #include <fog_fragment>
-        #include <colorspace_fragment>
-      }`,
-  });
-  const points = new THREE.Points(pg, pmat); points.frustumCulled = false; points.renderOrder = 3;
-  points.visible = flowOn;
-  world.scene.add(points);
-  respawnAll();
-
-  world.update = (dt) => {
-    if (!flowOn) return;
-    for (let i = 0; i < activeN; i++) {
-      let p = pPart[i];
-      if (p < 0) { spawn(i); dirtyLook = true; continue; }
-      let d = pDist[i] + partSpeed[p] * dt, moved = false;
-      while (d > partLen[p]) {
-        d -= partLen[p];
-        const nx = nextPart[p];
-        if (nx < 0 || !partOk[nx]) { spawn(i); dirtyLook = true; p = -1; break; }
-        p = nx; pSeg[i] = 0; moved = true;
-      }
-      if (p < 0) continue;
-      if (moved) { pPart[i] = p; setLook(i); dirtyLook = true; }
-      pDist[i] = d;
-      const s0 = partStart[p], cnt = partCount[p];
-      let k = pSeg[i];
-      while (k < cnt - 2 && CUMa[s0 + k + 1] < d) k++;
-      pSeg[i] = k;
-      const a = s0 + k, b = Math.min(a + 1, s0 + cnt - 1), span = CUMa[b] - CUMa[a] || 1, t = Math.min(1, Math.max(0, (d - CUMa[a]) / span));
-      pos[3 * i] = DPa[3 * a] + (DPa[3 * b] - DPa[3 * a]) * t;
-      pos[3 * i + 1] = DPa[3 * a + 1] + (DPa[3 * b + 1] - DPa[3 * a + 1]) * t + 0.4;   // high enough that slopes don't clip the sprite
-      pos[3 * i + 2] = DPa[3 * a + 2] + (DPa[3 * b + 2] - DPa[3 * a + 2]) * t;
-    }
-    pg.attributes.position.needsUpdate = true;
-    if (dirtyLook) { pg.attributes.pcol.needsUpdate = pg.attributes.psize.needsUpdate = pg.attributes.palpha.needsUpdate = true; dirtyLook = false; }
+  // ---- the nearest stream to a place, from a grid of 2 km cells ----
+  const CELL = 2, X0 = -1190, Y0 = -990, CW = 985, CH = 1030, first = new Uint32Array(CW * CH + 1);
+  const cellsOf = (v, f) => {
+    const a = 2 * v, x0 = Math.min(XY[a], XY[a + 2]), x1 = Math.max(XY[a], XY[a + 2]), y0 = Math.min(XY[a + 1], XY[a + 3]), y1 = Math.max(XY[a + 1], XY[a + 3]);
+    for (let r = Math.floor((y0 - Y0) / CELL); r <= Math.floor((y1 - Y0) / CELL); r++) for (let c = Math.floor((x0 - X0) / CELL); c <= Math.floor((x1 - X0) / CELL); c++) f(r * CW + c);
   };
-
-  // ---- hover: where the pointer meets the ground, then the nearest stream within a few pixels ----
-  const B = 2, bins = new Map(), key = (bx, by) => bx * 100000 + by;
-  for (let p = 0; p < NP; p++) {
-    const v0 = PT[3 * p + 1], n = PT[3 * p + 2];
-    for (let i = 0; i < n - 1; i++) {
-      const a = v0 + i, x0 = Math.min(XY[2 * a], XY[2 * a + 2]), x1 = Math.max(XY[2 * a], XY[2 * a + 2]);
-      const y0 = Math.min(XY[2 * a + 1], XY[2 * a + 3]), y1 = Math.max(XY[2 * a + 1], XY[2 * a + 3]);
-      for (let bx = Math.floor(x0 / B); bx <= Math.floor(x1 / B); bx++) for (let by = Math.floor(y0 / B); by <= Math.floor(y1 / B); by++) {
-        const k = key(bx, by); let l = bins.get(k); if (!l) bins.set(k, l = []); l.push(p, i);
-      }
-    }
-  }
-  let mainCam = null, lastMain = 0;
-  world.beforeRender = (camera) => { if (camera === ctx.controls?.object) { mainCam = camera; lastMain = performance.now(); pmat.uniforms.pr.value = ctx.renderer.getPixelRatio(); } };
-  const isActive = () => performance.now() - lastMain < 300;
-  function streamAt(ray) {
-    if (!mainCam) return null;
-    const hit = ctx.marchHeight(ray, (x, z) => surf(hv, x, z));
-    if (!hit) return null;
-    const x = hit.x, y = -hit.z;
-    const kmPerPx = mainCam.position.distanceTo(hit) * 2 * Math.tan(mainCam.fov * Math.PI / 360) / innerHeight;
-    const r = Math.max(0.15, 7 * kmPerPx);
-    // inside a lake, the lake answers unless a stream is right under the pointer
-    let lakeHit = null;
-    for (const lake of meta.lakes) for (const rings of lake.polys) {
-      let inside = false;
-      for (const ring of rings) {
-        for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-          const yi = ring[i + 1], yj = ring[j + 1];
-          if ((yi > y) !== (yj > y) && x < (ring[j] - ring[i]) * (y - yi) / (yj - yi) + ring[i]) inside = !inside;
+  for (let v = 0; v < V - 1; v++) if (owner[v] === owner[v + 1]) cellsOf(v, (k) => first[k + 1]++);
+  for (let k = 0; k < CW * CH; k++) first[k + 1] += first[k];
+  const held = new Uint32Array(first[CW * CH]), fill = first.slice(0, -1);
+  for (let v = 0; v < V - 1; v++) if (owner[v] === owner[v + 1]) cellsOf(v, (k) => { held[fill[k]++] = v; });
+  function nearest(x, z, r, favor = 0) {   // favor: how much a big river counts as nearer than a small one
+    const y = -z; let best = null, score = Infinity;
+    for (let j = Math.max(0, Math.floor((y - r - Y0) / CELL)); j <= Math.min(CH - 1, Math.floor((y + r - Y0) / CELL)); j++) {
+      for (let i = Math.max(0, Math.floor((x - r - X0) / CELL)); i <= Math.min(CW - 1, Math.floor((x + r - X0) / CELL)); i++) {
+        for (let k = first[j * CW + i]; k < first[j * CW + i + 1]; k++) {
+          const v = held[k], a = 2 * v, dx = XY[a + 2] - XY[a], dy = XY[a + 3] - XY[a + 1];
+          const t = Math.min(1, Math.max(0, ((x - XY[a]) * dx + (y - XY[a + 1]) * dy) / (dx * dx + dy * dy || 1e-9)));
+          const d = Math.hypot(XY[a] + dx * t - x, XY[a + 1] + dy * t - y);
+          if (d > r) continue;
+          const s = d / (1 + favor * Math.log10(FLOW[owner[v]] + 1));
+          if (s < score) { score = s; best = { reach: owner[v], v, t, d }; }
         }
       }
-      if (inside) lakeHit = lake;
     }
-    let best = null, bestScore = Infinity, bestDist = Infinity;
-    for (let bx = Math.floor((x - r) / B); bx <= Math.floor((x + r) / B); bx++) for (let by = Math.floor((y - r) / B); by <= Math.floor((y + r) / B); by++) {
-      const l = bins.get(key(bx, by)); if (!l) continue;
-      for (let j = 0; j < l.length; j += 2) {
-        const p = l[j], a = PT[3 * p + 1] + l[j + 1];
-        const ax = XY[2 * a], ay = XY[2 * a + 1], dx = XY[2 * a + 2] - ax, dy = XY[2 * a + 3] - ay, L2 = dx * dx + dy * dy || 1e-9;
-        const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / L2));
-        const dist = Math.hypot(ax + dx * t - x, ay + dy * t - y);
-        if (dist > r) continue;
-        const score = dist / (1 + 0.3 * rows[PT[3 * p]][CLS]);
-        if (score < bestScore) { bestScore = score; bestDist = dist; best = { p, seg: l[j + 1], t }; }
-      }
-    }
-    if (lakeHit && bestDist > 2.5 * kmPerPx) return { lake: lakeHit };
-    if (best) {
-      // how far along its flowline the pointer is, for the river miles still to go
-      const v0 = PT[3 * best.p + 1], n = PT[3 * best.p + 2];
-      let along = 0, all = 0;
-      for (let i = 0; i < n - 1; i++) {
-        const L = Math.hypot(XY[2 * (v0 + i + 1)] - XY[2 * (v0 + i)], XY[2 * (v0 + i + 1) + 1] - XY[2 * (v0 + i) + 1]);
-        if (i < best.seg) along += L; else if (i === best.seg) along += L * best.t;
-        all += L;
-      }
-      return { f: PT[3 * best.p], frac: all ? along / all : 0 };
-    }
-    return lakeHit ? { lake: lakeHit } : null;
+    return best;
   }
-  const CLS_TEXT = ['under 10 cfs', '10–100 cfs', '100–500 cfs', '500–2,000 cfs', '2,000–5,000 cfs', 'over 5,000 cfs'];
-  const toGo = (k, miles) => k === 'gulf' ? `${fmt(miles)} river miles to Mexico, then the Gulf`
-    : k === 'pacific' ? `${fmt(miles)} river miles to the Pacific`
-      : k === 'gsl' ? `${fmt(miles)} river miles to Great Salt Lake`
-        : k === 'sevier' ? `${fmt(miles)} river miles to Sevier Lake` : `${fmt(miles)} river miles to its desert sink`;
-  const nameOf = (f) => meta.streamNames[rows[f][NAME]] || 'An unnamed stream';
-  world.pick = (ray) => {
-    const h = streamAt(ray);
-    if (!h) return null;
-    if (h.lake) {
-      const k = h.lake.dest;
-      return `<b>${h.lake.name}</b><br><span style="color:${meta.colors[k]}">${['gsl', 'sevier', 'closed'].includes(k) && (h.lake.name === 'Great Salt Lake' || h.lake.name === 'Sevier Lake') ? 'where the water ends' : 'drains to ' + meta.names[k]}</span>`
-        + (h.lake.name === 'Great Salt Lake' ? '<br>drawn at 4,205 ft' : '');
-    }
-    const r = rows[h.f], k = order[r[DEST]];
-    const miles = Math.round((r[PATH] + r[LEN] * (1 - h.frac)) * 0.621371);
-    return `<b>${nameOf(h.f)}</b> → <span style="color:${meta.colors[k]}">${meta.names[k]}</span><br>`
-      + `mean annual flow ${r[FLOW] < 10 ? r[FLOW].toFixed(1) : fmt(Math.round(r[FLOW]))} cfs (${CLS_TEXT[r[CLS]]})<br>${toGo(k, miles)}<br><span style="opacity:.7">click to follow it</span>`;
+
+  // ---- the way of a drop: over the land by the runoff grid, then down the streams ----
+  const cellAt = (x, z) => { const c = Math.round((x - G.fx) / G.km), r = Math.round((z - G.fz) / G.km); return c < 0 || r < 0 || c >= G.cols || r >= G.rows ? -1 : r * G.cols + c; };
+  const inState = (x, z) => { const k = cellAt(x, z); return k >= 0 && basin[(Math.floor(k / G.cols) >> 1) * (G.cols / 2) + (k % G.cols >> 1)] < OUT; };
+  function overLand(x, z) {
+    const pts = [x, z];
+    let k = cellAt(x, z), n = 0;
+    while (way[k] < 8 && n++ < 5000) { k += DR[way[k]] * G.cols + DC[way[k]]; pts.push(G.fx + (k % G.cols) * G.km, G.fz + Math.floor(k / G.cols) * G.km); }
+    const out = pts.slice();   // rounded, so that it does not step from cell to cell
+    for (let s = 0; s < 2; s++) for (let i = 2; i < pts.length - 2; i++) out[i] = (pts[i - 2] + 2 * pts[i] + pts[i + 2]) / 4;
+    const hit = way[k] === STREAM ? nearest(pts.at(-2), pts.at(-1), 1.2) : null;
+    if (hit) out.push(XY[2 * hit.v] + (XY[2 * hit.v + 2] - XY[2 * hit.v]) * hit.t, -(XY[2 * hit.v + 1] + (XY[2 * hit.v + 3] - XY[2 * hit.v + 1]) * hit.t));
+    const lake = !hit ? lakeAt(pts.at(-2), pts.at(-1)) : null;
+    return { pts: out, hit, dest: hit ? DEST[hit.reach] : lake ? lake.dest : order.indexOf("closed") };
+  }
+  const depth = (() => {   // the lake map again, to ask whether a place is in the water
+    const c = document.createElement("canvas"); c.width = lakes.image.width / 2; c.height = lakes.image.height / 2;
+    const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(lakes.image, 0, 0, c.width, c.height);
+    const d = g.getImageData(0, 0, c.width, c.height).data, wet = new Uint8Array(c.width * c.height);
+    for (let i = 0; i < wet.length; i++) wet[i] = d[4 * i] > 127 ? 1 : 0;
+    return wet;
+  })();
+  const lakeAt = (x, z) => {
+    const k = cellAt(x, z);
+    if (k < 0 || !depth[k]) return null;
+    let best = null, d = Infinity;
+    for (const l of M.lakes) { const q = Math.hypot(l.at[0] - x, -l.at[1] - z) / Math.sqrt(l.km2); if (q < d) { d = q; best = l; } }
+    return best;
   };
 
-  // ---- click: follow a stream to its end; click open ground to let go ----
+  function follow(x, z, hit) {
+    const land = hit ? { pts: [x, z], hit, dest: DEST[hit.reach] } : overLand(x, z), pts = land.pts, on = pts.slice(pts.length / 2).fill(-1), vertex = on.slice(), list = [];
+    if (land.hit) {
+      let v = land.hit.v + 1;
+      for (let r = land.hit.reach; r >= 0; r = DOWN[r], v = r >= 0 ? starts[r] : 0) {
+        list.push(r);
+        for (; v < starts[r] + COUNT[r]; v++) { pts.push(XY[2 * v], -XY[2 * v + 1]); on.push(r); vertex.push(v); }
+      }
+    }
+    const n = pts.length / 2, cum = new Float32Array(n), up = new Float32Array(n);
+    for (let i = 1; i < n; i++) cum[i] = cum[i - 1] + Math.hypot(pts[2 * i] - pts[2 * i - 2], pts[2 * i + 1] - pts[2 * i - 1]);
+    for (let i = 0; i < n; i++) {
+      const r = on[i];
+      up[i] = r < 0 ? height(pts[2 * i], pts[2 * i + 1]) / ctx.EX * 1000 : BOTTOM[r] + (TOP[r] - BOTTOM[r]) * Math.min(1, Math.max(0, (left[vertex[i]] - PATH[r]) / (LEN[r] || 1)));
+    }
+    const start = land.hit, inStream = start ? left[start.v] + (left[start.v + 1] - left[start.v]) * start.t : 0;
+    const share = start ? (inStream - PATH[start.reach]) / (LEN[start.reach] || 1) : 0;
+    const names = [];
+    for (const r of list) { const s = M.streamNames[NAME[r]]; if (s && names.at(-1) !== s) names.push(s); }
+    const endReach = list.at(-1), days = list.reduce((s, r, i) => s + DAYS[r] * (i ? 1 : share), 0);
+    return { x, z, pts, on, cum, up, reaches: list, dest: land.dest, names, miles: inStream * MILE, days, all: cum[n - 1],
+      land: cum[Math.max(0, on.findIndex((r) => r >= 0))] || (list.length ? 0 : cum[n - 1]), start: start ? nameOf(start.reach) : "", end: list.length ? { x: pts[2 * n - 2], y: -pts[2 * n - 1], name: nameOf(endReach) } : null };
+  }
+  const nameOf = (r) => M.streamNames[NAME[r]] || "an unnamed stream";
+  const cap = (s) => s[0].toUpperCase() + s.slice(1);
+  // where a length along a way is: the index of its point and the share of the step after it
+  function along(way_, s, from = 0) {
+    let i = from;
+    const { cum } = way_;
+    if (cum[i] > s) i = 0;
+    while (i < cum.length - 2 && cum[i + 1] < s) i++;
+    return { i, t: Math.min(1, Math.max(0, (s - cum[i]) / (cum[i + 1] - cum[i] || 1))) };
+  }
+  const place = (w, { i, t }, out) => { const a = 2 * i, b = Math.min(a + 2, w.pts.length - 2); return out.set(w.pts[a] + (w.pts[b] - w.pts[a]) * t, 0, w.pts[a + 1] + (w.pts[b + 1] - w.pts[a + 1]) * t); };
+
+  // ---- rain: many drops at once ----
+  const white = new THREE.Color("#eaf4ff"), TRAIL = 0.42, inUtah = [];
+  for (let k = 0; k < basin.length; k++) if (basin[k] < OUT) inUtah.push(k);
+  let rain = [], tally = null, clock = 0;
+  const speed = (r) => 7 + 15 * Math.log10(FLOW[r] + 1);   // km each second on the screen
+  function pour(n) {
+    tally = { n, by: order.map(() => 0) }; rain = [];
+    const half = G.cols / 2, still = ctx.reducedMotion.matches;
+    for (let i = 0; i < n; i++) {
+      const k = inUtah[Math.floor(Math.random() * inUtah.length)], x = G.fx + ((k % half) * 2 + Math.random() * 2 - 0.5) * G.km, z = G.fz + (Math.floor(k / half) * 2 + Math.random() * 2 - 0.5) * G.km;
+      const { pts, hit, dest } = overLand(x, z);
+      if (still) { tally.by[dest]++; continue; }
+      rain.push({ pts, hit, dest, wait: Math.random() * 3.2, x, z, y: 34, i: 0, s: 0, reach: -1, v: 0, t: 0, trail: [], gone: 0 });
+    }
+    count();
+  }
+  function count() {
+    if (!tally) return;
+    order.forEach((_, i) => { const e = $(`d24-count-${i}`); if (e) e.textContent = `${fmt(tally.by[i])} of ${fmt(tally.n)} drops`; });
+  }
+  function run(d, dt) {
+    if (d.gone) { d.gone += dt; return; }
+    if ((d.wait -= dt) > 0) return;
+    if (d.y > 0) { d.y = Math.max(0, d.y - 46 * dt); return; }
+    if (d.reach < 0) {   // over the land
+      let s = 7 * dt;
+      while (s > 0) {
+        const a = 2 * d.i;
+        if (a + 2 >= d.pts.length) {
+          tally.by[d.dest]++; tally.changed = true;
+          if (!d.hit) { d.gone = 1e-6; return; }
+          d.reach = d.hit.reach; d.v = d.hit.v; d.t = d.hit.t; break;
+        }
+        const L = Math.hypot(d.pts[a + 2] - d.pts[a], d.pts[a + 3] - d.pts[a + 1]) || 1e-6, rest = L - d.s;
+        if (s < rest) { d.s += s; s = 0; } else { s -= rest; d.s = 0; d.i++; d.trail.push(d.pts[2 * d.i], d.pts[2 * d.i + 1], clock); }
+        const b = 2 * d.i, u = d.s / L;
+        d.x = d.pts[b] + ((d.pts[b + 2] ?? d.pts[b]) - d.pts[b]) * u; d.z = d.pts[b + 1] + ((d.pts[b + 3] ?? d.pts[b + 1]) - d.pts[b + 1]) * u;
+      }
+      return;
+    }
+    let s = speed(d.reach) * dt;
+    for (;;) {
+      if (d.v >= starts[d.reach] + COUNT[d.reach] - 1) {
+        if (DOWN[d.reach] < 0) { d.gone = 1e-6; return; }
+        d.reach = DOWN[d.reach]; d.v = starts[d.reach]; d.t = 0;
+        continue;
+      }
+      const a = 2 * d.v, dx = XY[a + 2] - XY[a], dy = XY[a + 3] - XY[a + 1], L = Math.hypot(dx, dy) || 1e-6, rest = (1 - d.t) * L;
+      if (s < rest) { d.t += s / L; d.x = XY[a] + dx * d.t; d.z = -(XY[a + 1] + dy * d.t); return; }
+      s -= rest; d.v++; d.t = 0;
+      d.trail.push(XY[2 * d.v], -XY[2 * d.v + 1], clock);
+    }
+  }
+  // a trail holds the points that the drop went by (x, z, time), so it keeps to the river
+  function drawTrail(d, c, k, w, life) {
+    const q = d.trail;
+    let gone = 0;
+    while (gone < q.length - 3 && clock - q[gone + 5] > life) gone += 3;
+    if (gone) q.splice(0, gone);
+    let x = d.x, z = d.z, a = 1;
+    for (let i = q.length - 3; i >= 0; i -= 3) {
+      const b = Math.max(0, 1 - (clock - q[i + 2]) / life);
+      drops.add(x, z, 0, a * a, q[i], q[i + 1], 0, b * b, c, k, w);
+      x = q[i]; z = q[i + 1]; a = b;
+    }
+  }
+
+  // ---- one drop, and the camera that goes with it ----
+  const P = new THREE.Vector3(), Q = new THREE.Vector3(), head = { text: "", p: new THREE.Vector3(), prio: -1, maxDist: 0 };
+  let ride = null;
+  function fall(x, z, hit) {
+    drop = follow(x, z, hit); drop.s = 0; drop.at = { i: 0, t: 0 }; drop.y = ctx.reducedMotion.matches ? 0 : 20; drop.trail = []; drop.speed = 0;
+    drop.moving = !ctx.reducedMotion.matches; iso = -1; ride = null;
+    paint(); ctx.renderPanel();
+  }
+  function letGo() { drop = null; ride = null; head.maxDist = 0; if (ctx.controls) ctx.controls.enabled = true; paint(); ctx.renderPanel(); }
+  function startRide() {
+    if (drop.s >= drop.all) drop.s = 0;
+    drop.moving = true; drop.trail = [];
+    if (ctx.reducedMotion.matches) return ctx.flyTo(wholeWay());
+    drop.y = 0; ride = { dir: null, far: 26, lift: 0, from: ctx.controls.object.position.clone(), look: ctx.controls.target.clone(), t: 0 };
+    ctx.controls.enabled = false;
+  }
+  function wholeWay() {
+    const b = new THREE.Box3();
+    for (let i = 0; i < drop.pts.length; i += 2) b.expandByPoint(P.set(drop.pts[i], 0, drop.pts[i + 1]));
+    const c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
+    const far = Math.max(60, Math.max(s.x, s.z) * 2.3), at = look(c.x, -c.z);
+    if (innerWidth > 1100) at.addScaledVector(ctx.RIGHT, far * 0.11);   // clear of the panel
+    return viewOf(at, far, 0.95);
+  }
+  function stopRide() { if (!ride) return; ride = null; if (ctx.controls) ctx.controls.enabled = true; ctx.renderPanel(); }
+  function moveDrop(dt) {
+    if (drop.y > 0) { drop.y = Math.max(0, drop.y - 24 * dt); return; }
+    if (!drop.moving) return;
+    const rest = drop.all - drop.s, want = Math.min(4 + drop.s * 0.11, 74) * Math.min(1, 0.12 + rest / 60);
+    drop.speed += (want - drop.speed) * Math.min(1, dt * 3);
+    drop.s = Math.min(drop.all, drop.s + drop.speed * dt);
+    const from = drop.at.i;
+    drop.at = along(drop, drop.s, from);
+    for (let i = from + 1; i <= drop.at.i; i++) drop.trail.push(drop.pts[2 * i], drop.pts[2 * i + 1], clock);
+    if (drop.s >= drop.all) { drop.moving = false; if (ride) stopRide(); else ctx.renderPanel(); }
+  }
+  const inBox = (x, z) => x > G.fx && z > G.fz && x < G.fx + G.cols * G.km && z < G.fz + G.rows * G.km;
+  function moveCamera(dt) {
+    const cam = ctx.controls.object;
+    ride.t += dt;
+    ride.far += (Math.min(inBox(drop.x, drop.z) ? 130 : 230, 17 + drop.speed * (inBox(drop.x, drop.z) ? 1.6 : 3)) - ride.far) * Math.min(1, dt * 0.9);
+    place(drop, along(drop, Math.min(drop.all, drop.s + ride.far * 0.55), drop.at.i), P);
+    place(drop, along(drop, Math.max(0, drop.s - ride.far * 0.5)), Q);
+    const ahead = Math.atan2(P.x - Q.x, P.z - Q.z);
+    if (ride.dir === null) ride.dir = ahead;
+    ride.dir += Math.atan2(Math.sin(ahead - ride.dir), Math.cos(ahead - ride.dir)) * Math.min(1, dt * 0.8);
+    place(drop, drop.at, Q); Q.y = height(Q.x, Q.z);
+    ride.lift += (Q.y - ride.lift) * Math.min(1, ride.t < 0.1 ? 1 : dt * 1.5);
+    Q.y = ride.lift;
+    const pitch = 0.76;
+    P.set(Q.x - Math.sin(ride.dir) * Math.cos(pitch) * ride.far, Q.y + Math.sin(pitch) * ride.far, Q.z - Math.cos(ride.dir) * Math.cos(pitch) * ride.far);
+    P.y = Math.max(P.y, height(P.x, P.z) + 1.5);
+    const u = Math.min(1, ride.t / 2.6), k = u * u * (3 - 2 * u);
+    cam.position.copy(ride.from).lerp(P, k); ctx.controls.target.copy(ride.look).lerp(Q, k);
+    cam.lookAt(ctx.controls.target);
+  }
+  let told = 0;
+  function tell(dt) {   // the numbers that go with the drop
+    if (!drop) return;
+    place(drop, drop.at, head.p); head.p.y = height(head.p.x, head.p.z) + 0.3;
+    if ((told -= dt) > 0) return;
+    told = 0.2;
+    const r = drop.on[Math.min(drop.at.i + 1, drop.on.length - 1)], name = r < 0 ? "" : M.streamNames[NAME[r]] || "";
+    head.maxDist = name ? 5000 : 0;
+    if (name !== head.text && head.el) head.el.textContent = head.text = name;
+    const dot = $("d24-dot");
+    if (dot) { const p = profileAt(drop.s); dot.setAttribute("cx", p[0]); dot.setAttribute("cy", p[1]); }
+  }
+
+  // ---- each frame ----
+  let mainCam = null, lastMain = 0;
+  const isActive = () => performance.now() - lastMain < 300;
+  world.beforeRender = (camera, renderer) => {
+    if (camera === ctx.controls?.object) { mainCam = camera; lastMain = performance.now(); }
+    ground.look(camera); streams.look(camera);
+    const u = streams.uniforms;
+    renderer.getDrawingBufferSize(u.res.value); u.ratio.value = renderer.getPixelRatio(); u.near.value = camera.near;
+  };
+  world.update = (dt) => {
+    const u = streams.uniforms;
+    u.flow.value += ((flowOn ? 1 : 0) - u.flow.value) * Math.min(1, dt * 5);
+    if (flowOn) u.time.value = (u.time.value + dt) % 1e4;
+    clock += dt;
+    drops.clear();
+    if (drop) {
+      moveDrop(dt);
+      place(drop, drop.at, P); drop.x = P.x; drop.z = P.z;
+      if (drop.y > 0) drops.add(P.x, P.z, drop.y, 1, P.x, P.z, drop.y + 3, 0, white, 1.4, 3);
+      else {
+        drawTrail(drop, white, 1.5, 3, 1.6);
+      }
+      drops.add(P.x, P.z, drop.y, 1, P.x, P.z, drop.y, 1, white, 1.9, 8);
+      if (ride) moveCamera(dt);
+      tell(dt);
+    }
+    if (rain.length) {
+      let alive = false, wet = 0;
+      for (const d of rain) {
+        run(d, dt);
+        if (d.gone > 0.5) continue;
+        alive = true;
+        if (d.wait > 0) continue;
+        if (d.reach < 0) wet++;
+        if (d.y > 0) { const k = Math.min(1, (34 - d.y) / 8); drops.add(d.x, d.z, d.y, 0.9 * k, d.x, d.z, d.y + 2.4, 0, white, 0.8, 1.3); continue; }
+        const c = d.dest < 5 ? color[d.dest] : white, k = 1 - d.gone * 2;
+        drawTrail(d, c, 1.5 * k, 2, TRAIL);
+        drops.add(d.x, d.z, 0, 1, d.x, d.z, 0, 1, white, 1.15 * k, 2.6);
+      }
+      u.wet.value += (0.45 * Math.min(1, wet / rain.length) - u.wet.value) * Math.min(1, dt * 2);   // the streams swell while the rain comes in
+      if (!alive) { rain = []; u.wet.value = 0; }
+      if (tally.changed) { tally.changed = false; count(); }
+    }
+    drops.send();
+  };
+  world.enter = () => { if (!ctx.reducedMotion.matches) pour(700); };
+  world.stop = stopRide;
+  world.leave = () => { rain = []; };
+
+  // ---- what lies under the pointer ----
+  function under(ray) {
+    if (!mainCam) return null;
+    const p = ctx.marchHeight(ray, height);
+    if (!p) return null;
+    const px = mainCam.position.distanceTo(p) * 2 * Math.tan(mainCam.fov * Math.PI / 360) / innerHeight, hit = nearest(p.x, p.z, Math.max(0.15, 7 * px), 0.5), lake = lakeAt(p.x, p.z);
+    return { x: p.x, z: p.z, hit: hit && !(lake && hit.d > 3 * px) ? hit : null, lake, utah: inState(p.x, p.z) };
+  }
+  const tag = (k) => `<span style="color:${M.colors[k]}">${M.names[k]}</span>`;
+  const miles = (km) => { const m = km * MILE; return m < 10 ? m.toFixed(1) : fmt(Math.round(m)); };
+  world.pick = (ray) => {
+    if (ride) return null;
+    const h = under(ray);
+    if (!h) return null;
+    if (h.hit) {
+      const r = h.hit.reach, k = order[DEST[r]], km = left[h.hit.v] + (left[h.hit.v + 1] - left[h.hit.v]) * h.hit.t;
+      return `<b>${cap(nameOf(r))}</b> → ${tag(k)}<br>mean annual flow ${FLOW[r] < 10 ? FLOW[r].toFixed(1) : fmt(Math.round(FLOW[r]))} cfs<br>${miles(km)} river miles to ${END[k]}<br><span style="opacity:.7">press to let a drop go here</span>`;
+    }
+    if (h.lake) {
+      const k = order[h.lake.dest];
+      return `<b>${h.lake.name}</b><br>${h.lake.name === "Great Salt Lake" || h.lake.name === "Sevier Lake" ? "where the water ends" : `drains to ${tag(k)}`}${h.lake.name === "Great Salt Lake" ? "<br>drawn at 4,205 ft" : h.lake.name === "Lake Powell" ? "<br>drawn full" : ""}`;
+    }
+    if (!h.utah) return null;
+    const w = overLand(h.x, h.z);
+    return `Rain here runs to ${w.hit ? `<b>${nameOf(w.hit.reach)}</b> → ` : ""}${tag(order[w.dest])}<br><span style="opacity:.7">press to let a drop fall</span>`;
+  };
   const canvas = ctx.renderer.domElement, ndc = new THREE.Vector2(), ray = new THREE.Raycaster();
   let down = null;
-  canvas.addEventListener('pointerdown', (e) => { down = isActive() ? { x: e.clientX, y: e.clientY } : null; });
-  canvas.addEventListener('pointerup', (e) => {
-    if (!down || !isActive() || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { down = null; return; }
-    down = null;
+  canvas.addEventListener("pointerdown", (e) => { if (isActive()) { down = { x: e.clientX, y: e.clientY, ride: !!ride }; stopRide(); } }, { capture: true });
+  canvas.addEventListener("wheel", () => { if (isActive()) stopRide(); }, { capture: true, passive: true });
+  canvas.addEventListener("pointerup", (e) => {
+    const d = down; down = null;
+    if (!d || d.ride || !isActive() || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5) return;
     ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
     ray.setFromCamera(ndc, mainCam);
-    const h = streamAt(ray);
-    if (h && h.f !== undefined) followFrom(h.f);
-    else if (trace) { trace = null; traceInfo = null; recolor(); ctx.renderPanel(); }
+    const h = under(ray);
+    if (h && (h.hit || h.utah && !(h.lake && ["Great Salt Lake", "Sevier Lake"].includes(h.lake.name)))) fall(h.x, h.z, h.hit);
+    else if (drop) letGo();
   });
-  function downstream(f0) {
-    const path = new Set();
-    for (let f = f0; f >= 0 && !path.has(f); f = rows[f][DOWN]) path.add(f);
-    return [...path];
+
+  // ---- the panel ----
+  const PW = 266, PH = 62;
+  let scale = null;
+  const profileAt = (s) => { const { i, t } = along(drop, s), y = drop.up[i] + ((drop.up[i + 1] ?? drop.up[i]) - drop.up[i]) * t; return [(3 + (PW - 6) * s / (drop.all || 1)).toFixed(1), (PH - 4 - (PH - 10) * (y - scale.lo) / (scale.hi - scale.lo || 1)).toFixed(1)]; };
+  function profile() {
+    const S = Array.from({ length: 160 }, (_, i) => drop.all * i / 159);
+    scale = { lo: Math.min(...drop.up), hi: Math.max(...drop.up) };
+    const pts = S.map((s) => profileAt(s).join(" ")), [x, y] = profileAt(drop.s), feet = (m) => fmt(Math.round(m * 3.28084 / 10) * 10);
+    return `<svg viewBox="0 0 ${PW} ${PH}" width="100%" role="img" aria-label="Height of the way down, from ${feet(drop.up[0])} to ${feet(drop.up.at(-1))} feet" style="display:block;margin-top:8px">
+        <path d="M${pts.join("L")}L${PW - 3} ${PH}L3 ${PH}Z" fill="${M.colors[order[drop.dest]]}" opacity=".22"/><path d="M${pts.join("L")}" fill="none" stroke="${M.colors[order[drop.dest]]}" stroke-width="1.6"/>
+        <circle id="d24-dot" cx="${x}" cy="${y}" r="3.6" fill="#fff"/></svg>
+      <div class="row" style="justify-content:space-between;margin:0;opacity:.72"><span>${feet(drop.up[0])} ft</span><span>${feet(drop.up.at(-1))} ft</span></div>`;
   }
-
-  const lakeId = order.indexOf("gsl");
-  const bearId = meta.streamNames.indexOf("Bear River");
-  const bearMouth = rows.findIndex((r) => r[NAME] === bearId && r[DEST] === lakeId && r[DOWN] < 0 && r[PATH] === 0);
-  const bearStart = rows.reduce((best, r, i) => {
-    if (bearMouth < 0 || r[NAME] !== bearId || r[DEST] !== lakeId || r[PATH] <= rows[best][PATH]) return best;
-    return downstream(i).at(-1) === bearMouth ? i : best;
-  }, Math.max(0, bearMouth));
-
-  function outlet(lastId) {
-    const r = rows[lastId];
-    if (r[DEST] !== lakeId || r[DOWN] >= 0 || r[PATH] !== 0) return null;
-    for (let p = NP - 1; p >= 0; p--) {
-      if (PT[3 * p] !== lastId) continue;
-      const v = PT[3 * p + 1] + PT[3 * p + 2] - 1;
-      return { x: XY[2 * v], y: XY[2 * v + 1], name: nameOf(lastId) };
-    }
-    return null;
-  }
-
-  function followFrom(f0) {
-    const path = downstream(f0);
-    const names = [];
-    for (const f of path) { const n = meta.streamNames[rows[f][NAME]]; if (n && names[names.length - 1] !== n) names.push(n); }
-    const lastId = path.at(-1), last = rows[lastId], k = order[rows[f0][DEST]];
-    const inUtah = path.reduce((s, f) => s + rows[f][LEN], 0) * 0.621371;
-    trace = new Set(path); iso = -1;
-    // the drawn path stops where the network goes on unseen: into a reservoir or lake, or past the state line
-    const endText = { gulf: 'to Mexico, then the Gulf', pacific: 'to the Pacific',
-      gsl: 'to Great Salt Lake', sevier: 'to Sevier Lake', closed: 'to its desert sink' }[k];
-    traceInfo = { start: nameOf(f0), names, k, inUtah: Math.round(inUtah), left: Math.round(last[PATH] * 0.621371), endText,
-      lakeOutlet: k === "gsl" ? outlet(lastId) : null };
-    recolor(); ctx.renderPanel();
-  }
-
-  world.panel = () => {
-    const t = traceInfo;
-    const traceHtml = t ? `<h4 style="margin-top:10px">Following ${t.start}</h4>
-      <div>${t.names.length ? t.names.join(' → ') : 'unnamed streams'} → <b style="color:${meta.colors[t.k]}">${meta.names[t.k]}</b></div>
-      <div class="hint" style="margin-top:4px">${fmt(t.inUtah)} river miles drawn here${t.left >= 1 ? `, then ${fmt(t.left)} more ${t.endText}` : ''}. </div>
+  function dropPanel() {
+    const k = order[drop.dest], few = drop.names.length > 7 ? [...drop.names.slice(0, 3), "…", ...drop.names.slice(-3)] : drop.names;
+    const time = drop.days < 1.5 ? "about a day" : `about ${fmt(Math.round(drop.days))} days`;
+    return `<h4>One drop</h4>
+      <div>${few.length ? few.join(" → ") + " → " : ""}<b style="color:${M.colors[k]}">${cap(drop.reaches.length ? END[k] : "a salt flat or desert basin with no stream")}</b></div>
+      ${profile()}
+      ${drop.reaches.length ? `<div class="hint">${fmt(Math.round(drop.miles))} river miles, ${time} at the model's average speed${drop.land > 0.4 ? `, after ${miles(drop.land)} miles over land` : ""}.</div>` : ""}
       <div class="row" style="flex-wrap:wrap">
-        ${t.k === "gsl" ? '<button id="d24-lake" type="button">See where it ends up</button>' : ""}
-        <button id="d24-clear" type="button">Clear trace</button>
-      </div>` : "";
-    return `${bearMouth >= 0 ? '<button id="d24-bear" type="button">Trace the Bear River</button>' : ""}
-      ${traceHtml}
-      <h4 style="margin-top:10px">Share of Utah's stream miles</h4>
-      ${order.map((k, i) => `<button type="button" class="row d24-dest" id="d24-dest-${i}" data-i="${i}" aria-pressed="${iso === i}" style="opacity:${iso < 0 || iso === i ? 1 : 0.45}"><span class="sw" style="background:${meta.colors[k]}"></span><span style="flex:1"><b>${meta.names[k]}</b><br><span style="opacity:.7">${meta.via[k]}</span></span><span class="big" style="font-size:22px;color:${meta.colors[k]}">${meta.share[k]}%</span></button>`).join('')}
-      <div class="row" style="margin-top:8px"><button id="d24-flow" class="${flowOn ? 'on' : ''}">Flow ${flowOn ? 'on' : 'off'}</button>${iso >= 0 ? '<button id="d24-all">All destinations</button>' : ''}</div>
-      <div class="hint">Stream color shows where the water ends up. Width shows mean annual flow. Choose a stream to trace it or a destination to isolate its streams. Dots show flow direction. Their speed and spacing are illustrative.</div>
-      <div class="credit">Data: USGS/EPA NHDPlus V2 with EROM mean annual flow. Lakes: USGS NHD via UGRC; Great Salt Lake at 4,205 ft, USGS topobathymetric model.</div>`;
-  };
+        <button id="d24-ride" type="button">${ctx.reducedMotion.matches ? "Show the whole way" : ride ? "Stop" : "Follow it down"}</button>
+        ${k === "gsl" ? '<button id="d24-lake" type="button">See where it ends up</button>' : ""}
+        <button id="d24-clear" type="button">Clear</button>
+      </div>`;
+  }
+  world.panel = () => `${drop ? dropPanel() : `<h4>Let it rain</h4>
+      <div class="hint" style="margin-top:0">Press any place in Utah to let a drop fall there.</div>
+      <div class="row" style="flex-wrap:wrap"><button id="d24-rain" type="button">Rain on Utah</button><button id="d24-bear" type="button">Trace the Bear River</button><button id="d24-powell" type="button">Rivers under Lake Powell</button></div>`}
+      <h4>Share of Utah's stream miles</h4>
+      ${order.map((k, i) => `<button type="button" class="row d24-dest" id="d24-dest-${i}" data-i="${i}" aria-pressed="${iso === i}" style="opacity:${iso < 0 || iso === i ? 1 : 0.45}"><span class="sw" style="background:${M.colors[k]}"></span><span style="flex:1"><b>${M.names[k]}</b><br><span style="opacity:.7" id="d24-count-${i}">${tally ? `${fmt(tally.by[i])} of ${fmt(tally.n)} drops` : M.via[k]}</span></span><span class="big" style="font-size:22px;color:${M.colors[k]}">${M.share[k]}%</span></button>`).join("")}
+      <div class="row"><button id="d24-flow" type="button" class="${flowOn ? "on" : ""}" aria-pressed="${flowOn}">Flow ${flowOn ? "on" : "off"}</button>${iso >= 0 ? '<button id="d24-all" type="button">All destinations</button>' : ""}</div>
+      <div class="hint">Color shows where the water ends. Width shows mean annual flow. Choose a destination to show only its streams. The rain falls evenly over the state, so its count follows land area. The speed on the screen is not real. Heights are 3x.</div>
+      <div class="credit">Streams: USGS and EPA NHDPlus V2. Terrain: USGS 3DEP. Lakes: USGS NHD, some through UGRC. Great Salt Lake is at 4,205 ft and Lake Powell is full.</div>`;
+
+  // the Bear River from its first reach in Utah to Great Salt Lake
+  const gsl = order.indexOf("gsl"), bearName = M.streamNames.indexOf("Bear River");
+  let bear = -1;
+  for (let i = 0; i < N; i++) if (NAME[i] === bearName && DEST[i] === gsl && IN[i] && (bear < 0 || PATH[i] > PATH[bear])) bear = i;
   world.bind = () => {
-    const bear = $("d24-bear");
-    if (bear) bear.onclick = () => {
-      followFrom(bearStart);
-      const p = traceInfo.lakeOutlet;
-      if (p) ctx.flyTo(viewOf(look(p.x, p.y), 270, 0.95));
-    };
-    const lake = $("d24-lake");
-    if (lake) lake.onclick = () => {
-      const inlet = traceInfo.lakeOutlet;
-      ctx.openDay(8, (target) => target.arriveFromStream(inlet));
-    };
-    for (const el of document.querySelectorAll('.d24-dest')) el.onclick = () => { const i = +el.dataset.i; iso = iso === i ? -1 : i; trace = null; traceInfo = null; recolor(); ctx.renderPanel(); };
-    const fl = $('d24-flow'); if (fl) fl.onclick = () => { flowOn = !flowOn; points.visible = flowOn; ctx.renderPanel(); };
-    const al = $('d24-all'); if (al) al.onclick = () => { iso = -1; recolor(); ctx.renderPanel(); };
-    const cl = $('d24-clear'); if (cl) cl.onclick = () => { trace = null; traceInfo = null; recolor(); ctx.renderPanel(); };
+    const on = (id, f) => { const e = $(id); if (e) e.onclick = f; };
+    on("d24-rain", () => { pour(1000); ctx.renderPanel(); });
+    on("d24-bear", () => { const v = starts[bear]; fall(XY[2 * v], -XY[2 * v + 1], { reach: bear, v, t: 0, d: 0 }); ctx.flyTo(wholeWay()); });
+    on("d24-powell", () => ctx.flyTo(viewOf(look(88, -292), 150, 0.72), 2.4));
+    on("d24-ride", () => { if (ride) stopRide(); else { startRide(); ctx.renderPanel(); } });
+    on("d24-lake", () => { const inlet = drop.end; ctx.openDay(8, (day) => day.arriveFromStream(inlet)); });
+    on("d24-clear", letGo);
+    for (const el of document.querySelectorAll(".d24-dest")) el.onclick = () => { const i = +el.dataset.i; iso = iso === i ? -1 : i; if (drop) letGo(); else { paint(); ctx.renderPanel(); } };
+    on("d24-flow", () => { flowOn = !flowOn; ctx.renderPanel(); });
+    on("d24-all", () => { iso = -1; paint(); ctx.renderPanel(); });
   };
-  world.stop = () => {};
-  recolor();
+
+  // ---- names ----
+  const pin = (text, x, y, maxDist, prio) => world.labels.push({ text, p: new THREE.Vector3(x, height(x, -y) + 0.4, -y), maxDist, prio });
+  for (const l of M.lakes) if (LAKES.includes(l.name)) pin(l.name, l.at[0], l.at[1], l.km2 > 300 ? 1000 : 420, 1);
+  for (const name of RIVERS) {   // at the middle of the river's own length in Utah, or of all of it for a river outside
+    const id = M.streamNames.indexOf(name), mine = [];
+    for (let i = 0; i < N; i++) if (NAME[i] === id && (IN[i] || beyond[i]) && FLOW[i] > 15) mine.push(i);
+    const home = mine.some((i) => IN[i]) ? mine.filter((i) => IN[i]) : mine;
+    if (!home.length) continue;
+    home.sort((a, b) => PATH[a] - PATH[b]);
+    const r = home[home.length >> 1], v = starts[r] + (COUNT[r] >> 1);
+    pin(name.replace(" River", ""), XY[2 * v], XY[2 * v + 1], IN[r] ? 520 : 2600, 2);
+  }
+  world.labels.push(head);
+  paint();
   return world;
 }

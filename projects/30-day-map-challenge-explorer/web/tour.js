@@ -12,7 +12,7 @@ const TOURS = [
     steps: [
       {
         day: 24,
-        caption: "Follow the dots showing which way water runs along Utah's streams, coloured by where their water ends up and widened by mean annual flow.",
+        caption: "Watch the rain run down to Utah's streams. Each stream has the color of the place where its water ends up, and it is wider where more water flows.",
       },
       {
         day: 26,
