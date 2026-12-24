@@ -1,6 +1,6 @@
 // A simple model of the top of the snow, and the stations that report its depth.
 //
-// Three steps, each with a published basis and a check against measured snow:
+// Three steps:
 //   1. hollows fill and ridges thin
 //   2. shaded northeast slopes keep more than southwest slopes
 //   3. steep ground holds only so much
@@ -8,6 +8,12 @@
 // changes with elevation. It also has no wind direction: in the Little
 // Cottonwood lidar, shelter from the west or northwest added nothing once
 // step 2 was in.
+//
+// How far to trust it: the pattern matches measured depth with a correlation of
+// about 0.7 at Izas, 0.3 to 0.5 at Davos and 0.6 in Little Cottonwood (90 m
+// cells, elevation removed). At Izas and at Davos in 2012 it brought the
+// downhill direction closer to the measured snow surface than bare ground did.
+// At Davos in 2013 it did not.
 
 // Step 1. Hollow relief is the mean ground height within 25 m, less the ground.
 // Of the terrain measures tried at Izas in the Pyrenees, relief at 25 m tracked
@@ -58,7 +64,8 @@ function boxMean(source, cols, rows, reach) {
   return result;
 }
 
-// Top of the snow, for a depth in metres at a level, sheltered place.
+// Top of the snow, for a depth in metres at a level, sheltered place. The grid
+// must have no gaps: one missing height spoils its whole row and column.
 // Set options.hollow, options.aspect or options.steep to false to leave a step out.
 export function snowSurface(grid, depth, options = {}) {
   const { z, cols, rows, cell } = grid;
