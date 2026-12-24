@@ -22,15 +22,16 @@ export default async function build(ctx) {
   // display-only textures baked in prep: normals + curvature, sunlight + sky view, for the 10 m surround and the
   // 1 m lidar inset; and the inset's own mesh heights (already feathered into the surround's vertex surface)
   const SH = meta.shade, IN = SH.inset;
-  const tex = async (u) => {
+  const tex = async (u, color) => {
     const t = await new THREE.TextureLoader().loadAsync(u);
-    t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    t.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return t;
   };
-  const [normTex, shadeTex, inNormTex, inShadeTex, inH] = await Promise.all([
+  const [normTex, shadeTex, inNormTex, inShadeTex, inH, groundTex, inGroundTex] = await Promise.all([
     tex(XB + 'assets/explore/day05-norm.jpg'), tex(XB + "assets/explore/day05-shade.webp"),
     tex(XB + 'assets/explore/day05-inset-norm.jpg'), tex(XB + 'assets/explore/day05-inset-shade.png'),
-    ctx.buffer('assets/explore/day05-inset-h.bin').then((b) => new Float32Array(b))]);
+    ctx.buffer('assets/explore/day05-inset-h.bin').then((b) => new Float32Array(b)),
+    tex(XB + 'assets/explore/day05-ground.webp', true), tex(XB + 'assets/explore/day05-inset-ground.webp', true)]);   // color from aerial photographs
 
   // metres from the grid's south-west corner -> DEM pixel coords (col, row from the north), and heights
   const toPx = (x, y) => [x / cell, rows - y / cell];
@@ -337,18 +338,18 @@ export default async function build(ctx) {
     sunDir: { value: SUN }, haze: { value: HAZE }, hazeSun: { value: HAZE_SUN },
   };
   const inSpanW = IN.xb - IN.xa, inSpanH = IN.yt - IN.yb;
-  const terrainMat = (nt, st_, curvGain, isInset = false) => new THREE.ShaderMaterial({
+  const terrainMat = (nt, st_, gt, curvGain, isInset = false) => new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     uniforms: {
       ...shared,
-      normTex: { value: nt }, shadeTex: { value: st_ }, curvGain: { value: curvGain },
+      normTex: { value: nt }, shadeTex: { value: st_ }, groundTex: { value: gt }, baseGroundTex: { value: groundTex }, curvGain: { value: curvGain },
       baseNormTex: { value: normTex }, baseShadeTex: { value: shadeTex },
       isInset: { value: isInset ? 1 : 0 }, inSpan: { value: new THREE.Vector2(inSpanW, inSpanH) },
     },
     vertexShader: `attribute vec2 tuv; varying vec2 vUv, vT; varying vec3 vW;
       void main() { vUv = uv; vT = tuv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `precision highp sampler2D;
-      uniform sampler2D normTex, shadeTex, baseNormTex, baseShadeTex, vis, firstSeen; uniform int mode; uniform float rimS, radius, cell, curvGain, isInset;
+      uniform sampler2D groundTex, baseGroundTex, normTex, shadeTex, baseNormTex, baseShadeTex, vis, firstSeen; uniform int mode; uniform float rimS, radius, cell, curvGain, isInset;
       uniform ivec2 size; uniform vec2 obs, inSpan; uniform vec3 gold, pale, red, sunDir, haze, hazeSun;
       varying vec2 vUv, vT; varying vec3 vW;
       vec2 seenRim(vec2 uv) {   // bilinear "ever seen" and "seen only at the rim" from the first-seen distances
@@ -365,6 +366,7 @@ export default async function build(ctx) {
       void main() {
         vec3 nm = texture2D(normTex, vT).rgb;
         vec3 sh = texture2D(shadeTex, vT).rgb;          // sunlit, sky view, broad slope
+        vec3 alb = texture2D(groundTex, vT).rgb;
         float cg = curvGain;
         if (isInset > 0.5) {
           // Feather the 1 m lidar normals and shade into the 10 m surround over the outer 45 m so no straight seam shows
@@ -372,49 +374,44 @@ export default async function build(ctx) {
           float blend = smoothstep(0.0, 45.0, edgeM);
           nm = mix(texture2D(baseNormTex, vUv).rgb, nm, blend);
           sh = mix(texture2D(baseShadeTex, vUv).rgb, sh, blend);
+          alb = mix(texture2D(baseGroundTex, vUv).rgb, alb, blend);
           cg = mix(0.9, curvGain, blend);
         }
         vec2 nxz = nm.rg * 2.0 - 1.0;
         vec3 n = normalize(vec3(nxz.x, sqrt(max(0.0, 1.0 - dot(nxz, nxz))), nxz.y));
         if (!gl_FrontFacing) n = vec3(0.0, 1.0, 0.0);
-        // rock or flat is decided on the ground's broad slope (~50 m, baked the same for both meshes), not pixel noise
-        float slope = sh.b, elev = vW.y * 1000.0;
-        // Zion's rock by height: red slopes low, salmon then cream Navajo sandstone high, sage-tan flats
-        vec3 rock = mix(vec3(0.60, 0.34, 0.24), vec3(0.80, 0.52, 0.38), smoothstep(1250.0, 1550.0, elev));
-        rock = mix(rock, vec3(0.90, 0.83, 0.70), smoothstep(1650.0, 1950.0, elev));
-        vec3 alb = pow(mix(vec3(0.60, 0.56, 0.45), rock, smoothstep(0.05, 0.22, slope)), vec3(2.2));
         float ndl = max(dot(n, sunDir), 0.0);
         vec3 light = vec3(1.0, 0.76, 0.52) * 2.1 * ndl * sh.r
                    + vec3(0.42, 0.52, 0.72) * 0.95 * (0.3 + 0.7 * max(dot(n, vec3(-0.24, 0.93, 0.28)), 0.0)) * sh.g   // sky, brighter from the open west
                    + vec3(0.16, 0.09, 0.05) * (1.0 - n.y) * sh.g    // warm bounce off the rock
                    + vec3(0.20, 0.11, 0.06) * (1.0 - sh.r) * sh.g;  // and into the shade, so shadow stays warm
         light *= 1.0 + clamp((nm.b - 0.5) * cg, -0.25, 0.25);   // ridges catch light, gullies keep shade
-        vec3 c = 1.0 - exp(-alb * light * 1.15);         // soft shoulder instead of clipping
+        vec3 c = 1.0 - exp(-alb * light * 2.1);         // soft shoulder instead of clipping
         // the viewshed: thresholded on the filtered mask, so its edge is a crisp, antialiased line at every distance
         float v = texture2D(vis, vUv).r, a = crisp(v);
         float edgeLine = (1.0 - smoothstep(0.0, 1.6 * max(fwidth(v), 1e-4), abs(v - 0.5))) * step(0.02, v) * step(v, 0.98);
         float lum = 0.25 + 0.75 * clamp(dot(light, vec3(0.3, 0.5, 0.2)), 0.0, 1.4);   // keeps the relief under the colour
         if (mode == 1) {
           vec2 sr = seenRim(vUv);
-          c = mix(c, pale * lum, 0.70 * crisp(sr.x));
-          c = mix(c, red * lum, 0.80 * crisp(sr.y));
+          c = mix(c, pale * (0.3 + 0.7 * lum), 0.60 * crisp(sr.x));
+          c = mix(c, red * (0.35 + 0.8 * lum), 0.80 * crisp(sr.y));
         }
         bool rimNow = mode == 1 && seenRim(vUv).y > 0.5;
         vec3 g = rimNow ? red : gold;
-        c = mix(c, g * lum, 0.72 * a);
+        c = mix(c, g * (0.35 + 0.8 * lum), 0.74 * a);
         c = mix(c, g * 0.22, 0.7 * edgeLine);
         float d = length((vUv * vec2(size) - obs) * cell);
         c = mix(c, vec3(0.03, 0.12, 0.14), 0.55 * (1.0 - smoothstep(0.0, max(6.0 * cell, fwidth(d) * 1.5), abs(d - radius))));
         // aerial perspective: thicker with distance and low down, warmer looking toward the sun
         vec3 V = vW - cameraPosition; float dist = length(V);
         float low = exp(-max(vW.y - 1.15, 0.0) * 1.2);
-        float f = 1.0 - exp(-dist * 0.026 * (0.35 + 0.65 * low));
+        float f = 1.0 - exp(-dist * 0.015 * (0.35 + 0.65 * low));
         c = mix(c, mix(haze, hazeSun, pow(max(dot(normalize(V), sunDir), 0.0), 5.0)), f);
         gl_FragColor = vec4(c, 1.0);
         #include <colorspace_fragment>
       }`,
   });
-  const tmat = terrainMat(normTex, shadeTex, 0.9, false), imat = terrainMat(inNormTex, inShadeTex, 1.6, true);
+  const tmat = terrainMat(normTex, shadeTex, groundTex, 0.9, false), imat = terrainMat(inNormTex, inShadeTex, inGroundTex, 1.6, true);
   shared.vis.value = visRT.texture; shared.firstSeen.value = first[0].texture;
   scene.add(new THREE.Mesh(geo, tmat), new THREE.Mesh(igeo, imat));
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), new THREE.MeshBasicMaterial({ color: HAZE, fog: false }));
@@ -502,7 +499,7 @@ export default async function build(ctx) {
       : st.snap ? `On the trail, ${Math.round(st.s)} m from the trailhead` : 'Off the trail');
     setText('d05-eyev', `${st.eyeH.toFixed(1)} m`);
     const u = $('d05-union');
-    if (u) u.innerHTML = st.union ? `Whole walk here: <b>${st.union[0].toFixed(2)} km²</b> in sight, <b>${st.union[1].toFixed(2)} km²</b> only at the rim (last 15 m). The posted card found ${meta.posted.union_km2} and ${meta.posted.rim_only_km2} km².` : '';
+    if (u) u.innerHTML = st.union ? `Whole walk here: <b>${st.union[0].toFixed(2)} km²</b> in sight, <b>${st.union[1].toFixed(2)} km²</b> only at the rim (last 15 m). The posted map found ${meta.posted.union_km2} and ${meta.posted.rim_only_km2} km². The full scene has finer ground and finds 4.01 and 1.84 km².` : '';
   }
   const bumpPick = () => { world.pickRev = (world.pickRev || 0) + 1; };
   function compute(sync = false) {
@@ -688,19 +685,21 @@ export default async function build(ctx) {
   const o3 = V3(st.x, st.y, st.ground);
   const L = V3(st.x - 2600, st.y - 300, zAt(st.x - 2600, st.y - 300));
   world.view = { look: L, pos: new THREE.Vector3(o3.x + 4.2, o3.y + 3.1, o3.z + 2.4) };
-  world.panel = () => `<div style="background:rgba(11,15,28,.72);margin:-12px -14px;padding:12px 14px;border-radius:4px"><h4>Ground in sight</h4>
+  world.panel = () => `<h4>Ground in sight</h4>
     <div class="row"><span class="big" id="d05-area">${st.area.toFixed(2)}</span><span>km²<br><span id="d05-sub"></span></span></div>
     <div class="hint" id="d05-where"></div>
-    <div class="row" style="margin-top:6px"><button id="d05-walk">Walk the trail</button><button id="d05-reset">Posted eye</button></div>
-    <div class="row"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d05-snap" ${st.snap ? 'checked' : ''}>Keep the eye on the trail</label></div>
-    <div class="row">Eye <input type="range" id="d05-eye" min="1.7" max="60" step="0.1" value="${st.eyeH}" style="flex:1"><span id="d05-eyev"></span></div>
-    <div class="row">Reach <select id="d05-r">${[4000, 8000, 12000].map((r) => `<option value="${r}" ${r === st.radius ? 'selected' : ''}>${r / 1000} km</option>`).join('')}</select></div>
+    <div class="row" style="margin-top:6px"><button id="d05-walk">Walk the trail</button><button id="d05-reset">Overlook</button></div>
     <div class="row"><span class="sw" style="background:${GOLD}"></span>In sight now</div>
     <div class="row"><span class="sw" style="background:${PALE}"></span>In sight earlier on the walk</div>
     <div class="row"><span class="sw" style="background:${RED}"></span>Only at the rim, the last 15 m</div>
     <div class="hint" id="d05-union"></div>
-    <div class="hint">Drag the orange pin to move the eye. Terrain only, bare earth, true vertical scale. A hybrid GPU radial sweep (8,192 rays, 2 m steps across the 1 m lidar inset near the rim, 10 m steps beyond, curvature and refraction as GDAL) finds ${atPosted.toFixed(2)} km² within 8 km at the posted eye (posted 2 m hybrid: ${meta.posted.hybrid_2m_8km} km²).</div>
-    <div class="credit">Elevation: USGS 3DEP 10 m. Trail: NPS (archived 2014). Names: GNIS.</div></div>`;
+    <div class="hint">Drag the orange pin to look from another place.</div>
+    <details><summary>More settings</summary>
+    <div class="row"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d05-snap" ${st.snap ? 'checked' : ''}>Keep the eye on the trail</label></div>
+    <div class="row"><label for="d05-eye">Eye</label> <input type="range" id="d05-eye" min="1.7" max="60" step="0.1" value="${st.eyeH}" style="flex:1"><span id="d05-eyev"></span></div>
+    <div class="row"><label for="d05-r">Reach</label> <select id="d05-r">${[4000, 8000, 12000].map((r) => `<option value="${r}" ${r === st.radius ? 'selected' : ''}>${r / 1000} km</option>`).join('')}</select></div>
+    <div class="hint">Bare ground, with no trees, at its true height. This model finds ${atPosted.toFixed(2)} km² within 8 km of the overlook, and the posted map found ${meta.posted.hybrid_2m_8km} km².</div></details>
+    <div class="credit">Elevation: USGS 3DEP. Color: USDA NAIP 2024. Trail: NPS (archived 2014). Names: GNIS.</div>`;
   world.bind = () => {
     $('d05-walk').onclick = () => startWalk();
     $('d05-reset').onclick = () => { goPosted(); refreshPanel(); };
