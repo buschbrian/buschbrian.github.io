@@ -56,7 +56,7 @@
 <dialog id="index" aria-labelledby="index-title"><div class="wrap">
   <div class="dialog-header"><h2 id="index-title">Thirty days, thirty maps</h2><button id="index-close" type="button" autofocus>Close (Esc)</button></div>
   <div class="grid" id="index-grid"></div>
-  <div class="foot">Maps by Brian Busch for the #30DayMapChallenge, November 2026. Portals after Adam Chernick's Codevember 2026 (MIT).
+  <div class="foot">Maps by Brian Busch for the #30DayMapChallenge, November 2026. The idea of stepping through a portal came from Adam Chernick's Codevember 2026.
     Terrain: USGS 3DEP. Each live day's numbers are checked against its posted map.</div>
 </div></dialog>
 <dialog id="lightbox" aria-label="Posted map">
@@ -88,6 +88,8 @@
   }
 
   launch.hidden = false;
+  // Fetch the code once the page is up, so that a tap waits only for the data.
+  if (!navigator.connection?.saveData) addEventListener("load", () => setTimeout(() => import("./web/explore.js").catch(() => {}), 200));
   launch.addEventListener("click", openExplorer);
   if (Number.isInteger(day) && day >= 1 && day <= 30) openExplorer();
 </script>

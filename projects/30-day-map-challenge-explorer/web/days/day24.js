@@ -4,6 +4,9 @@
 // click it to follow the water downstream to its end; the legend isolates a destination. Moving dots show the
 // direction water runs along the network: their speed and density step with flow class and are illustrative only.
 // Data: src/explore_prep_day24.py (the posted map's own prepare(), shares and exit miles asserted).
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day24-net.json", "assets/explore/day24-net.bin"];
+
 export default async function build(ctx) {
   const { THREE, makeWorld, viewOf, look, surf, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const meta = await json(XB + 'assets/explore/day24-net.json');

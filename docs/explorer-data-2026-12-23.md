@@ -1,5 +1,7 @@
 # Smaller data for the 30-day explorer, December 23, 2026
 
+> The terrain and the first pictures got smaller again the same day. See [Faster loading in the 30-day explorer](explorer-loading-2026-12-23.md).
+
 The explorer and its ten separate 3D pages share one folder of data. Before this change it held 232 MB. The files were compressed one by one, but their contents were still in the order and the precision that the scripts first wrote.
 
 ## What changed

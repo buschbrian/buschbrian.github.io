@@ -10,17 +10,19 @@ const PITCH = [[0, '#fbe7a3'], [12, '#f6c35a'], [22, '#ec8a35'], [30, '#d4482b']
 const FT = 3.280839895;
 const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day21.json", "assets/explore/day21-runs.bin", "assets/explore/day21-p0.bin", "assets/explore/day21-p1.bin", "assets/explore/day21-p2.bin", "assets/explore/day21-p3.bin", "assets/explore/day21-p4.bin", "assets/explore/day21-p5.bin", "assets/explore/day21-p6.bin", "assets/explore/day21-p7.bin"];
+
 export default async function build(ctx) {
   const { THREE, EX, makeWorld, viewOf, surf, HV, realGeo, reliefTex, normTex, terrain, json, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const M = await json(XB + 'assets/explore/day21.json');
   const P = new Float32Array(await ctx.buffer('assets/explore/day21-runs.bin'));
-  const loader = new THREE.TextureLoader();
 
   // ---- patches: UTM grid -> terrain km by each patch's fitted affine map ----
   const patches = await Promise.all(M.patches.map(async (p, k) => {
     const [hbuf, tex] = await Promise.all([
       ctx.buffer(`assets/explore/day21-p${k}.bin`),
-      loader.loadAsync(XB + `assets/explore/day21-p${k}.jpg`),
+      ctx.picture(`assets/explore/day21-p${k}.jpg`),
     ]);
     return { ...p, h: new Uint16Array(hbuf), tex };
   }));

@@ -12,6 +12,9 @@
 const RAYS = 8192, STEP = 10, MAX_R = 12000;
 const GOLD = '#efb12d', PALE = '#f4d98f', RED = '#d0435a';
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day05.json", "assets/explore/day05-dem.bin", "assets/explore/day05-inset-h.bin"];
+
 export default async function build(ctx) {
   const { THREE, json, $, renderer } = ctx;
   const meta = await json(XB + 'assets/explore/day05.json');
@@ -22,14 +25,14 @@ export default async function build(ctx) {
   // display-only textures baked in prep: normals + curvature, sunlight + sky view, for the 10 m surround and the
   // 1 m lidar inset; and the inset's own mesh heights (already feathered into the surround's vertex surface)
   const SH = meta.shade, IN = SH.inset;
-  const tex = async (u) => {
-    const t = await new THREE.TextureLoader().loadAsync(u);
+  const tex = async (path) => {
+    const t = await ctx.picture(path);
     t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
     return t;
   };
   const [normTex, shadeTex, inNormTex, inShadeTex, inH] = await Promise.all([
-    tex(XB + 'assets/explore/day05-norm.jpg'), tex(XB + "assets/explore/day05-shade.webp"),
-    tex(XB + 'assets/explore/day05-inset-norm.jpg'), tex(XB + 'assets/explore/day05-inset-shade.png'),
+    tex('assets/explore/day05-norm.jpg'), tex('assets/explore/day05-shade.webp'),
+    tex('assets/explore/day05-inset-norm.jpg'), tex('assets/explore/day05-inset-shade.png'),
     ctx.buffer('assets/explore/day05-inset-h.bin').then((b) => new Float32Array(b))]);
 
   // metres from the grid's south-west corner -> DEM pixel coords (col, row from the north), and heights

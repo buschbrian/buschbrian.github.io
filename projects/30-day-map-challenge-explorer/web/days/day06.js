@@ -10,13 +10,16 @@ const INK = '#241e18';
 const WASH = '#a8a288';
 const WATER = '#55707e';
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day06.json", "assets/explore/day06-dem.bin"];
+
 export default async function build(ctx) {
   const { THREE, json, $, renderer, LineSegments2, LineSegmentsGeometry, LineMaterial } = ctx;
   const meta = await json(XB + 'assets/explore/day06.json');
   const g = meta.grid, cols = g.cols, rows = g.rows, cell = g.cell;
 
   const loadTex = async (path) => {
-    const t = await new THREE.TextureLoader().loadAsync(XB + path);
+    const t = await ctx.picture(path);
     t.colorSpace = THREE.NoColorSpace;
     t.flipY = false;
     t.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -229,7 +232,7 @@ export default async function build(ctx) {
     labels: [], near: 0.02, far: 400, minDist: 0.15, maxDist: 65,
     labelRange: 45, labelTone: 'day', hudTone: 'paper', bloomStrength: 0.06,
     view: stationView(),
-    lens: { target: lensWorld, size: 0.72, edge: 4 },
+    lens: { target: lensWorld, size: 0.72 },
     enter() {},
     update() {},
   };

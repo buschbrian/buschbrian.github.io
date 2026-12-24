@@ -4,6 +4,8 @@ window.XB = base;
 const [intro, experience, launch, status] = ["intro", "experience", "launch", "status"].map((id) => document.getElementById(id));
 
 launch.hidden = false;
+// Fetch the code once the page is up, so that a tap waits only for the data.
+if (!navigator.connection?.saveData) addEventListener("load", () => setTimeout(() => import("./explore.js").catch(() => {}), 200));
 launch.addEventListener("click", async () => {
   launch.disabled = true;
   status.textContent = "Loading the scene…";
