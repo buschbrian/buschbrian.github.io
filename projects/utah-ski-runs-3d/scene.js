@@ -7,7 +7,7 @@ const RAD = Math.PI / 180, SKY = [.867, .893, .925];
 export const ease = t => t * t * (3 - 2 * t);
 const vec = ([x, y, z]) => new THREE.Vector3(x, z, -y);
 
-export function stage(root, { small, hovered, clicked, touched, busy }) {
+export function stage(root, { small, hovered, clicked, touched, plain }) {
   const canvas = root.querySelector("canvas"), layer = root.querySelector(".labels");
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(devicePixelRatio, small ? 1.75 : 2));
@@ -25,12 +25,13 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
     hachures: lines(shared, { width: .8, lift: 4, dash: true, order: 1 }),
     lifts: lines(shared, { width: 1, lift: 14, order: 2 }),
     runs: lines(shared, { width: small ? 1.3 : 2.1, ground: 2.2, lift: 7, order: 3, dim: .3, picks: true, under: { pad: 1.1, color: [1, 1, 1] } }),
+    trace: lines(shared, { width: 1.7, ground: 1.2, lift: 8, order: 4, under: { pad: 1.2, color: [1, 1, 1] } }),
     fall: lines(shared, { width: 2.6, ground: 1.6, lift: 9, order: 5, under: { pad: 1.6, color: [1, 1, 1] } }),
     snow: lines(shared, { width: 2.6, ground: 1.6, lift: 9, order: 6, under: { pad: 1.6, color: [1, 1, 1] } })
   };
   for (const s of Object.values(sets)) scene.add(s.group);
 
-  let earth = null, place = null, reach = 5000, dirty = 3, tags = [], room = { left: 0, top: 0, right: 1, bottom: 1 }, quiet = true;
+  let earth = null, place = null, reach = 5000, dirty = 3, tags = [], room = { left: 0, top: 0, right: 1, bottom: 1, blocks: [] }, quiet = true, bare = false;
   const motions = new Map(), dots = new Map();
   const draw = (frames = 2) => { dirty = Math.max(dirty, frames); };
 
@@ -131,7 +132,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
   let looked = 0;
   function labels(now) {
     // Whether a hill hides a label takes many steps to find out, so that is checked a few times a second.
-    const look = now - looked > 140, taken = [];
+    const look = now - looked > 140, taken = [...room.blocks]; // no label goes under a panel or a button
     if (look) looked = now;
     for (const t of [...tags].sort((a, b) => (RANK[a.kind] ?? 1) - (RANK[b.kind] ?? 1))) {
       const at = onScreen(t.spot);
@@ -140,7 +141,7 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
       if (show) {
         t.w ??= t.e.offsetWidth || 80;
         const box = [at[0] - t.w / 2 - 6, at[1] - 30, at[0] + t.w / 2 + 6, at[1] + 6];
-        show = box[0] > 0 && box[2] < canvas.clientWidth && !(box[0] < room.left && room.top < 70) && !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
+        show = box[0] > 0 && box[2] < canvas.clientWidth && !taken.some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1]);
         if (show) { taken.push(box); t.e.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`; }
       }
       t.e.classList.toggle("on", show);
@@ -257,7 +258,8 @@ export function stage(root, { small, hovered, clicked, touched, busy }) {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     const state = earth.choose(camera, reach, small ? 1.2 : 1.55);
-    if (quiet !== (state.waiting === 0)) { quiet = !quiet; busy(!quiet, state.failed); }
+    quiet = state.waiting === 0;
+    if (bare !== state.plain > state.shown / 2) { bare = !bare; plain(bare); }
     renderer.render(scene, camera);
     labels(now);
     moveDots();

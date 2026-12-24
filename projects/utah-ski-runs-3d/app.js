@@ -14,7 +14,7 @@ const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
 const RATING = { easy: ["Green", "#2b9a55"], intermediate: ["Blue", "#1c62c9"], advanced: ["Black", "#15171d"], expert: ["Double black", "#c1242c"] };
 const OFF = [[0, "#2d1e86"], [20, "#6a2a9f"], [40, "#b8387f"], [60, "#e5603f"], [90, "#f6a71c"]], FLAT = [.55, .58, .65];
 const SLOPE = [[0, "#f0e3b4"], [12, "#f3c65f"], [22, "#ec8b36"], [30, "#d2462c"], [38, "#97193d"], [48, "#3c0c37"]];
-const FALL = [...hex("#0095cf"), 1], BARE = [.45, .5, .6, 1];
+const FALL = [...hex("#0095cf"), 1], TRACE = [...hex("#0fae74"), 1], BARE = [.45, .5, .6, 1];
 const mix = (ramp, v) => {
   let i = 1;
   while (i < ramp.length - 1 && v > ramp[i][0]) i++;
@@ -37,6 +37,7 @@ const SEAT = {
   "open ground": () => "This is open ground, so the position of the mapped line could not be checked.",
   "unknown": () => "The position of the mapped line could not be checked."
 };
+const RATED_AS = { easy: "green", intermediate: "blue", advanced: "black", expert: "double black" };
 const LOOKS = [["Winter", 0], ["Photo", 1], ["Slope", 2], ["Facing", 3]];
 
 // math-worker.js does the slow sums. Of several requests for one job, only the newest waits its turn.
@@ -51,6 +52,7 @@ function newest(job, act) {
   (async () => { while (latest.get(job)) { const now = latest.get(job); latest.set(job, null); await now().catch(error => console.error(error)); } latest.delete(job); })();
 }
 
+const STOP = Symbol("stop"); // thrown when another resort was asked for, or when the page has already said what went wrong
 let view, data, place, resort, land, bare, soft, runs = [], byId = new Map(), picked = null, colors = "off", look = 0, depth = 0, framed = null, turnNow = 0, playing = 0, words = null, study = null, dropped = null, work = 0;
 
 async function load() {
@@ -79,7 +81,7 @@ const top = (x, y) => sample(land, x, y) || view.height(x, y) || 0;
 
 function paint() {
   const { of } = COLORS[colors];
-  view.sets.runs.set(runs.flatMap(r => r.drawn.map(line => ({ run: r.id, points: line.points, look: i => [...of(line.look[i], r), 1] }))));
+  if (land) view.sets.runs.set(runs.flatMap(r => r.drawn.map(line => ({ run: r.id, points: line.points, look: i => [...of(line.look[i], r), 1] }))));
   const { title, ramp, steps } = COLORS[colors];
   get("key-title").textContent = title;
   const swatches = ramp ? Array.from({ length: 9 }, (_, i) => mix(ramp, ramp[0][0] + (ramp.at(-1)[0] - ramp[0][0]) * (i + .5) / 9)) : Object.values(RATING).map(r => hex(r[1]));
@@ -100,8 +102,12 @@ function comb() {
     view.draw();
   });
 }
+const lock = on => { for (const id of ["run", "depth", "reset"]) get(id).disabled = on; };
 async function open(slug, seconds = 2) {
   const mine = ++work;
+  land = soft = bare = framed = null;
+  lock(true);
+  get("marks").replaceChildren();
   resort = data.find(r => r.slug === slug);
   place = frame(resort.lon0, resort.lat0);
   forget();
@@ -119,12 +125,15 @@ async function open(slug, seconds = 2) {
     const box = [edge(0, Math.min) - 350, edge(1, Math.min) - 350, edge(0, Math.max) + 350, edge(1, Math.max) + 350];
     grid = await gridAround(place, box, small.matches || Math.max(box[2] - box[0], box[3] - box[1]) > 6500 ? 13 : 14);
   } catch (error) {
-    if (mine === work) get("load").textContent = "The terrain did not load. Select the resort again to retry.";
-    throw error;
+    if (mine === work) {
+      console.error(error);
+      stopStory();
+      get("load").replaceChildren("The terrain did not load. ", make("button", { type: "button", textContent: "Try again", onclick: () => open(slug, 0).catch(quit) }), " or see the ", make("a", { href: "/notes/utah-ski-runs-rated-and-measured/", textContent: "Day 21 maps" }), ".");
+    }
+    throw STOP;
   }
-  if (mine !== work) return;
+  if (mine !== work) throw STOP;
   land = grid;
-  soft = bare = null;
   for (const r of runs) r.drawn = r.lines.map(({ points, slopes, offs }) => {
     const spots = walk(points).map(([x, y]) => [x, y, top(x, y)]), last = slopes.length - 1;
     return { points: spots, look: spots.map((_, i) => { const k = Math.round(i / (spots.length - 1) * last); return { slope: slopes[k], off: offs[k] }; }) };
@@ -143,6 +152,8 @@ async function open(slug, seconds = 2) {
   say();
   layout();
   get("load").hidden = true;
+  lock(false);
+  document.body.classList.add("ready");
   home(seconds);
   marks();
 }
@@ -198,8 +209,16 @@ function forget() {
   view.clearTags("fall");
   view.sets.fall.clear();
   view.sets.snow.clear();
+  view.sets.trace.clear();
+}
+// The middle of the openings in the forest, traced from lidar without the mapped lines. pipeline/recreate.py makes them.
+function traces(list) {
+  const line = flat => walk(Array.from({ length: flat.length / 2 }, (_, i) => [flat[2 * i], flat[2 * i + 1]])).map(([x, y]) => [x, y, top(x, y)]);
+  view.sets.trace.set(list.flatMap(r => (r.trace || []).map(flat => ({ points: line(flat), look: () => TRACE }))));
+  view.draw();
 }
 async function choose(id, seconds = 1.8) {
+  if (!land) return;
   forget();
   picked = id;
   view.shared.uPick.value = id ?? -1;
@@ -208,6 +227,7 @@ async function choose(id, seconds = 1.8) {
   layout();
   if (id === null) return home(seconds);
   const run = byId.get(id), points = run.drawn.flatMap(l => l.points), high = points.reduce((p, q) => q[2] > p[2] ? q : p), low = points.reduce((p, q) => q[2] < p[2] ? q : p);
+  traces([run]);
   view.label(run.name || "Run with no name", high[0], high[1], high[2] + 6, "note");
   await examine(run).catch(() => { if (picked === id) get("leaves").textContent = "The detailed terrain did not load, so there is no fall line for this run."; });
   if (picked !== id) return;
@@ -249,7 +269,7 @@ function say() {
   const run = picked === null ? null : byId.get(picked), text = get("text");
   get("one").hidden = !run;
   if (words) text.replaceChildren(...[words].flat());
-  else if (run) text.replaceChildren(make("b", { textContent: `${RATING[run.rating][0]} run` }), `, ${feet(run.length)} feet long with a drop of ${feet(run.drop)} feet.`);
+  else if (run) text.replaceChildren(make("b", { textContent: `${RATING[run.rating][0]} run` }), `, ${feet(run.length)} feet long with a drop of ${feet(run.drop)} feet.${run.official ? run.official === "same" ? " The resort gives it the same rating." : ` The resort rates it ${RATED_AS[run.official]}.` : ""}`);
   else {
     const clear = runs.reduce((s, r) => s + r.length * r.clear, 0), close = runs.reduce((s, r) => s + r.length * r.clear * (r.within30 || 0), 0) / clear;
     text.replaceChildren("The thin strokes run down the fall line. ", make("b", { textContent: `${Math.round(close)}%` }), ` of the run length at ${resort.label} is within 30° of it. Select a run, or any slope.`);
@@ -262,7 +282,7 @@ function say() {
   else {
     const snow = depth > 0 ? ` with ${(depth * FT).toFixed(1)} feet of snow` : " on bare ground";
     const main = study.fall.length < 3 ? "The top of this run is too level for a fall line to start." : study.leave === null ? `The fall line from the top stays within 100 feet of the run${snow}.` : `The fall line from the top leaves the run after about ${feet(Math.max(10, study.leave))} feet and gets ${feet(study.far)} feet away${snow}.`;
-    leaves.textContent = main + (study.moved === null || study.fall.length < 3 ? "" : study.moved < 5 ? " The snow hardly moves it." : ` The snow moves it by up to ${feet(study.moved)} feet.`) + " " + SEAT[run.seat](run);
+    leaves.textContent = main + (study.moved === null || study.fall.length < 3 ? "" : study.moved < 5 ? " The snow hardly moves it." : ` The snow moves it by up to ${feet(study.moved)} feet.`) + " " + (run.lidar === null ? SEAT[run.seat](run) : `Lidar puts the mapped line about ${feet(Math.max(3, run.lidar))} feet from the middle of the cut run.`) + (run.trace ? " The green line is that middle, traced from lidar alone." : "");
   }
 }
 function finder() {
@@ -324,24 +344,36 @@ async function marks() {
 }
 
 // ---- story, controls ----
+// Each step stops quietly when the reader has stopped the story or gone to another resort. visit answers whether it goes on.
 const visit = async (slug, name, seconds) => {
-  if (resort.slug !== slug) await open(slug, 0);
+  const mine = playing;
+  if (resort.slug !== slug || !land) await open(slug, 0);
+  if (playing !== mine) return false;
   await choose(name ? runs.find(r => r.name === name).id : null, seconds);
+  return playing === mine;
 };
 const STORY = [
   [8, () => visit("alta", null, 2), "The thin strokes point straight down the slope at each place. That direction is the fall line. The runs are colored by how far they turn away from it."],
-  [9, async () => { await visit("alta", "Alf's High Rustler", 2.6); ski(); }, "Alf’s High Rustler at Alta keeps to the fall line almost all the way. The blue line starts at the same place and only follows the slope."],
-  [10, async () => { await visit("alta", "High Traverse (Upper Level)", 2.6); ski(); }, "The High Traverse does the opposite. The slope is about 38° there, but the run cuts across it and is never steeper than 13° for long."],
-  [10, async () => { await visit("deer-valley", "Exchange", 2); ski(); }, "This is how a green run crosses steep ground. Exchange at Deer Valley is about 9° along the run, on a slope of 29°."],
+  [9, async () => { if (await visit("alta", "Alf's High Rustler", 2.6)) ski(); }, "Alf’s High Rustler at Alta keeps to the fall line almost all the way. The blue line starts at the same place and only follows the slope."],
+  [10, async () => { if (await visit("alta", "High Traverse (Upper Level)", 2.6)) ski(); }, "The High Traverse does the opposite. The slope is about 38° there, but the run cuts across it and is never steeper than 13° for long."],
+  [10, async () => { if (await visit("deer-valley", "Exchange", 2)) ski(); }, "This is how a green run crosses steep ground. Exchange at Deer Valley is about 9° along the run, on a slope of 29°."],
+  [11, async () => { if (await visit("park-city", "Aplande", 2)) ski(); }, "A resort’s trail map is a painting, not a survey. On Park City’s map, Aplande slants about 40° away from straight down the page. On the ground it follows the fall line almost all the way, about 4° off."],
+  [11, async () => {
+    if (!await visit("park-city", null, 2.6)) return;
+    view.shared.uPick.value = NOBODY;
+    traces(runs);
+  }, "The green lines are openings in the forest that lidar shows, traced without the map. At the nine resorts that were checked, 89% of their length is on a mapped run. Wide bowls and places where runs join have no line."],
   [12, async () => {
-    if (resort.slug !== "snowbasin") await open("snowbasin", 0); else await choose(null, 0);
+    const mine = playing;
+    if (!await visit("snowbasin", null, 0)) return;
     setDepth(2);
     while (latest.has("comb")) await new Promise(done => setTimeout(done, 30));
+    if (playing !== mine) return;
     const [x, y] = place.to(-111.86345, 41.20345);
     const lines = release({ x, y });
     framed = () => view.fit(lines.flatMap(l => l.slice(0, 150)), { turn: 40, pitch: 38, pad: 1.15 });
     view.go(framed(), 3);
-  }, "Snow fills hollows and thins on ridges. In a simple model, six feet of it turns the fall line by only about 1° at most places on the runs. Near a crest, that can still send it a different way. Gray is bare ground, blue is with snow."],
+  }, "Snow fills hollows and thins on ridges. In a simple model, six feet of it turns the fall line by about 1.5° at the middle place on the runs, and by more than 6° at one place in ten. Near a crest, that can send it a different way. Gray is bare ground, blue is with snow."],
   [0, () => { setDepth(0); return visit("alta", null, 2.6); }, null]
 ];
 function stopStory() {
@@ -362,11 +394,13 @@ async function play(step = 0) {
   layout();
   playing = setTimeout(() => play(step + 1).catch(quit), seconds * 1000);
 }
-const quit = error => { console.error(error); stopStory(); say(); };
+const quit = error => { if (error === STOP) return; console.error(error); stopStory(); say(); };
 function layout() {
   const card = get("card").getBoundingClientRect(), deck = get("deck").getBoundingClientRect(), beside = card.width < innerWidth / 2;
   document.documentElement.style.setProperty("--deck", Math.round(innerHeight - deck.top) + "px");
-  view.room({ left: beside ? card.right + 16 : 8, right: innerWidth - (small.matches ? 8 : 68), top: beside ? 56 : card.bottom + 8, bottom: deck.top - 14 });
+  const blocks = [...document.querySelectorAll("#card, header a, .end button, .tools")].map(e => e.getBoundingClientRect()).filter(b => b.width).map(b => [b.left, b.top, b.right, b.bottom]);
+  view.room({ left: beside ? card.right + 16 : 8, right: innerWidth - (small.matches ? 8 : 68), top: beside ? 56 : card.bottom + 8, bottom: deck.top - 14, blocks });
+  spread(get("marks"));
 }
 function buttons(root, list, act, on) {
   get(root).replaceChildren(...list.map(([textContent, value]) => {
@@ -380,9 +414,9 @@ function buttons(root, list, act, on) {
 async function start() {
   data = await load();
   view = stage(get("map"), {
-    small: small.matches, busy: () => {}, touched: () => { framed = null; get("tip").hidden = true; if (playing) { stopStory(); say(); } },
+    small: small.matches, plain: on => { get("plain").hidden = !on; }, touched: () => { framed = null; get("tip").hidden = true; if (playing) { stopStory(); say(); } },
     hovered: (spot, x, y) => tip(under(spot), x, y),
-    clicked: (spot, x, y) => { if (!spot) return; words = null; const run = under(spot); tip(null); if (run) choose(run.id); else release(spot); }
+    clicked: (spot, x, y) => { if (!spot || !land) return; words = null; const run = under(spot); tip(null); if (run) choose(run.id); else release(spot); }
   });
   get("resort").replaceChildren(...data.map(r => make("option", { value: r.slug, textContent: r.label })));
   buttons("colors", Object.entries(COLORS).map(([k, c]) => [c.name, k]), k => { colors = k; paint(); }, colors);
@@ -401,8 +435,7 @@ async function start() {
   addEventListener("resize", () => { layout(); if (framed) view.put(framed()); });
   setDepth(0);
   const first = data.some(r => r.slug === asked.get("resort")) ? asked.get("resort") : "alta";
-  await open(first, 0);
-  document.body.classList.add("ready");
+  await open(first, 0).catch(quit);
   window.falls = { view, data, open, choose, setDepth, release, ski, get study() { return study; } };
 }
 start().catch(error => {

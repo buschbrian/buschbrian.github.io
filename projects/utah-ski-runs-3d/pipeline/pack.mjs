@@ -27,6 +27,9 @@ const COLUMNS = {
   fall: r => r.fall?.length ?? null, apart: r => r.fall?.apart ?? null,   // length of that fall line, and the distance from its end to the run
   seat: r => r.seat[3],                                           // where lines.py found the line: "on the run", "open ground" and so on
   offset: r => r.seat[5] == null ? null : round(Math.abs(r.seat[5]), 1),   // metres from the middle of the opening in the trees
+  lidar: r => r.lidar?.[0] === "on the run" ? round(Math.abs(r.lidar[1]), 1) : null,   // the same distance, from recreate.py's lidar
+  trace: r => r.trace,                                            // the middle of the opening, traced from lidar alone: [x, y, x, y, ...]
+  official: r => r.official,                                      // "same", the resort's own rating where it differs, or null
   parts: r => r.lines.map(line => [line.points.length, line.samples.length]),
 };
 
@@ -43,13 +46,21 @@ function thin(line) {
 }
 
 // lines.json keeps the order of the posted runs, and so do the runs of each resort here.
-const seats = Object.groupBy(Object.values(JSON.parse(readFileSync(new URL("lines.json", import.meta.url))).runs), row => row[0]);
-const measured = JSON.parse(readFileSync(`${cache}/measured.json`)), points = [], slopes = [], offs = [];
+const read = path => JSON.parse(readFileSync(path)), near = file => read(new URL(file, import.meta.url));
+const seats = Object.groupBy(Object.entries(near("lines.json").runs), ([, row]) => row[0]);
+const official = near("official.json").runs, lidar = near("recreate.json").runs, traced = read(`${cache}/lidar/found.json`);
+const measured = read(`${cache}/measured.json`), points = [], slopes = [], offs = [];
 const resorts = measured.map(({ slug, label, lon0, lat0, peaks, lifts, runs }) => ({
   slug, label, lon0, lat0, peaks, lifts: lifts.map(lift => ({ ...lift, line: lift.line.map(p => p.map(v => round(v))) })),
   runs: runs.map((run, i) => {
-    run.seat = seats[slug][i];
+    const [index, seat] = seats[slug][i];
+    run.seat = seat;
     if (run.seat[1] !== run.name || run.seat[2] !== run.rating) throw new Error(`${slug} ${run.name} is not ${run.seat[1]}`);
+    const own = official[index], pairs = traced[slug]?.pairs[index] || [];
+    if (own.name !== run.name) throw new Error(`${slug} ${run.name} is not ${own.name}`);
+    run.official = own.steps === null || new Set(own.official).size !== 1 ? null : own.steps ? own.official[0] : "same";
+    run.lidar = lidar[index];
+    run.trace = pairs.length ? pairs.map(([, line]) => thin(line).flat().map(v => round(v))) : null;
     for (const line of run.lines) {
       line.points = thin(line.points);
       points.push(...line.points.flat().map(v => Math.round(v * 2)));

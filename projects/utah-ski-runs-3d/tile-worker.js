@@ -16,11 +16,30 @@ function corners(z, cells) {
   return { mesh: out, low, high };
 }
 
+// Gives up when nothing has arrived for 15 seconds. A slow download that keeps moving may take longer. null: no such tile.
+async function get(url) {
+  const stop = new AbortController(), parts = [];
+  let timer;
+  const wait = () => { clearTimeout(timer); timer = setTimeout(() => stop.abort(new Error("No answer")), 15000); };
+  try {
+    wait();
+    const answer = await fetch(url, { signal: stop.signal });
+    if (answer.status === 404) return null;
+    if (!answer.ok) throw new Error(`${url} ${answer.status}`);
+    const reader = answer.body.getReader();
+    for (;;) {
+      wait();
+      const { done, value } = await reader.read();
+      if (done) return new Blob(parts);
+      parts.push(value);
+    }
+  } finally { clearTimeout(timer); }
+}
+
 async function terrain({ url, cell, cells }) {
-  const answer = await fetch(url);
-  if (answer.status === 404) return [{ missing: true }];
-  if (!answer.ok) throw new Error(`Terrain ${answer.status}`);
-  const image = await createImageBitmap(await answer.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
+  const file = await get(url);
+  if (!file) return [{ missing: true }];
+  const image = await createImageBitmap(file, { colorSpaceConversion: "none", premultiplyAlpha: "none" });
   pen.drawImage(image, 0, 0);
   image.close();
   const { data } = pen.getImageData(0, 0, SIDE, SIDE), z = new Float32Array(SIDE * SIDE);
@@ -44,16 +63,21 @@ async function terrain({ url, cell, cells }) {
 // One picture put together from the map tiles that cover a terrain tile.
 async function photo({ urls }) {
   const n = Math.sqrt(urls.length), sheet = new OffscreenCanvas(256 * n, 256 * n), brush = sheet.getContext("2d");
-  let found = 0;
+  let found = 0, failed = 0;
+  // Gray stands for a part that is missing. The page draws it as snow without trees.
+  brush.fillStyle = "rgb(150 150 145)";
+  brush.fillRect(0, 0, 256 * n, 256 * n);
   await Promise.all(urls.map(async (url, i) => {
-    const answer = await fetch(url).catch(() => null);
-    if (!answer?.ok) return;
-    const image = await createImageBitmap(await answer.blob()).catch(() => null);
-    if (!image) return;
-    brush.drawImage(image, 256 * (i % n), 256 * Math.floor(i / n));
-    image.close();
-    found++;
+    try {
+      const file = await get(url);
+      if (!file) return;
+      const image = await createImageBitmap(file);
+      brush.drawImage(image, 256 * (i % n), 256 * Math.floor(i / n));
+      image.close();
+      found++;
+    } catch { failed++; }
   }));
+  if (!found && failed) throw new Error("No photo");
   if (!found) return [{ missing: true }];
   const picture = sheet.transferToImageBitmap();
   return [{ picture }, [picture]];

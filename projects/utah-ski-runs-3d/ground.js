@@ -115,9 +115,18 @@ export function ground(place, { small, uniforms, changed }) {
   async function photo(node) {
     const { z, x, y } = node, deep = Math.min(LAST, z > 12 ? z + 1 : z), n = 2 ** (deep - z);
     const urls = Array.from({ length: n * n }, (_, i) => PHOTO(deep, x * n + i % n, y * n + Math.floor(i / n)));
-    const answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + node.far / node.size).catch(() => null);
+    let answer;
+    try { answer = await ask({ urls }, () => gone || node.dropped ? Infinity : 10 + node.far / node.size); } catch {
+      if (gone || node.dropped) return;
+      node.plain = (node.plain || 0) + 1;
+      changed();
+      setTimeout(() => { if (!gone && !node.dropped) photo(node); }, Math.min(60, 1.5 * 2 ** node.plain) * 1000);
+      return;
+    }
+    if (gone || node.dropped) return answer?.picture.close();
+    node.plain = 0;
+    changed();
     if (!answer) return;
-    if (gone || node.dropped) return answer.picture.close();
     const picture = new THREE.Texture(answer.picture);
     Object.assign(picture, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 8, flipY: false, needsUpdate: true });
     picture.onUpdate = () => { answer.picture.close(); picture.onUpdate = null; };
@@ -224,7 +233,7 @@ export function ground(place, { small, uniforms, changed }) {
       if (turn - n.seen > 240 && n.z > FIRST) drop(n);
     }
     for (const n of show) n.mesh.visible = true;
-    return { waiting: waits, shown: show.length, failed: tries.size };
+    return { waiting: waits, shown: show.length, plain: show.filter(n => n.plain).length };
   }
 
   // Height of the finest tile that has arrived, from the corners of its mesh.
