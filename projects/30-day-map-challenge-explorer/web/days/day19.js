@@ -290,7 +290,7 @@ export default async function build(ctx) {
   }
   function view() {
     const width = innerWidth, height = innerHeight, phone = width <= 720;
-    const toph = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--toph")) || 118;
+    const toph = 183;   // the button rows on a phone once the day is open, which the way in has not measured yet
     const [left, right, top, bottom] = phone
       ? [8, width - 52, toph + 84, height * 0.64 - 24]
       : [30, width - 350, 100, height - (height > 700 ? 170 : 110)];
