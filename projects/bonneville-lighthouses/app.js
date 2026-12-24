@@ -873,14 +873,18 @@ async function settle(s) {
   } catch (e) {
     if (n !== want) return;
     loading = fly = null;
+    let again = "Choose it again to retry.";
     if (at === s) {
-      if (back && here?.site === back && !!back.t.real !== real) stand(!real, true);
+      if (back && here?.site === back && !!back.t.real !== real) {
+        stand(!real, true);
+        again = "Flip the switch again to retry.";
+      }
       show(back && here?.site === back ? back : null);
       to(at ? siteView(at) : homeView());
     }
     aim = here?.site ?? null;
     pick = true;
-    fail("The lighthouse at " + s.q.name + " did not load. Choose it again to retry.");
+    fail("The lighthouse at " + s.q.name + " did not load. " + again);
     console.error(e);
   }
 }
@@ -963,7 +967,7 @@ function siteView(s, kind = "all") {
     { tall, long, wide, lamp, pad } = s.t,
     c = middle(s);
   if (kind === "light") {
-    const q = (s.t.front + Math.round((s.t.view - s.t.front) / 90) * 90 + (s.k === "logan" ? 27 : 14)) * rad; // through a pane, not onto a post
+    const q = (s.t.front + Math.round((s.t.view - s.t.front) / 90) * 90 + ({ logan: 27, salt_lake: 21 }[s.k] ?? 14)) * rad; // through a pane, not onto a post
     return { t: new V3(s.x, up(pad + lamp), s.z), d: (0.007 + tall * 0.00016) * Math.sqrt(k), az: Math.PI - q, pol: 86 * rad };
   }
   if (kind === "door") {
@@ -1434,11 +1438,12 @@ const south = () =>
 const models = [[land.geometry, side.geometry]];
 const DRY = 420; // metres; more than the deepest water
 let ebb = 0, // how far through the draining, 0 to 1
+  coming = false, // the real locations were asked for and are still loading
   stage = null, // the levels between which the water passes a drowned building, taken slowly
   fade = null;
 const seen = () => Promise.all([space(), here && !!here.real === real && here.photograph()]);
 function press() {
-  $("#real").setAttribute("aria-checked", real);
+  $("#real").setAttribute("aria-checked", real || coming);
   $("#lake").setAttribute("aria-checked", wet);
   $("#home").textContent = wet ? "Whole lake" : "Whole map";
   $("#sub").textContent = cap(at);
@@ -1446,13 +1451,16 @@ function press() {
   sites.forEach(tag);
   dirty = true;
 }
+let lights = 0;
 function light() {
   // the ground turns to today's once its picture is here: everywhere without the lake, and close up at the real places
-  const v = { uToday: wet ? 0 : 1, uNow: wet && !real ? 0 : 1 };
+  const v = { uToday: wet ? 0 : 1, uNow: wet && !real ? 0 : 1 },
+    n = ++lights; // the switches may have moved again before the picture is here
   if (v.uNow)
     seen().then(
-      () => (fade = v),
+      () => n === lights && (fade = v),
       (e) => {
+        if (n !== lights) return;
         fail("The picture of the ground today did not load. Flip the switch again to retry.");
         console.error(e);
       },
@@ -1489,20 +1497,24 @@ let flips = 0;
 async function setPlaces(on, now_) {
   const s = at,
     flip = ++flips; // a later flip replaces one still loading
+  coming = false;
   if (on === real) return press();
   fail("");
   if (on) {
-    $("#real").setAttribute("aria-checked", true);
+    coming = true;
+    press();
     try {
       await south();
     } catch (e) {
       if (flip !== flips) return;
-      $("#real").setAttribute("aria-checked", real);
+      coming = false;
+      press();
       fail("The rest of the map did not load. Flip the switch again to retry.");
       console.error(e);
       return;
     }
     if (flip !== flips) return;
+    coming = false;
   }
   if (at !== s) return setPlaces(on, now_);
   stand(on, now_ || calm || s);
@@ -1564,6 +1576,7 @@ function tide(dt) {
   const v = U.uVE.value,
     under =
       !!here?.real &&
+      here.wet && // St. George is far below the lake's level, but dry
       here.near.visible &&
       U.uReal.value > 0.9 &&
       cam.position.y < up(here.lake - U.uDrop.value) * v - 0.001 &&
@@ -1635,7 +1648,7 @@ function tick(stamp) {
   if (next && (!here || !fly || fly.k > 0.4 || held) && !(at && !fly && here?.site === at)) swap();
   if (at && !fly && d > 170 && (roam || (here?.site === at && !loading))) leave(); // zoomed out by hand
   // keep the eye at least a person's height above the ground
-  if (here && U.uReal.value > 0.9) {
+  if (here && U.uReal.value > 0.9 && (fly || !at || here.site === at)) {
     const g = here.ground((cam.position.x - here.x) * 1000, (cam.position.z + here.y) * 1000),
       y = up(here.lake + (here.real ? g : Math.max(-U.uDrop.value, g)) + 1.7) * U.uVE.value;
     if (cam.position.y < y) {
