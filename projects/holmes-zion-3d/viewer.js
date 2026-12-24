@@ -75,11 +75,11 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     const box = root.getBoundingClientRect();
     if (!box.width || !box.height) return;
     wide = box.width; tall = box.height;
-    ratio = Math.min(devicePixelRatio, small ? 1.5 : 2, Math.sqrt(4.2e6 / (wide * tall)));
+    ratio = Math.min(devicePixelRatio, small ? 3 : 2, Math.sqrt((small ? 1.4e6 : 4.2e6) / (wide * tall)));
     renderer.setPixelRatio(ratio);
     renderer.setSize(wide, tall, false);
     for (const s of sets ?? []) for (const t of [s.buffers, s.once, s.print]) t.dispose();
-    sets = [Math.min(ratio, 1.25, Math.sqrt(1.6e6 / (wide * tall))) * quality, ratio].map(r => {
+    sets = [Math.min(ratio, 1.25, Math.sqrt((small ? .6e6 : 1.6e6) / (wide * tall))) * quality, ratio].map(r => {
       const w = Math.round(wide * r), h = Math.round(tall * r), plain = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false };
       const buffers = new THREE.WebGLRenderTarget(w, h, { ...plain, count: 2, type: THREE.FloatType, depthBuffer: true });
       buffers.textures[0].type = THREE.HalfFloatType;
@@ -101,8 +101,10 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
   // The camera. At the crest it stands still and turns; elsewhere it goes around a point on the ground.
   // half is half the height of the view, in degrees. bend 1 is the plate's rolled-out view.
   const crest = () => {
+    // On a tall screen, a closer view with the West Temple in the middle.
+    if (wide / tall < 1.1) return { x: 0, y: 0, z: 0, turn: 13, pitch: -4, half: 19, bend: 1, dist: 0 };
     const half = Math.min(27.8, 49.4 / (wide / tall)), base = info.frame.bottom + .3;
-    return { x: 0, y: 0, z: 0, turn: wide / tall < 1.1 ? 15 : (info.frame.left + info.frame.right) / 2, pitch: base + half, half, bend: 1, dist: 0 };
+    return { x: 0, y: 0, z: 0, turn: (info.frame.left + info.frame.right) / 2, pitch: base + half, half, bend: 1, dist: 0 };
   };
   let pose = crest(), at = "crest", lift = 1, hour = 9.5, share = .5, dirty = true, count = 0, frameId = 0, moving = 0, slow = 0, busy = 0, resting = false;
   const direction = v => [Math.sin(v.turn * RAD) * Math.cos(v.pitch * RAD), Math.sin(v.pitch * RAD), -Math.cos(v.turn * RAD) * Math.cos(v.pitch * RAD)];
@@ -127,10 +129,12 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     const rest = !queue.length && !moving && now - busy > 140;
     if (rest && !resting) count = 0;
     resting = rest;
-    if (!rest) { adapt(now); if (count < 1) { paint(sets[0], 0); count = 1; } }
+    if (!rest) { adapt(now); if (count < 1) { paint(sets[drawing() ? 1 : 0], 0); count = 1; } }
     else if (count < STILL) paint(sets[1], count++);
     if (dirty || queue.length || !rest && !moving || rest && count < STILL) frameId ||= requestAnimationFrame(tick);
   }
+  // While the pen works the view stands still, so a quick computer can show it at full size.
+  const drawing = () => quality === 1 && !moving && !fly && (queue.includes(drawRun) || queue.includes(tintRun));
   // Lower the resolution of the moving picture on a slow computer.
   let last = 0;
   function adapt(now) {

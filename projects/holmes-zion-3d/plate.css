@@ -65,7 +65,9 @@ dialog p { margin-top: 10px; }
 dialog h3 + p { margin-top: 0; }
 #close { position: absolute; right: 14px; top: 14px; width: 44px; height: 44px; font-size: 26px; }
 
-.shot main { padding: 0; grid-template-rows: 0 100svh 0; }
+.failed .tools, .failed .labels, .failed #split, .failed #sheet > div:not(#words) { display: none; }
+
+.shot main { padding: 0; grid-template-rows: 100svh; }
 .shot header, .shot #sheet, .shot .tools { display: none; }
 
 @media (max-width: 1180px) {

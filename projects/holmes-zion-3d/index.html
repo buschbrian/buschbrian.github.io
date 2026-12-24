@@ -16,7 +16,7 @@
   <meta property="og:title" content="Holmes’s 1882 Zion in 3D | Brian Busch, GISP">
   <meta property="og:description" content="W. H. Holmes’s 1882 view of Zion as a place to look around in: a pen-and-ink landscape drawn live from lidar and elevation data, next to the original plate.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/holmes-zion-3d.jpg">
-  <meta property="og:image:alt" content="A wide pen-and-ink view of Zion on tan paper, with junipers in front and the West Temple beyond, drawn from lidar and elevation data.">
+  <meta property="og:image:alt" content="A pen-and-ink view of Zion on tan paper: juniper-covered slopes in front, the spires of Smithsonian Butte on the left and the West Temple on the right.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/projects/holmes-zion-3d/plate.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js" } }</script>
 </head>
-<body>
+<body id="experience" data-day="6">
 <main>
   <header>
     <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
@@ -80,6 +80,19 @@
 <dialog id="details" aria-labelledby="about-title">
   <button type="button" id="close" aria-label="Close">×</button>
   <h2 id="about-title">About the drawing</h2>
+  <p>This is the 3D version of my <a href="/notes/holmes-zion-panorama/">Day 6 map</a> for the 2026 30 Day Map Challenge. W. H. Holmes drew “The Temples and Towers of the Virgen” for the atlas of Clarence Dutton’s 1882 book on the geology of the Grand Cañon. The plate is black line work with a few flat tints. This page draws today’s terrain in much the same way.</p>
+  <h3>How it is drawn</h3>
+  <p>For every point in view, the page works out the slope, the light and the distance. Strokes hang down the steep faces, broken lines follow the level of the ledges, and a dark tint covers the shaded sides. The strokes stay about the same width as you move closer, and new ones fill in between them. No photo is used, except in “Today’s colors.”</p>
+  <h3>Where Holmes stood</h3>
+  <p>For the Day 6 map I estimated his viewpoint from the skyline on the plate, give or take a few hundred meters. Lidar shows dense junipers at that spot, and they would hide most of the view. This page stands on open rock about 440 feet to the west, where the skyline fits a little better. It is still an estimate.</p>
+  <p>The skyline on the plate fits best when the terrain is stretched to about 1.25 times its height, so the page starts there. Holmes drew the West Temple taller still. True heights are one button away.</p>
+  <h3>Measured and drawn</h3>
+  <p>The ground is measured. Cells are 1 meter wide around the viewpoint, 5 meters around the temples, 10 meters across the rest of the view and 60 meters in the far distance. About 165,000 trees and shrubs stand where lidar found something above the ground. The ones farther from the ridge are only a sample, and a few may be boulders.</p>
+  <p>The shape of each plant, the clouds and the shade they cast are drawn, not measured. Holmes also put boulders and ledges in front that the elevation data does not show.</p>
+  <h3>The light</h3>
+  <p>The tints on the plate agree best with a morning sun in the southeast, though the match is weak. The page starts at 9:30 for that reason. The slider moves the sun along its path at an equinox.</p>
+  <h3>Sources</h3>
+  <p>The plate is Atlas Sheet IV, scanned by the <a href="https://www.loc.gov/resource/g4332gm.gnp00002/?sp=5">Library of Congress, Geography and Map Division</a>. Terrain and lidar come from the USGS 3D Elevation Program, colors from the USDA National Agriculture Imagery Program, and place names from the USGS Geographic Names Information System. I worked through the data and the page with Claude.</p>
 </dialog>
 <script type="module" src="/projects/holmes-zion-3d/app.js"></script>
 </body>

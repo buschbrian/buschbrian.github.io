@@ -17,6 +17,7 @@ const clock = h => { const m = Math.round(h * 60), at = Math.floor(m / 60); retu
 function fail(error) {
   console.error(error);
   document.body.classList.remove("ready");
+  document.body.classList.add("failed");
   $("load").hidden = false;
   $("load").innerHTML = "The scene did not load. It needs a browser with WebGL 2.<br><a href=\"/notes/holmes-zion-panorama/\">The Day 6 map shows the same view.</a>";
 }
