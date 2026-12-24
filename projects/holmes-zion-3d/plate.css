@@ -85,3 +85,4 @@ dialog h3 + p { margin-top: 0; }
   dialog { padding: 22px 20px 26px; }
 }
 @media (prefers-reduced-motion: reduce) { canvas { transition: none; } }
+@media (max-width: 359px) { #split span { padding: 3px 6px; font-size: 13px; } }
