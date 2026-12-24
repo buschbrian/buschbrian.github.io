@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Lake Mead and Lake Powell in 3D, on every day since 1935. Color shows how long each piece of ground has been out of the water.">
+  <meta name="theme-color" content="#ece7da">
+  <title>Lake Mead and Lake Powell in 3D | Brian Busch, GISP</title>
+  <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
+  <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Brian Busch">
+  <meta property="og:url" content="https://buschbrian.github.io/projects/two-lakes/">
+  <meta property="og:title" content="Lake Mead and Lake Powell in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Lake Mead and Lake Powell in 3D, on every day since 1935. Color shows how long each piece of ground has been out of the water.">
+  <meta property="og:image" content="https://buschbrian.github.io/assets/images/two-lakes-3d.jpg">
+  <meta property="og:image:alt" content="Bullfrog Bay on Lake Powell with bands of dry ground around the water, each colored by the year the lake last covered it">
+  <meta property="og:image:width" content="1440">
+  <meta property="og:image:height" content="900">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://buschbrian.github.io/projects/two-lakes/">
+  <link rel="stylesheet" href="/projects/two-lakes/lakes.css">
+  <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/two-lakes/app.js"></script>
+</head>
+<body>
+<main id="experience">
+  <section id="map" aria-label="3D map">
+    <canvas tabindex="0" aria-label="Relief model of Lake Mead and Lake Powell. Arrow keys rotate. Shift and arrows pan. Plus and minus zoom."></canvas>
+    <div class="labels" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <div id="views" role="group" aria-label="View">
+      <button type="button" data-view="both" aria-pressed="true">Both lakes</button>
+      <button type="button" data-view="mead" aria-pressed="false">Lake Mead</button>
+      <button type="button" data-view="powell" aria-pressed="false">Lake Powell</button>
+    </div>
+    <div class="end"><a href="/notes/two-lakes-two-river-systems/">Map notes</a><button type="button" id="about">About the data</button></div>
+  </header>
+  <section id="card" aria-label="What the map shows">
+    <h1>Lake&nbsp;Mead and Lake&nbsp;Powell</h1>
+    <button type="button" id="tour">Guided tour</button>
+    <div id="story"><h2 id="name">Every shoreline on record</h2><p id="text"></p></div>
+    <div id="facts">
+      <section id="fact-mead" class="mead"><h3>Lake Mead</h3><p><b class="level"></b> feet</p><p class="below"></p><p class="bare"></p><p class="since"></p></section>
+      <section id="fact-powell" class="powell"><h3>Lake Powell</h3><p><b class="level"></b> feet</p><p class="below"></p><p class="bare"></p><p class="since"></p></section>
+    </div>
+    <div id="key">
+      <p>Years since the ground was under water</p>
+      <i id="ramp" aria-hidden="true"></i>
+      <div><span data-years="0">0</span><span data-years="1">1</span><span data-years="5">5</span><span data-years="10">10</span><span data-years="20">20</span><span data-years="43">40+</span></div>
+    </div>
+    <div id="places" role="group" aria-label="Close-ups"></div>
+  </section>
+  <div class="tools" role="group" aria-label="Map tools">
+    <button type="button" id="labels" aria-pressed="true">Labels</button>
+    <button type="button" id="reset" aria-label="Reset view">↺</button>
+    <button type="button" id="in" aria-label="Zoom in">+</button>
+    <button type="button" id="out" aria-label="Zoom out">−</button>
+  </div>
+  <section id="deck" aria-label="Date">
+    <button type="button" id="play" aria-label="Play the record"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M6 3.5v13l11-6.5z"/></svg></button>
+    <strong id="date"></strong>
+    <div id="chart">
+      <canvas id="lines" role="img" aria-label="Daily level of both lakes since 1935, in feet below each lake's July 1983 peak"></canvas>
+      <i id="cursor" aria-hidden="true"></i><i id="dot-mead" class="dot" aria-hidden="true"></i><i id="dot-powell" class="dot" aria-hidden="true"></i>
+      <div class="scale" aria-hidden="true"><span>1983 peak</span><span>−100 feet</span><span>−200</span><span>−300</span></div>
+      <input id="time" type="range" min="0" max="33509" step="1" value="33509" aria-label="Date">
+      <div id="ticks" aria-hidden="true"></div>
+    </div>
+  </section>
+  <div id="tip" role="status" hidden></div>
+  <p id="load" role="status">Loading both lakes…</p>
+  <noscript><p>This map needs JavaScript. <a href="/notes/two-lakes-two-river-systems/">The Day 2 note has the same record as a chart.</a></p></noscript>
+</main>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of my <a href="/notes/two-lakes-two-river-systems/">Day 2 map</a> for the 2026 30 Day Map Challenge. The theme was lines, and I drew the daily level of the two largest reservoirs on the Colorado River as two lines on a chart. Here the same record becomes shorelines on the ground.</p>
+  <h3>How to read the ground</h3>
+  <p>For any date, the map finds the last day that each height was under water. The color shows how long ago that was. Each dark line is the highest shore of one year that the lake has not come back to. Gray land has not been under either lake on the record.</p>
+  <p>Both lakes are drawn at the same scale and measured from their own peak in July 1983, so the drops compare directly. Lake Powell is really about 2,500 feet higher than Lake Mead and lies upstream, on the other side of the Grand Canyon.</p>
+  <h3>Limits</h3>
+  <p>A lake level is one number for the whole lake. Wind, waves and the slope of the river at the upper ends are not in it. Acres are counted from the elevation model at each level, rounded to the nearest thousand.</p>
+  <p>The ground does not change with the date. Lake Powell's bed comes from surveys between 1947 and 2018, and Lake Mead's from 2001. Rivers have dropped mud and sand in both lakes and cut into it again, so the early years and the upper ends are the least exact. The rivers that run into the lakes are not drawn. At Lake Mead, ground below about 1,081 feet uses the older and coarser survey.</p>
+  <p>The whole lakes use 60-meter cells and the six close-ups use 12-meter cells. Heights are drawn 5 times larger than life from far away and 3 times in the close-ups.</p>
+  <h3>Sources</h3>
+  <p>Lake levels are Bureau of Reclamation daily records through October 31, 2026, the same snapshot as the Day 2 chart. Each lake keeps its own vertical datum. Land elevation comes from the USGS 3D Elevation Program, the bed of Lake Powell from <a href="https://doi.org/10.5066/P9XX0J1Y">Poppenga and others</a>, and the bed of Lake Mead from <a href="https://pubs.usgs.gov/of/2003/of03-320/">USGS Open-File Report 03-320</a>. Place names are from the USGS. I worked through the data and the page with Claude.</p>
+</dialog>
+</body>
+</html>
