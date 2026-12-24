@@ -103,6 +103,7 @@ button, select { border-color: var(--edge); }
   .drought #panel { top: auto; bottom: 128px; left: var(--gap); right: var(--gap); width: auto; max-height: 34vh; }
   #core-chart { max-width: 340px; }
   #panel-more { display: block; }
+  .drought #panel.core-open:not(.folded) { max-height: 46vh; }
   #panel.folded :is(#view-text, #class-note, #dry-note, #core, #about-open) { display: none; }
   #panel.folded #classes { margin-top: 0; }
   #howto { bottom: auto; top: 76px; }

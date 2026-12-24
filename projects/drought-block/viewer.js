@@ -227,6 +227,7 @@ export async function start(onStep) {
     $("core-facts").innerHTML = `${city && basin ? `<dt>Basin</dt><dd>${basin.name}</dd>` : ""}<dt>Weeks at D2 or worse</dt><dd>${pct(r.share)}</dd><dt>Weeks at D3 or worse</dt><dd>${pct(r3.share)}</dd><dt>Longest run at D2 or worse</dt><dd>${span(r)}</dd>${r.longest ? `<dd class="dates">${date(facts, r.from, SHORT)} to ${r.to === LAST ? "now, still going" : date(facts, r.to, SHORT)}</dd>` : ""}`;
     $("core-chart").setAttribute("aria-label", `Drought class at this place in every week, one row for each year from 2026 at the top to 2000 at the bottom. ${pct(r.share)} of weeks were at D2 or worse. The longest run was ${span(r)}.`);
     drawCore();
+    if (!wide()) panel.scrollTop = $("core").offsetTop; // a small panel opens at the core itself
     flag.el.hidden = false;
     flag.el.textContent = city || "Core sample";
     flag.wide = flag.el.offsetWidth;
@@ -325,6 +326,7 @@ export async function start(onStep) {
     span.el.hidden = !left || low >= high;
     if (!span.el.hidden) {
       const [ax, ay] = project(left[1], low, left[2]), [bx, by] = project(left[1], min(high, kit.heightOf(at(mass.last) + 1)), left[2]);
+      span.el.hidden = min(ax, bx) < 60; // at the edge of the screen the years take this place
       span.el.style.height = `${hypot(ax - bx, ay - by).toFixed(1)}px`;
       span.el.style.transform = `translate(${(bx - 8).toFixed(1)}px, ${by.toFixed(1)}px) rotate(${Math.atan2(bx - ax, ay - by).toFixed(4)}rad)`;
     }
