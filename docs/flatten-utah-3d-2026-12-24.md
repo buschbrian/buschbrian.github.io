@@ -47,7 +47,7 @@ Feet per mile on a 1 km grid, as on the posters:
 ## Limits
 
 - One geoid height, −16 m, stands for all of Utah, as on the posters.
-- Ground cells are 200 m, or 400 m on small screens. Zone outlines are simplified by up to about 200 m.
+- Ground cells are 200 m, or 400 m on small screens. Zone outlines are simplified. The largest difference is 520 m for the regional zones, 94 m for State Plane and 57 m for the low-distortion zones. About 1.5% of the regional outline is off by more than 200 m.
 - Lakes that are dry for years are drawn as land.
 - The page was tested in Chrome on a Mac with an M6 chip and with phone sizes in the same browser, not on a real phone.
 

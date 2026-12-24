@@ -13,7 +13,7 @@ function say() {
   const s = info(system), z = zone === null ? null : s.zones[zone];
   let text = words || SYSTEMS[system].text;
   if (z) {
-    const line = z.type === "OMC" ? `a line tilted ${z.tilt}° from north` : z.type === "TM" ? `the meridian at ${-z.lon}° W` : `the parallel at ${z.lat}° N`;
+    const line = z.type === "OMC" ? `a line tilted ${z.tilt}° from north` : z.type === "TM" ? `the meridian at ${+(-z.lon).toFixed(2)}° W` : `the parallel at ${+z.lat.toFixed(2)}° N`;
     text = words || `${KIND[z.type]}, ${whole.format(z.miles)} square miles. It is built along ${line}${z.away > 5 ? `, ${whole.format(z.away)} miles outside the zone, so its paper leans` : ""}.`;
   }
   get("text").replaceChildren(...(z && !words ? [make("strong", { textContent: readable(z.name) }), " "] : []), text);
@@ -74,6 +74,7 @@ function visit(k, seconds = 2.4) {
   view.uniforms.uPick.value = k === null ? -1 : k;
   get("tip").hidden = true;
   view.plumb(null);
+  view.stop("cut");
   if (cut !== null) setCut(null);
   say();
   layout();
@@ -174,7 +175,7 @@ async function start() {
     const s = SYSTEMS[id], button = make("button", { type: "button" }, make("b", { textContent: s.count }), make("span", {}, make("strong", { textContent: s.name }), make("small", { textContent: s.year })));
     button.dataset.id = id;
     button.setAttribute("aria-label", `${s.count} ${s.sheets}, ${s.name}`);
-    button.onclick = () => { if (playing) halt(); const back = zone !== null; choose(id); if (back || framed) reframe(2); };
+    button.onclick = () => { if (playing) halt(); const back = zone !== null; if (back && id === system) return visit(null); choose(id); if (back || framed) reframe(2); };
     get("systems").append(button);
   }
   CLASSES.forEach(color => { const i = make("i", {}); i.style.background = "#" + color; get("ramp").append(i); });
