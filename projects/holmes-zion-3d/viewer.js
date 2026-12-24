@@ -254,14 +254,19 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     return run;
   }
   function stop(run) { const i = queue.indexOf(run); if (i >= 0) queue.splice(i, 1); }
-  let fly = null, sunRun = null, liftRun = null, drawRun = null, tintRun = null;
-  // Rise, cross and come down, turning on the way.
-  function go(to, name, seconds = 3.6) {
+  let fly = null, flown = 0, sunRun = null, liftRun = null, drawRun = null, tintRun = null;
+  // Rise, cross and come down, turning on the way. aimed gives the view to reach. It is asked again on the way,
+  // because the heights or the size of the picture may change during a flight.
+  function go(aimed, name, seconds = 3.6) {
     stop(fly);
+    let to = aimed();
+    flown = 0;
     const from = { ...pose }, span = Math.hypot(to.x - from.x, to.z - from.z), hop = Math.min(1500, span * .16);
     at = name;
     fly = animate(t => {
       const k = ease(t), s = ease(k), v = {};
+      to = aimed();
+      flown = s;
       for (const key of ["x", "y", "z", "pitch", "half", "bend", "dist"]) v[key] = from[key] + (to[key] - from[key]) * s;
       v.turn = from.turn + wrap(to.turn - from.turn) * s;
       v.y += hop * 4 * s * (1 - s);
@@ -271,10 +276,12 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
       pose = t === 1 ? { ...to } : v;
     }, span > 1 ? seconds : Math.min(1, seconds), () => { fly = null; draw(); });
   }
-  const free = () => { stop(fly); fly = null; };
+  // A touch just after the start of a flight does not stop it. Later it does, and the view stays where it is.
+  const free = () => { if (fly && flown < .02) return false; stop(fly); fly = null; return true; };
+  const home = () => pose.bend > .5 && Math.hypot(pose.x, pose.z) < 1;
   function turn(dx, dy) {
-    free();
-    if (pose.bend > .5) {
+    if (!free()) return;
+    if (home()) {
       pose = { ...pose, bend: 1, x: 0, y: 0, z: 0, turn: pose.turn - dx * 2 * pose.half / tall, pitch: clamp(pose.pitch + dy * 2 * pose.half / tall, -38, 30) };
       return draw();
     }
@@ -283,18 +290,18 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     draw();
   }
   function pan(dx, dy) {
-    if (pose.bend > .5) return turn(dx, dy);
-    free();
+    if (home()) return turn(dx, dy);
+    if (!free()) return;
     const k = 2 * Math.tan(pose.half * RAD) * pose.dist / tall, t = pose.turn * RAD, x = pose.x + (-dx * Math.cos(t) + dy * Math.sin(t)) * k, z = pose.z + (-dx * Math.sin(t) - dy * Math.cos(t)) * k;
     if (Math.abs(x) > 24000 || z < -27000 || z > 7000) return;
-    pose = settle({ ...pose, x, z });
+    pose = settle({ ...pose, bend: 0, x, z });
     draw();
   }
   function zoom(factor) {
-    free();
-    if (pose.bend > .5) { pose = { ...pose, bend: 1, half: clamp(pose.half * factor, 3, crest().half * 1.15) }; return draw(); }
+    if (!free()) return;
+    if (home()) { pose = { ...pose, bend: 1, half: clamp(pose.half * factor, 3, crest().half * 1.15) }; return draw(); }
     const dist = clamp(pose.dist * factor, 120, 30000), d = direction(pose), k = pose.dist - dist;
-    pose = settle({ ...pose, dist, x: pose.x + d[0] * k, y: pose.y + d[1] * k, z: pose.z + d[2] * k });
+    pose = settle({ ...pose, bend: 0, dist, x: pose.x + d[0] * k, y: pose.y + d[1] * k, z: pose.z + d[2] * k });
     draw();
   }
 
@@ -333,17 +340,18 @@ export function stage(root, model, { small, moved = () => {}, split = () => {} }
     draw();
   }
   function setLift(v) {
-    const from = lift, ground = pose.bend > .5 ? 0 : 1;
+    const from = lift;
     stop(liftRun);
     liftRun = animate(t => {
       const before = lift;
       lift = from + (v - from) * ease(t);
-      if (ground && !fly) pose = { ...pose, y: pose.y * lift / before };
+      // The place in the middle of the view moves up or down, and the view keeps its distance from it.
+      if (!fly && !home()) { const away = direction(pose)[1] * pose.dist; pose = settle({ ...pose, y: (pose.y + away) * lift / before - away }); }
     }, .9);
   }
   const p = pressed.uniforms;
   setSun(hour);
-  new ResizeObserver(() => { const home = at === "crest" && pose.bend === 1 && !fly; resize(); if (home) { pose = crest(); draw(); } }).observe(root);
+  new ResizeObserver(() => { const still = at === "crest" && pose.bend === 1 && !fly; resize(); if (still) { pose = crest(); draw(); } }).observe(root);
   resize();
   pose = crest();
   canvas.addEventListener("webglcontextlost", () => root.dispatchEvent(new Event("lost")));

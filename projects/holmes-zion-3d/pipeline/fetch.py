@@ -1,8 +1,10 @@
 """Download the plate, terrain, lidar, photo and place names into a working folder outside the repository.
 
-  python fetch.py SOURCE
+  python fetch.py SOURCE                      everything, about 700 MB
+  python fetch.py SOURCE photo.png core.npy   only these files
 
-It takes a few minutes and about 700 MB. A file that is already there is kept.
+A file that is already there is kept. The photo service is often busy. If it gives up, run the script again
+and it goes on from the tiles it has.
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -121,11 +123,16 @@ def lidar(name):
 def photo():
   # Small tiles, because the service often gives up on large ones.
   west, north, *_ = GRIDS["core"]
+  tiles = source / "photo"
+  tiles.mkdir(exist_ok=True)
 
   def tile(job):
     r, c = job
     x, y = west + c * 1760, north - r * 1760
-    return r, c, Image.open(io.BytesIO(get(PHOTO.format(x, y - 1760, x + 1760, y), 12))).convert("RGB")
+    file = tiles / f"{r}-{c}.jpg"
+    if not file.exists():
+      file.write_bytes(get(PHOTO.format(x, y - 1760, x + 1760, y)))
+    return r, c, Image.open(file).convert("RGB")
 
   whole = Image.new("RGB", (2816, 2816))
   with ThreadPoolExecutor(6) as pool:
@@ -152,8 +159,8 @@ def plate():
 
 if __name__ == "__main__":
   source.mkdir(parents=True, exist_ok=True)
-  jobs = {"plate.jpg": plate, "names.json": names, "photo.png": photo, **{f"{n}.npy": lambda n=n: terrain(n) for n in GRIDS}, **{f"points-{n}.npz": lambda n=n: lidar(n) for n in LIDAR}}
-  for file, job in jobs.items():
+  jobs = {"plate.jpg": plate, "names.json": names, **{f"{n}.npy": lambda n=n: terrain(n) for n in GRIDS}, **{f"points-{n}.npz": lambda n=n: lidar(n) for n in LIDAR}, "photo.png": photo}
+  for file in sys.argv[2:] or jobs:
     if not (source / file).exists():
-      job()
+      jobs[file]()
     print(file, flush=True)

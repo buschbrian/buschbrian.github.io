@@ -25,7 +25,7 @@ function fail(error) {
 try {
   const [model, { stage }] = await Promise.all([load(part => { $("load").textContent = `Loading the terrain… ${Math.round(part * 100)}%`; }), import("./viewer.js")]);
   const spot = Object.fromEntries(model.info.places.map(p => [p.name, [p.x, p.y]]));
-  let here = "crest", side = null, share = .5, line = false;
+  let here = "crest", side = null, wanted = null, share = .5, line = false;
   const view = stage(root, model, { small });
   view.setLift(1.25);
   view.setLabels(LABELS.map(l => { const [x, y] = l.spot ?? spot[l.at ?? l.name]; return { ...l, x, y }; }));
@@ -33,10 +33,12 @@ try {
   const target = p => p.id === "crest" ? view.crest() : (([x, y]) => view.around({ x, y, ...p.view }))(p.spot ?? spot[p.at]);
   function go(id, seconds) {
     const p = PLACES.find(q => q.id === id) ?? PLACES[0];
+    // The plate only fits Holmes’s view, so going elsewhere also calls off a plate that is still loading.
+    if (p.id !== "crest" && wanted === "plate") wanted = side;
     here = p.id;
     if (here !== "crest" && side === "plate") compare(null);
     if (here !== "crest" && line) skyline(false);
-    view.go(target(p), here, seconds);
+    view.go(() => target(p), here, seconds);
     $("text").textContent = p.text;
     for (const b of $("places").children) b.setAttribute("aria-current", b.dataset.id === here);
   }
@@ -58,8 +60,10 @@ try {
     view.compare(side, share);
   }
   async function compare(next) {
+    wanted = next;
     if (next === "plate") await view.plate(new URL("plate.webp", DATA).href);
     if (next === "today") await view.aerial(new URL("today.webp", DATA).href);
+    if (wanted !== next) return;
     side = next;
     press($("plate"), side === "plate");
     press($("today"), side === "today");

@@ -5,7 +5,7 @@ Positions are NAD83 / UTM 12N in meters. Heights come from the finest grid that 
 import numpy as np
 from scipy.ndimage import map_coordinates
 
-STAND = (317118, 4107225)  # the viewpoint of the page
+STAND = (317133, 4107228)  # the viewpoint of the page
 PUBLISHED = (317249.9, 4107249.7)  # the estimate in the Day 6 note
 EYE = 1.7
 BEND = .87 / 12742000  # curve of the earth, less 13 percent for light that bends in the air
@@ -20,9 +20,11 @@ GRIDS = {
 }
 LIDAR = {"near": (316700, 318100, 4107000, 4108600, 12), "wide": (315300, 318900, 4106600, 4110000, 11)}  # box and depth of the point tree
 
-# The drawing on the 4800 px scan: its edges, pixels per degree, the bearing at its middle and the row of the horizon.
+# The drawing on the 4800 px scan: its edges, pixels per degree, the bearing at its middle and the row of the
+# horizon, as viewpoint.py gives them for the page. Heights fit best at STRETCH times their true size.
+STRETCH = 1.24
 LEFT, TOP, RIGHT, BOTTOM = 205, 170, 4620, 2650
-PER_DEGREE, CENTER, HORIZON = 44.63, 6.60, 1535.1
+PER_DEGREE, CENTER, HORIZON = 44.47, 6.51, 1534.65
 MIDDLE = (LEFT + RIGHT) / 2
 
 
