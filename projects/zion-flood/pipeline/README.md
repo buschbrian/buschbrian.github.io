@@ -14,7 +14,8 @@ uv run --script evaluate.py 128                    # scores against the gauge, a
 uv run --script flush_line.py                      # flood height along the river, about 8 minutes
 uv run --script pine_creek.py                      # flood height along lower Pine Creek
 uv run --script export_view.py                     # river, creek, waterfalls and rain for the page
-uv run --script build_web_terrain.py               # terrain, photos and water heights for the page
+uv run --script build_web_terrain.py               # terrain, photos, water heights and speeds for the page
+uv run --script plants.py                          # trees and shrubs from the lidar, about 2 minutes, always after build_web_terrain.py
 ```
 
 If `flush_line.py` says the river line is new, run `slot_points.py` and `slot_sections.py`, then run it again. `waterline.py` holds the water surface solver that the river and the creek share.

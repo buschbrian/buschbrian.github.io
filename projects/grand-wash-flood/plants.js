@@ -919,8 +919,9 @@ export function seal() {
 // twig sheet would turn them into solid leaves. Each tree is drawn four times too large from eight sides, then reduced.
 const SIDES = 8,
   FINE = 4;
-// half is how far the widest one reaches from its root in its own units, size the pixels across one picture
-export function portraits(renderer, forms, sheet, { bark, half, size = 256, tall = 20 }) {
+// half is how far the widest one reaches from its root in its own units, size the pixels across one picture. skin makes the material, for
+// plants from another scene
+export function portraits(renderer, forms, sheet, { bark, half, size = 256, tall = 20, skin = plantMaterial }) {
   const TALL = size,
     // as many pixels to a meter across as up
     WIDE = 16 * Math.ceil((size * 2 * half) / 1.12 / 16),
@@ -951,7 +952,7 @@ export function portraits(renderer, forms, sheet, { bark, half, size = 256, tall
   flat.add(page);
   renderer.setClearColor(0, 0);
   const out = ["color", "turn"].map((bake) => {
-    const mat = plantMaterial(sheet, { bark, bake }),
+    const mat = skin(sheet, { bark, bake }),
       sheet_ = rt(WIDE * SIDES, TALL * forms.length);
     forms.forEach((g, row) => {
       const tree = new THREE.InstancedMesh(g, mat, 1);
@@ -989,18 +990,21 @@ export function portraits(renderer, forms, sheet, { bark, half, size = 256, tall
   big.dispose();
   copy.dispose();
   page.geometry.dispose();
-  return { color: out[0], turn: out[1], rows: forms.length, half };
+  return { color: out[0], turn: out[1], rows: forms.length, half, size };
 }
 
 // upright pictures that turn to the camera and show the side it sees. show fades them in
 // flood: see plantMaterial. beyond: nearer than this the plant itself is drawn instead. skin: use this material again
-export function portraitMesh(pics, list, height, show, { flood = null, beyond = 0, wind = { value: 0 }, skin = null } = {}) {
+// tallPx: the height of the canvas in pixels, as a uniform. With it the size of picture to read comes from the distance. Without it the
+// graphics card works that out, and Intel's Iris Xe draws a faint line round each picture
+export function portraitMesh(pics, list, height, show, { flood = null, beyond = 0, wind = { value: 0 }, skin = null, tallPx = null } = {}) {
   const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0),
     m = skin || new THREE.MeshLambertMaterial({ alphaToCoverage: true, side: THREE.DoubleSide });
   if (!skin) m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show, wind }, flood?.uniforms);
+    Object.assign(s.uniforms, { pics: { value: pics.color }, turn: { value: pics.turn }, show, wind }, tallPx && { tallPx }, flood?.uniforms);
     s.vertexShader =
       "uniform float wind;attribute vec2 row;attribute vec3 build;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;\n" +
+      (tallPx ? "uniform float tallPx;varying float vLod;\n" : "") +
       (flood ? flood.GLSL + LEAN : "") +
       s.vertexShader.replace(
         "#include <project_vertex>",
@@ -1019,9 +1023,11 @@ export function portraitMesh(pics, list, height, show, { flood = null, beyond = 
         vS = S; vF = F; vP = vec3(position.x * ${(2 * pics.half / 0.24).toFixed(2)}, position.y, 0.);
         ${beyond ? `if (distance(cameraPosition, ip) < ${beyond.toFixed(1)}) wide = high = 0.;` : ""}
         vec4 mvPosition = modelViewMatrix * vec4(ip ${flood ? "+ lean(ip, position.y * high, max(high, .01), wind) " : ""}+ S * (position.x * wide * ${(2 * pics.half).toFixed(3)} + build.y * position.y * high) + vec3(0., (position.y * 1.12 - .01) * high, 0.), 1.);
-        gl_Position = projectionMatrix * mvPosition;`,
+        gl_Position = projectionMatrix * mvPosition;${tallPx ? `
+        vLod = log2(max(1., ${pics.size.toFixed(1)} * gl_Position.w / (.56 * max(high, .01) * projectionMatrix[1][1] * tallPx)));` : ""}`,
       );
     s.fragmentShader =
+      (tallPx ? "varying float vLod;\n#define READ(T, P) textureLod(T, P, vLod)\n" : "#define READ(T, P) texture2D(T, P)\n") +
       "uniform sampler2D pics,turn;uniform float show;varying vec2 q0,q1;varying float blend,hand;varying vec3 vS,vF,vP;varying vec2 vR;float leafy=1.;\n" +
       s.fragmentShader
         .replace(
@@ -1031,9 +1037,9 @@ export function portraitMesh(pics, list, height, show, { flood = null, beyond = 
           // from one side to the next, tufts shrink into their middles as the new ones grow out, so none is see-through
           vec2 p0 = vec2(q0.x, row), p1 = vec2(q1.x, row);
           float w0 = smoothstep(0., .06, textureLod(pics, p0, 4.5).a * 1.1 - t * 1.2 + .1), w1 = smoothstep(0., .06, textureLod(pics, p1, 4.5).a * 1.1 + t * 1.2 - 1.1);
-          vec4 c0 = texture2D(pics, p0) * w0, c1 = texture2D(pics, p1) * w1;
+          vec4 c0 = READ(pics, p0) * w0, c1 = READ(pics, p1) * w1;
           w0 *= mix(1., 1. - c1.a, step(.5, t)); w1 *= mix(1. - c0.a, 1., step(.5, t));
-          vec4 px = texture2D(pics, p0) * w0 + texture2D(pics, p1) * w1;
+          vec4 px = READ(pics, p0) * w0 + READ(pics, p1) * w1;
           if (px.a < .03) discard;
           vec3 tone = px.rgb / px.a;
           tone = mix(tone, dot(tone, vec3(.3, .59, .11)) * vec3(1.09, 1., .87), .3 + .32 * smoothstep(40., 220., length(vViewPosition)));
@@ -1043,7 +1049,7 @@ export function portraitMesh(pics, list, height, show, { flood = null, beyond = 
         )
         .replace(
           "#include <normal_fragment_begin>",
-          `vec4 tn = (texture2D(turn, p0) * w0 + texture2D(turn, p1) * w1) / px.a;
+          `vec4 tn = (READ(turn, p0) * w0 + READ(turn, p1) * w1) / px.a;
           vec3 e = tn.xyz * 2. - 1.;
           leafy = tn.a;
           vec3 normal = normalize(mat3(viewMatrix) * (vS * e.x * hand + vec3(0., e.y, 0.) + vF * e.z));
@@ -1060,7 +1066,7 @@ export function portraitMesh(pics, list, height, show, { flood = null, beyond = 
           ),
         );
   };
-  if (!skin) m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half + !!flood + beyond;
+  if (!skin) m.customProgramCacheKey = () => "portrait" + pics.rows + pics.half + !!flood + beyond + (tallPx ? pics.size : "");
   const o = new THREE.InstancedMesh(g, m, list.length),
     row = new Float32Array(2 * list.length),
     build = new Float32Array(3 * list.length),

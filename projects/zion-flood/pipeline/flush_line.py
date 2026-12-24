@@ -190,6 +190,13 @@ def profile(Q, f, step=1.0):
     return np.interp(st, st[USE], march(Q, A, W, K / f, mono[USE], st[USE], slope[USE[0]], HS, step))
 
 
+def speeds(Q, f):
+    """Flow over the area that carries it, in m/s."""
+    A, W, K = GEO
+    h = march(Q, A, W, K / f, mono[USE], st[USE], slope[USE[0]], HS, 1.0)
+    return np.interp(st, st[USE], [Q / np.interp(v, HS, a) for v, a in zip(h, A)])
+
+
 # roughness factor from the gauge's own readings, one datum only (2014-09-27 on)
 obs = []
 for p in sorted(glob.glob(str(ROOT / "source/gauge/09405500_*.json"))):
@@ -240,6 +247,7 @@ for d in (*res.values(), lowp):
     for f in d:
         d[f][~known] = np.nan
 km = (st - temple) / 1000
+fast = {q: speeds(q * CFS, F) for q in FLOWS}
 rows = []
 for i in range(len(st)):
     lon, lat = T.transform(secs[i][3].x, secs[i][3].y, direction="INVERSE")
@@ -252,6 +260,7 @@ for i in range(len(st)):
         a, c = min(a, c, *(x[i] for x in lims[q])), max(a, c, *(x[i] for x in lims[q]))
         h = lowp[F][i] + b * 0.3048
         row |= {f"rise_ft_{q}": round(b, 2), f"lo_ft_{q}": round(min(a, c), 2), f"hi_ft_{q}": round(max(a, c), 2), f"spill_{q}": int(tabs[i][3][int(round(h / 0.05))])}
+    row |= {f"speed_mps_{q}": round(v[i], 2) if known[i] else "" for q, v in fast.items()}
     rows.append(row)
 with open(ROOT / "work/flush_line.csv", "w", newline="") as fh:
     w = csv.DictWriter(fh, rows[0].keys())

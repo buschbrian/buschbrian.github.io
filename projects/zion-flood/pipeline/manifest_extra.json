@@ -1,5 +1,5 @@
 {
- "note": "Upper Narrows LiDAR tiles, and 10 m terrain for watershed areas without 1 m coverage",
+ "note": "Upper Narrows LiDAR tiles, the tiles around lower Pine Creek, and 10 m terrain for watershed areas without 1 m coverage",
  "files": [
   {
    "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG285370_LAS_2017.copc.laz",
@@ -52,6 +52,24 @@
    "dest": "source/dem10/USGS_13_n38w114.tif",
    "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n38w114/USGS_13_n38w114.tif",
    "size": 412357782
+  },
+  {
+   "dest": "source/lidar/ql1/USGS_LPC_UT_ZionNP_QL1_2016_12SUG255190_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL1_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL1_2016_12SUG255190_LAS_2017.copc.laz",
+   "size": 628069190,
+   "points": 85197357
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270205_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270205_LAS_2017.copc.laz",
+   "size": 418256576,
+   "points": 59207126
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270190_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270190_LAS_2017.copc.laz",
+   "size": 491451205,
+   "points": 68063428
   }
  ]
 }

@@ -9,6 +9,14 @@ This note records the decisions, results and limits behind [the 3D draft](/proje
 - **Pine Creek.** In the model, about 5,600 cubic feet a second (cfs) comes in from the side stream at Canyon Junction, against a river peak of about 7,600. The USGS stream map names it Pine Creek, and the flow includes Clear Creek. The river model has a point every 250 m, so the page adds the creek's water at its mouth and backs both streams up to the level below it.
 - **One solver for both streams.** `waterline.py` works out the water surface for the river and the creek. Moving it to its own file left the river's results unchanged.
 - **Shared code.** The page uses the site's copy of three.js, and `packed()` from the Grand Wash scene reads the terrain. That function now takes a folder, so other scenes can use it.
+- **Plants.** `plants.py` finds 452,726 trees and shrubs in the 2016 lidar and measures their place, height and crown width. It guesses the
+  kind from height, distance from the streams and height above them. The page draws them with the plants made for the Grand Wash and mule
+  deer scenes: whole plants within 45 m, pictures of the same plants farther off.
+- **Flood water.** The waves, streaks, foam and driftwood come from the Grand Wash flood, in a tan matched by eye to the video from
+  November 1, 2026. Levels and flows are unchanged. The current's average speed now comes from the river model, and the page spreads it
+  over the depth at each section.
+- **One change to shared code.** `portraitMesh()` in `grand-wash-flood/plants.js` can now work out the picture size from the distance.
+  Without that, Intel's Iris Xe graphics drew a faint line around each distant tree. Grand Wash does not use the option.
 
 ## Results
 
@@ -55,6 +63,9 @@ made after seeing all seven storms, so these are optimistic.
   (1.45 ft at most). At 9 sections a bigger flood comes out slightly lower: 8 where water spills onto a wide bank, 1 in a fast slot.
 - The 3D view uses these heights (from `build_web_terrain.py`), smoothed along the river for display.
 - The Canyon Junction video has not been compared with the modeled height: no known height is visible in the frame.
+- Plants stand only on the detailed ground near the streams and thin out toward its edge. A few on ledges or by bridges may be rock or
+  railings. The 362 over 28 m tall were left out as probably rock. The flood does not bend the plants.
+- The modeled speed at 5,920 cfs is 2.8 m/s (9 ft/s) in a typical river section and 3.7 m/s in Pine Creek. Nobody measured it.
 
 ## Assumptions to revisit
 

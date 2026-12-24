@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { registerHooks } from "node:module";
+import { gunzipSync } from "node:zlib";
 import test from "node:test";
 
 const root = new URL("../", import.meta.url), home = new URL("projects/zion-flood/", root), data = new URL("data/", home).href;
@@ -29,6 +30,22 @@ test("a bigger flood is never drawn lower, and both streams fall toward the gaug
       if (i) assert.ok(s[3] >= line[i - 1][3] - 0.01, "bed at " + s[0]);
     }
   }
+});
+
+test("every drawn section has a speed for each flow", () => {
+  for (const { stations, speeds, flows } of [meta, meta.creek]) {
+    assert.equal(speeds.length, stations.length);
+    for (const [i, v] of speeds.entries()) assert.ok(v.length === flows.length && v.every((s) => s > 0 && s < 8), "speed at " + stations[i][0]);
+  }
+});
+
+test("the plants match their count, and each has a height and a known kind", async () => {
+  const b = gunzipSync(await readFile(new URL("plants.gz", data))), n = meta.tiles.length, { count } = meta.plants;
+  assert.equal(new Uint16Array(b.buffer, b.byteOffset, n).reduce((a, v) => a + v, 0), count);
+  assert.equal(b.length, 2 * n + 5 * count);
+  const plane = (k) => b.subarray(2 * n + k * count, 2 * n + (k + 1) * count);
+  assert.ok(plane(2).every((h) => h > 0 && h / 8 <= 28), "heights");
+  assert.ok(plane(4).every((k) => k < 6), "kinds");
 });
 
 test("the page's flows match its data", () => {

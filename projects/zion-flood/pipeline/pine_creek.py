@@ -85,10 +85,10 @@ h = {q: march(q * CFS, A, W, K / F, bed, st, slope[0], HS, 1.0) for q in FLOWS}
 fine = max(np.percentile(np.abs(march(q * CFS, A, W, K / F, bed, st, slope[0], HS, 0.5) - h[q]), 95) for q in FLOWS)
 with open(ROOT / "work/pine_creek.csv", "w", newline="") as fh:
     w = csv.writer(fh)
-    w.writerow(["m_above_mouth", "lat", "lon", "low_water_m", "slope"] + [f"rise_ft_{q}" for q in FLOWS])
+    w.writerow(["m_above_mouth", "lat", "lon", "low_water_m", "slope"] + [f"rise_ft_{q}" for q in FLOWS] + [f"speed_mps_{q}" for q in FLOWS])
     for i, s in enumerate(st):
         lon, lat = T.transform(*xy[i], direction="INVERSE")
-        w.writerow([round(s, 1), round(lat, 6), round(lon, 6), round(bed[i], 2), round(slope[i], 4)] + [round(h[q][i] / 0.3048, 2) for q in FLOWS])
+        w.writerow([round(s, 1), round(lat, 6), round(lon, 6), round(bed[i], 2), round(slope[i], 4)] + [round(h[q][i] / 0.3048, 2) for q in FLOWS] + [round(q * CFS / np.interp(h[q][i], HS, A[i]), 2) for q in FLOWS])
 off = [L.distance(Point(p)) for p in xy]
 print(f"{len(st)} sections over {st[-1]:.0f} m, bed {bed[0]:.1f} to {bed[-1]:.1f} m, median slope {np.median(slope):.3f}, steepest {slope.max():.2f}")
 print(f"distance from the USGS line: median {np.median(off):.0f} m, most {max(off):.0f} m; halving the step moves depths by {fine / 0.3048:.2f} ft at 95% of sections")

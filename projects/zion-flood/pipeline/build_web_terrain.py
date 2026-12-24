@@ -53,7 +53,13 @@ def stations():
     rise = median_filter(rise, size=(9, 1), mode="nearest")
     rise = uniform_filter1d(rise, 5, axis=0, mode="nearest")
     rise = np.maximum.accumulate(rise, axis=1)
-    return km, xy, low, rise
+    return km, xy, low, rise, smooth_speed(rows)
+
+
+def smooth_speed(rows):
+    """Average speed of the current at each station and flow (m/s), smoothed along the stream like the rise."""
+    v = np.array([[float(r[k]) for k in r if k.startswith("speed_mps_")] for r in rows])
+    return uniform_filter1d(median_filter(v, size=(7, 1), mode="nearest"), 5, axis=0, mode="nearest")
 
 
 def tributary():
@@ -66,7 +72,7 @@ def tributary():
     rise = np.array([[float(r[k]) * 0.3048 for k in names] for r in rows])
     # DISPLAY ONLY smoothing, as for the river
     rise = uniform_filter1d(median_filter(rise, size=(7, 1), mode="nearest"), 5, axis=0, mode="nearest")
-    return m, uniform_filter1d(xy, 5, axis=0, mode="nearest"), low, np.maximum.accumulate(rise, axis=1), [int(k[8:]) for k in names]
+    return m, uniform_filter1d(xy, 5, axis=0, mode="nearest"), low, np.maximum.accumulate(rise, axis=1), [int(k[8:]) for k in names], smooth_speed(rows)
 
 
 def pack(name, a):
@@ -210,7 +216,7 @@ def naip_mosaic(x0, y0, x1, y1, res, name):
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    km, xy, low, rise = stations()
+    km, xy, low, rise, speed = stations()
     x0 = int((xy[:, 0].min() - RIM) // TILE) * TILE
     y0 = int((xy[:, 1].min() - 900) // TILE) * TILE
     x1 = math.ceil((xy[:, 0].max() + RIM) / TILE) * TILE
@@ -223,7 +229,7 @@ def main():
     coarse = vertex_grid(dem, COARSE, np.mean)
 
     # Dense river line in fine-grid index space.
-    cm, cxy, clow, crise, cflows = tributary()
+    cm, cxy, clow, crise, cflows, cspeed = tributary()
     assert cxy[:, 0].max() < x1 - 300 and cxy[:, 1].max() < y1 - 300, "creek leaves the terrain"
     dense = lambda a: np.concatenate([np.linspace(a[i], a[i + 1], 26) for i in range(len(a) - 1)])
     seg = np.concatenate([dense(xy), dense(cxy)])
@@ -359,8 +365,8 @@ def main():
     v = hashlib.md5(b"".join((OUT / f).read_bytes() for f in ("coarse.gz", "fine.gz", "atlas0.jpg", "overview.jpg", "ao.png"))).hexdigest()[:8]
     meta = dict(v=v, x0=x0, y0=y0, width=x1 - x0, height=y1 - y0, tile=TILE, fine=FINE, coarse=COARSE,
                 zmin=zmin, scale=scale, tiles=tiles, atlases=atlases, flows=FLOWS,
-                gauge_km=float(km[presets["gauge"]]), presets=presets, stations=st,
-                creek=dict(flows=cflows, stations=creek))
+                gauge_km=float(km[presets["gauge"]]), presets=presets, stations=st, speeds=speed.round(2).tolist(),
+                creek=dict(flows=cflows, stations=creek, speeds=cspeed.round(2).tolist()))
     (OUT / "meta.json").write_text(json.dumps(meta, separators=(",", ":")))
 
     # Measured gauge series (cfs), 31 Aug 2026.

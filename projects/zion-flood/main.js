@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { packed } from "../grand-wash-flood/data.js";
+import { makePlants } from "./plants.js";
+import { driftwood, floodWater } from "./water.js";
 
 const HOME = new URL("./data/", import.meta.url).href;
 
@@ -353,10 +355,12 @@ async function main() {
   // Ribbon: stations subdivided along the river, vertices bunched toward the channel.
   const ACROSS = 25,
     mixv = (a, b, f) => a + (b - a) * f;
-  function makeRibbon(S, SUB, flow, level) {
+  function makeRibbon(S, SUB, flow, level, speeds, flows) {
     const ROWS = (S.length - 1) * SUB + 1;
     const wpos = new Float32Array(ROWS * ACROSS * 3),
-      wuv = new Float32Array(ROWS * ACROSS * 2);
+      wuv = new Float32Array(ROWS * ACROSS * 2),
+      wdown = new Float32Array(ROWS * ACROSS * 2),
+      wspeed = new Float32Array(ROWS * ACROSS);
     const wdepth = new Float32Array(ROWS * ACROSS),
       wq = new Float32Array(ROWS * ACROSS),
       ground = new Float32Array(ROWS * ACROSS),
@@ -382,6 +386,7 @@ async function main() {
         const p = world(x, y, zmin);
         wpos.set([p.x, 0, p.z], v * 3);
         wuv.set([off, mixv(a.km, b.km, f) * 1000], v * 2);
+        wdown.set([-ny, -nx], v * 2);
         ground[v] = heightAt(x, y);
         if (r < ROWS - 1 && c < ACROSS - 1) widx.push(v, v + ACROSS, v + 1, v + 1, v + ACROSS, v + ACROSS + 1);
       }
@@ -391,16 +396,27 @@ async function main() {
     wg.setAttribute("aUv", new THREE.BufferAttribute(wuv, 2));
     wg.setAttribute("aQ", new THREE.BufferAttribute(wq, 1));
     wg.setAttribute("aDepth", new THREE.BufferAttribute(wdepth, 1));
+    wg.setAttribute("aV", new THREE.BufferAttribute(wspeed, 1));
+    wg.setAttribute("aDown", new THREE.BufferAttribute(wdown, 2));
     wg.setIndex(widx);
     const water = new THREE.Mesh(wg, waterMat);
     water.frustumCulled = false;
     scene.add(water);
-    return function set(t) {
+    // Average speed from the river model. Where one stream backs the other up, the same flow has more room and slows down.
+    const speedAt = (i, z) => {
+      const q = S[i].q,
+        own = riseAt(S[i], q, flows),
+        v = q < flows[0] ? speeds[i][0] * Math.pow(Math.max(q, 0) / flows[0], 0.4) : interp(flows, speeds[i], q);
+      return v * Math.pow(Math.min(1, own / Math.max(z - S[i].low, 0.05)), 1.5);
+    };
+    const step = Math.hypot(S[1].x - S[0].x, S[1].y - S[0].y) / SUB;
+    function set(t) {
       const qs = S.map((s) => flow(s.km, t));
       S.forEach((s, i) => {
         s.q = qs[i];
       });
-      const ys = S.map((s, i) => level(s, qs[i]));
+      const ys = S.map((s, i) => level(s, qs[i])),
+        vs = ys.map((z, i) => speedAt(i, z));
       for (let r = 0; r < ROWS; r++) {
         const i = Math.min(Math.floor(r / SUB), S.length - 2),
           f = r / SUB - i;
@@ -413,76 +429,83 @@ async function main() {
           wq[v] = muddy;
           wdepth[v] = z - ground[v];
         }
+        // Across the stream, deep water runs faster than shallow water (Manning's formula), with the same flow in all.
+        let area = 0,
+          carried = 0;
+        for (let c = 0; c < ACROSS; c++) {
+          const v = r * ACROSS + c,
+            d = Math.max(wdepth[v], 0),
+            w = Math.abs(wuv[2 * (r * ACROSS + Math.max(c - 1, 0))] - wuv[2 * (r * ACROSS + Math.min(c + 1, ACROSS - 1))]);
+          area += d * w;
+          carried += Math.pow(d, 5 / 3) * w;
+        }
+        const mean = mixv(vs[i], vs[i + 1], f) * (carried > 0 ? area / carried : 0);
+        for (let c = 0; c < ACROSS; c++) wspeed[r * ACROSS + c] = mean * Math.pow(Math.max(wdepth[r * ACROSS + c], 0), 2 / 3);
       }
-      wg.attributes.position.needsUpdate = wg.attributes.aQ.needsUpdate = wg.attributes.aDepth.needsUpdate = true;
+      for (const k of ["position", "aQ", "aDepth", "aV"]) wg.attributes[k].needsUpdate = true;
+    }
+    return {
+      set,
+      // the water at a place: row along the stream, u from 1 on the left to -1 on the right
+      at(row, u) {
+        const c = ((1 - u) / 2) * (ACROSS - 1),
+          j = Math.floor(row),
+          i = Math.floor(c);
+        if (j < 0 || i < 0 || j >= ROWS - 1 || i >= ACROSS - 1) return null;
+        const g = row - j,
+          e = c - i,
+          v = j * ACROSS + i,
+          get = (a, n, k) =>
+            mixv(mixv(a[n * v + k], a[n * (v + 1) + k], e), mixv(a[n * (v + ACROSS) + k], a[n * (v + ACROSS + 1) + k], e), g);
+        return {
+          x: get(wpos, 3, 0),
+          y: get(wpos, 3, 1),
+          z: get(wpos, 3, 2),
+          depth: get(wdepth, 1, 0),
+          speed: get(wspeed, 1, 0),
+          mud: get(wq, 1, 0),
+          step,
+        };
+      },
+      nearest(p) {
+        let best = 0,
+          far = Infinity;
+        for (let r = 0; r < ROWS; r++) {
+          const v = 3 * (r * ACROSS + (ACROSS >> 1)),
+            d = (wpos[v] - p.x) ** 2 + (wpos[v + 2] - p.z) ** 2;
+          if (d < far) [best, far] = [r, d];
+        }
+        return best;
+      },
     };
   }
   const fogU = () => THREE.UniformsUtils.clone(THREE.UniformsLib.fog);
-  const waterMat = new THREE.ShaderMaterial({
-    fog: true,
-    transparent: true,
-    side: THREE.DoubleSide,
-    uniforms: { ...fogU(), uPhase: { value: 0 }, uSky: { value: fairLow.clone() } },
-    vertexShader: `
-      attribute vec2 aUv; attribute float aQ, aDepth;
-      varying vec2 vUv; varying float vQ, vDepth; varying vec3 vW;
-      #include <fog_pars_vertex>
-      void main() {
-        vUv = aUv; vQ = aQ; vDepth = aDepth;
-        vW = (modelMatrix * vec4(position, 1.0)).xyz;
-        vec4 mvPosition = viewMatrix * vec4(vW, 1.0);
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader:
-      `
-      uniform float uPhase; uniform vec3 uSky;
-      varying vec2 vUv; varying float vQ, vDepth; varying vec3 vW;
-      #include <fog_pars_fragment>
-      ` +
-      NOISE +
-      `
-      // v grows upstream; adding the phase carries a pattern downstream.
-      float swell(vec2 q) { return noise(q * vec2(0.4, 0.18)) + 0.5 * noise(q * vec2(1.1, 0.55)); }
-      void main() {
-        float depth = vDepth + (noise(vUv * vec2(0.5, 0.25)) - 0.5) * 0.25;
-        float alpha = smoothstep(0.0, 0.45, depth);
-        if (alpha < 0.03) discard;
-        vec2 p = vec2(vUv.x, mod(vUv.y + uPhase, 4096.0));
-        float e = 0.4, h = swell(p);
-        vec2 g = vec2(swell(p + vec2(e, 0.0)) - h, swell(p + vec2(0.0, e)) - h) / e;
-        // Standing waves stay put in mid channel while the water runs through them.
-        float mid = 1.0 - smoothstep(3.0, 11.0, abs(vUv.x));
-        float train = smoothstep(0.45, 0.7, noise(vec2(vUv.x * 0.1, vUv.y * 0.025)));
-        float phase = vUv.y * 0.9 + noise(vUv * vec2(0.3, 0.2)) * 4.0;
-        g.y += cos(phase) * vQ * mid * train * 0.3;
-        vec3 n = normalize(vec3(-g.x * mix(0.2, 0.55, vQ), 1.0, -g.y * mix(0.2, 0.55, vQ)));
-        vec3 view = normalize(cameraPosition - vW);
-        float fres = 0.04 + 0.6 * pow(1.0 - clamp(dot(n, view), 0.0, 1.0), 4.0);
-        // Flood color matched by eye to Canyon Junction footage of 1 Nov 2026: pale tan silt.
-        vec3 body = mix(vec3(0.045, 0.17, 0.12), vec3(0.40, 0.27, 0.145), vQ);
-        float lines = noise(p * vec2(0.55, 0.035)) - 0.5 + 0.6 * (noise(p * vec2(1.3, 0.09) + 7.0) - 0.5);
-        body *= 1.0 + lines * 0.5 * vQ;
-        float light = 0.65 + 0.55 * clamp(dot(n, normalize(vec3(-0.6, 0.6, 0.5))), 0.0, 1.0);
-        vec3 col = mix(body * light, uSky, fres * mix(1.0, 0.5, vQ));
-        float line = 1.0 - smoothstep(0.01, 0.05, abs(noise(p * vec2(0.95, 0.11)) - 0.5));
-        float foam = line * smoothstep(0.55, 0.85, noise(p * vec2(0.6, 0.23) + 31.0)) * 0.8;
-        foam += smoothstep(0.7, 1.0, sin(phase)) * mid * train * smoothstep(0.55, 0.85, noise(p * 1.7)) * 0.7;
-        foam += (1.0 - smoothstep(0.25, 0.8, depth)) * smoothstep(0.4, 0.8, noise(p * vec2(1.4, 0.5))) * 0.6;
-        col = mix(col, vec3(0.74, 0.63, 0.46), clamp(foam, 0.0, 1.0) * vQ * 0.75);
-        gl_FragColor = vec4(col, alpha);
-        #include <colorspace_fragment>
-        #include <fog_fragment>
-      }`,
-  });
+  const waterMat = floodWater({ aniso: renderer.capabilities.getMaxAnisotropy(), small });
   const mouthLevel = () => mouth.low + riseAt(mouth, mouth.q);
   // Where they meet, the river just upstream and the creek both back up to the level below the mouth.
-  const setRiver = makeRibbon(S, 3, modelQ, (s, q) => Math.max(s.low + riseAt(s, q), mouth && s.km > mouth.km ? mouthLevel() : -Infinity));
+  const river = makeRibbon(
+    S,
+    3,
+    modelQ,
+    (s, q) => Math.max(s.low + riseAt(s, q), mouth && s.km > mouth.km ? mouthLevel() : -Infinity),
+    meta.speeds,
+    meta.flows,
+  );
   // The creek sits a little lower there, so the river is drawn on top.
-  const setCreek = mouth && makeRibbon(creek, 2, creekQ, (s, q) => Math.max(s.low + riseAt(s, q, meta.creek.flows), mouthLevel() - 0.05));
+  const creekWater =
+    mouth &&
+    makeRibbon(
+      creek,
+      2,
+      creekQ,
+      (s, q) => Math.max(s.low + riseAt(s, q, meta.creek.flows), mouthLevel() - 0.05),
+      meta.creek.speeds,
+      meta.creek.flows,
+    );
+  const drift = [river, creekWater].filter(Boolean).map((w) => driftwood(scene, w, { small }));
   function setWater(t) {
-    setRiver(t);
-    if (setCreek) setCreek(t);
+    river.set(t);
+    if (creekWater) creekWater.set(t);
   }
 
   // ---- waterfalls ----------------------------------------------------------
@@ -707,6 +730,7 @@ async function main() {
     scene.fog.color.copy(skyMat.uniforms.uLow.value);
     scene.fog.density = 0.00009 + 0.00006 * storm + 0.00004 * k;
     waterMat.uniforms.uSky.value.copy(scene.fog.color);
+    waterMat.uniforms.uStorm.value = storm;
     sun.intensity = 1.5 - 1.0 * storm;
     drops.visible = mm > 0.2;
     rg.setDrawRange(0, Math.floor(DROPS * Math.sqrt(k)) * 2);
@@ -887,11 +911,50 @@ async function main() {
   if (params.has("about")) $("about").open = true;
   $("loading").remove();
 
+  // The plants come in after the first view is up, nearest first.
+  const wind = { value: 0 },
+    tallPx = { value: renderer.domElement.height };
+  let plants = null,
+    growing = false;
+  if (meta.plants)
+    makePlants({
+      scene,
+      renderer,
+      meta,
+      file: `${HOME}plants.gz?v=${meta.plants.v}`,
+      height: (x, y) => heightAt(x, y) - zmin,
+      small,
+      wind,
+      tallPx,
+    })
+      .then((p) => {
+        plants = p;
+        growing = true;
+      })
+      .catch((e) => console.error(e));
+
+  // As on the mule deer page, draw fewer pixels if a machine cannot keep up, and go back up when it can.
+  const sharpest = renderer.getPixelRatio();
+  let pace = 16,
+    share = 1,
+    frames = 0;
+  function ease(ms) {
+    if (document.visibilityState !== "visible" || ms > 400) return;
+    pace += (ms - pace) * 0.05;
+    if (++frames < 90) return;
+    frames = 0;
+    const s = pace > 28 ? Math.max(0.7, share - 0.1) : pace < 18 ? Math.min(1, share + 0.05) : share;
+    if (s === share) return;
+    share = s;
+    renderer.setPixelRatio(sharpest * share);
+    resize();
+  }
+
   let last = performance.now(),
-    phase = 0,
     sec = 0;
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, (now - last) / 1000);
+    if (plants && !growing && !reduced) ease(now - last);
     last = now;
     if (playing) {
       if (reduced) {
@@ -905,14 +968,21 @@ async function main() {
       if (minute >= 180) setPlaying(false);
     }
     if (!reduced) {
-      const q = here.q ?? 0;
-      phase = (phase + dt * (0.5 + 3.5 * Math.pow(Math.min(q, 9150) / 6000, 0.4))) % 4096;
       sec += dt;
-      waterMat.uniforms.uPhase.value = phase;
+      waterMat.uniforms.time.value = wind.value = sec;
       skyMat.uniforms.uTime.value = sec;
       for (const c of chutes) c.mat.uniforms.uTime.value = c.smat.uniforms.uTime.value = sec;
-    } else if (!dirty) return;
+    } else if (!dirty && !growing) return;
     controls.update();
+    if (growing) {
+      const until = performance.now() + 12;
+      do growing = plants.grow(camera);
+      while (growing && performance.now() < until);
+      if (!growing) document.body.dataset.plants = "ready";
+    }
+    tallPx.value = renderer.domElement.height;
+    plants?.step(camera);
+    for (const move of drift) move(reduced ? 0 : dt, camera);
     camera.near = Math.max(2, camera.position.distanceTo(controls.target) / 150);
     camera.updateProjectionMatrix();
     sky.position.copy(camera.position);
