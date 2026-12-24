@@ -65,12 +65,9 @@ export const landFragment = `
 precision highp float; precision highp sampler2D;
 in vec3 vWorld; in float vHigh; ${outputs}
 uniform vec3 uSun; uniform float uPixel, uSplit, uPhoto, uAngle; uniform sampler2D uAerial, ${LEVELS.map(i => `uS${i}`).join(", ")};
-// The grid that the photo covers.
 #ifdef ROCKS
-const int PHOTO = 2;
 const float PEN = .62, GAP = .7, BED = .55, FULL = .72, BRUSH = 0.; // a finer pen and closer beds than on the Zion plate
 #else
-const int PHOTO = 3;
 const float PEN = 1., GAP = 1., BED = 1., FULL = 1.05, BRUSH = 420.;
 #endif
 ${noise}${project}${ground}
@@ -114,8 +111,8 @@ void main(){
   float id = 1.;
   oShape = vec4(log(d), id, n.xz);
   if (uPhoto > .5 && gl_FragCoord.x > uSplit) {
-    vec2 q = (p - uBox[PHOTO].xy) / uBox[PHOTO].zw; vec3 rock = texture(uAerial, q).rgb;
-    rock = mix(vec3(.55, .47, .39), rock, within(p, PHOTO)); rock *= rock;
+    vec2 q = (p - uBox[3].xy) / uBox[3].zw; vec3 rock = texture(uAerial, q).rgb;
+    rock = mix(vec3(.55, .47, .39), rock, within(p, 3)); rock *= rock;
     vec3 c = rock * (vec3(1.5, 1.32, 1.1) * sun * 1.5 + vec3(.42, .52, .7) * (.55 + .4 * n.y + .25 * high));
     c = mix(c, vec3(.50, .61, .74), 1. - exp(-d / 60000.));
     oMark = vec4(sqrt(1. - exp(-c * 1.5)), 2.);

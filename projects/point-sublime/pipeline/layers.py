@@ -14,7 +14,7 @@ import rasterio.features
 import shapefile
 from pyproj import Transformer
 from rasterio.transform import from_origin
-from scipy.ndimage import gaussian_filter, median_filter
+from scipy.ndimage import gaussian_filter
 
 from frame import GRIDS, Ground
 
@@ -44,39 +44,46 @@ def surfaces():
   size = BLOCK * SIDE
   rocks = rasterio.features.rasterize([(s, c) for _, c, s in sorted(shapes, key=lambda s: -s[0])], (size, size), transform=from_origin(WEST, NORTH, CELL, CELL), dtype="u1")
   ground = Ground(source)
-  mid = lambda n: (np.arange(n) + .5) * CELL
-  out, spread = [], []
+  points, middle, weight = [], np.zeros((len(ORDER) - 1, SIDE, SIDE)), np.zeros((len(ORDER) - 1, SIDE, SIDE))
   for k in range(1, len(ORDER)):
     found = []
     for a, b, dx, dy in ((rocks[:, :-1], rocks[:, 1:], .5, 0), (rocks[:-1], rocks[1:], 0, .5)):
       r, c = np.nonzero(((a == k) & (b == k + 1)) | ((a == k + 1) & (b == k)))
       found.append(np.stack([WEST + (c + .5 + dx) * CELL, NORTH - (r + .5 + dy) * CELL], 1))
     x, y = np.concatenate(found).T
-    z = ground(x, y)
-    # The middle height in each block, then a smooth surface through the blocks that have enough points.
-    i = ((NORTH - y) // (CELL * BLOCK)).astype(int) * SIDE + ((x - WEST) // (CELL * BLOCK)).astype(int)
-    middle, weight = np.zeros(SIDE * SIDE), np.zeros(SIDE * SIDE)
-    for j in np.unique(i):
-      h = z[i == j]
+    z, r, c = ground(x, y), ((NORTH - y) // (CELL * BLOCK)).astype(int), ((x - WEST) // (CELL * BLOCK)).astype(int)
+    points.append((z, r, c))
+    # The middle height in each block that has enough points.
+    block = r * SIDE + c
+    for j in np.unique(block):
+      h = z[block == j]
       if len(h) >= 12:
-        middle[j], weight[j] = np.median(h), min(1, len(h) / 80)
-    m = weight > 0
-    u, v = (np.arange(SIDE * SIDE) % SIDE) / SIDE - .5, (np.arange(SIDE * SIDE) // SIDE) / SIDE - .5
-    terms = np.stack([np.ones_like(u), u, v, u * u, u * v, v * v], 1)
-    keep = m.copy()
-    for _ in range(5):
-      q, *_ = np.linalg.lstsq(terms[keep] * weight[keep, None], middle[keep] * weight[keep], rcond=None)
-      left = middle - terms @ q
-      keep = m & (abs(left) < 3 * np.median(abs(left[keep])) + 40)
-    w = np.where(keep, weight, 0).reshape(SIDE, SIDE)
-    rest = gaussian_filter(np.where(keep, left, 0).reshape(SIDE, SIDE) * w, 1.6) / (gaussian_filter(w, 1.6) + .02)
-    surface = (terms @ q).reshape(SIDE, SIDE) + rest
-    out.append(surface)
-    spread.append(np.median(abs(z - surface.ravel()[i])))
-    print(f"bottom of {NAMES[k - 1]:22s} {len(x):6d} points in {keep.sum():4d} blocks, middle height {np.median(z):5.0f} m, half within {spread[-1]:3.0f} m")
-  out = np.array(out)
+        middle[k - 1].flat[j], weight[k - 1].flat[j] = np.median(h), min(1, len(h) / 80)
+
+  def smooth(left, w):
+    # Broad shapes first, then finer ones. Away from the points this goes back to zero.
+    out = np.zeros((SIDE, SIDE))
+    for size in (6, 1.6):
+      out += gaussian_filter((left - out) * w, size) / (gaussian_filter(w, size) + .02)
+    return out
+
+  # All layers share one tilt and one set of folds. Each has its own depth below the first and its own small changes of thickness.
+  v, u = np.mgrid[:SIDE, :SIDE] / SIDE - .5
+  depth, terms = np.array([np.average(m, weights=w) for m, w in zip(middle, weight)]), np.stack([u, v], -1)
+  shared, use = np.zeros((SIDE, SIDE)), weight.copy()
+  for _ in range(12):
+    left, total = ((middle - depth[:, None, None]) * use).sum(0) / np.maximum(use.sum(0), 1e-9), use.sum(0)
+    tilt, *_ = np.linalg.lstsq((terms * total[..., None]).reshape(-1, 2), (left * total).ravel(), rcond=None)
+    shared = terms @ tilt + smooth(np.where(total > 0, left - terms @ tilt, 0), np.minimum(total, 1))
+    rest = middle - shared
+    depth = np.array([np.average(q, weights=w) for q, w in zip(rest, use)])
+    # Blocks far from the rest, such as slipped ground, count for nothing.
+    use = np.where(abs(rest - depth[:, None, None]) < 140, weight, 0)
+  out = np.array([shared + depth[k] + smooth(np.where(use[k] > 0, middle[k] - shared - depth[k], 0), use[k]) for k in range(len(depth))])
   for k in range(1, len(out)):
     out[k] = np.minimum(out[k], out[k - 1] - 8)
+  for k, (z, r, c) in enumerate(points):
+    print(f"bottom of {NAMES[k]:22s} {len(z):6d} points in {(use[k] > 0).sum():4d} blocks, middle height {np.median(z):5.0f} m, half within {np.median(abs(z - out[k, r, c])):3.0f} m")
   return out
 
 

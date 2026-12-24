@@ -41,9 +41,17 @@ try {
     $("window").style.width = across / SPAN * 100 + "%";
     $("strip").setAttribute("aria-valuenow", Math.round(bearing));
     $("strip").setAttribute("aria-valuetext", `${Math.round(bearing)} degrees, ${compass(bearing)}`);
-    let now = here;
-    if (onRim()) { const i = sheets.findIndex(([left, right]) => bearing >= left - 3 && bearing < right); now = i < 0 ? "" : SHEETS[i].id; }
+    const now = onRim() ? facing()?.id : here;
     for (const b of buttons) b.setAttribute("aria-current", b.dataset.id === now);
+  }
+  const facing = () => SHEETS[sheets.findIndex(([left, right]) => bearing >= left - 3 && bearing < right)];
+  // After a turn by hand, the text and the light follow the sheet in view.
+  function follow() {
+    const sheet = onRim() && facing();
+    if (!sheet || sheet.id === here) return;
+    here = sheet.id;
+    $("text").textContent = sheet.text;
+    if (!chosen) shift(sheet.hour);
   }
   let view = null;
   view = stage(root, model, { small, site, moved });
@@ -85,6 +93,7 @@ try {
     const by = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -45, PageUp: 45 }[e.key];
     if (by) { face((bearing + by + 360) % 360); e.preventDefault(); }
   };
+  for (const e of [strip, root.querySelector("canvas")]) for (const type of ["pointerup", "keyup"]) e.addEventListener(type, () => requestAnimationFrame(() => requestAnimationFrame(follow)));
 
   // Two pictures side by side with a line to drag between them.
   function slide(part) {

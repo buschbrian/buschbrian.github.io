@@ -14,6 +14,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+import zipfile
 
 import laspy
 import numpy as np
@@ -29,7 +30,7 @@ from frame import GRIDS, LIDAR
 SHEETS = "https://tile.loc.gov/image-services/iiif/service:gmd:gmd433m:g4332m:g4332gm:gnp00002:np0000{}/full/pct:50/0/default.jpg"
 USGS = "/vsicurl/https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/"
 POINTS = "https://s3-us-west-2.amazonaws.com/usgs-lidar-public/AZ_GrandCanyonNP_1_2019/"
-PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox={},{},{},{}&bboxSR=32612&imageSR=32612&size=160,160&format=jpg&f=image"
+PHOTO = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPImagery/ImageServer/exportImage?bbox={},{},{},{}&bboxSR=32612&imageSR=32612&size=192,192&format=jpg&f=image"
 NAMES = "https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer/5/query?"
 WATER = "https://hydro.nationalmap.gov/arcgis/rest/services/nhd/MapServer/6/query?"
 ROCKS = "https://pubs.usgs.gov/imap/i-2688/i-2688_shapefiles.zip"
@@ -112,24 +113,24 @@ def lidar(name):
 
 def photo():
   # Small tiles, because the service often gives up on large ones.
-  west, north, *_ = GRIDS["canyon"]
+  west, north, *_ = GRIDS["core"]
   tiles = source / "photo"
   tiles.mkdir(exist_ok=True)
 
   def tile(job):
     r, c = job
-    x, y = west + c * 1280, north - r * 1280
+    x, y = west + c * 2560, north - r * 2560
     file = tiles / f"{r}-{c}.jpg"
     if not file.exists():
-      data = get(PHOTO.format(x, y - 1280, x + 1280, y))
+      data = get(PHOTO.format(x, y - 2560, x + 2560, y))
       Image.open(io.BytesIO(data)).load()
       file.write_bytes(data)
     return r, c, Image.open(file).convert("RGB")
 
-  whole = Image.new("RGB", (2560, 2560))
+  whole = Image.new("RGB", (3072, 3072))
   with ThreadPoolExecutor(6) as pool:
     for r, c, image in pool.map(tile, [(r, c) for r in range(16) for c in range(16)]):
-      whole.paste(image, (c * 160, r * 160))
+      whole.paste(image, (c * 192, r * 192))
   whole.save(source / "photo.png")
 
 
@@ -154,7 +155,7 @@ def river():
 
 if __name__ == "__main__":
   source.mkdir(parents=True, exist_ok=True)
-  jobs = {**{f"sheet{i}.jpg": lambda i=i: (source / f"sheet{i}.jpg").write_bytes(get(SHEETS.format(85 + i))) for i in (1, 2, 3)}, "rocks.zip": lambda: (source / "rocks.zip").write_bytes(get(ROCKS)),
+  jobs = {**{f"sheet{i}.jpg": lambda i=i: (source / f"sheet{i}.jpg").write_bytes(get(SHEETS.format(85 + i))) for i in (1, 2, 3)}, "rocks": lambda: zipfile.ZipFile(io.BytesIO(get(ROCKS))).extractall(source / "rocks"),
     "names.json": names, "river.json": river, **{f"{n}.npy": lambda n=n: terrain(n) for n in GRIDS}, **{f"points-{n}.npz": lambda n=n: lidar(n) for n in LIDAR}, "photo.png": photo}
   for file in sys.argv[2:] or jobs:
     if not (source / file).exists():

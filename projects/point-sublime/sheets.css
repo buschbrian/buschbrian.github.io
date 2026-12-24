@@ -4,7 +4,7 @@
 .labels span { color: #1d1008; text-shadow: 0 0 3px #f0cf97, 0 0 3px #f0cf97, 0 0 8px #f0cf97; }
 dialog { background: #fbeccb; }
 main { grid-template-rows: auto minmax(0, 1fr) auto auto; }
-#strip { position: relative; height: 58px; margin: 10px 4px 0; border: 1px solid var(--ink); overflow: hidden; cursor: ew-resize; touch-action: none; background: url("/projects/point-sublime-3d/data/strip.webp") 0 0 / 100% 100%; }
+#strip { position: relative; height: 58px; margin: 10px 4px 0; border: 1px solid var(--ink); overflow: hidden; cursor: ew-resize; touch-action: none; background: url("/projects/point-sublime/data/strip.webp") 0 0 / 100% 100%; }
 #window { position: absolute; inset: 0 auto; border: solid var(--ink); border-width: 0 2px; box-shadow: 0 0 0 200vw #f3d9a8a6; pointer-events: none; }
 #places { margin-top: 6px; }
 .failed #strip { display: none; }

@@ -69,7 +69,7 @@ for name, r in PLACES.items():
 
 river = [[[round(x - east), round(north - y)] for x, y, *_ in line[::2] + line[-1:]] for line in json.loads((source / "river.json").read_text()) if len(line) > 3]
 
-Image.open(source / "photo.png").resize((2048, 2048), Image.LANCZOS).save(out / "today.webp", quality=60, method=6)
+Image.open(source / "photo.png").save(out / "today.webp", quality=60, method=6)
 # The three drawings, one above another, each at 2400 by 1360.
 stack = Image.new("RGB", (2400, 4080))
 for i, s in enumerate(SHEETS):
