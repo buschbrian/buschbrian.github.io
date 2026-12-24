@@ -7,7 +7,7 @@ import { OLDEST, RAMP } from "./shaders.js";
 const get = id => document.getElementById(id);
 const whole = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
 const options = new URLSearchParams(location.search);
-const narrow = matchMedia("(max-width: 900px)"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
+const narrow = matchMedia("(max-width: 900px), (max-height: 480px)"), sideways = matchMedia("(max-height: 480px) and (min-width: 561px)"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const ORDER = ["mead", "powell"], INK = { mead: "#1f55a5", powell: "#0c7a6f" };
 const FLOOR = -330; // the bottom of the chart, in feet below each lake's peak
 let records, view, name = "both", close = "", day = 0, busy = "", turn = 0;
@@ -136,6 +136,7 @@ function refresh() {
 function layout() {
   const box = id => get(id).getBoundingClientRect(), card = box("card"), deck = box("deck"), tools = document.querySelector(".tools").getBoundingClientRect();
   view.room(options.has("shot") ? { left: 30, top: 70, right: innerWidth - 30, bottom: innerHeight - 40 }
+    : sideways.matches ? { left: card.right + 14, right: innerWidth - 10, top: 60, bottom: deck.top - 10 }
     : narrow.matches ? { left: 10, right: innerWidth - 10, top: card.bottom + 22, bottom: deck.top - 12 }
     : { left: card.right + 18, right: innerWidth - 30, top: 84, bottom: deck.top - 16 }, options.has("shot") ? [] : [{ l: tools.left, r: tools.right, t: tools.top, b: tools.bottom }]);
 }

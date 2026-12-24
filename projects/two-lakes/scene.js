@@ -24,7 +24,7 @@ export function stage(root, { touched, hovered }) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const point = new THREE.Vector3(), ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
   const lakes = {};
-  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, panels = [], queued = 0, motion = 0, pace = 16, sharp = 1, awake = 0, last = 0, labelsOn = true, today = 0, stacked = null, playing = false;
+  let width = 1, height = 1, free = { left: 0, top: 0, right: 1, bottom: 1 }, panels = [], queued = 0, motion = 0, pace = 16, sharp = 1, drawn = 1, rest = 0, awake = 0, last = 0, labelsOn = true, today = 0, stacked = null, playing = false;
 
   function texture(bitmap) {
     const out = new THREE.Texture(bitmap);
@@ -297,12 +297,17 @@ export function stage(root, { touched, hovered }) {
   function render(now) {
     queued = 0;
     if (stacked === null) return;
-    // A slow computer gets fewer pixels, judged over about a second of steady motion.
-    if ((motion || playing) && now - last < 250) {
-      pace += (now - last - pace) * .06;
-      if (pace > 38 && sharp > .45) { sharp *= .75; pace = 16; resize(); }
+    // A slow computer gets fewer pixels while things move, judged over about a second. One long
+    // frame counts no more than a slow one. A still picture is always drawn in full.
+    const steady = now - last < 250;
+    if ((motion || playing) && steady) {
+      pace += (Math.min(60, now - last) - pace) * .06;
+      if (pace > 38 && sharp > .45) { sharp *= .75; pace = 16; }
     }
-    const flowing = !reduced.matches && now < awake && !document.hidden, dist = controls.getDistance();
+    if (drawn !== (steady ? sharp : 1)) { drawn = steady ? sharp : 1; fitCanvas(); }
+    clearTimeout(rest);
+    if (drawn < 1) rest = setTimeout(draw, 300);
+    const flowing = !reduced.matches && sharp === 1 && now < awake && !document.hidden, dist = controls.getDistance();
     // Heights are drawn larger from far away than from close up.
     const stretch = 3 + 2 * ease(clamp((dist - 30) / 90));
     for (const lake of Object.values(lakes)) {
@@ -315,18 +320,19 @@ export function stage(root, { touched, hovered }) {
     for (const lake of Object.values(lakes)) lake.land.choose(camera, 0, height / 300);
     tags();
     renderer.render(scene, camera);
-    if (flowing) draw();
+    // Ask for the next frame here. The movement itself asks too late, and every other frame is lost.
+    if (flowing || motion || playing) draw();
   }
   function wake() { awake = performance.now() + 20000; draw(); }
-  function resize() {
+  function fitCanvas() {
     width = root.clientWidth; height = root.clientHeight;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, width * height > 2.5e6 ? 1.25 : 2) * sharp);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, width * height > 2.5e6 ? 1.25 : 2) * drawn);
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.setViewOffset(width, height, (width - free.left - free.right) / 2, (height - free.top - free.bottom) / 2, width, height);
     camera.updateProjectionMatrix();
-    draw();
   }
+  function resize() { fitCanvas(); draw(); }
 
   // ---------- Input ----------
   function pick(px, py) {
