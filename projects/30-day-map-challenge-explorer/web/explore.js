@@ -23,7 +23,7 @@ const SCALE = {
 let LIVE = [1, 20, 21, 24];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
 // module is skipped, and its card stays a card.
-const MODULE_DAYS = [5, 6, 8, 13, 14, 20, 21, 22, 24, 25];
+const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 28];
 const WARM = new THREE.Color('#ffc79a');
 
 const $ = (id) => document.getElementById(id);
@@ -643,7 +643,6 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       <div style="height:10px;border-radius:5px;background:linear-gradient(90deg, ${ramp})"></div>
       <div class="row" style="justify-content:space-between"><span>Empty</span><span>Full</span></div>
       <div class="hint">The volume of each cylinder is a reservoir's capacity. Hover one for its numbers.</div>
-      <div class="hint"><a href="/projects/western-reservoirs-3d/">Open the full scene</a> for river regions, Lake Powell and Lake Mead.</div>
       <div class="credit">Data: nine public reservoir providers, as pinned for the Western Water Dashboard figure (snapshot Oct 31, 2026). ${fmt(res.length)} reservoirs.</div>`;
     w01.bind = () => {
       $('d01-slider').oninput = (e) => { w01.stop(); w01.setMonth(+e.target.value); };
@@ -990,7 +989,8 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   function renderPanel() {
     const panel = $("panel");
     const focusId = panel.contains(document.activeElement) ? document.activeElement.id : "";
-    panel.innerHTML = active.panel?.() ?? "";
+    const full = active.day?.full;
+    panel.innerHTML = (active.panel?.() ?? "") + (full && !solo ? `<a class="full-scene" href="${full}">Open the full scene</a>` : "");
     active.bind?.();
     if (focusId) $(focusId)?.focus({ preventScroll: true });
   }

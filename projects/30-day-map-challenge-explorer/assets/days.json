@@ -9,7 +9,8 @@
   "lat": 41.0,
   "scale": "west",
   "x": -167.35,
-  "y": 113.52
+  "y": 113.52,
+  "full": "/projects/western-reservoirs-3d/"
  },
  {
   "day": 2,
@@ -45,7 +46,8 @@
   "lat": 39.3,
   "scale": "state",
   "x": 25.74,
-  "y": -78.1
+  "y": -78.1,
+  "full": "/projects/wildfire-starts/"
  },
  {
   "day": 5,
@@ -119,7 +121,8 @@
   "scale": "region",
   "offmap": "Japan, about 8,000 km farther west",
   "x": -1174.22,
-  "y": -66.99
+  "y": -66.99,
+  "full": "/projects/beneath-japan/"
  },
  {
   "day": 11,
@@ -131,7 +134,8 @@
   "lat": 39.3,
   "scale": "state",
   "x": 25.74,
-  "y": -78.1
+  "y": -78.1,
+  "full": "/projects/park-sound/"
  },
  {
   "day": 12,
@@ -167,7 +171,8 @@
   "lat": 37.3,
   "scale": "site",
   "x": -83.61,
-  "y": -300.78
+  "y": -300.78,
+  "full": "/projects/zion-narrows-3d/"
  },
  {
   "day": 15,
@@ -203,7 +208,8 @@
   "lat": 37.305,
   "scale": "site",
   "x": -92.25,
-  "y": -300.13
+  "y": -300.13,
+  "full": "/notes/left-fork-light-and-dark/3d/"
  },
  {
   "day": 18,
@@ -227,7 +233,8 @@
   "lat": 37.35,
   "scale": "region",
   "x": -26.47,
-  "y": -295.61
+  "y": -295.61,
+  "full": "/projects/scent-strata/"
  },
  {
   "day": 20,
@@ -299,7 +306,8 @@
   "lat": 37.305,
   "scale": "site",
   "x": -92.25,
-  "y": -300.13
+  "y": -300.13,
+  "full": "/projects/zion-subway/"
  },
  {
   "day": 26,
@@ -311,7 +319,8 @@
   "lat": 39.5,
   "scale": "region",
   "x": -34.22,
-  "y": -55.74
+  "y": -55.74,
+  "full": "/projects/four-rivers/"
  },
  {
   "day": 27,
@@ -335,7 +344,8 @@
   "lat": 38.55,
   "scale": "region",
   "x": 186.46,
-  "y": -159.6
+  "y": -159.6,
+  "full": "/projects/moab-exposure/"
  },
  {
   "day": 29,
