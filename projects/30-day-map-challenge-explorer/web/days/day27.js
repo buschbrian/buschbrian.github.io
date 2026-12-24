@@ -204,7 +204,7 @@ export default async function build(ctx) {
       lines.push(spot.h > ground.h ? "Put back by the fitted fold, an estimate" : "Below ground, from the fitted fold");
     } else {
       if (!bare) lines.push(`With that rock back, about ${round(spot.top / FT, 100)} ft (estimate)`);
-      lines.push(`Ground at ${round(ground.h / FT, 10)} ft today`);
+      lines.push(`Ground about ${round(ground.h / FT, 10)} ft today (100 m average)`);
       const missing = data.topOf(TOP, spot.x, spot.y) - ground.h;
       if (shown === 0 && missing > 60) lines.push(`About ${round(missing / FT, 100)} ft of rock is gone above it`);
     }
