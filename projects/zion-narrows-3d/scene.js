@@ -1,6 +1,6 @@
 // Puts the Narrows together: rock, river, leaves, sky, shadows and the final picture.
 import * as THREE from "three";
-import { bytes, json, address, Reader, part } from "./data.js";
+import { bytes, json, address, Reader, part, swap } from "./data.js";
 import { daylight, makeBounce } from "./sun.js";
 import { River } from "./river.js";
 import { rockMaterial, rockMesh } from "./rock.js";
@@ -19,8 +19,9 @@ function noiseTexture() {
   t.needsUpdate = true;
   return t;
 }
-async function scans(list, aniso) {
-  const n = 1024, pics = await Promise.all(list.map((name) => new THREE.TextureLoader().loadAsync(address("rock/" + name + ".jpg"))));
+const SCANS = ["marble_cliff_05", "cliff_side", "rock_surface", "river_stones"];
+async function scans(end, aniso) {
+  const list = SCANS, pics = await Promise.all(list.map((name) => new THREE.TextureLoader().loadAsync(address("rock/" + name + end)))), n = pics[0].image.width;
   const c = document.createElement("canvas"), x = c.getContext("2d", { willReadFrequently: true }), d = new Uint8Array(n * n * 4 * list.length);
   c.width = c.height = n;
   pics.forEach((t, i) => { x.drawImage(t.image, 0, 0, n, n); d.set(x.getImageData(0, 0, n, n).data, i * n * n * 4); t.dispose(); });
@@ -49,9 +50,9 @@ export async function createScene(canvas, onBytes) {
   renderer.autoClear = false;
   renderer.outputColorSpace = THREE.LinearSRGBColorSpace;   // the last pass writes screen colors itself
   const aniso = renderer.capabilities.getMaxAnisotropy();
-  const [mesh, sunTable, riverInfo, block, riverData, waterData, level, riverLit, photo, rocks] = await Promise.all([
-    json("mesh.json"), json("sun.json"), json("river.json"), bytes("block.bin.gz", onBytes), bytes("river.bin.gz", onBytes), bytes("water.bin.gz", onBytes), bytes("level.bin.gz", onBytes), bytes("riverlight.bin.gz", onBytes),
-    new THREE.TextureLoader().loadAsync(address("photo.webp")).catch(() => null), scans(["marble_cliff_05", "cliff_side", "rock_surface", "river_stones"], aniso),
+  const [mesh, rough, sunTable, riverInfo, roughData, riverData, waterData, level, riverLit, photo, rocks] = await Promise.all([
+    json("mesh.json"), json("rough.json"), json("sun.json"), json("river.json"), bytes("rough.bin.gz", onBytes), bytes("river.bin.gz", onBytes), bytes("water.bin.gz", onBytes), bytes("level.bin.gz", onBytes), bytes("riverlight.bin.gz", onBytes),
+    new THREE.TextureLoader().loadAsync(address("photo-small.webp")).catch(() => null), scans("-small.webp", aniso),
   ]);
   const river = new River(riverInfo, riverData), bounce = makeBounce(sunTable);
   if (photo) { photo.colorSpace = THREE.SRGBColorSpace; photo.anisotropy = min(8, aniso); }
@@ -76,13 +77,9 @@ export async function createScene(canvas, onBytes) {
   };
   const rock = rockMaterial(shared), rockFlat = rockMaterial(shared, { FLAT: "" }), rockSweep = rockMaterial(shared, { SWEEP: "" }), scene = new THREE.Scene(), solid = new THREE.Group(), camera = new THREE.PerspectiveCamera(60, 1, 0.12, 14000);
   scene.add(solid);
-  const far = new Map();
-  for (const m of mesh.far) {
-    const o = rockMesh(new Reader(block, m.at), m, rock);
-    o.part = m.part;
-    far.set(m.part, o);
-    solid.add(o);
-  }
+  // The view from above opens on a rough copy of the block. loadFull() puts the full rock in its place.
+  const far = new Map(), coarse = rockMesh(new Reader(roughData), rough, rock);
+  solid.add(coarse);
   const dress = (kind) => {
     for (const o of solid.children) if (o.isRock) o.material = kind === "flat" ? rockFlat : kind === "sweep" ? rockSweep : rock; else if (o === world.land) o.material = kind === "sweep" ? o.sweep : o.plain;
   };
@@ -94,6 +91,7 @@ export async function createScene(canvas, onBytes) {
   let loading = 0, wanted = null;
   const world = { renderer, scene, camera, river, shared, mesh, solid, near, stats: {}, onPart: null };
   function stream(k) {
+    if (!world.full) return;   // the parts would lie on top of the rough copy
     wanted = k;
     const here = k * river.info.step / mesh.chunk;
     for (const p of parts.filter((p) => Math.abs(p + 0.5 - here) < 4.6).sort((a, b) => Math.abs(a + 0.5 - here) - Math.abs(b + 0.5 - here))) {
@@ -118,6 +116,24 @@ export async function createScene(canvas, onBytes) {
     }
   }
   world.stream = stream;
+  // The full rock, which the river view needs, and then the sharp photographs of the ground.
+  world.loadFull = async (onFull) => {
+    const [block, sharp] = await Promise.all([bytes("block.bin.gz", onFull), scans(".jpg", aniso)]);
+    for (const m of mesh.far) {
+      const o = rockMesh(new Reader(block, m.at), m, rock);
+      o.part = m.part;
+      o.visible = !near.get(m.part)?.mesh;
+      far.set(m.part, o);
+      if (m.part % 8 === 7) await new Promise((next) => setTimeout(next));   // lets a frame be drawn in between
+    }
+    solid.add(...far.values());
+    solid.remove(coarse);
+    coarse.geometry.dispose();
+    swap(rocks, sharp);
+    world.shadeStale = true;
+    world.full = true;
+  };
+  world.sharpen = () => Promise.all([[photo, "photo.webp"], [world.land.photo, "far.webp"]].map(async ([old, name]) => { if (old) swap(old, await new THREE.TextureLoader().loadAsync(address(name))); }));
   world.ready = (k, reach = 1.2) => parts.filter((p) => Math.abs(p + 0.5 - k * river.info.step / mesh.chunk) < reach).every((p) => near.get(p)?.mesh);
 
   // ---- sky ----

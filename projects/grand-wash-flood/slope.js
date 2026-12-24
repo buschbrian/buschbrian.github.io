@@ -39,9 +39,9 @@ const gh = (x, y) => {
 
 // four scans in one stack. Red and green hold the way the surface faces, blue its tone, alpha its height
 export async function groundSheets(load) {
-  const n = 1024,
-    names = ["chips", "cobbles", "mud", "shards"],
-    pics = await Promise.all(names.map((k) => load("ground_" + k + ".webp"))),
+  const names = ["chips", "cobbles", "mud", "shards"],
+    pics = await Promise.all(names.map((k) => load("tex/ground_" + k + ".webp"))),
+    n = pics[0].image.width / 2,
     c = document.createElement("canvas"),
     d = new Uint8Array(n * n * 4 * names.length);
   c.width = c.height = 2 * n;

@@ -48,6 +48,13 @@ test("every part of the rock unpacks to whole triangles inside its box", { skip:
   assert.equal(near.at(-1).end, open(`near${String(near.length - 1).padStart(2, "0")}.bin.gz`, large).length);
 });
 
+test("the rough copy that opens the page unpacks and fills the same box as the full rock", () => {
+  const rough = part(open("rough.bin.gz"), json("rough.json")), full = mesh.far[0];
+  assert.equal(rough.end, open("rough.bin.gz").length);
+  assert.ok(rough.corners.every((c) => c < rough.m.v));
+  for (let i = 0; i < 3; i++) assert.ok(rough.m.lo[i] >= full.lo[i] - 5 && Math.abs(rough.m.hi[i] - full.hi[i]) <= 5);
+});
+
 test("the water unpacks and lies at the river's level", () => {
   const w = river.info.water, r = new Reader(open("water.bin.gz")), p = r.u16(w.v, 4);
   r.u8(w.v, 4);
@@ -82,10 +89,12 @@ test("the page, the small files and the list of large files agree", () => {
   for (const i of Object.keys(leaves.near)) assert.ok(size(`leaf${two(i)}.bin.gz`), "leaf " + i);
   assert.match(readFileSync(new URL("data.js", home), "utf8"), new RegExp(`VERSION = "${manifest.version}"`));
 
-  // The sizes on the page. The first one also counts the small files and the code, about 3 MB.
-  const names = Object.keys(manifest.files), [, first, walk, points] = page.match(/opens with about (\d+) MB\. The whole walk loads about (\d+) MB more as you go, and the lidar points add (\d+) MB/);
-  const small = ["river.bin.gz", "water.bin.gz", "level.bin.gz", "riverlight.bin.gz", "trunks.bin.gz", "sun.json", "mesh.json", "rock/cliff_side.jpg", "rock/marble_cliff_05.jpg", "rock/river_stones.jpg", "rock/rock_surface.jpg"].reduce((all, name) => all + statSync(new URL(name, data)).size, 0) / 1e6;
-  assert.ok(Math.abs(sum(["block.bin.gz", "leaffar.bin.gz", "leafmid.bin.gz", "photo.webp", "far.webp", "far.bin.gz"]) + small + 0.6 - first) < 1.5);
+  // The sizes on the page. The first one also counts the code, about 0.6 MB.
+  const names = Object.keys(manifest.files), [, first, river3, walk, points] = page.match(/opens with about (\d+) MB, then loads about (\d+) MB for the river\. The whole walk loads about (\d+) MB more as you go, and the lidar points add (\d+) MB/);
+  const here = (names) => names.reduce((all, name) => all + statSync(new URL(name, data)).size, 0) / 1e6, scans = ["cliff_side", "marble_cliff_05", "river_stones", "rock_surface"];
+  const small = here(["rough.bin.gz", "river.bin.gz", "water.bin.gz", "level.bin.gz", "riverlight.bin.gz", "sun.json", "mesh.json", "photo-small.webp", "far-small.webp", ...scans.map((n) => `rock/${n}-small.webp`)]);
+  assert.ok(Math.abs(sum(["far.bin.gz"]) + small + 0.6 - first) < 1);
+  assert.ok(Math.abs(sum(["block.bin.gz", "leaffar.bin.gz", "leafmid.bin.gz", "photo.webp", "far.webp"]) + here(scans.map((n) => `rock/${n}.jpg`)) - river3) < 1.5);
   assert.ok(Math.abs(sum(names.filter((n) => /^(near|leaf)\d/.test(n))) - walk) < 1);
   assert.ok(Math.abs(sum(names.filter((n) => n.startsWith("dots"))) - points) < 1);
   assert.equal(Number(page.match(/id="place"[^>]*max="(\d+)"/)[1]), river.last);

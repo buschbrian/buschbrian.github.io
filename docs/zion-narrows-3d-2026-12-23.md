@@ -10,7 +10,7 @@ This note records the decisions and checks behind [the Narrows scene](/projects/
 - **The sun is real, and the bounced light is worked out in advance.** Direct sun comes from shadow maps for the date and time. Most of the canyon is lit by sun that has come off another wall, so that light is traced for 184 places of the sun and stored on the surface as 15 patterns.
 - **What is measured and what is drawn stay apart.** The shape, the plants' places, the river's level and the sun are measured or computed. The beds and cracks in the rock, the leaves, the river bed, the waves and the loose stones are drawn. The page says so.
 - **One chart holds the whole walk.** It shows where and when the sun reaches the water on the chosen date, and it is also the control for place and time.
-- **The walk loads as you go.** The page loads the whole canyon at a coarse level first and then the 150 m parts near the visitor.
+- **The walk loads as you go.** The page opens on a rough copy of the canyon, then loads the whole canyon at a coarse level and the 150 m parts near the visitor. [The loading note](scene-loading-2026-12-24.md) has the times.
 - **Data in Cloudflare R2.** The rock, the plants, the points and the photographs are 87 MB and load from the public bucket that the Moab and wildfire scenes use. The other 2 MB is in `data/`.
 - **The explorer is not changed.** Day 14 in the 30-day explorer still draws the points.
 

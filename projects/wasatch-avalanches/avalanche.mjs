@@ -34,7 +34,7 @@ const ASPECT_WORDS = {
   S: "south", SW: "southwest", W: "west", NW: "northwest"
 };
 
-// Texture names; GPUs that cannot hold a 7600 px texture get the half-size "-lite" set
+// Texture names; phones, and GPUs that cannot hold a 7600 px texture, get the half-size "-lite" set
 let liteTextures = false;
 const GROUND_PHOTOS = {
   summer: { file: "photo-summer.webp", credit: "Air photo, July and August 2024 · USDA NAIP" },
@@ -2557,7 +2557,8 @@ async function init() {
   activeControls = perspControls;
 
   const maxTex = renderer.capabilities.maxTextureSize;
-  liteTextures = maxTex < 7600 || new URLSearchParams(location.search).has("lite");
+  const phone = matchMedia("(max-width: 600px), (max-height: 500px)").matches;
+  liteTextures = phone || maxTex < 7600 || new URLSearchParams(location.search).has("lite");
   const loader = new T.TextureLoader();
   const [pathsData, contextData, buildingsData, meshRes, albedoTex, reliefTex, idTex, edgeTex] = await Promise.all([
     fetch("paths.json").then(r => { if (!r.ok) throw Error("paths.json failed"); return r.json(); }),

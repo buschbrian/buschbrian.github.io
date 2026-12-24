@@ -12,6 +12,13 @@ async function open() {
   } catch (error) {
     failed = true;
     console.error(error);
+    // A scene that had opened leaves its controls behind, so trying again starts the page over.
+    if (!$("experience").hidden) {
+      const again = new URL(location.href);
+      again.searchParams.set("open", "");
+      launch.removeEventListener("click", open);
+      launch.addEventListener("click", () => location.replace(again));
+    }
     $("experience").hidden = true;
     $("intro").hidden = false;
     status.textContent = "Part of the scene did not load. It may help to check the connection and try again.";
@@ -23,4 +30,6 @@ if (canDraw) {
   launch.hidden = false;
   launch.addEventListener("click", open);
   if (["open", "place", "view", "shot"].some((n) => ask.has(n))) open();
+  // Fetch the code once the page is up, so that a tap waits only for the data.
+  else if (!navigator.connection?.saveData) addEventListener("load", () => setTimeout(() => import("./viewer.js").catch(() => {}), 200));
 } else status.textContent = "This browser cannot draw the scene. A recent version of Chrome, Edge, Firefox or Safari can.";

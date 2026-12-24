@@ -25,7 +25,7 @@ The rock and stone textures are from Poly Haven (CC0): `python textures.py ../da
 
 ## Build
 
-Run the steps in this order. `build.sh` does steps 5 to 14.
+Run the steps in this order. `build.sh` does steps 5 to 15.
 
 1. `read_points.py`, once for each tile: crop the points to the block.
 2. `river.py`: the river's line, from the elevation model.
@@ -41,6 +41,7 @@ Run the steps in this order. `build.sh` does steps 5 to 14.
 12. `light.py`: open sky and bounced sunlight at each point of the surface.
 13. `pack.py` and `along.py`: the rock, the river and the water for the page.
 14. `photo.py`, `leaves.py`, `far.py` and `points.py`: the photograph, the plants, the land around the block and the lidar view. `points.py` uses the plants that `leaves.py` finds.
+15. `pack_first.py`: the rough canyon and the small pictures that the page opens with. It reads the files that steps 13 and 14 write, so run it last. To use a folder other than `../local/web/`, set `NARROWS_BIG`.
 
 `thin.py` finds lumps that a first surface wraps around stray points in trees. Run it after a first `surface.py`, and then run `surface.py` again.
 
