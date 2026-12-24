@@ -25,6 +25,8 @@ const COLUMNS = {
   aspect: r => round(r.aspect),                                   // compass direction that the ground faces
   leaves: r => r.fall?.leaves ?? null,                            // metres down the fall line from the top until it is over 30 m away
   fall: r => r.fall?.length ?? null, apart: r => r.fall?.apart ?? null,   // length of that fall line, and the distance from its end to the run
+  seat: r => r.seat[3],                                           // where lines.py found the line: "on the run", "open ground" and so on
+  offset: r => r.seat[5] == null ? null : round(Math.abs(r.seat[5]), 1),   // metres from the middle of the opening in the trees
   parts: r => r.lines.map(line => [line.points.length, line.samples.length]),
 };
 
@@ -40,10 +42,14 @@ function thin(line) {
   return far > TOLERANCE ? [...thin(line.slice(0, at + 1)).slice(0, -1), ...thin(line.slice(at))] : [line[0], line.at(-1)];
 }
 
+// lines.json keeps the order of the posted runs, and so do the runs of each resort here.
+const seats = Object.groupBy(Object.values(JSON.parse(readFileSync(new URL("lines.json", import.meta.url))).runs), row => row[0]);
 const measured = JSON.parse(readFileSync(`${cache}/measured.json`)), points = [], slopes = [], offs = [];
 const resorts = measured.map(({ slug, label, lon0, lat0, peaks, lifts, runs }) => ({
   slug, label, lon0, lat0, peaks, lifts: lifts.map(lift => ({ ...lift, line: lift.line.map(p => p.map(v => round(v))) })),
-  runs: runs.map(run => {
+  runs: runs.map((run, i) => {
+    run.seat = seats[slug][i];
+    if (run.seat[1] !== run.name || run.seat[2] !== run.rating) throw new Error(`${slug} ${run.name} is not ${run.seat[1]}`);
     for (const line of run.lines) {
       line.points = thin(line.points);
       points.push(...line.points.flat().map(v => Math.round(v * 2)));

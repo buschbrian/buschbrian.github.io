@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="21">
+<html lang="en" data-day="21">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="1,608 ski runs at 14 Utah resorts in 3D, colored by their rating or by their steepest pitch.">
-  <meta name="theme-color" content="#0b0f1c">
-  <title>Utah ski runs, rated and measured in 3D | Brian Busch, GISP</title>
+  <meta name="description" content="Utah ski runs against the fall line, in 3D. 1,608 runs at 14 resorts, measured on lidar terrain, with a model of the snow on top.">
+  <meta name="theme-color" content="#dde4ec">
+  <title>Utah ski runs and the fall line in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
   <link rel="icon" href="/favicon-32x32.png?v=3" type="image/png" sizes="32x32">
   <link rel="icon" href="/favicon.ico?v=3" sizes="32x32">
@@ -13,44 +13,72 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/utah-ski-runs-3d/">
-  <meta property="og:title" content="Utah ski runs, rated and measured in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="1,608 ski runs at 14 Utah resorts in 3D, colored by their rating or by their steepest pitch.">
+  <meta property="og:title" content="Utah ski runs and the fall line in 3D | Brian Busch, GISP">
+  <meta property="og:description" content="Utah ski runs against the fall line, in 3D. 1,608 runs at 14 resorts, measured on lidar terrain, with a model of the snow on top.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/utah-ski-runs-3d.jpg">
-  <meta property="og:image:alt" content="Ski runs at Alta, Utah, in rating colors on snow-covered 3D mountains.">
+  <meta property="og:image:alt" content="Ski runs at Alta, Utah, on snow-covered 3D mountains. Purple runs go straight down the slope and orange runs cut across it.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/utah-ski-runs-3d/">
-  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="stylesheet" href="ski.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
 </head>
 <body>
-<main id="intro">
-  <picture>
-    <source type="image/webp" srcset="/assets/images/r/utah-ski-runs-3d-480.webp 480w, /assets/images/r/utah-ski-runs-3d-960.webp 960w, /assets/images/r/utah-ski-runs-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/utah-ski-runs-3d.jpg" alt="Ski runs at Alta, Utah, in rating colors on snow-covered 3D mountains." width="1440" height="900">
-  </picture>
-  <div id="intro-copy">
-    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
-    <h1>Utah ski runs, rated and measured</h1>
-    <p>This scene has 1,608 ski runs at 14 Utah resorts. Color them by rating or by steepest pitch. Select a run to see its profile, then follow the camera down it.</p>
-    <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
-      <a href="/notes/utah-ski-runs-rated-and-measured/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
-    </div>
-    <p class="hint">The scene downloads about 14 MB. It works best on a computer with a graphics card.</p>
-    <p id="status" role="status"></p>
+<main id="experience">
+  <div id="map">
+    <canvas tabindex="0" role="img" aria-label="3D map of ski runs on streamed terrain. Drag to turn, scroll to zoom, and select a run or any slope. With the keyboard, use the arrow keys and plus and minus."></canvas>
+    <div class="labels" aria-hidden="true"></div>
   </div>
+  <header>
+    <a href="/3d/#scenes">&larr; 3D maps</a>
+    <div class="end"><a href="/notes/utah-ski-runs-rated-and-measured/">Day 21 maps</a> <button type="button" id="about">About the data</button></div>
+  </header>
+  <section id="card" aria-label="Ski runs">
+    <h1>Utah ski runs and the fall line</h1>
+    <div id="pickers">
+      <label><span>Resort</span><select id="resort"></select></label>
+      <label><span>Run</span><select id="run"></select></label>
+    </div>
+    <p id="text" role="status"></p>
+    <div id="one" hidden>
+      <dl id="facts"></dl>
+      <svg id="profile" viewBox="0 0 300 96" role="img" aria-label=""></svg>
+      <p id="leaves"></p>
+      <div class="pair"><button type="button" id="ski">Follow both down</button><button type="button" id="back">All runs</button></div>
+    </div>
+    <div id="key"><strong id="key-title"></strong><div id="ramp"></div><div id="steps"></div></div>
+  </section>
+  <div class="tools"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">&minus;</button><button type="button" id="reset" aria-label="Show the whole resort">&#8634;</button></div>
+  <section id="deck" aria-label="Map settings">
+    <div class="group" role="group" aria-labelledby="runs-by"><span id="runs-by">Color the runs by</span><div id="colors"></div></div>
+    <div class="group" role="group" aria-labelledby="ground-by"><span id="ground-by">Ground</span><div id="looks"></div></div>
+    <div class="group" id="snow"><p><label for="depth">Snow</label> <output id="deep" for="depth"></output></p><input type="range" id="depth" min="0" max="3" step="0.05" value="0"><div id="marks"></div></div>
+    <button type="button" id="play">Play the story</button>
+  </section>
+  <div id="tip" hidden></div>
+  <p id="load" role="status">Loading the mountains&hellip;</p>
+  <noscript><p>This map needs JavaScript. <a href="/notes/utah-ski-runs-rated-and-measured/">The Day 21 maps show the same runs.</a></p></noscript>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/utah-ski-runs-rated-and-measured/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
-</div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">&times;</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of my <a href="/notes/utah-ski-runs-rated-and-measured/">Day 21 maps</a> for the 2026 30 Day Map Challenge. Those maps measured how steep each run is along the line in OpenStreetMap. Readers pointed out that the line of a run and the fall line are not the same. This scene compares the two.</p>
+  <h3>What the angle means</h3>
+  <p>The fall line is the steepest way down from a place. The angle is 0° where a run goes straight down it and 90° where a run goes level across the slope. It is measured about every 20 meters along all 1,608 runs. Ground flatter than 5° is left out, because its direction means little.</p>
+  <h3>What the runs show</h3>
+  <p>About 56% of the measured length is within 30° of the fall line. At the steepest 100 meters of a run, the two mostly agree: for the middle run, the ground there is only half a degree steeper than the run. The order of the ratings also stays the same. The middle green run is on 15° ground, blue on 21°, black on 29° and double black on 36°.</p>
+  <p>A large angle does not always mean that a run leaves the fall line. In a gully the banks lean inward, but the run and the fall line both follow the bottom.</p>
+  <h3>Snow</h3>
+  <p>The snow is a simple model. Hollows fill, ridges thin, northeast slopes keep more, and steep slopes hold less. In the model, two meters of snow turns the fall line by about 1° at most places on the runs, and more on gentle ground. Measured snow in the Alps and the Pyrenees often turned it somewhat more. Wind, grooming and skiers also shape the snow, and the model leaves them out.</p>
+  <p>The angles in the colors and in the numbers for each run are for bare ground. &ldquo;Now&rdquo; is the latest depth at a mountain snow station near the resort. Some stations are 10 to 20 kilometers away.</p>
+  <h3>Is the line on the run?</h3>
+  <p>Where trees show the edges of a run, the middle mapped line is about 3 meters from the center. Another 663 runs are on open ground, where there is no edge to check against. Moving a line by 3 meters changes the angle for a whole run by about 1°, but a single point can change more.</p>
+  <h3>Limits</h3>
+  <p>The ground is averaged over about 10 meters, so small bumps and moguls are not in it. The strokes across the slopes use the same ground in less detail. The winter colors are drawn from an aerial photo, and the photos are from different years and seasons. This map does not show avalanche danger, closures or open terrain.</p>
+  <h3>Sources</h3>
+  <p>Runs, lifts, ratings and peaks are from <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, as of November 2, 2026, under the Open Database License. The terrain is streamed from <a href="https://mapterhorn.com/attribution">Mapterhorn</a>, which uses data from the U.S. Geological Survey here. The photos are from the USGS National Map. Snow depths are from the Natural Resources Conservation Service. Tree edges are from the canopy height map by Meta and the World Resources Institute, with Copernicus Sentinel-2 images. I worked through the data and the page with Claude.</p>
+</dialog>
+<script type="module" src="app.js"></script>
 </body>
 </html>
