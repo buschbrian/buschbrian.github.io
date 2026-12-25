@@ -100,6 +100,7 @@ test("Maps and models link back to the articles that describe them", () => {
 
 test("Interactive maps and standalone 3D apps appear in the Projects catalog", () => {
   for (const target of [
+    "/projects/beneath/",
     "/projects/beneath-japan/",
     "/projects/beneath-eastern-indonesia/",
     "/projects/beneath-solomon-sea/",
@@ -141,5 +142,18 @@ test("Project categories lead to each collection and both galleries", () => {
   }
   for (const path of ["/3d/", "/atlas/"]) {
     assert.ok(nav.includes(`href="${path}"`), path);
+  }
+});
+
+test("The Beneath page and every map of the series lead to each other", () => {
+  const series = ["beneath-japan", "beneath-alaska", "beneath-tonga", "beneath-solomon-sea", "beneath-eastern-indonesia", "where-the-plates-went"]
+    .map(name => "/projects/" + name + "/");
+  checkLink("/3d/", "/projects/beneath/");
+  for (const map of series) {
+    checkLink("/projects/beneath/", map);
+    checkLink(map, "/projects/beneath/");
+    checkLink(map + "videos/", "/projects/beneath/");
+    for (const other of series) checkLink(map, other);
+    assert.ok(read(map + "index.html").includes(`href="${map}" aria-current="page"`), map);
   }
 });

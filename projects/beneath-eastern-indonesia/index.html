@@ -12,12 +12,25 @@
   <meta property="og:url" content="https://buschbrian.github.io/projects/beneath-eastern-indonesia/">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/beneath-eastern-indonesia-card.jpg">
   <link rel="stylesheet" href="/assets/js/beneath/map.css">
+  <link rel="stylesheet" href="/assets/js/beneath/places.css">
+  <script type="module" src="/assets/js/beneath/places.js"></script>
   <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/","region":"./region.mjs","story":"./story.mjs"}}</script>
   <script type="module" src="/assets/js/beneath/map.mjs"></script>
 </head>
 <body>
   <header>
-    <a href="/3d/">← 3D maps</a>
+    <a class="back" href="/projects/beneath/">←<em>&nbsp;Beneath maps</em></a>
+    <details class="places">
+      <summary><b>Eastern Indonesia</b></summary>
+      <nav aria-label="Beneath maps">
+        <a href="/projects/beneath-japan/">Japan</a>
+        <a href="/projects/beneath-alaska/">Alaska</a>
+        <a href="/projects/beneath-tonga/">Tonga</a>
+        <a href="/projects/beneath-solomon-sea/">Solomon Sea</a>
+        <a href="/projects/beneath-eastern-indonesia/" aria-current="page">Eastern Indonesia</a>
+        <a href="/projects/where-the-plates-went/">Where the plates went</a>
+      </nav>
+    </details>
     <span><a href="/projects/beneath-eastern-indonesia/videos/">Video</a><button type="button" id="reset">Reset<span class="long"> the map</span></button><button type="button" id="notes"><span class="long">Map </span>notes</button></span>
   </header>
   <main>

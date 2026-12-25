@@ -129,7 +129,7 @@ Copy the videos page of the Solomon Sea, with a poster of 1600 by 900 pixels.
 
 ### 8. Add it to the site
 
-A new map also changes `3d/index.html`, `projects/index.html`, `sitemap.xml`, `README.md` and `tests/portfolio-links.test.mjs`. It needs a card image of 1440 by 904 pixels with WebP copies 480 and 960 pixels wide, and a dated note in `docs/` with decisions, checks, data traps and rebuild steps.
+A new map gets a card and a box on the map in `projects/beneath/index.html`, and a link in the header menu of every Beneath map and the plate globe. Add the place to `scripts/beneath/locator.py`, run it again, make the WebP copies and correct the count of earthquakes on the page. The map also changes the Beneath card in `3d/index.html`, and `projects/index.html`, `sitemap.xml`, `README.md` and `tests/portfolio-links.test.mjs`. It needs a card image of 1440 by 904 pixels with WebP copies 480 and 960 pixels wide, and a dated note in `docs/` with decisions, checks, data traps and rebuild steps.
 
 ## Traps in the sources
 

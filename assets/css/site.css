@@ -1137,6 +1137,38 @@ body.lightbox-open { overflow: hidden; }
 .threed-grid .work-card > a:hover h3 { color: var(--fa-rust); }
 @media (max-width: 1024px) { .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .threed-grid { grid-template-columns: minmax(0, 1fr); } }
+.section-heading + .section-nav { margin: 16px 0 24px; }
+.threed-grid .work-card-wide { padding-bottom: 0; border-bottom: 0; }
+.threed-grid .work-card-wide img { aspect-ratio: 4 / 3; margin: 0; }
+.threed-grid .work-card-wide h3 { font-size: clamp(28px, 3.2vw, 38px); }
+
+/* --- Beneath: the page of the earthquake series --- */
+.beneath-top { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+.beneath-top .work-card img { aspect-ratio: 1.59; }
+.beneath-top .work-card h2 { font-size: clamp(22px, 2.1vw, 28px); font-weight: 500; letter-spacing: -.03em; line-height: 1.17; margin: 7px 0 8px; }
+.beneath-locator { margin: 0; }
+.beneath-locator > div { position: relative; overflow: hidden; background: #0d1a26; }
+.beneath-locator img { display: block; width: 100%; height: auto; }
+.beneath-locator a { position: absolute; border: 1px solid #ffffff8c; border-radius: 2px; color: white; }
+.beneath-locator a span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); padding: 5px 8px; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; text-shadow: 0 0 4px #0d1a26, 0 0 4px #0d1a26, 0 0 8px #0d1a26; }
+/* The boxes are the windows of the maps, as shares of the map that scripts/beneath/locator.py draws. */
+.beneath-locator .beneath-japan { left: 20.74%; top: 22.77%; width: 14.07%; height: 16.83%; }
+.beneath-locator .beneath-alaska { left: 64.44%; top: 2.97%; width: 25.19%; height: 15.35%; }
+.beneath-locator .beneath-tonga { left: 56.3%; top: 81.19%; width: 11.85%; height: 12.87%; }
+.beneath-locator .beneath-solomon-sea { left: 32.59%; top: 70.3%; width: 14.07%; height: 9.9%; }
+.beneath-locator .beneath-eastern-indonesia { left: 12.59%; top: 61.39%; width: 12.59%; height: 18.81%; }
+.beneath-locator :is(a.beneath-solomon-sea, a.beneath-tonga) span { top: auto; bottom: 100%; }
+.beneath-locator a:hover, .beneath-locator a:focus-visible { border-color: var(--fa-peach); background: #ffcea51f; color: var(--fa-peach); }
+.beneath-locator a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.beneath-locator a:focus-visible { outline: 3px solid var(--fa-peach); outline-offset: 2px; }
+.beneath-locator figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 24px; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.beneath-depth { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.beneath-depth i { flex: none; width: 84px; height: 10px; border: 1px solid var(--line-strong); background: linear-gradient(90deg, #a53f1a, #cc5b22 7%, #ec8734 21%, #fbad58 43%, #ffd08c 71%, #fff1de); }
+@media (max-width: 900px) { .beneath-top { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) {
+  .beneath-locator a span { padding: 3px 4px; font-size: 12px; }
+  .beneath-depth i { width: 44px; }
+}
 .map-search { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 28px; }
 .map-search label { font-weight: 600; }
 .map-search input { font: inherit; color: inherit; width: min(100%, 360px); padding: 10px 14px; border: 1px solid currentColor; border-radius: 4px; background: transparent; }
