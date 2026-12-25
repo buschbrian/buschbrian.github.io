@@ -11,6 +11,9 @@ const STOPS = [   // ft per mile, and the card's diverging ramp: teal for a mapp
 const PLACES = [["Salt Lake City", 9.154, 84.949], ["Moab", 212.420, -156.332]];
 const TYPE = { TM: ['#c06a2a', 'Transverse Mercator'], LC1: ['#1a8f80', 'Lambert conformal conic'], OMC: ['#8b4fc0', 'Oblique Mercator'] };
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day22.json", "assets/explore/day22.bin"];
+
 export default async function build(ctx) {
   const { THREE, makeWorld, surf, viewOf, look, draped, json, $ } = ctx;
   const meta = await json(XB + 'assets/explore/day22.json');
@@ -122,7 +125,7 @@ export default async function build(ctx) {
   }
   for (const w of [world, lensWorld]) draped(w, meta.regional, { color: '#2b2622', px: 1.2, lift: 0.9, maxStep: 1.0, opacity: 0.7 });
 
-  world.lens = { target: lensWorld, size: 0.85, edge: 4 };   // a big lens; Mercury's chrome lip by default (own menu)
+  world.lens = { target: lensWorld, size: 0.85 };   // a big lens
   world.lensDefault = true;
   world.view = viewOf(look(20, -70), 640, 0.95);
   world.near = 0.3;
@@ -149,7 +152,7 @@ export default async function build(ctx) {
       <div class="row" style="justify-content:space-between;font-size:11px;opacity:.75;margin-top:2px"><span>shorter −4</span><span>±½</span><span>+4 longer</span></div>
       ${Object.values(TYPE).map(([c, t]) => `<div class="row"><span class="ln" style="border-top:3px solid ${c}"></span>${t} zones</div>`).join('')}
       <div class="hint">Values multiply projection scale by elevation factor on the posted 2 km grid. Press L or the Lens button to carry the lens. Use [ and ] to resize it. Hover for values at a point.</div>
-      <div class="credit">Zones: NOAA NGS SPCS2022 (beta, NATRF2022) via UGRC SGID. Elevation: USGS 3DEP. Lens portal after Adam Chernick's Codevember 2026.</div>`;
+      <div class="credit">Zones: NOAA NGS SPCS2022 (beta, NATRF2022) via UGRC SGID. Elevation: USGS 3DEP.</div>`;
   };
   world.bind = () => {
     const select = $("d22-lens");

@@ -7,6 +7,9 @@ const LIFT = 4, FLOOR = -1050, PEAK = 3900, CUT = 360, SIDE = 700, TOP = 12;
 const BLOCK = 100, ROCK_CELL = 500; // m, from day27_grid.py
 const PAPER = "#ece7da";
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day27.bin"];
+
 export default async function build(ctx) {
   const { THREE, $, fmt, json } = ctx;
   const [{ DATUM, faceFragment, faceVertex, landFragment, landVertex }, { model, restored, stateAt, FT, TODAY }, { ROCK, LABELS }, { unpack }, { data2d, halves, heights }, full, buffer] =

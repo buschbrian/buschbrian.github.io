@@ -43,6 +43,9 @@ const PLACES = [   // GNIS (DomesticNames_UT) except where marked
   ['Saltair', 40.7668, -112.2061, 'land', 3],        // approximate: the Saltair pavilion
 ];
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day08.json", "assets/explore/day08-dem.bin", "assets/explore/day08-flood.bin", "assets/explore/day08-mesh.bin"];
+
 export default async function build(ctx) {
   const { THREE, EX, makeWorld, surf, HV, realGeo, viewOf, json, $, fmt, reliefTex, terrain, days } = ctx;
   const M = await json(XB + 'assets/explore/day08.json');
