@@ -1,0 +1,24 @@
+/* The menu in the header of each Beneath map and the plate globe. It opens without JavaScript; places.js closes it. */
+.back{display:inline-flex;align-items:center;min-height:32px}
+header em{font-style:normal}
+.places{position:relative;margin:0 auto 0 18px;padding-left:18px;border-left:1px solid var(--line);min-width:0}
+.places summary{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer;list-style:none;white-space:nowrap}
+.places summary::-webkit-details-marker{display:none}
+.places summary b{font-weight:600;overflow:hidden;text-overflow:ellipsis}
+.places summary::after{content:"";flex:none;width:5px;height:5px;margin-top:-3px;border:solid;border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.places[open] summary::after{margin-top:3px;transform:rotate(225deg)}
+.places nav{position:absolute;top:100%;left:6px;display:grid;min-width:210px;padding:6px;background:#0b1218;border:1px solid #ffffff2e;border-radius:6px;box-shadow:0 12px 32px #000a}
+.places nav a{display:flex;align-items:center;min-height:40px;padding:0 12px;border-radius:3px}
+.places nav a:hover{background:#ffffff14}
+.places nav a[aria-current]{color:var(--accent)}
+.places nav a:last-child{margin-top:6px;border-top:1px solid var(--line);border-radius:0}
+@media(max-width:520px){
+  header button em{display:none}
+  #notes::first-letter{text-transform:uppercase}
+  .back{justify-content:center;min-width:32px;min-height:44px;margin-left:-10px}
+  .back em{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .places{margin:0 12px 0 2px;padding-left:10px}
+  .places summary{min-height:44px}
+  .places nav{left:-20px}
+  .places nav a{min-height:44px}
+}

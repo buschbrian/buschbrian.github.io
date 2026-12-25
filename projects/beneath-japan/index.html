@@ -12,12 +12,25 @@
   <meta property="og:url" content="https://buschbrian.github.io/projects/beneath-japan/">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/beneath-japan-card.jpg">
   <link rel="stylesheet" href="japan.css">
+  <link rel="stylesheet" href="/assets/js/beneath/places.css">
+  <script type="module" src="/assets/js/beneath/places.js"></script>
   <script type="importmap">{"imports":{"three":"/projects/30-day-map-challenge-explorer/three/build/three.module.js","three/addons/":"/projects/30-day-map-challenge-explorer/three/examples/jsm/"}}</script>
   <script type="module" src="japan.mjs"></script>
 </head>
 <body>
   <header>
-    <a href="/3d/">← 3D maps</a>
+    <a class="back" href="/projects/beneath/">←<em>&nbsp;Beneath maps</em></a>
+    <details class="places">
+      <summary><b>Japan</b></summary>
+      <nav aria-label="Beneath maps">
+        <a href="/projects/beneath-japan/" aria-current="page">Japan</a>
+        <a href="/projects/beneath-alaska/">Alaska</a>
+        <a href="/projects/beneath-tonga/">Tonga</a>
+        <a href="/projects/beneath-solomon-sea/">Solomon Sea</a>
+        <a href="/projects/beneath-eastern-indonesia/">Eastern Indonesia</a>
+        <a href="/projects/where-the-plates-went/">Where the plates went</a>
+      </nav>
+    </details>
     <span><a href="/projects/beneath-japan/videos/">Videos</a><button type="button" id="reset">Reset<span class="long"> the map</span></button><button type="button" id="notes"><span class="long">Map </span>notes</button></span>
   </header>
   <main>
