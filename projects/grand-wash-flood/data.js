@@ -20,9 +20,9 @@ export const buffer = (file) => get(file).then((r) => r.arrayBuffer());
 export const unzip = (file) =>
   get(file).then((r) => new Response(r.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
 
-// A grid from data/. Each number is stored as its difference from those to the left and above, low bytes first and then high bytes.
-export async function packed(name, row, Type = Uint16Array) {
-  const answer = await fetch(HOME + name + ".gz");
+// A grid from data/, or from another scene's folder. tail goes after the file name. Each number is stored as its difference from those to the left and above, low bytes first and then high bytes.
+export async function packed(name, row, Type = Uint16Array, home = HOME, tail = "") {
+  const answer = await fetch(home + name + ".gz" + tail);
   if (!answer.ok) throw new Error(name + " did not load");
   const d = new Uint8Array(await new Response(answer.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()),
     wide = Type === Uint16Array,
