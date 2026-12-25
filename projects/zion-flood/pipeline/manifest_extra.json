@@ -1,0 +1,75 @@
+{
+ "note": "Upper Narrows LiDAR tiles, the tiles around lower Pine Creek, and 10 m terrain for watershed areas without 1 m coverage",
+ "files": [
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG285370_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG285370_LAS_2017.copc.laz",
+   "size": 155947161,
+   "points": 20422738
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270370_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270370_LAS_2017.copc.laz",
+   "size": 228949130,
+   "points": 29562844
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270355_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270355_LAS_2017.copc.laz",
+   "size": 475156049,
+   "points": 61933373
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270340_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270340_LAS_2017.copc.laz",
+   "size": 274506004,
+   "points": 36635531
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255340_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255340_LAS_2017.copc.laz",
+   "size": 314067768,
+   "points": 41785481
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255325_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255325_LAS_2017.copc.laz",
+   "size": 440313074,
+   "points": 56211407
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255310_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG255310_LAS_2017.copc.laz",
+   "size": 339528987,
+   "points": 45377699
+  },
+  {
+   "dest": "source/dem10/USGS_13_n38w113.tif",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n38w113/USGS_13_n38w113.tif",
+   "size": 421719620
+  },
+  {
+   "dest": "source/dem10/USGS_13_n38w114.tif",
+   "url": "https://prd-tnm.s3.amazonaws.com/StagedProducts/Elevation/13/TIFF/current/n38w114/USGS_13_n38w114.tif",
+   "size": 412357782
+  },
+  {
+   "dest": "source/lidar/ql1/USGS_LPC_UT_ZionNP_QL1_2016_12SUG255190_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL1_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL1_2016_12SUG255190_LAS_2017.copc.laz",
+   "size": 628069190,
+   "points": 85197357
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270205_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270205_LAS_2017.copc.laz",
+   "size": 418256576,
+   "points": 59207126
+  },
+  {
+   "dest": "source/lidar/ql2/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270190_LAS_2017.copc.laz",
+   "url": "https://usgslidareuwest.blob.core.windows.net/usgs-3dep-copc/usgs-copc/USGS_LPC_UT_ZionNP_QL2_2016_LAS_2017/copc/USGS_LPC_UT_ZionNP_QL2_2016_12SUG270190_LAS_2017.copc.laz",
+   "size": 491451205,
+   "points": 68063428
+  }
+ ]
+}

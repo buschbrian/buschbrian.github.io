@@ -281,10 +281,10 @@ export function createTours(api) {
 
       const lastDay = activeTour.steps[activeTour.steps.length - 1].day;
       const lastShot = api.days?.[lastDay - 1]?.shot;
-      // Clear tour state before waterReturn so the hub HUD reflects running() === false.
+      // Clear tour state before returnWest so the hub HUD reflects running() === false.
       teardown();
       api.caption(null);
-      if (lastShot) api.waterReturn(lastShot);
+      if (lastShot) api.returnWest(lastShot);
     } catch (err) {
       if (token === runToken) stop();
       console.warn("tour stopped:", err);

@@ -8,6 +8,9 @@ const STORY = { water: 'Water and wetland', crops: 'Crops and pasture', develope
 const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day20.json"];
+
 export default async function build(ctx) {
   const { THREE, makeWorld, viewOf, look, surf, json, $, marchHeight } = ctx;
   const D = await json(XB + 'assets/explore/day20.json');
@@ -116,16 +119,13 @@ export default async function build(ctx) {
 
   // ---- the lens world: 1985, 2005, and 2025 NLCD pixels (200 m mode) on the same flat ground ----
   const lensTexes = {};
-  const nlcdLoader = new THREE.TextureLoader();
-  const loadNlcd = async (yr) => {
-    const tex = await nlcdLoader.loadAsync(XB + `assets/explore/day20-nlcd-${yr}.webp`);
+  for (const yr of YEARS) {   // clear until they load: the lens starts off
+    const tex = ctx.pictureLater(`assets/explore/day20-nlcd-${yr}.webp`);
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.magFilter = THREE.NearestFilter;
     tex.anisotropy = ctx.renderer.capabilities.getMaxAnisotropy();
     lensTexes[yr] = tex;
-    return tex;
-  };
-  await Promise.all(YEARS.map(loadNlcd));
+  }
   const lensMat = new THREE.ShaderMaterial({
     transparent: true,
     uniforms: {

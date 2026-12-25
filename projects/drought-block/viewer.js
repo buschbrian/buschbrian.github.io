@@ -389,7 +389,7 @@ export async function start(onStep) {
 
   // Opening state, from the address when it has one.
   shift();
-  const first = VIEWS[ask.get("view")] ? ask.get("view") : "all", asked = /^D[1-4]$/.test(ask.get("class") ?? "") ? Number(ask.get("class")[1]) : undefined;
+  const first = Object.hasOwn(VIEWS, ask.get("view")) ? ask.get("view") : "all", asked = /^D[1-4]$/.test(ask.get("class") ?? "") ? Number(ask.get("class")[1]) : undefined;
   const spot = /^(\d+),(\d+)$/.exec(ask.get("core") ?? "");
   if (/^\d+(\.\d+)?,-?\d+(\.\d+)?,\d+,0?\.\d+$/.test(ask.get("cam") ?? "")) VIEWS[first].from = ask.get("cam").split(",").map(Number);
   Object.assign(camera.position, eye(VIEWS[first].from).position);

@@ -54,8 +54,11 @@ const GNIS_PLACES = [
   ['Mesquite', 36.8055, -114.0672, 1],
 ];
 
+// Asked for as soon as the page opens on this day, before the shared terrain is ready.
+export const files = ["assets/explore/day13.json", "assets/explore/day13.bin"];
+
 export default async function build(ctx) {
-  const { THREE, makeWorld, draped, surf, look, viewOf, json, terrain, realGeo, $ } = ctx;
+  const { THREE, makeWorld, draped, surf, look, viewOf, json, terrain, grid, $ } = ctx;
   const meta = await json(XB + 'assets/explore/day13.json');
   const raw = new Uint8Array(await ctx.buffer('assets/explore/day13.bin'));
   const { w, h, parks } = meta, n = w * h, SCALE = meta.scale_min;
@@ -78,7 +81,7 @@ export default async function build(ctx) {
 
   // ---- a sheet on the same 2 km vertices and triangles as the terrain mesh, over the grid's extent ----
   const [tx0, , , ty1] = terrain.te.map((v) => v / 1000);
-  const gp = realGeo.parameters, gc = gp.widthSegments + 1, step = gp.width / gp.widthSegments;
+  const { cols: gc, step } = grid;
   const gx0 = tx0 + terrain.res / 2000, gz0 = -(ty1 - terrain.res / 2000);
   const hv = world.hv;
   const c0 = Math.max(0, Math.ceil((meta.x0 - gx0) / step)), c1 = Math.min(gc - 1, Math.floor((meta.x0 + w * meta.res - gx0) / step));

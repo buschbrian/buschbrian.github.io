@@ -8,9 +8,7 @@ import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { isPacked, unpack } from './packed.js';
-import { colorOf, radiusOf, seat, spread, vessels } from '/projects/western-reservoirs-3d/vessels.js';
-import { CARRY_SCALE, EDGES, HALF, MAX_PORTALS, REACH, extent, makePortal, makeRimTexture, oblique, portalDepthMaterial, portalMaterial, resetShape, setEdge, splat,
-  stepPortal, writeBlobs, writeRim } from './portal.js';
+import { CARRY_SCALE, HALF, REACH, dressPortal, extent, makePortal, oblique, portalDepthMaterial, portalMaterial, stepPortal } from './portal.js';
 
 const EX = 3;
 const VIEW_AZ = 30 * Math.PI / 180;
@@ -20,16 +18,20 @@ const UP = new THREE.Vector3(0, 1, 0);
 const SCALE = {
   site: { w: 24, lift: 9 }, region: { w: 40, lift: 20 }, state: { w: 64, lift: 95 }, west: { w: 92, lift: 185 },
 };
-let LIVE = [1, 20, 21, 24];
+let LIVE = [];
 // Days built as their own modules (web/days/dayNN.js, default export `build(ctx)` returning a world). A missing or failing
 // module is skipped, and its card stays a card.
 const MODULE_DAYS = [3, 4, 5, 6, 8, 10, 11, 13, 14, 17, 19, 20, 21, 22, 24, 25, 26, 27, 28];
 const WARM = new THREE.Color('#ffc79a');
 
+// Single scenes that bring their own ground, so they load none of the West.
+const OWN_GROUND = [5, 6];
+
 const $ = (id) => document.getElementById(id);
-const json = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
 const easeIO = (u) => u * u * u * (u * (u * 6 - 15) + 10);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));
+const once = (make) => { let v; return () => v ??= make(); };
 const fmt = (v) => v.toLocaleString('en-US');
 
 // Selective HDR bloom passes (bright-pass extraction + separable 9-tap Gaussian blur) for glowing portal rims,
@@ -85,35 +87,19 @@ const DOF_FS = `
     gl_FragColor = vec4(col / tot, max(smoothstep(0.4, 1.6, cs), clamp(fg / tot * 3.0, 0.0, 1.0)));
   }`;
 
-// The pass that puts the frame on screen; during a portal crossing it pulls the image toward the centre. On the way back
-// to the West, the day's last frame is held over the hub and goes to water, rippling out from its middle, then stills
-// and fades (after Adam Chernick's hub return in codevember-2026, shared/hub/portal.ts, MIT).
+// The pass that puts the frame on screen; during a portal crossing it pulls the image toward the centre.
 const POST_FS = `
-  uniform sampler2D tex, held, bloomTex, dofTex; uniform float warp, stir, fade, holding, time, bloomStrength, dofMix; uniform vec2 cen, size;
+  uniform sampler2D tex, bloomTex, dofTex; uniform float warp, bloomStrength, dofMix; uniform vec2 cen;
   varying vec2 vUv;
-  vec3 water() {
-    vec2 aspect = vec2(size.x / size.y, 1.0);
-    vec2 q = (vUv - 0.5) * aspect;
-    float r = length(q);
-    vec2 away = r > 0.0 ? q / r : vec2(0.0);
-    float ring = sin(r * 42.0 - time * 9.0) * 0.026;
-    vec2 sway = vec2(sin(q.y * 15.0 + time * 3.1), sin(q.x * 13.0 - time * 2.7)) * 0.016;
-    vec2 p = q + (away * ring + sway) * stir;
-    return texture2D(held, p / aspect + 0.5).rgb;
-  }
   void main() {
     vec2 d = vUv - cen;
     float r = length(d);
     vec3 c;
-    if (warp > 0.001) {            // the 36-tap zoom blur only while a portal is being crossed
-      vec2 uv = cen + d * (1.0 - warp * 0.35 * r);
-      vec3 acc = vec3(0.0);
-      for (int i = 0; i < 12; i++) {
-        float s = 1.0 - warp * 0.10 * float(i) / 11.0;
-        vec2 u = cen + (uv - cen) * s;
-        acc += vec3(texture2D(tex, u + d * warp * 0.012).r, texture2D(tex, u).g, texture2D(tex, u - d * warp * 0.012).b);
-      }
-      c = acc / 12.0 + vec3(1.0, 0.62, 0.35) * warp * warp * 0.35 * smoothstep(0.2, 0.9, r);
+    if (warp > 0.001) {            // the zoom blur only while a portal is being crossed
+      vec2 to = d * (1.0 - warp * 0.35 * r);
+      c = vec3(0.0);
+      for (int i = 0; i < 12; i++) c += texture2D(tex, cen + to * (1.0 - warp * 0.10 * float(i) / 11.0)).rgb;
+      c = c / 12.0 + vec3(1.0, 0.62, 0.35) * warp * warp * 0.35 * smoothstep(0.2, 0.9, r);
     } else {
       c = texture2D(tex, vUv).rgb;
       if (dofMix > 0.001) { vec4 b = texture2D(dofTex, vUv); c = mix(c, b.rgb, b.a * dofMix); }
@@ -123,15 +109,14 @@ const POST_FS = `
     float hi = max(c.r, max(c.g, c.b));
     if (hi > 0.92) c *= (0.92 + (hi - 0.92) / (1.0 + (hi - 0.92) * 1.4)) / hi;
     c *= 1.0 - 0.35 * smoothstep(0.45, 1.1, length(vUv - 0.5));
-    if (holding > 0.5) c = mix(c, water(), 1.0 - fade);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
 
 // solo: one day's scene on a page of its own, without the hub, the portals to other days, the tours or the index.
 export async function startExplorer(startDay, { solo = false } = {}) {
-  const VERSION = "?v=2";   // change it when a data file changes, so that no browser mixes old and new files
-  const parts = json(XB + "assets/parts.json" + VERSION);
+  const VERSION = "?v=3";   // change it when a data file changes, so that no browser mixes old and new files
+  const parts = getJson(XB + "assets/parts.json" + VERSION);
   const fetchBytes = async (path) => {
     const response = await fetch(XB + path + VERSION);
     if (!response.ok) throw new Error(path + " " + response.status);
@@ -146,7 +131,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const data = await open(new Blob([await fetchBytes(path)]));
     return isPacked(data) ? unpack(data) : data;
   };
-  async function buffer(path) {
+  async function getBuffer(path) {
     const lengths = (await parts)[path];
     if (!lengths) return fetchBuffer(path);
     if (typeof lengths === "number") {   // one packed file, cut into parts
@@ -167,17 +152,64 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     }
     return joined.buffer;
   }
-  const [terrain, days, d01, heightData, maskData, reliefTex] = await Promise.all([
-    json(XB + "assets/terrain.json"),
-    json(XB + "assets/days.json"),
-    json(XB + "assets/explore/day01.json"),
-    buffer("assets/heights.bin"),
-    buffer("assets/explore/utah-mask.bin"),
-    new THREE.TextureLoader().loadAsync(XB + "assets/relief.webp"),
+  // The day the page opens on names its first files, so they download beside the West instead of after it.
+  const early = new Map();
+  const claim = (url, get) => { const kept = early.get(url); early.delete(url); return kept ?? get(); };
+  const json = (url) => claim(url, () => getJson(url));
+  const buffer = (path) => claim(XB + path, () => getBuffer(path));
+  const askEarly = (path) => {
+    const wait = path.endsWith(".json") ? getJson(XB + path) : getBuffer(path);
+    early.set(XB + path, wait);
+    wait.catch(() => early.delete(XB + path));   // the day then asks again, and reports a failure itself
+  };
+  // A picture opens from a small copy ("name-small.webp"). The sharp one replaces it once the scene is on screen.
+  const loader = new THREE.TextureLoader();
+  const unsharp = [];
+  let flight = null;
+  function pictureLater(path, tex = new THREE.CanvasTexture(Object.assign(document.createElement("canvas"), { width: 1, height: 1 }))) {
+    unsharp.push(async () => {
+      while (flight) await new Promise(requestAnimationFrame);   // no large upload in the middle of a flight
+      const full = await loader.loadAsync(XB + path);
+      await full.image.decode?.();
+      tex.dispose();   // the graphics card keeps the first size of a texture, so it needs a new one
+      tex.source = full.source;
+      tex.needsUpdate = true;
+    });
+    return tex;
+  }
+  const picture = async (path) => pictureLater(path, await loader.loadAsync(XB + path.replace(/\.\w+$/, "-small.webp")));
+  let sharpening = false;
+  async function sharpen() {
+    if (sharpening) return;
+    sharpening = true;
+    const missed = [];
+    while (unsharp.length) {
+      const next = unsharp.pop();   // the newest day first
+      await next().catch((e) => { missed.push(next); console.warn("A sharp picture did not load:", e); });
+    }
+    unsharp.push(...missed);   // asked for again when another day opens or the connection returns
+    sharpening = false;
+  }
+  addEventListener("online", sharpen);
+
+  const dayModules = Promise.all(MODULE_DAYS.filter((n) => !solo || n === startDay).map(async (n) => {
+    try {
+      const day = await import(XB + `web/days/day${String(n).padStart(2, '0')}.js`);
+      if (n === startDay) day.files?.forEach(askEarly);
+      return [n, day.default];
+    } catch (e) { console.warn(`day ${n} not loaded: ${e.message}`); return null; }
+  }));
+  const tourModule = solo ? null : import('./tour.js').catch((e) => e);
+  const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
+  const west = !(solo && OWN_GROUND.includes(startDay));
+  const [terrain, days, heightData, maskData, reliefTex] = await Promise.all([
+    getJson(XB + "assets/terrain.json"),
+    getJson(XB + "assets/days.json"),
+    west && buffer("assets/heights.bin"),
+    west && buffer("assets/explore/utah-mask.bin"),
+    west ? picture("assets/relief.webp") : dummy,
     document.fonts.load("600 20px Bahn"),
   ]);
-  const heights = new Float32Array(heightData);
-  const mask = new Uint8Array(maskData);
 
   const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -193,28 +225,34 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   const rtPortal = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 2 });
   const rtBloomA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
   const rtBloomB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  const dummy = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); dummy.needsUpdate = true;
 
   // ---- terrain: one 2 km mesh, shared by every world (Day 20 gets a copy with Utah laid flat) ----
+  // Each piece is made when a world first asks for it.
+  const shared = new Set([reliefTex, dummy]);   // never dropped from the graphics card
+  const share = (x) => { [x].flat().forEach((v) => shared.add(v)); return x; };
   const [x0, , , y1] = terrain.te.map((v) => v / 1000);
   const cols = terrain.cols, rows = terrain.rows, cell = terrain.res / 1000;
   const ST = 2, gc = Math.floor((cols - 1) / ST) + 1, gr = Math.floor((rows - 1) / ST) + 1, step = ST * cell;
   const gx0 = x0 + cell / 2, gz0 = -(y1 - cell / 2);
-  function terrainGeo(flatUtah) {
+  // heights.bin holds the heights of these vertices, in meters: every second row and column of the 1 km grid.
+  const HV = heightData ? new Float32Array(heightData).map((h) => h / 1000 * EX) : new Float32Array(gc * gr);
+  const HVflat = once(() => {
+    const mask = new Uint8Array(maskData), out = HV.slice();
+    for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) if (mask[r * ST * cols + c * ST]) out[r * gc + c] = 0;
+    return out;
+  });
+  // whole, for modules that copy it (Days 8 and 21)
+  const realGeo = once(() => {
     const geo = new THREE.PlaneGeometry((gc - 1) * step, (gr - 1) * step, gc - 1, gr - 1);
     geo.deleteAttribute('normal');
     geo.rotateX(-Math.PI / 2);
     geo.translate(gx0 + (gc - 1) * step / 2, 0, gz0 + (gr - 1) * step / 2);
-    const pos = geo.attributes.position, hv = new Float32Array(gc * gr);
-    for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) {
-      const k = r * ST * cols + c * ST;
-      const h = flatUtah && mask[k] ? 0 : heights[k] / 1000 * EX;
-      hv[r * gc + c] = h; pos.setY(r * gc + c, h);
-    }
+    const pos = geo.attributes.position;
+    for (let i = 0; i < HV.length; i++) pos.setY(i, HV[i]);
     geo.computeBoundingSphere();
-    geo.userData.hv = hv;
-    return geo;
-  }
+    geo.userData.hv = HV;
+    return share(geo);
+  });
   // Height on the mesh itself (its two triangles per cell, diagonal b-d as PlaneGeometry builds them)
   function surf(hv, x, z) {
     const fx0 = (x - gx0) / step, fy0 = (z - gz0) / step;
@@ -223,43 +261,43 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const ha = hv[iy * gc + ix], hb = hv[(iy + 1) * gc + ix], hc = hv[(iy + 1) * gc + ix + 1], hd = hv[iy * gc + ix + 1];
     return fx + fy <= 1 ? ha + (hd - ha) * fx + (hb - ha) * fy : hc + (hb - hc) * (1 - fx) + (hd - hc) * (1 - fy);
   }
-  const realGeo = terrainGeo(false);   // whole, for modules that copy or measure it (Days 8 and 13)
-  const HV = realGeo.userData.hv;
-  const HVflat = HV.slice();
-  for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) if (mask[r * ST * cols + c * ST]) HVflat[r * gc + c] = 0;
-  const flatGeo = { userData: { hv: HVflat } };
   // The worlds draw the terrain as 8 x 8 tiles over the same vertices and triangles, so a view of one corner of the
   // West culls the rest instead of transforming all ~2M triangles.
   const TILES = 8;
   function terrainTiles(hv) {
-    const out = [], tw = Math.ceil((gc - 1) / TILES), th = Math.ceil((gr - 1) / TILES);
+    const out = [], indexes = new Map(), tw = Math.ceil((gc - 1) / TILES), th = Math.ceil((gr - 1) / TILES);
     for (let ty = 0; ty < TILES; ty++) for (let tx = 0; tx < TILES; tx++) {
       const c0 = tx * tw, c1 = Math.min(gc - 1, c0 + tw), r0 = ty * th, r1 = Math.min(gr - 1, r0 + th);
       if (c1 <= c0 || r1 <= r0) continue;
       const nc = c1 - c0 + 1, nr = r1 - r0 + 1;
-      const pos = new Float32Array(nc * nr * 3), uv = new Float32Array(nc * nr * 2), idx = new Uint32Array((nc - 1) * (nr - 1) * 6);
+      const pos = new Float32Array(nc * nr * 3), uv = new Float32Array(nc * nr * 2);
       for (let r = 0; r < nr; r++) for (let c = 0; c < nc; c++) {
         const i = r * nc + c, gcI = c0 + c, grI = r0 + r;
         pos[3 * i] = gx0 + gcI * step; pos[3 * i + 1] = hv[grI * gc + gcI]; pos[3 * i + 2] = gz0 + grI * step;
         uv[2 * i] = gcI / (gc - 1); uv[2 * i + 1] = 1 - grI / (gr - 1);
       }
-      let k = 0;
-      for (let r = 0; r < nr - 1; r++) for (let c = 0; c < nc - 1; c++) {
-        const a = r * nc + c, b = a + nc, cc = b + 1, d = a + 1;   // PlaneGeometry's order and diagonal, so surf() matches
-        idx[k++] = a; idx[k++] = b; idx[k++] = d; idx[k++] = b; idx[k++] = cc; idx[k++] = d;
+      const size = nc + "x" + nr;   // tiles of one size share their triangles
+      if (!indexes.has(size)) {
+        const idx = new Uint16Array((nc - 1) * (nr - 1) * 6);
+        let k = 0;
+        for (let r = 0; r < nr - 1; r++) for (let c = 0; c < nc - 1; c++) {
+          const a = r * nc + c, b = a + nc, cc = b + 1, d = a + 1;   // PlaneGeometry's order and diagonal, so surf() matches
+          idx[k++] = a; idx[k++] = b; idx[k++] = d; idx[k++] = b; idx[k++] = cc; idx[k++] = d;
+        }
+        indexes.set(size, new THREE.BufferAttribute(idx, 1));
       }
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.setIndex(indexes.get(size));
       g.computeBoundingSphere(); g.computeBoundingBox();
       out.push(g);
     }
     return out;
   }
-  const tilesReal = terrainTiles(HV), tilesFlat = terrainTiles(HVflat);
+  const tilesReal = once(() => share(terrainTiles(HV))), tilesFlat = once(() => share(terrainTiles(HVflat())));
   // Slope from the same heights (3x), for sun shading in worlds that ask for it; the hub keeps the reel's baked relief.
-  const normTex = (() => {
+  const normTex = once(() => {
     const data = new Uint8Array(gc * gr * 2);
     for (let r = 0; r < gr; r++) for (let c = 0; c < gc; c++) {
       const h = (rr, cc) => HV[Math.min(gr - 1, Math.max(0, rr)) * gc + Math.min(gc - 1, Math.max(0, cc))];
@@ -269,8 +307,8 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     }
     const t = new THREE.DataTexture(data, gc, gr, THREE.RGFormat, THREE.UnsignedByteType);
     t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
-    return t;
-  })();
+    return share(t);
+  });
   const sunDir = (az, alt) => new THREE.Vector3(Math.sin(az * Math.PI / 180) * Math.cos(alt * Math.PI / 180), Math.sin(alt * Math.PI / 180), -Math.cos(az * Math.PI / 180) * Math.cos(alt * Math.PI / 180));
   const SUN = { dusk: [sunDir(245, 14), 0], day: [sunDir(300, 40), 0.5], night: [sunDir(135, 30), 0.4], earth: [sunDir(245, 20), 0.35], paper: [sunDir(315, 41), 1] };
   reliefTex.colorSpace = THREE.SRGBColorSpace;
@@ -339,7 +377,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       // pull the dusk-baked relief toward grey before tinting, so each world keeps its own light; then, if asked, shade
       // its slopes for that world's sun, normalised so flat ground keeps the relief's own brightness
       tmat.onBeforeCompile = (sh) => {
-        sh.uniforms.normMap = { value: normTex }; sh.uniforms.sunDir = { value: sun }; sh.uniforms.boost = { value: boost };
+        sh.uniforms.normMap = { value: boost > 0 ? normTex() : dummy }; sh.uniforms.sunDir = { value: sun }; sh.uniforms.boost = { value: boost };
         if (o.shade) { sh.uniforms.shade = o.shade; sh.fragmentShader = 'uniform sampler2D shade;\n' + sh.fragmentShader; }
         sh.fragmentShader = 'uniform sampler2D normMap; uniform vec3 sunDir; uniform float boost;\n' + sh.fragmentShader.replace('#include <map_fragment>',
           `#include <map_fragment>
@@ -362,7 +400,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       tmat.customProgramCacheKey = () => `sat${o.sat}|relief${boost > 0}|sea${!!o.openSea}|shade${!!o.shade}|plaster${o.plaster ?? ''}`;
     }
     if (o.geo) scene.add(new THREE.Mesh(o.geo, tmat));
-    else for (const g of o.flat ? tilesFlat : tilesReal) scene.add(new THREE.Mesh(g, tmat));
+    else for (const g of o.flat ? tilesFlat() : tilesReal()) scene.add(new THREE.Mesh(g, tmat));
     const skirt = new THREE.Mesh(new THREE.PlaneGeometry(30000, 30000), new THREE.MeshBasicMaterial({ color: sky.horizon }));
     skirt.rotation.x = -Math.PI / 2; skirt.position.y = -0.6;
     if (o.openSea) { skirt.material.depthWrite = false; skirt.renderOrder = -0.5; }   // land always draws over the plane, also from far away
@@ -380,7 +418,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     scene.add(skyMesh);
     return { lineMats: [], portals: [], update() {}, enter() {}, labels: [], far: 12000, labelTone: o.sky === 'day' ? 'day' : '',
       bloomStrength: sky.bloom ?? 0.28, ...o,
-      scene, sky: skyMesh, hv: o.geo ? o.geo.userData.hv : o.flat ? HVflat : HV };
+      scene, sky: skyMesh, hv: o.geo ? o.geo.userData.hv : o.flat ? HVflat() : HV };
   }
   const look = (x, y) => new THREE.Vector3(x, surf(HV, x, -y), -y);
   // Where a pick ray meets a heightfield h(x, z): march in steps that shrink as the ray nears the ground, then bisect.
@@ -433,8 +471,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
 
   // ---------------- the West hub ----------------
-  const hub = makeWorld({ id: 'hub', sky: 'dusk' });
-  const loader = new THREE.TextureLoader();
+  const hub = makeWorld({ id: 'hub', sky: 'dusk', ...(solo && { geo: new THREE.BufferGeometry() }) });   // a single scene never shows it
   const placeholder = new THREE.DataTexture(new Uint8Array([62, 68, 85, 255]), 1, 1);
   placeholder.colorSpace = THREE.SRGBColorSpace;
   placeholder.needsUpdate = true;
@@ -452,14 +489,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const vf = cam.fov * Math.PI / 180, hf = 2 * Math.atan(Math.tan(vf / 2) * cam.aspect);
     return Math.max(h / (2 * Math.tan(vf / 2)), w / (2 * Math.tan(hf / 2))) * 1.04;
   };
-  // Portal units: a card's jelly oval at size 1 is 80% of the card's height.
-  const rimTex = makeRimTexture();
-  const IRIS_ROW = MAX_PORTALS - 1, LENS_ROW = MAX_PORTALS - 2;   // live cards take rows from 0 up
-  let edgeIndex = 0;
+  // Portal units: a card's oval at size 1 is 80% of the card's height.
   const allPortals = [];
   for (const d of days) {
     const m = d.w * 0.025, SW = d.w + 2 * m, SH = d.h + 2 * m;
-    const mat = portalMaterial({ rimTex, row: IRIS_ROW, card: { map: placeholder, SW, SH, M: m, U: SH * 0.8 / (2 * HALF.y) } });
+    const mat = portalMaterial({ seed: d.day, card: { map: placeholder, SW, SH, M: m, U: SH * 0.8 / (2 * HALF.y) } });
     mat.uniforms.view.value = dummy;
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(SW, SH), mat);
     mesh.position.copy(d.center); mesh.quaternion.copy(cardQuat);
@@ -594,8 +628,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
 
   // ---------------- Day 1: reservoirs as glass cylinders, volume = capacity, water = what was stored ----------------
   // The cylinders and their shadows are the ones in the full scene, /projects/western-reservoirs-3d/.
-  const w01 = makeWorld({ id: 1, sky: 'paper', hudTone: 'paper', labelTone: 'day', plaster: [1.72, 1.64, 1.48], fog: 0.00006, openSea: true, dof: false, shade: { value: null } });
-  {
+  async function reservoirs() {
+    const [d01, { colorOf, radiusOf, seat, spread, vessels }] = await Promise.all([json(XB + 'assets/explore/day01.json'), import('/projects/western-reservoirs-3d/vessels.js')]);
+    const w01 = makeWorld({ id: 1, sky: 'paper', hudTone: 'paper', labelTone: 'day', plaster: [1.72, 1.64, 1.48], fog: 0.00006, openSea: true, dof: false, shade: { value: null } });
     const res = d01.res.map((r) => ({ ...r, r: radiusOf(r.cap) })), n = res.length;
     const stand = spread(res);
     const glass = vessels(n, { sun: SUN.paper[0].toArray(), linear: true, area: [gx0, gz0, (gc - 1) * step, (gr - 1) * step] });
@@ -651,20 +686,19 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       $('d01-play').onclick = () => { playing = 0.001; };
       w01.setMonth(shown); shown = -1; w01.setMonth(+$('d01-slider').value);
     };
+    return w01;
   }
 
-  const worlds = { 1: w01 };
-  const ctx = { THREE, EX, FWD, UP, RIGHT, SKIES, terrain, heights, mask, reliefTex, normTex, realGeo, flatGeo, HV, renderer, days,
+  const worlds = {};
+  const ctx = { THREE, EX, FWD, UP, RIGHT, SKIES, terrain, reliefTex, HV, renderer, days, picture, pictureLater, grid: { cols: gc, step },
+    get normTex() { return normTex(); }, get realGeo() { return realGeo(); },
     makeWorld, surf, look, viewOf, draped, json, buffer, $, fmt, LineSegments2, LineSegmentsGeometry, LineMaterial, marchHeight,
     renderPanel: () => renderPanel() };
-  // Each day's module code loads now (small); its world, often tens of megabytes, is built only when wanted: hovering its
-  // card starts it, and its portal shows the swirl until it is ready.
-  const builders = {}, building = {};
-  await Promise.all(MODULE_DAYS.filter((n) => !solo || n === startDay).map(async (n) => {
-    try { builders[n] = (await import(XB + `web/days/day${String(n).padStart(2, '0')}.js`)).default; }
-    catch (e) { console.warn(`day ${n} not loaded: ${e.message}`); }
-  }));
+  // Each day's module code loads at the start (small); its world, often tens of megabytes, is built only when wanted:
+  // hovering its card starts it, and its portal shows contours until it is ready.
+  const builders = { 1: reservoirs, ...Object.fromEntries((await dayModules).filter(Boolean)) }, building = {};
   const dress = (n, w) => { const d = days[n - 1]; w.title = { num: String(d.day).padStart(2, '0'), kicker: d.theme, name: d.title }; w.day = d; };
+  let running = false;   // the first frame is on screen
   function ensureWorld(n) {
     if (worlds[n]) return Promise.resolve(worlds[n]);
     if (!building[n]) {
@@ -672,24 +706,22 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         dress(n, w); worlds[n] = w;
         const p = hub.portals.find((q) => q.day.day === n);
         if (p) link(p, w, w.view, p.fit);
+        if (running) sharpen();
         return w;
       }).catch((e) => { console.warn(`day ${n} failed to build: ${e.message}`); building[n] = null; throw e; });
     }
     return building[n];
   }
-  LIVE = [1, ...Object.keys(builders).map(Number)].sort((a, b) => a - b);
-  LIVE.forEach((n, k) => {
+  LIVE = Object.keys(builders).map(Number).sort((a, b) => a - b);
+  LIVE.forEach((n) => {
     const d = days[n - 1];
     d.mat.uniforms.live.value = 1;
     beaconLive[n - 1] = 1;
-    if (k >= LENS_ROW) throw new Error(`too many live days for the portal atlas (${MAX_PORTALS} rows)`);
-    const p = { mesh: d.mesh, mat: d.mat, world: hub, w: d.SW, h: d.SH, card: true, day: d, jelly: makePortal(k), turn: k * 0.03 };
-    setEdge(d.mat, edgeIndex, 0, p.turn);
+    const p = { mesh: d.mesh, mat: d.mat, world: hub, w: d.SW, h: d.SH, card: true, day: d, hole: makePortal(n) };
     hub.portals.push(p); allPortals.push(p);
   });
   beaconGeo.attributes.aLive.needsUpdate = true;
   hub.title.note = `The ${LIVE.length} lit cards are portals. Hover to look through one, click to step in. Other cards fly you to them. Drag to orbit, scroll to zoom.`;
-  dress(1, w01);
 
   // ---------------- camera, controls, rendering ----------------
   const controls = new OrbitControls(cam, renderer.domElement);
@@ -720,10 +752,9 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       texel: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false });
   const dofScene = new THREE.Scene(); { const m = new THREE.Mesh(fullQuad, dofMat); m.frustumCulled = false; dofScene.add(m); }
   const postMat = new THREE.ShaderMaterial({ vertexShader: FULL_VS,
-    fragmentShader: POST_FS, uniforms: { tex: { value: rtMain.texture }, held: { value: dummy }, bloomTex: { value: rtBloomA.texture },
+    fragmentShader: POST_FS, uniforms: { tex: { value: rtMain.texture }, bloomTex: { value: rtBloomA.texture },
       dofTex: { value: rtDof.texture }, dofMix: { value: 0 },
-      bloomStrength: { value: 0.34 }, warp: { value: 0 }, stir: { value: 0 }, fade: { value: 0 },
-      holding: { value: 0 }, time: { value: 0 }, cen: { value: new THREE.Vector2(0.5, 0.5) }, size: { value: new THREE.Vector2(1, 1) } }, depthTest: false, depthWrite: false });
+      bloomStrength: { value: 0.34 }, warp: { value: 0 }, cen: { value: new THREE.Vector2(0.5, 0.5) } }, depthTest: false, depthWrite: false });
   const post = new THREE.Mesh(fullQuad, postMat); post.frustumCulled = false;
   const postScene = new THREE.Scene(); postScene.add(post);
   const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -775,7 +806,6 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   // Only the last few worlds keep their buffers and textures on the graphics card. Three.js sends the others again
   // from memory when they are next drawn.
   const KEEP = 4, onCard = [];
-  const shared = new Set([...tilesReal, ...tilesFlat, realGeo, reliefTex, normTex, rimTex, dummy]);
   function release(w) {
     const drop = (x) => { if (x && !shared.has(x) && !x.isRenderTargetTexture) x.dispose(); };
     w.scene.traverse((o) => {
@@ -801,7 +831,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     // held in front of it.
     const minNear = w.near ?? 0.3, far = w.far ?? 30000;
     let near = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.004, minNear, minNear * 40);
-    for (const p of allPortals) if (p.world === w && extent(p.jelly) > 0.004 && (p.iris || p.lens)) near = Math.min(near, camera.position.distanceTo(p.mesh.position) * 0.3);
+    for (const p of allPortals) if (p.world === w && extent(p.hole) > 0.004 && (p.iris || p.lens)) near = Math.min(near, camera.position.distanceTo(p.mesh.position) * 0.3);
     if (flight) near = minNear;   // flying up to and through a card: never clip it before the crossing
     near = Math.max(near, minNear);
     if (Math.abs(camera.near - near) > near * 0.02 || camera.far !== far) { camera.near = near; camera.far = far; camera.updateProjectionMatrix(); }
@@ -812,7 +842,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     renderer.render(w.scene, camera);
   }
   // The view through a portal: the camera carried through, its near plane bent onto the exit's face so nothing between
-  // it and the exit gets in the way (the oblique clip, as in Adam Chernick's Day 29).
+  // it and the exit gets in the way (an oblique clip).
   const _fw = new THREE.Vector3();
   function renderPortalView(p) {
     mapPose(p, cam.position, cam.quaternion, pcam.position, pcam.quaternion);
@@ -831,9 +861,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   }
 
   // ---------------- flights through portals ----------------
-  let flight = null;
   const ndc = new THREE.Vector3();
-  // A jelly portal called up ahead of the camera: it pops open with an overshoot and sloshes, then you fly through.
   function jumpTo(world, view) {
     active.stop?.();
     active.leave?.();
@@ -845,6 +873,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     active.enter();
   }
 
+  // A portal called up ahead of the camera: its contours spread as it opens, then you fly through.
   function openIris(target, view) {
     if (flight) return;
     if (reducedMotion.matches) {
@@ -854,17 +883,16 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const D = Math.max((active.near ?? 0.3) * 5, cam.position.distanceTo(controls.target) * 0.28);
     const vf = cam.fov * Math.PI / 180;
     const U = 0.62 * 2 * Math.tan(vf / 2) * D / (2 * HALF.y);
-    const mat = portalMaterial({ rimTex, row: IRIS_ROW });
+    const hole = makePortal(target.id === 'hub' ? 0 : target.id);
+    hole.scaleGoal = 1; hole.energyGoal = 1.4;
+    const mat = portalMaterial({ seed: hole.seed });
     mat.uniforms.view.value = dummy;
-    setEdge(mat, edgeIndex, 1);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
     mesh.quaternion.copy(cam.quaternion);
     mesh.position.copy(cam.position).addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(cam.quaternion), D);
     mesh.renderOrder = 10; mesh.frustumCulled = false;
     active.scene.add(mesh);
-    const jelly = makePortal(IRIS_ROW);
-    jelly.scaleGoal = 1; jelly.off.set(0, -0.5); jelly.energyGoal = 1.4;
-    const p = { mesh, mat, world: active, iris: true, U, jelly };
+    const p = { mesh, mat, world: active, iris: true, U, hole };
     link(p, target, view, D);
     allPortals.push(p);
     go(p);
@@ -873,7 +901,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   function go(p) {
     if (flight) return;
     if (p.card && !p.target) {                  // its world isn't built yet: open the hole, build, then fly
-      waitingFor = p; p.jelly.scaleGoal = CARRY_SCALE;
+      waitingFor = p; p.hole.scaleGoal = CARRY_SCALE;
       $('where').textContent = `Opening day ${p.day.day}…`;
       ensureWorld(p.day.day).then(() => { if (waitingFor === p) { waitingFor = null; go(p); } })
         .catch(() => {
@@ -892,7 +920,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     $('tip').style.display = 'none';
     if (active.stop) active.stop();
     const n = new THREE.Vector3(0, 0, 1).applyQuaternion(p.mesh.quaternion);
-    if (p.card) { p.jelly.scaleGoal = 1; p.jelly.sizeGoal = 2.6; p.jelly.energyGoal = 1.25; splat(p.jelly, 1.2); }
+    if (p.card) { p.hole.scaleGoal = 1; p.hole.sizeGoal = 2.6; p.hole.energyGoal = 1.25; }
     flight = { p, t: 0, from: { pos: cam.position.clone(), q: cam.quaternion.clone() },
       front: { pos: p.mesh.position.clone().addScaledVector(n, p.fit), q: p.mesh.quaternion.clone() }, n, crossed: false,
       T1: p.iris ? 0.85 : 1.2, T2: 1.25 };
@@ -912,7 +940,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       const u = clamp01((f.t - f.T1) / f.T2), s = easeIO(Math.pow(u, 1.35));
       const z = p.fit * (1 - 1.3 * s);                       // portal-local depth of the camera
       pos.copy(p.mesh.position).addScaledVector(f.n, z); q.copy(f.front.q);
-      p.jelly.sizeGoal = p.iris ? 4 : 7; p.jelly.energyGoal = 1.5;
+      p.hole.sizeGoal = p.iris ? 4 : 7; p.hole.energyGoal = 1.5;
       warp = Math.exp(-Math.pow(z / (p.fit * 0.22), 2)) * (1 - clamp01((u - 0.72) / 0.28));
       if (!f.crossed) { ndc.copy(p.mesh.position).project(cam); postMat.uniforms.cen.value.set((ndc.x + 1) / 2, (ndc.y + 1) / 2); }
       if (z <= 0 && !f.crossed) {
@@ -929,7 +957,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         if (p.iris) { p.mesh.removeFromParent(); p.mesh.geometry.dispose(); p.mat.dispose(); allPortals.splice(allPortals.indexOf(p), 1); }
         else {
           // close the card's hole in the simulation and the material together, or it keeps the crossing's open hole
-          p.jelly.scaleGoal = 0; p.jelly.sizeGoal = 1; p.jelly.energyGoal = 1; p.jelly.scale = 0; p.jelly.scaleVel = 0; p.jelly.size = 1; resetShape(p.jelly);
+          p.hole.scaleGoal = 0; p.hole.sizeGoal = 1; p.hole.energyGoal = 1; p.hole.scale = 0; p.hole.scaleVel = 0; p.hole.size = 1;
           p.mat.uniforms.ext.value = 0; p.mat.uniforms.linked.value = 0; p.mat.uniforms.view.value = dummy;
         }
         flight = null;
@@ -940,35 +968,6 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (f.crossed) mapPose(p, pos, q, cam.position, cam.quaternion);
     else { cam.position.copy(pos); cam.quaternion.copy(q); }
     postMat.uniforms.warp.value = warp;
-  }
-  // Back to the West: the day's last frame held over the hub goes to water, stills, then fades (Adam's hub return).
-  const rtHeld = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
-  const copyMat = new THREE.ShaderMaterial({ uniforms: { tex: { value: null } }, depthTest: false, depthWrite: false,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-    fragmentShader: 'uniform sampler2D tex; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tex, vUv); }' });
-  const copyScene = new THREE.Scene(); { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat); m.frustumCulled = false; copyScene.add(m); }
-  function waterReturn(view) {
-    if (flight) return;
-    if (reducedMotion.matches) {
-      jumpTo(hub, view);
-      return;
-    }
-    if (active.stop) active.stop();
-    rtHeld.setSize(rtMain.width, rtMain.height);
-    copyMat.uniforms.tex.value = rtMain.texture;
-    renderer.setRenderTarget(rtHeld); renderer.render(copyScene, postCam);
-    active.leave?.();
-    active = hub; setPose(view); showHud(hub);
-    flight = { water: true, t: 0, T: 2.4 };
-    controls.enabled = false;
-    postMat.uniforms.held.value = rtHeld.texture; postMat.uniforms.holding.value = 1;
-  }
-  function waterStep(dt) {
-    const f = flight; f.t += dt;
-    const u = postMat.uniforms;
-    u.stir.value = clamp01(f.t / 0.35) * (1 - clamp01((f.t - 0.9) / 0.8));
-    u.fade.value = easeIO(clamp01((f.t - 1.5) / 0.9));
-    if (f.t >= f.T) { u.holding.value = 0; flight = null; controls.enabled = true; flushControls(); rtHeld.setSize(1, 1); }
   }
   function flyTo(view, T = 1.6) {
     if (flight) return;
@@ -1045,7 +1044,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     const btn = (txt, fn, dis) => { const b = document.createElement('button'); b.textContent = txt; b.onclick = fn; b.disabled = !!dis; nav.appendChild(b); };
     if (solo) btn('Reset view', () => flyTo(w.view, 1.2));
     else if (w !== hub) {
-      btn('← The West', () => waterReturn(w.day.shot));
+      btn('← The West', () => openIris(hub, w.day.shot));
       const i = LIVE.indexOf(w.day.day), nx = LIVE[(i + 1) % LIVE.length];
       btn(`Day ${nx} →`, () => openDay(nx));
       btn('Reset view', () => flyTo(w.view, 1.2));
@@ -1056,10 +1055,6 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         flyTo(hub.view, 1.6);
       });
     }
-    const sel = document.createElement('select');
-    sel.title = 'Portal edge (after Adam Chernick, Codevember 2026)';
-    sel.innerHTML = EDGES.map((e) => `<option value="${e.index}"${e.index === edgeIndex ? ' selected' : ''}>Edge: ${e.label}</option>`).join('');
-    sel.onchange = () => { edgeIndex = +sel.value; for (const p of allPortals) if (!p.lens) setEdge(p.mat, edgeIndex, p.iris ? 1 : 0, p.turn ?? 0); };
     dofBtn = null;
     if (w.dof !== false) {
       btn('Depth of field (F)', () => setDof(!dofOn));
@@ -1070,20 +1065,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     lensBtn = null;
     if (w.lens) {
       if (w.lensDefault && !w.lensSeen) { lensOn = true; w.lensSeen = true; }
-      // the lens keeps its own edge, picked here
-      const ls = document.createElement('select');
-      ls.title = 'Lens edge';
-      const le = w.lens.edge ?? edgeIndex;
-      ls.innerHTML = EDGES.map((e) => `<option value="${e.index}"${e.index === le ? ' selected' : ''}>Lens: ${e.label}</option>`).join('');
-      ls.onchange = () => { w.lens.edge = +ls.value; setEdge(lensFor(w).mat, w.lens.edge, 1, 0); };
-      nav.appendChild(ls);
       btn(lensOn ? 'Lens off (L)' : 'Lens on (L)', toggleLens);
       lensBtn = nav.lastChild;
-      lensPrev.pos.copy(cam.position); lensPrev.vel.set(0, 0, 0);
     }
     if (solo) return;
     showNote(w.day);
-    nav.prepend(sel);
     const idx = document.createElement('button');
     idx.id = "index-trigger";
     idx.setAttribute("aria-haspopup", "dialog");
@@ -1109,10 +1095,11 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   });
   let tours = null;
   if (!solo) try {
-    const mod = await import('./tour.js');
+    const mod = await tourModule;
+    if (mod instanceof Error) throw mod;
     const create = mod.createTours ?? mod.default;
     tours = create({
-      THREE, days, hub, ensureWorld, openIris, go, waterReturn, flyTo,
+      THREE, days, hub, ensureWorld, openIris, go, returnWest: (view) => openIris(hub, view), flyTo,
       cardPortal: (n) => hub.portals.find((p) => p.day.day === n),
       active: () => active, flying: () => !!flight,
       caption: (html) => { const c = $('caption'); if (html) { c.innerHTML = html; c.classList.add('on'); } else { c.classList.remove('on'); c.innerHTML = ''; } },
@@ -1165,7 +1152,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
         else openDay(n);
       } else {
         if (active === hub) flyTo(d.shot, 1.4);
-        else waterReturn(d.shot);
+        else openIris(hub, d.shot);
         showNote(d);
       }
     });
@@ -1275,7 +1262,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     if (e.key.toLowerCase() === 'f' && active.dof !== false) setDof(!dofOn);
   });
   function renderDof(dt) {
-    // off while crossing a portal or returning over water, which have their own blur; camera moves keep it
+    // off while crossing a portal, which has its own blur; camera moves keep it
     const goal = dofOn && active.dof !== false && !(flight && !flight.simple) ? 1 : 0;
     dofMix += (goal - dofMix) * (1 - Math.exp(-dt * 6));
     if (goal === 0 && dofMix < 0.002) dofMix = 0;
@@ -1299,11 +1286,10 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     renderer.render(dofScene, postCam);
   }
 
-  // ---------------- the lens: a portal carried in front of you (Adam's "carried" state), onto a world laid over this one,
-  // so it shows the same ground from the same eye in another way. It hangs a little below the view and sloshes as you move.
+  // ---------------- the lens: a portal carried in front of you, onto a world laid over this one, so it shows the same
+  // ground from the same eye in another way. It hangs a little below the view.
   let lensOn = false, lensBtn = null;
   const lenses = new Map();
-  const lensPrev = { pos: new THREE.Vector3(), vel: new THREE.Vector3() };
   function toggleLens() { lensOn = !lensOn; if (lensBtn) lensBtn.textContent = lensOn ? 'Lens off (L)' : 'Lens on (L)'; }
   addEventListener('keydown', (e) => {
     if (!active.lens || e.target.closest?.('input,select')) return;
@@ -1313,59 +1299,48 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   });
   function lensFor(w) {
     if (!lenses.has(w)) {
-      const mat = portalMaterial({ rimTex, row: LENS_ROW });
-      mat.uniforms.view.value = dummy; mat.uniforms.soft.value = 0.3;
-      setEdge(mat, w.lens.edge ?? edgeIndex, 1, 0);
+      const mat = portalMaterial({ seed: w.id });
+      mat.uniforms.view.value = dummy;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.renderOrder = 10; mesh.frustumCulled = false;
       w.scene.add(mesh);
-      const p = { mesh, mat, world: w, lens: true, jelly: makePortal(LENS_ROW), U: 1, target: w.lens.target, k: 1, turn: 0,
+      const p = { mesh, mat, world: w, lens: true, hole: makePortal(w.id), U: 1, target: w.lens.target, k: 1,
         A: { p: mesh.position, q: mesh.quaternion, look: new THREE.Vector3() } };
       allPortals.push(p); lenses.set(w, p);
     }
     return lenses.get(w);
   }
-  const _ax = new THREE.Vector3(), _goal = new THREE.Vector3(), _acc = new THREE.Vector3(), _qInv = new THREE.Quaternion();
-  function carryLens(dt) {
+  function carryLens() {
     if (!active.lens) return;
     const p = lensFor(active);
-    p.jelly.scaleGoal = lensOn && !flight ? 1 : 0;
+    p.hole.scaleGoal = lensOn && !flight ? 1 : 0;
     const D = Math.max(0.05, cam.position.distanceTo(controls.target) * 0.3);
     // lens.size is the oval's height as a share of the view (0.85 by default: most of the screen)
     p.U = (active.lens.size ?? 0.85) * 2 * Math.tan(cam.fov * Math.PI / 360) * D / (2 * HALF.y);
-    _goal.set(0, -0.04 * D, -D).applyQuaternion(cam.quaternion).add(cam.position);
-    p.mesh.position.copy(_goal); p.mesh.quaternion.copy(cam.quaternion);
-    // how the eye accelerates, in the lens's own plane and units, throws the jelly about
-    const v = _ax.copy(cam.position).sub(lensPrev.pos).divideScalar(Math.max(dt, 1e-3));
-    const acc = _acc.copy(v).sub(lensPrev.vel).divideScalar(Math.max(dt, 1e-3)).applyQuaternion(_qInv.copy(cam.quaternion).invert()).divideScalar(p.U);
-    lensPrev.pos.copy(cam.position); lensPrev.vel.copy(v);
-    p.jelly.offVel.x -= THREE.MathUtils.clamp(acc.x, -60, 60) * dt * 0.05;
-    p.jelly.offVel.y -= THREE.MathUtils.clamp(acc.y, -60, 60) * dt * 0.05;
-    const s = 2 * REACH * Math.max(extent(p.jelly), 1e-3) * p.U;
+    p.mesh.position.set(0, -0.04 * D, -D).applyQuaternion(cam.quaternion).add(cam.position); p.mesh.quaternion.copy(cam.quaternion);
+    const s = 2 * REACH * Math.max(extent(p.hole), 1e-3) * p.U;
     p.mesh.scale.set(HALF.x * s, HALF.y * s, 1);
-    p.mesh.visible = extent(p.jelly) > 0.002;
+    p.mesh.visible = extent(p.hole) > 0.002;
   }
 
   // ---------------- gates: portals standing on a world's ground where another day's world begins ----------------
   // A day module sets world.gates = [{ pos: Vector3 in its own units, to: day number, label, size: oval height in its
-  // units, view?: { pos, look } in the target world }]. Each stands there as a small jelly portal turned to face you,
-  // showing its swirl until the other world is built; under the pointer it opens and shows the way through.
-  let hoverGate = null, nextGateRow = LIVE.length;
+  // units, view?: { pos, look } in the target world }]. Each stands there as a small portal turned to face you,
+  // showing contours until the other world is built; under the pointer it opens and shows the way through.
+  let hoverGate = null;
   const _gq = new THREE.Quaternion();
   function gatesFor(w) {
     if (w._gates) return w._gates;
-    w._gates = (w.gates ?? []).filter((g) => (builders[g.to] || worlds[g.to]) && nextGateRow < LENS_ROW).map((g) => {
-      const row = nextGateRow++;
-      const mat = portalMaterial({ rimTex, row });
-      mat.uniforms.view.value = dummy; mat.uniforms.soft.value = 0.5;
-      setEdge(mat, edgeIndex, 1, 0.08);
+    w._gates = (w.gates ?? []).filter((g) => builders[g.to]).map((g) => {
+      const mat = portalMaterial({ seed: g.to });
+      mat.uniforms.view.value = dummy;
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
       mesh.position.copy(g.pos); mesh.renderOrder = 10; mesh.frustumCulled = false;
       const hole = new THREE.Mesh(mesh.geometry, portalDepthMaterial(mat));
       hole.frustumCulled = false; hole.raycast = () => {};
       mesh.add(hole);
       w.scene.add(mesh);
-      const p = { mesh, mat, world: w, gate: g, to: g.to, U: g.size / (2 * HALF.y), jelly: makePortal(row), turn: 0.08 };
+      const p = { mesh, mat, world: w, gate: g, to: g.to, U: g.size / (2 * HALF.y), hole: makePortal(g.to) };
       p.fit = fitDist(g.size * 0.75, g.size) * 1.1;
       allPortals.push(p);
       return p;
@@ -1381,15 +1356,15 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   function goGate(g) {
     if (flight) return;
     $('where').textContent = worlds[g.to] ? '' : `Opening day ${g.to}…`;
-    ensureWorld(g.to).then((t) => { link(g, t, g.gate.view ?? t.view, g.fit); g.jelly.scaleGoal = 1; go(g); })
+    ensureWorld(g.to).then((t) => { link(g, t, g.gate.view ?? t.view, g.fit); g.hole.scaleGoal = 1; go(g); })
       .catch(() => { $('where').textContent = `Day ${g.to} could not be opened`; });
   }
   function tendGates() {
     for (const g of gatesFor(active)) {
       // turn to face the eye about the vertical, and breathe open under the pointer
       _gq.setFromAxisAngle(UP, Math.atan2(cam.position.x - g.mesh.position.x, cam.position.z - g.mesh.position.z));
-      if (!(flight && flight.p === g)) { g.mesh.quaternion.copy(_gq); g.jelly.scaleGoal = hoverGate === g ? 1 : 0.42; }
-      const s = 2 * REACH * Math.max(extent(g.jelly), 1e-3) * g.U;
+      if (!(flight && flight.p === g)) { g.mesh.quaternion.copy(_gq); g.hole.scaleGoal = hoverGate === g ? 1 : 0.42; }
+      const s = 2 * REACH * Math.max(extent(g.hole), 1e-3) * g.U;
       g.mesh.scale.set(HALF.x * s, HALF.y * s, 1);
     }
   }
@@ -1410,14 +1385,14 @@ export async function startExplorer(startDay, { solo = false } = {}) {
   function loop() {
     const now = performance.now(), dt = Math.min((now - tPrev) / 1000, 0.05);
     tPrev = now; time += dt;
-    if (flight) (flight.water ? waterStep : flight.simple ? simpleStep : flightStep)(dt); else controls.update();
+    if (flight) (flight.simple ? simpleStep : flightStep)(dt); else controls.update();
     pick();
     if (active === hub) {
       // hub cards: a lit card under the pointer (or hovered in the panel) opens part way and lifts slightly
       const k = 1 - Math.exp(-dt * 8);
       const focusDay = hover ?? panelHoverDay;
       for (const p of hub.portals) {
-        if (!(flight && flight.p === p)) p.jelly.scaleGoal = focusDay === p.day ? CARRY_SCALE : 0;
+        if (!(flight && flight.p === p)) p.hole.scaleGoal = focusDay === p.day ? CARRY_SCALE : 0;
         p.mat.uniforms.hover.value += ((focusDay === p.day ? 1 : 0) - p.mat.uniforms.hover.value) * k;
       }
       for (const d of days) {
@@ -1432,32 +1407,26 @@ export async function startExplorer(startDay, { solo = false } = {}) {
       }
     }
     if (active.sky?.material?.uniforms?.clock && !reducedMotion.matches) active.sky.material.uniforms.clock.value = time;
-    carryLens(dt);
+    carryLens();
     tendGates();
-    // the jelly of the portals in this world that are open or opening, then the views, the world, the post pass
-    let wrote = false;
+    // the portals in this world that are open or opening, then the views, the world, the post pass
     for (const p of allPortals) {
-      if (p.world !== active || (p.jelly.scale === 0 && p.jelly.scaleGoal === 0)) continue;
-      stepPortal(p.jelly, dt, time);
-      writeRim(rimTex, p.jelly.index, p.jelly.rim); wrote = true;
-      writeBlobs(p.mat, p.jelly);
-      const u = p.mat.uniforms;
-      u.ext.value = extent(p.jelly); u.energy.value = p.jelly.energy;
-      u.clock.value = time; u.res.value.set(size.x, size.y);
-      if (p.iris) { const s = 2 * REACH * Math.max(extent(p.jelly), 1e-3) * p.U; p.mesh.scale.set(HALF.x * s, HALF.y * s, 1); }
+      if (p.world !== active || (p.hole.scale === 0 && p.hole.scaleGoal === 0)) continue;
+      stepPortal(p.hole, dt);
+      dressPortal(p.mat, p.hole, time);
+      p.mat.uniforms.res.value.copy(size);
+      if (p.iris) { const s = 2 * REACH * Math.max(extent(p.hole), 1e-3) * p.U; p.mesh.scale.set(HALF.x * s, HALF.y * s, 1); }
     }
-    if (wrote) rimTex.needsUpdate = true;
     for (const p of hub.portals) p.mat.uniforms.clock.value = time;   // the lit margins pulse even when shut
-    const open = allPortals.filter((p) => p.world === active && extent(p.jelly) > 0.004);
+    const open = allPortals.filter((p) => p.world === active && extent(p.hole) > 0.004);
     // one view a frame: the portal being flown through, then the one under the pointer, then the widest open
-    const rank = (p) => (flight && flight.p === p ? 100 : 0) + (p === hoverGate ? 50 : 0) + extent(p.jelly);
+    const rank = (p) => (flight && flight.p === p ? 100 : 0) + (p === hoverGate ? 50 : 0) + extent(p.hole);
     open.sort((a, b) => rank(b) - rank(a));
     // only the world on screen, and the one seen through a portal, move on
     active.update(dt);
     if (open[0]?.target && open[0].target !== active) open[0].target.update(dt);
     for (const p of allPortals) { p.mat.uniforms.view.value = dummy; p.mat.uniforms.linked.value = 0; }
-    if (open[0]?.target) renderPortalView(open[0]);   // a portal whose world is still building shows its swirl
-    postMat.uniforms.time.value = time; postMat.uniforms.size.value.set(size.x, size.y);
+    if (open[0]?.target) renderPortalView(open[0]);   // a portal whose world is still building shows its contours
     renderWorld(active, cam, rtMain, size.x, size.y);
     renderDof(dt);
     const bloomStrength = active.bloomStrength ?? 0.28;
@@ -1498,6 +1467,7 @@ export async function startExplorer(startDay, { solo = false } = {}) {
     requestAnimationFrame(loop);
   }
   loop();
+  requestAnimationFrame(() => { running = true; sharpen(); });
 }
 
 // Spread cards that share ground so none overlap (the reel's layout, unchanged).

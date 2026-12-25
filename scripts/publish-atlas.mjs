@@ -74,7 +74,7 @@ const DESCRIPTION =
   `the browser runtime, and the daily refresh.`;
 
 function escape(text) {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 mkdirSync(DIAGRAM_DIR, { recursive: true });

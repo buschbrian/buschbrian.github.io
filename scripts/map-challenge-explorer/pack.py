@@ -91,7 +91,7 @@ def read(name):
 
 def recipe(name, data):
   if name == "heights.bin":
-    return grid(data, "f4", read("terrain.json")["cols"], .25)  # m, on 1 km cells
+    return grid(data, "f4", (read("terrain.json")["cols"] + 1) // 2, .25)  # m, every second row and column of the 1 km cells
   if name == "explore/day05-dem.bin":
     return grid(data, "u2", read("explore/day05.json")["grid"]["cols"])
   if name == "explore/day14-points.bin":
