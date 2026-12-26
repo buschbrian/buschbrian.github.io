@@ -71,5 +71,5 @@ export function drive(shared, line, color, shift) {
     sides.push(...side[i], ...side[i + 1]);
   }
   const s = strip(shared, { uColor: { value: color }, uShift: { value: shift }, uHead: { value: 0 } }, from, to, sides);
-  return { ...s, front: s.make({}, 5), behind: s.hidden({ value: .16 }) };
+  return { ...s, front: s.make({}, 5), behind: s.hidden({ value: .45 }) };
 }

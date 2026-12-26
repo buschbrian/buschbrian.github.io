@@ -273,23 +273,26 @@ void main() {
 export const lineVertex = `
 uniform vec3 uCorner;
 uniform vec2 uScreen;
-uniform float uWide, uShift, uLift, uHigh, uPixel;
+uniform float uWide, uShift, uLift, uHigh, uLane;
 attribute vec4 aFrom, aTo, aSide;
 varying float vPart, vSide;
 ${common}
 vec4 at(vec4 s, vec2 side) {
   mat4 view = projectionMatrix * viewMatrix;
-  // Lanes are beside each other on the ground, with an even distance on the screen.
-  if (uShift != 0.) s.xy += side * uShift * uPixel * (view * vec4(vec3(s.x, surface(s.xy), s.y) + uCorner, 1.)).w;
-  return view * vec4(vec3(s.x, surface(s.xy) + uLift + s.w * uHigh, s.y) + uCorner, 1.);
+  // Lanes are beside each other with an even distance on the screen. Each keeps the height of the road itself.
+  vec3 p = vec3(s.x, surface(s.xy) + uLift + s.w * uHigh, s.y) + uCorner;
+  if (uShift != 0.) p.xz += side * uShift * uLane * (view * vec4(p, 1.)).w;
+  return view * vec4(p, 1.);
 }
 void main() {
   vec4 a = at(aFrom, aSide.xy), b = at(aTo, aSide.zw), c = mix(a, b, position.x);
   vec2 along = (b.xy / b.w - a.xy / a.w) * uScreen, dir = length(along) > 1e-4 ? normalize(along) : vec2(1., 0.), side = vec2(-dir.y, dir.x);
   vPart = mix(aFrom.z, aTo.z, position.x);
   vSide = position.y;
-  c.xy += (side * position.y * (uWide * .5 + 1.) + dir * (position.x - .5) * .8) / uScreen * 2. * c.w;
-  c.z -= .0012 * c.w;
+  c.xy += (side * position.y * (uWide * .5 + 1.6) + dir * (position.x - .5) * .8) / uScreen * 2. * c.w;
+  // Draw as if a little nearer to the camera, so a lane shows over the step beside its road.
+  float away = max(c.w - 1.2 - 2.6 * abs(uShift) * uLane * c.w, c.w * .5);
+  c.z = c.w * (projectionMatrix[3][2] / away - projectionMatrix[2][2]);
   if (a.w < .1 || b.w < .1) c = vec4(0., 0., 2., 1.);
   gl_Position = c;
 }`;
@@ -299,9 +302,10 @@ uniform float uWide, uAlpha, uHead, uLight, uFadeUp;
 varying float vPart, vSide;
 void main() {
   if (vPart > uHead) discard;
-  float edge = clamp((1. - abs(vSide)) * (uWide * .5 + 1.), 0., 1.), tail = vPart < uLight ? exp((vPart - uLight) * 34.) : 0.;
+  // A dark rim keeps the line clear of a step with a similar color.
+  float near = (1. - abs(vSide)) * (uWide * .5 + 1.6), edge = clamp(near - .8, 0., 1.), rim = clamp(near, 0., 1.) * .5 * (1. - uFadeUp), tail = vPart < uLight ? exp((vPart - uLight) * 34.) : 0.;
   vec3 c = mix(uColor, vec3(1.), max(tail * .85, uFadeUp * (1. - vPart) * .7));
-  gl_FragColor = vec4(c, edge * uAlpha * mix(1., 1. - vPart, uFadeUp) * mix(1., 1.5, tail));
+  gl_FragColor = vec4(mix(vec3(.03, .035, .055), c, edge), max(edge, rim) * uAlpha * mix(1., 1. - vPart, uFadeUp));
 }`;
 
 export const markVertex = `
