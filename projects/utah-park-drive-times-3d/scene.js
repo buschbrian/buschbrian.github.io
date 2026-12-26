@@ -34,16 +34,16 @@ export async function createScene(canvas, land, { reduced = false, small = false
   let now = forms.get(-1), next = null, waiting = null, park = -1;
   const shared = {
     uA: u(now.field), uB: u(now.field), uGround: u(blank), uSize: u(new THREE.Vector2(w, h)), uMix: u(0), uShape: u(1), uBase: u(FLOOR), uRise: u(RISE), uTall: u(0), uLow: u(LOW), uFront: u(0),
-    uCorner: u(new THREE.Vector3(x0, 0, -ytop)), uScreen: u(new THREE.Vector2(1, 1))
+    uPixel: u(1), uCorner: u(new THREE.Vector3(x0, 0, -ytop)), uScreen: u(new THREE.Vector2(1, 1))
   };
   const uniforms = {
     ...shared, uPeakA: u(now.peak), uPeakB: u(now.peak), uPeakGround: u(blank), uCounts: u(forms.counts()), uGlow: u(blank), uCrowd: u(0),
     uLines: u(blank), uLineReach: u(LINE_REACH), uInverse: u(new THREE.Matrix4()), uForward: u(new THREE.Matrix4()), uSun: u(new THREE.Vector3()),
     uRamp: u(RAMP.map(square)), uPark: u(new THREE.Vector3(1, 1, 1)), uParks: u(parks.map(p => square(land.colors[p]))), uOrigins: u(origins.map(p => new THREE.Vector2(...p))),
-    uTop: u(1), uPixel: u(1), uSheet: u(0), uSheetOn: u(0), uAll: u(1), uSpread: u(0), uSingle: u(0)
+    uTop: u(1), uSheet: u(0), uSheetOn: u(0), uAll: u(1), uLeast: u(small ? .85 : .55)
   };
   const outlines = Object.values(land.outlines).flat(), border = [boundary.flat()];
-  uniforms.uLines.value = lines(land, [[], [], border, outlines]);
+  uniforms.uLines.value = lines(land, [[], [], border, outlines], small ? 2 : 3);
 
   // The land fills the screen from one triangle pair; everything else stands on it and uses its depth.
   const quad = new THREE.PlaneGeometry(2, 2), flat = new THREE.Camera(), plain = (fragmentShader, uniforms, more) => {
@@ -60,7 +60,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
   const copying = plain(copyFragment, copy, { transparent: true }), showing = plain(showFragment, show);
 
   const posts = beams(shared, origins, colors), dots = marks(shared, origins, colors);
-  for (const p of posts) world.add(p.mesh);
+  for (const p of posts) world.add(p.mesh, p.behind);
   world.add(dots);
   let people = null, drives = [], town = null, km = null;
 
@@ -135,6 +135,16 @@ export async function createScene(canvas, land, { reduced = false, small = false
     set(before);
     return v;
   }
+  // The way to look down into the pit so that no wall hides its floor.
+  function open(x, y, turn, pitch, highest = 68) {
+    const height = topAt(x, y) + .5, clear = (turn, pitch) => {
+      const flat = Math.cos(pitch * RAD), up = Math.sin(pitch * RAD);
+      for (let d = 1; height + up * d < RINGS * RISE; d += 1) if (topAt(x - Math.sin(turn * RAD) * flat * d, y - Math.cos(turn * RAD) * flat * d) > height + up * d) return false;
+      return true;
+    };
+    for (let p = pitch; p <= highest; p += 3) for (const off of [0, 12, -12, 24, -24, 36, -36, 50, -50]) if (clear(turn + off, p)) return [turn + off, p];
+    return [turn, highest];
+  }
   const narrow = () => (wide - inset.left - inset.right) / (tall - inset.top - inset.bottom) < .9;
   const around = (x, y, distance, turn, pitch) => ({ x, y: topAt(x, y), z: -y, dist: distance * (narrow() ? 1.35 : 1), turn, pitch });
   function view(name) {
@@ -142,10 +152,16 @@ export async function createScene(canvas, land, { reduced = false, small = false
       const v = pose();
       return { x: name.x, y: topAt(name.x, name.y), z: -name.y, dist: name.distance ?? v.dist, turn: name.turn ?? v.turn, pitch: name.tilt ?? v.pitch };
     }
-    if (name === "front") return around(2, 92, 330, 62, 27);
-    if (name === "floor") return around(14, -100, 330, -12, 38);
-    if (name.startsWith("park:")) { const [x, z] = origins[+name.slice(5)]; return around(x + x0, ytop - z, 260, -18, 38); }
-    return fit(boundary, { turn: -16, pitch: narrow() ? 52 : 43, pad: 1.04 });
+    if (name === "front") return around(16, 52, 285, 26, 30);
+    if (name === "floor") return around(0, -124, 215, ...open(0, -128, 36, 42));
+    if (name.startsWith("park:")) { const [x, z] = origins[+name.slice(5)]; return around(x + x0, ytop - z, 270, ...open(x + x0, ytop - z, -18, 40)); }
+    // Utah and the steps around it.
+    const spots = [...boundary];
+    for (let x = -230; x <= 310; x += 18) for (let y = -350; y <= 240; y += 18) if (topAt(x, y) > 0) spots.push([x, y]);
+    const first = narrow() ? 52 : 43;
+    if (park < 0 || shared.uShape.value < .5) return fit(spots, { turn: -16, pitch: first, pad: 1.03 });
+    const [x, z] = origins[park], [turn, pitch] = open(x + x0, ytop - z, -16, 48, 60);
+    return fit(spots, { turn, pitch, pad: 1.03 });
   }
   function between(a, b, t) {
     const v = {};
@@ -237,9 +253,9 @@ export async function createScene(canvas, land, { reduced = false, small = false
     s.uScreen.value.set(wide, tall);
     const density = H / tall, near = clamp(620 / dist, .75, 3.2);
     if (people) people.points.material.uniforms.uDot.value = 1.9 * near ** .75 * density * (small ? .85 : 1);
-    dots.material.uniforms.uSizePx.value = 15 * density;
-    if (town) town.dot.material.uniforms.uSizePx.value = 20 * density;
-    for (const p of posts) p.uniforms.uHigh.value = clamp(dist * .05, 5, 42);
+    dots.size.value = 15 * density;
+    if (town) town.dot.size.value = 20 * density;
+    posts.forEach((p, k) => { p.uniforms.uHigh.value = k === park && s.uShape.value > .5 ? clamp(dist * .12, 30, 75) : clamp(dist * .05, 5, 42); });
     if (town) town.post.uniforms.uHigh.value = clamp(dist * .07, 7, 56);
 
     frame.viewport.set(0, 0, W, H);
@@ -266,7 +282,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
   const tone = k => k < 0 ? new THREE.Vector3(1, 1, 1) : square(land.colors[parks[k]]);
   function strength() {
     const a = dots.geometry.attributes.aStrong;
-    parks.forEach((_, k) => { const on = park < 0 || k === park; a.setX(k, on ? 1 : 0); posts[k].uniforms.uAlpha.value = on ? .9 : .22; });
+    parks.forEach((_, k) => { const on = park < 0 || k === park; a.setX(k, on ? 1 : 0); posts[k].uniforms.uAlpha.value = on ? 1 : .22; posts[k].dim.value = on ? .3 : .06; });
     a.needsUpdate = true;
   }
   function setPark(k) {
@@ -316,24 +332,24 @@ export async function createScene(canvas, land, { reduced = false, small = false
   }
   function setRoads(r) {
     const old = uniforms.uLines.value;
-    uniforms.uLines.value = lines(land, [r.interstate, r.highway, border, outlines]);
+    uniforms.uLines.value = lines(land, [r.interstate, r.highway, border, outlines], small ? 2 : 3);
     old.dispose();
     draw();
   }
   function setDrives(spot, sets) {
     motions.delete("drives");
     for (const d of drives) { world.remove(d.front, d.behind); d.front.material.dispose(); d.behind.material.dispose(); d.free(); }
-    if (town) { world.remove(town.post.mesh, town.dot); town.post.free(); town.dot.geometry.dispose(); }
+    if (town) { world.remove(town.post.mesh, town.post.behind, town.dot); town.post.free(); town.dot.geometry.dispose(); }
     drives = [];
     town = null;
     if (!spot) return draw();
     const at = [spot[0] - x0, ytop - spot[1]], white = new THREE.Vector3(1, .97, .9), hours = land.times(...spot);
     town = { post: beams(shared, [at], [white])[0], dot: marks(shared, [at], [white]) };
-    world.add(town.post.mesh, town.dot);
+    world.add(town.post.mesh, town.post.behind, town.dot);
     // Drives share roads near the town, so each keeps its own lane on the screen.
     (sets ?? []).forEach((line, k) => {
       if (!line || line.length < 2) return;
-      const d = drive(shared, line.map(([x, y]) => [x - x0, ytop - y]), colors[k], (k - 2) * 2.6);
+      const d = drive(shared, line.map(([x, y]) => [x - x0, ytop - y]), colors[k], (k - 2) * 2.8);
       const time = hours?.[k];
       d.time = time && time < Infinity ? time / 60 : 5.5;
       drives.push(d);
@@ -456,6 +472,6 @@ export async function createScene(canvas, land, { reduced = false, small = false
       controls.dispose();
       renderer.dispose();
     },
-    debug: { renderer, uniforms, pose, place, stats: () => ({ speed, ratio, still, points: people?.count }) }
+    debug: { paint, dots, posts, ground: ground.children[0].material, renderer, uniforms, pose, place, stats: () => ({ speed, ratio, still, points: people?.count }) }
   };
 }

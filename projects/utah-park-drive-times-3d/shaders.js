@@ -26,7 +26,7 @@ uniform sampler2D uPeakA, uPeakB, uPeakGround, uCounts, uLines, uGlow;
 uniform mat4 uInverse, uForward;
 uniform vec3 uCorner, uSun, uRamp[5], uPark, uParks[5];
 uniform vec2 uOrigins[5];
-uniform float uTop, uPixel, uSheet, uSheetOn, uAll, uSingle, uLineReach, uSpread, uCrowd;
+uniform float uTop, uPixel, uSheet, uSheetOn, uAll, uLineReach, uLeast, uCrowd;
 varying vec2 vUv;
 ${common}
 
@@ -81,6 +81,7 @@ vec3 backdrop(vec2 v) {
   return mix(vec3(.058, .072, .108), vec3(.022, .027, .043), smoothstep(.05, .85, d));
 }
 float stroke(float code, float wide, float px) {
+  wide = max(wide, uLeast / px);
   float d = (1. - code) * uLineReach / px;
   return code > 0. ? clamp(wide * .5 + .5 - d, 0., 1.) : 0.;
 }
@@ -101,25 +102,27 @@ void main() {
     if (land || plate) {
       if (plate) t = leave;
       vec3 p = o + d * t;
-      float px = max(t * uPixel, .002), fade = 1. - smoothstep(.55, 1., length((p.xz - uSize * vec2(.5, .53)) / (uSize * .56)));
+      float px = max(t * uPixel, .002), fade = smoothstep(0., 110., min(p.x, uSize.x - p.x)) * smoothstep(0., 45., p.z) * smoothstep(0., 110., uSize.y - p.z);
+      fade *= mix(1., 1. - smoothstep(.5, 1., length((p.xz - uSize * vec2(.5, .5)) / (uSize * vec2(.58, .62)))), uShape);
       vec4 g = texture(uGround, p.xz / uSize);
       vec2 f = field(p.xz);
       const float e = .6;
       vec2 fx = field(p.xz + vec2(e, 0.)) - field(p.xz - vec2(e, 0.)), fz = field(p.xz + vec2(0., e)) - field(p.xz - vec2(0., e));
       vec2 slope = vec2(fx.x, fz.x) / (2. * e), fall = vec2(fx.y, fz.y) / (2. * e);
       float ring = ringOf(f.x), steep = max(length(slope), 1e-4), top = plate ? 0. : surface(p.xz);
-      bool inside = f.y > 0., wall = land && p.y < top - .03 * uRise, cut = false;
+      bool inside = f.y > 0., wall = land && p.y < top - .03 * uRise, cut = false, outside = !wall && !inside;
+      float quiet = outside ? uShape : 0.;
       vec3 n = vec3(0., 1., 0.);
       if (wall) {
-        vec2 before = (o + d * (t - .06)).xz;
-        cut = field(before).y <= 0. || before.x < 0. || before.y < 0. || before.x > uSize.x || before.y > uSize.y;
+        vec2 before = (o + d * (t - .12)).xz;
+        cut = f.y < .3 || field(before).y <= 0. || before.x < 0. || before.y < 0. || before.x > uSize.x || before.y > uSize.y;
         vec2 down = cut ? -fall : -slope;
         n = normalize(vec3(down.x, 0., down.y) + vec3(1e-5, 0., 0.));
       }
       // Real relief: true slopes in the real shape, painted light on the steps.
-      float bold = mix(uTall * .8, 9., uShape);
+      float bold = mix(uTall * .8, 6., uShape);
       vec3 hill = normalize(vec3(-g.g * bold, 1., -g.b * bold));
-      float key = max(dot(hill, uSun), 0.) / uSun.y, relief = clamp(mix(1., key, .8), .25, 1.75) * (1. + clamp(g.a * .55, -.3, .3));
+      float key = max(dot(hill, uSun), 0.) / uSun.y, relief = clamp(mix(1., key, .8), .25, 1.7) * (1. + clamp(g.a * .55, -.3, .3));
 
       float hit, sun = 1.;
       if (wall && dot(n, uSun) <= 0.) sun = 0.;
@@ -134,11 +137,14 @@ void main() {
       float lit = clamp(uFront - ring + 1., 0., 1.) * float(inside);
       vec3 dark = vec3(.052, .062, .088), base = dark, one = dark, five = dark;
       float near = (ring - 1.) / 19.;
-      one = mix(dark, mix(mix(uPark, vec3(1.), .16), mix(uPark * .3, vec3(.03, .05, .11), .45), pow(near, .72)), lit);
-      vec4 c = texture(uCounts, p.xz / uSize);
-      vec4 has = clamp(.5 + (uFront + .5 - c) / max(px, .35), 0., 1.);
-      five = mix(five, uRamp[0] * .8, has.x); five = mix(five, uRamp[1] * .8, has.y); five = mix(five, uRamp[2] * .72, has.z); five = mix(five, uRamp[3] * .62, has.w);
-      five = mix(five, uRamp[4], lit);
+      one = mix(dark, mix(mix(mix(uPark, vec3(1., .94, .86), .5), mix(uPark, vec3(dot(uPark, vec3(.3, .6, .1))), .2) * .56, smoothstep(0., .4, near)), mix(uPark * .12, vec3(.03, .045, .1), .5), smoothstep(.3, 1.05, near)), lit);
+      // At the end of the land, take the color from a little farther in.
+      vec2 s = p.xz + (inside ? normalize(fall + 1e-5) * max(0., 2.6 - f.y) : vec2(0.));
+      vec4 c = texture(uCounts, s / uSize);
+      vec4 cx = texture(uCounts, (s + vec2(e, 0.)) / uSize) - texture(uCounts, (s - vec2(e, 0.)) / uSize), cz = texture(uCounts, (s + vec2(0., e)) / uSize) - texture(uCounts, (s - vec2(0., e)) / uSize);
+      vec4 has = clamp(.5 + (uFront + .5 - c) / (sqrt(cx * cx + cz * cz) / (2. * e) * px + .02), 0., 1.);
+      five = mix(five, uRamp[0] * .5, has.x); five = mix(five, uRamp[1] * .46, has.y); five = mix(five, uRamp[2] * .4, has.z); five = mix(five, uRamp[3] * .36, has.w);
+      five = mix(five, mix(uRamp[4] * .8, vec3(.5, .2, .03), .8 * pow(clamp((uFront - ring) / 8., 0., 1.), .7)), lit);
       base = mix(one, five, uAll);
       float glow = lit;
 
@@ -150,7 +156,7 @@ void main() {
           // The cut face: one course for each 15 minutes and a stronger line for each hour.
           float course = high - floor(high), line = min(course, 1. - course) * uRise / px, hour = abs(high / 4. - floor(high / 4. + .5)) * 4. * uRise / px;
           float j = floor(high) + 1.;
-          vec3 stone = mix(vec3(.1, .108, .135), vec3(.075, .082, .108), mod(j, 2.));
+          vec3 stone = mix(vec3(.078, .084, .108), vec3(.056, .062, .084), mod(j, 2.));
           stone = mix(stone, base, .22);
           stone *= 1. - .5 * uShape * (1. - smoothstep(0., 1., line)) * clamp(uRise / px / 6., 0., 1.);
           stone += vec3(.05, .055, .065) * uShape * (1. - smoothstep(.4, 1.4, hour));
@@ -163,18 +169,18 @@ void main() {
         }
         body *= foot;
       } else {
-        float strength = (sun * .82 + .02) * relief, soft = .3 * open * mix(1., relief, .55);
+        float strength = (sun * .82 + .02) * relief, soft = mix(.5, .3, uShape) * open * mix(1., relief, .55);
         body = base * (warm * strength + cool * soft) * mix(.75, 1., open);
         // The cut edge of a step catches the light.
         if (inside && land && ring > 1.) body += (base * .5 + .012) * uShape * (1. - smoothstep(.3, 1.3, lower / px)) * clamp(uRise / px * .25, 0., 1.);
-        if (plate) body = mix(vec3(.0085, .0105, .017), vec3(.02, .024, .037), clamp(relief * .55, 0., 1.)) * (sun * .6 + .5) * mix(1., .45 + .55 * smoothstep(-16., 0., -14. - f.y), uShape);
+        if (outside) body = mix(body, mix(vec3(.0085, .0105, .017), vec3(.02, .024, .037), clamp(relief * .55, 0., 1.)) * (sun * .6 + .5) * mix(1., .45 + .55 * smoothstep(-2., 14., -f.y), uShape), uShape);
       }
 
-      vec4 q = texture(uLines, p.xz / uSize);
-      float quiet = plate ? .4 : 1., roads = max(stroke(q.r, 1.5, px) * .5, stroke(q.g, .9, px) * .22), state = stroke(q.b, plate ? 1.2 : 1.7, px);
+      vec4 q = texture(uLines, p.xz / uSize) * (cut ? 0. : 1.);
+      float roads = max(stroke(q.r, 1.5, px) * .5, stroke(q.g, .9, px) * .22), state = stroke(q.b, 1.7 - .5 * quiet, px);
       vec3 ink = mix(vec3(.5, .55, .66), vec3(1., .95, .86), glow);
-      body = mix(body, ink * .55, roads * quiet * (wall ? .5 : 1.));
-      body = mix(body, vec3(.8, .85, .95) * (plate ? .22 : .7), state * (plate ? .8 : .85));
+      body = mix(body, ink * .55, roads * (1. - .6 * quiet) * (wall ? .5 : 1.));
+      body = mix(body, vec3(.8, .85, .95) * (.7 - .48 * quiet), state * .85);
       if (q.a > 0.) {
         vec3 paint = uParks[0];
         float best = 1e9;
@@ -183,7 +189,7 @@ void main() {
       }
       body += vec3(1., .66, .3) * texture(uGlow, p.xz / uSize).r * lit * uCrowd * (wall ? .3 : .55);
       body = body / (1. + max(max(body.r, max(body.g, body.b)) - .8, 0.) * .6);
-      color = mix(back, sqrt(max(body, 0.)), plate || uShape < 1. ? max(fade, land ? uShape : 0.) : 1.);
+      color = mix(back, sqrt(max(body, 0.)), outside ? fade : 1.);
 
       if (wall && uSheetOn > 0. && p.y < uSheet) color += vec3(.95, .85, .62) * uSheetOn * .35 * exp(-(uSheet - p.y) / max(px * 1.6, .12));
       vec4 clip = uForward * vec4(p + uCorner, 1.);
@@ -204,7 +210,7 @@ void main() {
         float away = min((next - f.x) / max(length(vec2(fx.x, fz.x)) / (2. * e), 1e-4), f.y / max(length(vec2(fx.y, fz.y)) / (2. * e), .2));
         float flat1 = pow(1. - abs(d.y), 3.);
         vec3 light = mix(vec3(1., .9, .68), vec3(.8, .9, 1.), .25);
-        color = mix(color, light, uSheetOn * (.035 + .16 * flat1));
+        color = mix(color, light, uSheetOn * (.05 + .2 * flat1));
         float line = 1. - smoothstep(.7, 1.7, away / px), halo = exp(-away / max(px * 5., 1.2));
         color += light * uSheetOn * (line * .75 + halo * .16);
       }
@@ -231,7 +237,7 @@ void main() {
 
 export const crowdVertex = `
 uniform vec3 uCorner;
-uniform float uDot, uDotOn;
+uniform float uDot;
 attribute float aChance;
 varying vec3 vColor;
 varying float vSoft;
@@ -241,35 +247,42 @@ void main() {
   float ring = ringOf(f.x), lit = f.y > 0. ? clamp((uFront - ring + 1.) * 1.6 - aChance * .6, 0., 1.) : 0.;
   gl_Position = projectionMatrix * viewMatrix * vec4(vec3(p.x, surface(p) + .12, p.y) + uCorner, 1.);
   gl_Position.z -= .0004 * gl_Position.w;
-  gl_PointSize = uDot * mix(1., 2.1, lit) * (.8 + .4 * aChance);
-  vColor = mix(vec3(.36, .45, .62) * .42, vec3(1., .8, .5) * .8, lit) * uDotOn;
+  gl_PointSize = uDot * mix(1., 2.3, lit) * (.8 + .4 * aChance);
+  vColor = mix(vec3(.46, .54, .68), vec3(1., .88, .66), lit);
   vSoft = lit;
 }`;
 export const crowdFragment = `
+uniform float uDotOn;
 varying vec3 vColor;
 varying float vSoft;
 void main() {
   float d = length(gl_PointCoord - .5) * 2.;
   if (d > 1.) discard;
   float a = mix(1. - smoothstep(.6, 1., d), exp(-d * d * 7.) + .16 * (1. - d), vSoft);
-  gl_FragColor = vec4(vColor * a, 1.);
+  a *= mix(.5, 1., vSoft) * uDotOn;
+  gl_FragColor = vec4(vColor * a, a * mix(1., .55, vSoft));
 }`;
 
 // A line with an even width on the screen. aFrom and aTo hold x, z, the part of the way, and a height above the land in km.
 export const lineVertex = `
 uniform vec3 uCorner;
 uniform vec2 uScreen;
-uniform float uWide, uShift, uLift, uHigh;
-attribute vec4 aFrom, aTo;
+uniform float uWide, uShift, uLift, uHigh, uPixel;
+attribute vec4 aFrom, aTo, aSide;
 varying float vPart, vSide;
 ${common}
-vec4 at(vec4 s) { return projectionMatrix * viewMatrix * vec4(vec3(s.x, surface(s.xy) + uLift + s.w * uHigh, s.y) + uCorner, 1.); }
+vec4 at(vec4 s, vec2 side) {
+  mat4 view = projectionMatrix * viewMatrix;
+  // Lanes are beside each other on the ground, with an even distance on the screen.
+  if (uShift != 0.) s.xy += side * uShift * uPixel * (view * vec4(vec3(s.x, surface(s.xy), s.y) + uCorner, 1.)).w;
+  return view * vec4(vec3(s.x, surface(s.xy) + uLift + s.w * uHigh, s.y) + uCorner, 1.);
+}
 void main() {
-  vec4 a = at(aFrom), b = at(aTo), c = mix(a, b, position.x);
+  vec4 a = at(aFrom, aSide.xy), b = at(aTo, aSide.zw), c = mix(a, b, position.x);
   vec2 along = (b.xy / b.w - a.xy / a.w) * uScreen, dir = length(along) > 1e-4 ? normalize(along) : vec2(1., 0.), side = vec2(-dir.y, dir.x);
   vPart = mix(aFrom.z, aTo.z, position.x);
   vSide = position.y;
-  c.xy += (side * (position.y * (uWide * .5 + 1.) + uShift) + dir * (position.x - .5) * .8) / uScreen * 2. * c.w;
+  c.xy += (side * position.y * (uWide * .5 + 1.) + dir * (position.x - .5) * .8) / uScreen * 2. * c.w;
   c.z -= .0012 * c.w;
   if (a.w < .1 || b.w < .1) c = vec4(0., 0., 2., 1.);
   gl_Position = c;
@@ -280,8 +293,8 @@ uniform float uWide, uAlpha, uHead, uLight, uFadeUp;
 varying float vPart, vSide;
 void main() {
   if (vPart > uHead) discard;
-  float edge = clamp((1. - abs(vSide)) * (uWide * .5 + 1.), 0., 1.), tail = vPart < uLight ? exp((vPart - uLight) * 26.) : 0.;
-  vec3 c = mix(uColor, vec3(1.), tail * .85);
+  float edge = clamp((1. - abs(vSide)) * (uWide * .5 + 1.), 0., 1.), tail = vPart < uLight ? exp((vPart - uLight) * 34.) : 0.;
+  vec3 c = mix(uColor, vec3(1.), max(tail * .85, uFadeUp * .35));
   gl_FragColor = vec4(c, edge * uAlpha * mix(1., 1. - vPart, uFadeUp) * mix(1., 1.5, tail));
 }`;
 
@@ -301,10 +314,11 @@ void main() {
   vStrong = aStrong;
 }`;
 export const markFragment = `
+uniform float uAlpha;
 varying vec3 vColor;
 varying float vStrong;
 void main() {
   float d = length(gl_PointCoord - .5) * 2., w = fwidth(d);
   float disc = 1. - smoothstep(.42 - w, .42, d), ring = (1. - smoothstep(.8 - w, .8, d)) * smoothstep(.6 - w, .6, d);
-  gl_FragColor = vec4(mix(vColor, vec3(1.), disc * .55), (disc + ring * .9) * mix(.45, 1., vStrong));
+  gl_FragColor = vec4(mix(vColor, vec3(1.), disc * .55), (disc + ring * .9) * mix(.45, 1., vStrong) * uAlpha);
 }`;

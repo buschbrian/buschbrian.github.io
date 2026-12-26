@@ -17,7 +17,7 @@ export function crowd(land, people, shared) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(spots, 3));
   geometry.setAttribute("aChance", new THREE.Float32BufferAttribute(part, 1));
-  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: { ...shared, uDot: { value: 2 }, uDotOn: { value: 1 } }, vertexShader: crowdVertex, fragmentShader: crowdFragment, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor }));
+  const points = new THREE.Points(geometry, new THREE.ShaderMaterial({ uniforms: { ...shared, uDot: { value: 2 }, uDotOn: { value: 1 } }, vertexShader: crowdVertex, fragmentShader: crowdFragment, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor }));
   points.frustumCulled = false;
   points.renderOrder = 3;
 
