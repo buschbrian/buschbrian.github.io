@@ -32,7 +32,7 @@ h1 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--soft); }
 #finding { margin-top: 6px; font-size: 27px; font-weight: 420; line-height: 1.22; letter-spacing: -.022em; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 #finding strong { font-weight: 720; white-space: nowrap; }
 #finding strong + strong, #finding strong:last-of-type { color: var(--mark); }
-#key { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--soft); }
+#key { white-space: nowrap; display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--soft); }
 #swatches { display: flex; gap: 2px; }
 #key i { width: 24px; height: 18px; border-radius: 3px; font-style: normal; font-weight: 650; text-align: center; color: #0b0e16; }
 #swatches i { border-radius: 0; }
@@ -224,6 +224,7 @@ dialog p + p { margin-top: 10px; }
   main::before { background: linear-gradient(90deg, #0b0e16e6 180px, #0b0e1600 340px); }
   #say, #tale { left: 16px; right: auto; top: 42px; width: 220px; }
   #finding { font-size: 17px; }
+  #key i { width: 20px; }
   #caption { font-size: 14px; line-height: 1.35; min-height: 0; }
   #deck { grid-template-columns: 172px 1fr auto; padding: 6px 16px; gap: 2px 12px; border-radius: 0; }
   #clock { grid-area: 1 / 1; margin: 0; }
