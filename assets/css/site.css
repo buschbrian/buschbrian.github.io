@@ -1108,7 +1108,10 @@ body.lightbox-open { overflow: hidden; }
 .threed-grid .work-card h3 { font-size: clamp(20px, 1.9vw, 24px); margin: 6px 0 8px; }
 .threed-grid .work-card > p { font-size: 15px; margin: 0; }
 .threed-grid .work-card > a:hover h3 { color: var(--fa-rust); }
-@media (max-width: 1024px) { .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1024px) {
+  .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .threed-hero::after { background: linear-gradient(0deg, #091726fa, #091726e0 60%, #091726b8); }
+}
 @media (max-width: 640px) { .threed-grid { grid-template-columns: minmax(0, 1fr); } }
 .section-heading + .section-nav { margin: 16px 0 24px; }
 .threed-grid .work-card-wide { padding-bottom: 0; border-bottom: 0; }
