@@ -3,10 +3,12 @@
 // The heights are USGS lidar and the water is the flood model. Both sit in 64 m tiles (pipeline/pack_trail.py, pack_trail_water.py).
 import * as THREE from "three";
 import { get, unzip } from "./data.js";
-const { min, max, floor, hypot, ceil, sqrt } = Math,
+const { min, max, floor, hypot, ceil, sqrt, fround } = Math,
   cl = (v, a = 0, b = 1) => min(b, max(a, v)),
   G = 65, // height nodes across a tile, 1 m apart
-  N = 33; // water nodes across a tile, 2 m apart
+  N = 33, // water nodes across a tile, 2 m apart
+  FROM = 715, // the first and last minutes the page plays
+  TO = 859;
 
 const sheet = (w, h, format, n) => {
   const t = new THREE.DataTexture(new Float32Array(w * h * n), w, h, format, THREE.FloatType);
@@ -202,6 +204,39 @@ export async function loadTrail() {
     const level = (tops.v[k] * (1 - a) + tops.v[k + 1] * a) * (1 - b) + (tops.v[k + N] * (1 - a) + tops.v[k + N + 1] * a) * b;
     return { level, depth: max(0, level - hAt(x, y)), time: W.times[tops.f[near]] };
   };
+  // the highest level waterAt gives at a place at any minute the page plays. null where there is no water tile. peakAt mixes the peaks
+  // of four nodes, which can come at different times, so it can stand higher than the water ever does. Between saved moments the level
+  // runs straight, and it bends only where the water arrives, so those minutes and the two ends are enough. The clock is left alone
+  const crestAt = (x, y) => {
+    const s = tileAt(x, y, wslot);
+    if (s < 0) return null;
+    const u = ((x - X0) % T) / 2,
+      v = ((Y1 - y) % T) / 2,
+      i = u | 0,
+      j = v | 0,
+      a = u - i,
+      b = v - j,
+      k = j * N + i,
+      n = s * n2 + k,
+      mix = (p, q, r, t) => (p * (1 - a) + q * a) * (1 - b) + (r * (1 - a) + t * a) * b,
+      come = mix(arr[n], arr[n + 1], arr[n + N], arr[n + N + 1]),
+      late = (m) => 3 * cl((come - m) / 1.5),
+      saved = (f) => {
+        const o = (s * F + f) * n2 + k;
+        // waterAt reads its levels from a picture of 32-bit numbers
+        return mix(fround(lev[o] / 100), fround(lev[o + 1] / 100), fround(lev[o + N] / 100), fround(lev[o + N + 1] / 100));
+      },
+      at = (m) => {
+        if (m < FROM || m > TO) return -Infinity;
+        let f = 0;
+        while (f < F - 2 && W.times[f + 1] <= m) f++;
+        const e = cl((m - W.times[f]) / (W.times[f + 1] - W.times[f]));
+        return saved(f) * (1 - e) + saved(f + 1) * e - late(m);
+      };
+    let top = max(at(FROM), at(TO), at(come - 1.5), at(come));
+    for (let f = 0; f < F; f++) if (W.times[f] >= FROM && W.times[f] <= TO) top = max(top, saved(f) - late(W.times[f]));
+    return top;
+  };
   const levelAt = (x, y) => waterAt(x, y)?.level ?? -99,
     depthAt = (x, y) => max(0, levelAt(x, y) - hAt(x, y));
   // the trail as a line, by distance walked
@@ -255,5 +290,5 @@ float trGround(vec2 p){vec2 f;float s=trSlot(p,f).r-1.;if(s<-.5)return -99.;retu
 vec4 trWater(vec2 p){vec2 f;float s=trSlot(p,f).g-1.;if(s<-.5)return vec4(-99.,0.,0.,9999.);vec2 u=(vec2(mod(s,${wcols}.),floor(s/${wcols}.))*${N}.+.5+f*${N - 1}.)/vec2(${wcols * N}.,${wrows * N}.);vec4 w=mix(texture2D(trA,u),texture2D(trB,u),trK);w.x-=3.*clamp((w.w-trM)/1.5,0.,1.);return w;}
 `;
   set(715);
-  return { J, X0, Y1, NX, NY, T, G, Z, slot, wslot, wide, wideAt, hAt, slopeAt, waterAt, levelAt, depthAt, peakAt, line, set, U, GLSL };
+  return { J, X0, Y1, NX, NY, T, G, Z, slot, wslot, wide, wideAt, hAt, slopeAt, waterAt, levelAt, depthAt, peakAt, crestAt, line, set, U, GLSL };
 }

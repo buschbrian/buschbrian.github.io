@@ -472,8 +472,8 @@ export function makeTrailWalk({ T, cam, canvas, spots = [], setTime, getTime, fa
     following: () => !!follow,
     above: () => up,
     arrival: (r) => arrive[cl(floor(r / STEP), 0, rows - 1)],
-    // does the model ever put water on this spot
-    ever: (px, py) => (T.peakAt(px, py)?.depth ?? 0) >= 0.012,
+    // does the page ever show water on this spot, by the depth at which the map's line says so
+    ever: (px, py) => (T.crestAt(px, py) ?? -99) - T.hAt(px, py) >= 0.012,
     rise(on) {
       up = on ?? !up;
       stopFollow();
