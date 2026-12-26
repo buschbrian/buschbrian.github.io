@@ -49,12 +49,13 @@ a { color: inherit; }
   grid-template-columns: var(--side) minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
 }
-.stage { position: absolute; inset: 0; overflow: hidden; }
+/* On a short window the text scrolls and the map stays. */
+.stage { position: sticky; top: 0; height: 100dvh; align-self: start; grid-column: 1 / -1; grid-row: 1 / -1; overflow: hidden; }
 .map-slot { position: absolute; inset: 0; }
 arcgis-map { display: block; height: 100%; background: var(--bg); }
 .head, .panel { grid-column: 1; position: relative; z-index: 2; padding: 0 var(--pad); pointer-events: none; }
 .head > *, .panel > * { pointer-events: auto; }
-.head { padding-top: var(--pad); display: flex; flex-direction: column-reverse; gap: 10px; }
+.head { grid-row: 1; padding-top: var(--pad); display: flex; flex-direction: column-reverse; gap: 10px; }
 .app::before {
   content: "";
   position: absolute;
@@ -71,7 +72,7 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
 .links a:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .links svg { width: 12px; height: 12px; }
 
-.panel { padding-top: 26px; padding-bottom: 30px; display: flex; flex-direction: column; }
+.panel { grid-row: 2; padding-top: 26px; padding-bottom: 30px; display: flex; flex-direction: column; }
 .now { display: flex; align-items: center; justify-content: space-between; }
 .now output { font-size: 34px; line-height: 40px; font-weight: 640; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 #play {
@@ -262,7 +263,7 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
   :root { --side: 0px; --pad: 14px; }
   .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto max(46dvh, calc(100dvh - 458px)) auto; }
   .app::before { display: none; }
-  .stage { position: relative; inset: auto; grid-row: 2; }
+  .stage { position: relative; top: auto; height: auto; align-self: stretch; grid-row: 2; }
   .head { grid-row: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
   h1 { font-size: 15px; line-height: 1.2; letter-spacing: -0.01em; }
   .links { gap: 12px; flex: none; }
