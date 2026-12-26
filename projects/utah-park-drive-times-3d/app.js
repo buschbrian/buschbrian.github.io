@@ -17,7 +17,9 @@ const color = k => k < 0 ? YELLOW : land.colors[land.parks[k]];
 const place = () => state.town !== null ? towns[state.town] : null;
 const spot = () => { const t = place(); return t ? [t.x, t.y] : state.at; };
 const times = () => { const t = place(); return t ? minutesOf(t.times) : state.at ? land.times(...state.at) : null; };
-const parts = list => list.map(([text, strong]) => strong ? make("strong", { textContent: text }) : text);
+// Keeps "4 h 30 min" on one line.
+const whole = text => text.replace(/(?<=\d) (?=h\b|min)|(?<=\bh) (?=\d)/g, "\u00a0");
+const parts = list => list.map(([text, strong]) => [whole(text), strong]).map(([text, strong]) => strong ? make("strong", { textContent: text }) : text);
 
 function placeName() {
   const t = place();
@@ -44,6 +46,7 @@ function sayPark() {
   const come = arrivals(series[state.park + 1]);
   [...get("bars").children].forEach((bar, i) => {
     bar.style.setProperty("--h", (come[i] / .34).toFixed(4));
+    bar.classList.toggle("none", !come[i]);
     bar.firstChild.textContent = come[i] >= .005 ? `+${Math.round(come[i] * 100)}%` : "";
   });
   const field = state.park < 0 ? i => land.reach[4][i] : i => land.at(state.park, i), found = steps(land, field);
@@ -57,6 +60,8 @@ function sayPlace() {
   get("clear").hidden = !at;
   get("seek").textContent = t ? t.name : at ? "This place" : "Find a town";
   get("chart-title").textContent = at ? `Drives from ${t ? t.name : "here"}, rounded up to 15 minutes` : "Utahns who come into reach, by 15-minute step";
+  const here = tags?.all.find(o => o.id === "here");
+  if (here) { here.e.firstChild.textContent = t?.name ?? ""; tags.measure(); }
   if (!at) return;
   get("drives").replaceChildren(...at.map((m, k) => {
     const far = m > LIMIT, row = make("p", { className: far ? "far" : m < 150 ? "short" : "" }, make("i", {}), make("span", {}, make("b", { textContent: land.parks[k] }), " ", clock(m)));
@@ -162,6 +167,7 @@ function layout() {
   const box = id => get(id).getBoundingClientRect(), W = innerWidth, H = innerHeight;
   const deck = box("deck"), tools = box("tools"), say = tale?.on ? box("tale") : box("say"), head = document.querySelector("header").getBoundingClientRect();
   root.style.setProperty("--deck", `${Math.round(H - deck.top)}px`);
+  root.style.setProperty("--say", `${Math.round(say.bottom)}px`);
   const beside = say.width < W / 2;
   const wide = !small.matches;
   view?.setInsets({ top: beside ? head.bottom : say.bottom, bottom: H - (wide ? deck.top : Math.min(deck.top, tools.top)), left: beside ? Math.round(wide ? say.right * .6 : say.right) : 0, right: beside && !wide ? W - tools.left : 0 });
@@ -182,9 +188,9 @@ function label() {
   });
 }
 function nameAll() {
-  const centers = land.origins, list = [];
-  list.push({ id: "here", kind: "here", text: "", at: [], dot: true });
-  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [centers[k].xy], dot: true, data: { park: k } }));
+  const center = name => land.origins.find(o => o.park === name).xy, list = [];
+  list.push({ id: "here", kind: "here", text: "", at: [], dot: true, firm: true });
+  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [center(name)], dot: true, firm: true, data: { park: k } }));
   for (const h of [2, 3, 4]) list.push({ id: `h${h}`, kind: "hour", hour: h, text: `${h} h`, at: [], sides: ["over"], clear: 14 });
   towns.forEach((t, i) => list.push({ id: t.name, kind: "town", town: i, people: t.people, main: MAIN.indexOf(t.name), text: t.name, at: [[t.x, t.y]], dot: true, clear: 5, data: { town: i } }));
   for (const [name, lat, lon] of BEYOND) list.push({ id: name, kind: "town beyond", people: 0, main: 20, text: name, at: [albers(lat, lon)], dot: true, clear: 5 });

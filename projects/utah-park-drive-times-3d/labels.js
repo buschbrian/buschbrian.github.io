@@ -7,12 +7,12 @@ const PLACES = {
 export const AROUND = ["up", "right", "left", "down", "upright", "upleft", "downright", "downleft"];
 const hits = (a, b) => a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1];
 
-// items, most important first: { id, w, h, clear, sides, points: [{ x, y, behind }] }. room and blocks are [left, top, right, bottom].
+// items, most important first: { id, w, h, clear, sides, firm, points: [{ x, y, behind }] }. room and blocks are [left, top, right, bottom].
 // Returns id -> { x, y, side, point }. A name keeps its last side and point while they still fit, so it doesn't hop.
 export function arrange(items, room, blocks, last = new Map()) {
   const out = new Map(), taken = [...blocks];
-  // Dots of the first names stay clear of every other name.
-  for (const { dot, points: [p] } of items) if (dot && p && !p.behind) taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5]);
+  // The dots that matter most stay clear of every name.
+  for (const { firm, points: [p] } of items) if (firm && p && !p.behind) taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5]);
   for (const { id, w, h, clear = 2, sides = AROUND, points } of items) {
     const was = last.get(id), order = was ? [[was.point, was.side]] : [];
     points.forEach((_, i) => sides.forEach(side => order.push([i, side])));
