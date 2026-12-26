@@ -156,7 +156,9 @@ function tell(beat, i) {
   get("next").textContent = i === 5 ? "Done" : "Next";
   [...get("pips").children].forEach((p, k) => p.classList.toggle("in", k <= i));
   if (state.hours !== beat.hours) setShape(beat.hours);
-  view.fly(beat.view, still.matches ? 0 : 2.6);
+  // The front runs from Utah Valley to Salt Lake City, seen from the west. A narrow screen needs more distance to hold both.
+  const front = { x: 14, y: 58, distance: innerWidth < innerHeight ? 520 : 370, turn: 62, tilt: 30 };
+  view.fly(beat.view === "front" ? front : beat.view, still.matches ? 0 : 2.6);
   if (beat.minutes !== state.minutes) sweep(beat.minutes, still.matches || !beat.sweep ? 0 : beat.sweep);
 }
 function told() {
@@ -194,7 +196,7 @@ function label() {
   tags.draw(spotOn, room, blocks, o => {
     if (o.kind === "here") { const p = spot(); if (!p) return null; o.at = [p]; return 0; }
     if (o.kind.startsWith("park")) return state.park < 0 || five ? 1 : +o.data.park === state.park ? 1 : 3;
-    if (o.hour) return state.hours && !five ? 2 + o.hour / 10 : null;
+    if (o.hour) return state.hours && !five ? 4.5 + o.hour / 100 : null;
     if (o.town === state.town) return null;
     if (o.main === 0) return 1.5;
     if (o.main > 0) return 4 + o.main / 100;

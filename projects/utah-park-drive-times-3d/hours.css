@@ -127,8 +127,8 @@ h1 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--soft); }
 #names i { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px #0b0e16; pointer-events: none; }
 #names .beyond b { color: var(--soft); }
 
-.telling #say, .telling #find, .telling #tools, .telling #play { visibility: hidden; }
-.telling :is(#parks, #story) { display: none; }
+.telling #say, .telling #find, .telling #tools { visibility: hidden; }
+.telling :is(#parks, #story, #play) { display: none; }
 
 #load { position: absolute; left: 50%; top: 45%; transform: translate(-50%, -50%); width: max-content; max-width: min(84vw, 420px); text-align: center; text-wrap: balance; color: var(--soft); }
 .failed #load { color: var(--ink); font-size: 17px; }
@@ -199,6 +199,9 @@ dialog p + p { margin-top: 10px; }
 @media (max-width: 599px) {
   #in, #out { display: none; }
   #zoom #reset { border: 0; }
+}
+@media (max-width: 599px) {
+  dialog { padding: 24px 20px; }
 }
 @media (max-width: 420px) {
   #parks button { font-size: 11px; letter-spacing: -.02em; }

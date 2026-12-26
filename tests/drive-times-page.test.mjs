@@ -97,7 +97,7 @@ test("the story says what the figures say", () => {
   assert.ok(text.includes("At 4 h, 17% of Utahns") && text.includes("By 4 h 30 min it is 63%"));
   assert.equal(list.reduce((s, b) => s + b.seconds, 0), 45);
   for (const b of list) assert.ok((b.sweep ?? 0) < b.seconds);
-  assert.ok(all("Provo") <= 240 && all("Orem") <= 240, "lit at 4 h");
+  for (const name of ["Provo", "Orem", "Lehi", "Spanish Fork", "Payson"]) assert.ok(all(name) <= 240, name);
   for (const name of ["Salt Lake City", "West Valley City", "Sandy", "West Jordan"]) assert.ok(all(name) > 240 && all(name) <= 270, name);
   assert.equal(land.reach[4].reduce((a, b) => Math.min(a, b)), 165, "the first places have all five at 2 h 45 min");
   const salina = towns[index("Salina")], first = [...land.reach[4].keys()].filter(i => land.reach[4][i] === 165).map(land.center);
