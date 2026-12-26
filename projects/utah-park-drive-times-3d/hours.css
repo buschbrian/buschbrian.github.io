@@ -32,6 +32,14 @@ h1 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--soft); }
 #finding { margin-top: 6px; font-size: 27px; font-weight: 420; line-height: 1.22; letter-spacing: -.022em; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 #finding strong { font-weight: 720; white-space: nowrap; }
 #finding strong + strong, #finding strong:last-of-type { color: var(--mark); }
+#key { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; line-height: 18px; color: var(--soft); }
+#swatches { display: flex; gap: 2px; }
+#swatches i { width: 24px; height: 18px; font-style: normal; font-weight: 650; text-align: center; color: #0b0e16; }
+#swatches i:nth-child(1) { background: #35507d; color: var(--ink); border-radius: 4px 0 0 4px; }
+#swatches i:nth-child(2) { background: #2b7191; color: #fff; }
+#swatches i:nth-child(3) { background: #22958a; }
+#swatches i:nth-child(4) { background: #5cc07f; }
+#swatches i:nth-child(5) { background: #f2d15c; border-radius: 0 4px 4px 0; }
 #tale { width: 370px; }
 #caption { font-size: 21px; line-height: 1.38; letter-spacing: -.012em; min-height: 7em; text-wrap: pretty; }
 #tale > div { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
@@ -111,15 +119,12 @@ h1 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--soft); }
 .ready #names { opacity: 1; }
 #names span, #names i { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity .25s; white-space: nowrap; }
 #names .on { opacity: 1; }
-#names span.on { pointer-events: auto; cursor: pointer; }
 #names b { display: block; font-weight: 560; font-size: 12.5px; line-height: 16px; color: #f4ecdd; text-shadow: 0 0 2px #0b0e16, 0 0 3px #0b0e16, 0 1px 5px #0b0e16, 0 0 9px #0b0e16; }
-#names .park b { font-size: 14px; line-height: 18px; font-weight: 680; color: color-mix(in srgb, var(--c) 62%, #fff); }
-#names .hour { pointer-events: none !important; }
+#names .park b { font-size: 14px; line-height: 18px; font-weight: 680; color: color-mix(in srgb, var(--c) 62%, #fff); background: #0b0e16cc; border-radius: 5px; padding: 0 6px; text-shadow: none; }
+#names .here b { font-size: 14px; line-height: 20px; font-weight: 680; color: #0b0e16; background: var(--ink); border-radius: 5px; padding: 0 7px; text-shadow: none; }
+#names .here b:empty { display: none; }
 #names .hour b { font-size: 12px; font-weight: 640; color: #0b0e16; background: #f4ecdd; border-radius: 4px; padding: 0 5px; text-shadow: none; }
 #names i { width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 1.5px #0b0e16; pointer-events: none; }
-#names i.park { width: 10px; height: 10px; margin: -5px; background: var(--c); box-shadow: 0 0 0 2px #0b0e16; }
-#names i.here { width: 14px; height: 14px; margin: -7px; background: none; border: 3px solid var(--ink); }
-#names span.beyond { pointer-events: none; }
 #names .beyond b { color: var(--soft); }
 
 .telling #say, .telling #find, .telling #tools, .telling #play { visibility: hidden; }
@@ -154,6 +159,7 @@ dialog p + p { margin-top: 10px; }
   #say, #tale { left: 16px; right: 16px; top: 44px; width: auto; }
   h1 { font-size: 13px; }
   #finding { margin-top: 1px; font-size: 20px; line-height: 1.25; min-height: 2.5em; }
+  #key { margin-top: 4px; }
   #caption { font-size: 16.5px; line-height: 1.4; min-height: 0; }
   #tale > div { margin-top: 8px; }
   #tale button { min-height: 44px; }

@@ -79,7 +79,6 @@ export function names(host, items) {
     text.textContent = item.text;
     e.className = item.kind;
     if (item.color) e.style.setProperty("--c", item.color);
-    for (const [k, v] of Object.entries(item.data ?? {})) e.dataset[k] = v;
     e.append(text);
     const dot = item.dot ? document.createElement("i") : null;
     if (dot) { dot.className = item.kind; if (item.color) dot.style.setProperty("--c", item.color); host.append(dot); }
@@ -91,13 +90,24 @@ export function names(host, items) {
   document.fonts?.ready.then(measure);
   return {
     all, measure,
+    // The name or dot under a touch.
+    at(x, y) {
+      let best = null, near = 16;
+      for (const o of all) {
+        const s = o.data && last.get(o.id), p = s && o.points[s.point];
+        if (!s) continue;
+        const d = Math.min(Math.hypot(p.x - x, p.y - y), Math.hypot(Math.max(s.x - x, 0, x - s.x - o.w), Math.max(s.y - y, 0, y - s.y - o.h)) + 6);
+        if (d < near) { near = d; best = o; }
+      }
+      return best;
+    },
     // show(item) is the item's rank, or null to leave it out.
     draw(project, room, blocks, show) {
       const list = [];
       for (const o of all) {
         o.rank = show(o);
         if (o.rank === null) continue;
-        o.points = o.at.map(([x, y]) => project(x, y)).filter(Boolean);
+        o.points = o.at.map(at => project(at, o.firm));
         list.push(o);
       }
       list.sort((a, b) => a.rank - b.rank);

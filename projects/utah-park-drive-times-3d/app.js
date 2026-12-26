@@ -42,6 +42,7 @@ function sayTime() {
 }
 function sayPark() {
   root.style.setProperty("--mark", color(state.park));
+  get("key").hidden = state.park >= 0;
   document.querySelectorAll("#parks button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.park === state.park)));
   const come = arrivals(series[state.park + 1]);
   [...get("bars").children].forEach((bar, i) => {
@@ -174,11 +175,17 @@ function layout() {
   blocks = (tale?.on ? [head, say] : [head, say, tools, box("find")]).filter(b => b.width).map(b => [b.left - 6, b.top - 4, b.right + 6, b.bottom + 4]);
   room = [8, head.bottom, W - 8, deck.top - 4];
 }
+// A park or the chosen town keeps its name behind a low step, and loses it only behind a real wall.
+function spotOn([x, y], firm) {
+  const p = view.project(x, y);
+  if (firm && p.behind) p.behind = view.project(x, y, 25).behind;
+  return p;
+}
 function label() {
   if (!tags) return;
   const a = view.project(0, 0), b = view.project(60, 0), scale = Math.hypot(a.x - b.x, a.y - b.y) / 60;
   const five = times();
-  tags.draw((x, y) => view.project(x, y), room, blocks, o => {
+  tags.draw(spotOn, room, blocks, o => {
     if (o.kind === "here") { const p = spot(); if (!p) return null; o.at = [p]; return 0; }
     if (o.kind.startsWith("park")) return state.park < 0 || five ? 1 : +o.data.park === state.park ? 1 : 3;
     if (o.hour) return state.hours && !five ? 2 + o.hour / 10 : null;
@@ -189,8 +196,8 @@ function label() {
 }
 function nameAll() {
   const center = name => land.origins.find(o => o.park === name).xy, list = [];
-  list.push({ id: "here", kind: "here", text: "", at: [], dot: true, firm: true });
-  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [center(name)], dot: true, firm: true, data: { park: k } }));
+  list.push({ id: "here", kind: "here", text: "", at: [], firm: true });
+  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [center(name)], firm: true, data: { park: k } }));
   for (const h of [2, 3, 4]) list.push({ id: `h${h}`, kind: "hour", hour: h, text: `${h} h`, at: [], sides: ["over"], clear: 14 });
   towns.forEach((t, i) => list.push({ id: t.name, kind: "town", town: i, people: t.people, main: MAIN.indexOf(t.name), text: t.name, at: [[t.x, t.y]], dot: true, clear: 5, data: { town: i } }));
   for (const [name, lat, lon] of BEYOND) list.push({ id: name, kind: "town beyond", people: 0, main: 20, text: name, at: [albers(lat, lon)], dot: true, clear: 5 });
@@ -251,57 +258,37 @@ function timeline() {
   input.oninput = () => { halt(); setMinutes(+input.value); };
 }
 
+// The scene turns, moves and zooms by itself. A short touch without a drag is a choice.
 function gestures() {
-  const map = get("map"), canvas = map.querySelector("canvas"), down = new Map();
-  let moved = 0, began = 0, touches = 0;
+  const map = get("map"), canvas = map.querySelector("canvas"), down = new Set();
+  let from = null;
   map.addEventListener("pointerdown", event => {
-    if (event.pointerType === "mouse" && event.button > 2) return;
-    if (!down.size) { moved = 0; began = event.timeStamp; touches = 0; }
-    down.set(event.pointerId, [event.clientX, event.clientY]);
-    touches = Math.max(touches, down.size);
-    map.setPointerCapture(event.pointerId);
-    down.target = event.target;
-    canvas.focus({ preventScroll: true });
-    event.preventDefault();
-  });
-  map.addEventListener("pointermove", event => {
-    const was = down.get(event.pointerId);
-    if (!was) return;
-    const dx = event.clientX - was[0], dy = event.clientY - was[1];
-    if (down.size === 1) {
-      moved += Math.hypot(dx, dy);
-      if (moved > 5) (event.shiftKey || event.buttons & 6 ? view.pan : view.turn)(dx, dy);
-    } else {
-      const other = [...down].find(([id]) => id !== event.pointerId)[1], gap = p => Math.hypot(p[0] - other[0], p[1] - other[1]);
-      view.zoom(gap([event.clientX, event.clientY]) / Math.max(20, gap(was)));
-      view.pan(dx / 2, dy / 2);
-      moved = 99;
-    }
-    down.set(event.pointerId, [event.clientX, event.clientY]);
+    down.add(event.pointerId);
+    from = down.size === 1 && !event.button ? [event.clientX, event.clientY, event.timeStamp] : null;
   });
   const up = event => {
-    if (!down.delete(event.pointerId) || down.size || event.type === "pointercancel") return;
-    if (moved > 5 || touches > 1 || event.button || event.timeStamp - began > 600) return;
-    tap(down.target, event.clientX, event.clientY);
+    down.delete(event.pointerId);
+    if (event.type === "pointerup" && from && event.timeStamp - from[2] < 600 && Math.hypot(event.clientX - from[0], event.clientY - from[1]) < 7) tap(event.clientX, event.clientY);
+    from = null;
   };
   map.addEventListener("pointerup", up);
   map.addEventListener("pointercancel", up);
-  map.addEventListener("contextmenu", event => event.preventDefault());
-  map.addEventListener("wheel", event => { event.preventDefault(); view.zoom(Math.exp(-event.deltaY * (event.ctrlKey ? .01 : .0016))); }, { passive: false });
+  map.addEventListener("pointermove", event => { if (!down.size && event.pointerType === "mouse") canvas.style.cursor = tags.at(event.clientX, event.clientY)?.data ? "pointer" : ""; });
   canvas.addEventListener("keydown", event => {
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-    if (by) (event.shiftKey ? view.pan : view.turn)(by[0] * 40, by[1] * 30);
-    else if (event.key === "+" || event.key === "=") view.zoom(1.25);
-    else if (event.key === "-") view.zoom(.8);
+    if (by && event.shiftKey) view.pan(by[0] * 60, by[1] * -60);
+    else if (by) view.turn(by[0] * 12, by[1] * -6);
+    else if (event.key === "+" || event.key === "=") view.zoom(.8);
+    else if (event.key === "-") view.zoom(1.25);
     else if (event.key === "Home") view.reset();
     else return;
     event.preventDefault();
   });
 }
-function tap(target, x, y) {
-  const name = target.closest?.("[data-park], [data-town]");
-  if (name?.dataset.park) return setPark(+name.dataset.park === state.park ? -1 : +name.dataset.park);
-  if (name) return setPlace(+name.dataset.town);
+function tap(x, y) {
+  const name = tags.at(x, y)?.data;
+  if (name?.park !== undefined) return setPark(name.park === state.park ? -1 : name.park);
+  if (name) return setPlace(name.town);
   const at = view.pick(x, y);
   if (!at) return;
   const near = nearest(towns, at), t = land.times(...at);
@@ -317,11 +304,12 @@ function wire() {
     b.onclick = () => setPark(k);
     return b;
   }));
+  get("swatches").append(...land.parks.map((_, k) => make("i", { textContent: k + 1 })));
   get("play").onclick = play;
   get("hours").onclick = () => setShape(true);
   get("ground").onclick = () => setShape(false);
-  get("in").onclick = () => view.zoom(1.4);
-  get("out").onclick = () => view.zoom(1 / 1.4);
+  get("in").onclick = () => view.zoom(.7);
+  get("out").onclick = () => view.zoom(1 / .7);
   get("reset").onclick = () => view.reset();
   get("about").onclick = () => { halt(); get("details").showModal(); };
   get("close").onclick = () => get("details").close();
