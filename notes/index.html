@@ -36,9 +36,7 @@
 
     <main id="main" class="page notes-page">
       <section class="page-heading">
-        <p class="eyebrow">Writing</p>
         <h1>Notes</h1>
-        <p>Method write-ups, data checks, and lessons from building maps and GIS applications—plus an <a href="/feed.xml">RSS feed</a> if you follow along in a reader.</p>
       </section>
 
       <div class="map-search" hidden>
@@ -47,229 +45,134 @@
         <span role="status"></span>
       </div>
 
-      <nav class="section-nav" aria-label="Note subjects"><a href="#start-here">Start here</a><a href="#topics">Topics</a><a href="#project-notes">Methods &amp; lessons</a><a href="#map-challenge-2026">2026 challenge</a><a href="#map-challenge-2024">2024 challenge</a><a href="/projects/">All projects</a></nav>
-
-      <section class="fa-start" id="start-here" aria-labelledby="start-here-title">
-        <h2 id="start-here-title">Start here</h2>
-        <ul class="fa-start-list">
-          <li><a href="/notes/white-rim-sunrise-skyline/">Reading First Light Off a DEM</a><span>Predicting when the sun clears a desert rim in ArcGIS Pro, checked against a known landmark first.</span></li>
-          <li><a href="/notes/canyon-overlook-trail-viewshed/">What the Canyon Overlook Trail Sees</a><span>Along Zion&rsquo;s Canyon Overlook Trail, nearly half of the visible ground doesn&rsquo;t open up until the last 15 meters.</span></li>
-          <li><a href="/notes/utah-water-dashboard-rebuild/">One place to see the water in the West</a><span>How Western Water Dashboard pulls reservoir storage, snowpack, and drought across eleven states into one daily-refreshed app.</span></li>
-          <li><a href="/notes/millcreek-property-lookup/">Millcreek Property Lookup</a><span>Returning zoning, flood hazard, and district facts as plain text—no map panning required.</span></li>
-          <li><a href="/notes/agentic-ai-lessons/">No test goes red on a misleading name</a><span>Four real mistakes from building a GIS dashboard with AI coding agents, all of which passed the automated tests.</span></li>
-          <li><a href="/notes/subway-gaussian-splat/">The Subway as a Gaussian Splat</a><span>Turning GoPro and phone footage of Zion&rsquo;s Subway into a 3D splat—and asking where photogrammetry stops being a map.</span></li>
-        </ul>
-      </section>
-
-      <section class="fa-start" id="recent-writing" aria-labelledby="recent-writing-title">
-        <h2 id="recent-writing-title">Recent writing</h2>
-        <ul class="fa-start-list">
-          <li><a href="/notes/salt-lake-county-year-built/">Salt Lake County in eight pigments</a><span><time datetime="2026-12-23">December 23, 2026</time></span></li>
-          <li><a href="/notes/four-boundaries-on-one-map/">Four boundaries on one map</a><span><time datetime="2026-12-23">December 23, 2026</time></span></li>
-          <li><a href="/notes/south-for-the-winter/">South for the winter</a><span><time datetime="2026-12-22">December 22, 2026</time></span></li>
-          <li><a href="/notes/where-utah-gets-dark/">Where Utah gets dark</a><span><time datetime="2026-12-21">December 21, 2026</time></span></li>
-          <li><a href="/notes/wasatch-avalanche-paths/">Avalanche Paths on the Road to Alta</a><span><time datetime="2026-12-21">December 21, 2026</time></span></li>
-        </ul>
-        <p><a href="/feed.xml">Subscribe via RSS</a></p>
-      </section>
-
-      <section class="fa-topics" id="topics" aria-labelledby="topics-title">
-        <h2 id="topics-title">Browse by topic</h2>
-        <div class="fa-topic-grid">
-          <div>
-            <h3>Water</h3>
-            <ul>
-              <li><a href="/notes/utah-water-dashboard-rebuild/">Western Water Dashboard</a></li>
-              <li><a href="/notes/where-utah-raindrops-end-up/">Where a raindrop in Utah ends up</a></li>
-              <li><a href="/notes/western-reservoir-absences/">The reservoirs the dashboard does not show</a></li>
-              <li><a href="/notes/great-salt-lake-at-4198-feet/">Great Salt Lake at 4,198 feet</a></li>
-              <li><a href="/notes/great-salt-lake-1847-to-2025/">Great Salt Lake, 1847 to 2025</a></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Terrain and light</h3>
-            <ul>
-              <li><a href="/notes/where-utah-gets-dark/">Where Utah gets dark</a></li>
-              <li><a href="/notes/white-rim-sunrise-skyline/">Reading first light off a DEM</a></li>
-              <li><a href="/notes/canyon-overlook-trail-viewshed/">What the Canyon Overlook Trail sees</a></li>
-              <li><a href="/notes/left-fork-light-and-dark/">Sun and shade on the walk to the Subway</a></li>
-              <li><a href="/notes/exposure-around-moab/">Exposure around Moab</a></li>
-              <li><a href="/notes/wasatch-avalanche-paths/">Avalanche paths on the road to Alta</a></li>
-              <li><a href="/notes/south-for-the-winter/">South for the winter</a></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Civic GIS</h3>
-            <ul>
-              <li><a href="/notes/millcreek-planning-map/">Millcreek Planning Map</a></li>
-              <li><a href="/notes/millcreek-property-lookup/">Millcreek Property Lookup</a></li>
-              <li><a href="/notes/sidewalk-trails-master-plan/">Sidewalk &amp; Trails Master Plan</a></li>
-              <li><a href="/notes/millcreek-redistricting/">Millcreek Redistricting</a></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Methods and AI</h3>
-            <ul>
-              <li><a href="/notes/agentic-ai-lessons/">No test goes red on a misleading name</a></li>
-              <li><a href="/notes/beneath-japan-one-prompt/">One prompt, six maps of Japan</a></li>
-              <li><a href="/notes/four-boundaries-on-one-map/">Four boundaries on one map</a></li>
-              <li><a href="/notes/polygon-neighbor-coloring/">Keeping neighboring polygons apart</a></li>
-              <li><a href="/notes/subway-gaussian-splat/">The Subway as a Gaussian splat</a></li>
-            </ul>
-          </div>
-        </div>
-        <p><a href="/atlas/">Open the field atlas</a> for three Utah terrain studies collected on one page.</p>
-      </section>
+      <nav class="section-nav" aria-label="Note subjects"><a href="#project-notes">Projects &amp; methods</a><a href="#map-challenge-2026">2026 challenge</a><a href="#map-challenge-2024">2024 challenge</a><a href="/feed.xml">RSS feed</a></nav>
 
       <div class="note-group">
       <div class="section-heading project-stack-heading" id="project-notes">
-        <p class="eyebrow">Methods and lessons</p>
-        <h2>Building maps and applications</h2>
-        <p>Municipal GIS work for local government alongside personal maps, films, and applications built on public data.</p>
+        <h2>Projects &amp; methods</h2>
       </div>
 
       <div class="note-list">
-        <article class="note-entry" id="salt-lake-county-year-built">
-          <p class="project-meta">Personal Project | Cartography and spatial statistics</p>
+        <article class="note-entry" id="salt-lake-county-year-built" data-keywords="Personal Project Cartography and spatial statistics">
           <h3><a href="/notes/salt-lake-county-year-built/">Salt Lake County in eight pigments</a></h3>
           <p>A watercolor print of every building footprint in Salt Lake County, in eight eras that come from where people were building.</p>
-          <p class="project-meta"><time datetime="2026-12-23">December 23, 2026</time></p>
+          <time datetime="2026-12-23">December 23, 2026</time>
         </article>
 
-        <article class="note-entry" id="four-boundaries-on-one-map">
-          <p class="project-meta">Personal Project | Advanced cartography</p>
+        <article class="note-entry" id="four-boundaries-on-one-map" data-keywords="Personal Project Advanced cartography">
           <h3><a href="/notes/four-boundaries-on-one-map/">Four boundaries on one map</a></h3>
           <p>Two print maps of Bears Ears and Grand Staircase-Escalante, with close-ups of the boundaries, labels, callouts and legends.</p>
-          <p class="project-meta"><time datetime="2026-12-23">December 23, 2026</time></p>
+          <time datetime="2026-12-23">December 23, 2026</time>
         </article>
 
-        <article class="note-entry" id="south-for-the-winter">
-          <p class="project-meta">Personal Project | 3D map and film</p>
+        <article class="note-entry" id="south-for-the-winter" data-keywords="Personal Project 3D map and film">
           <h3><a href="/notes/south-for-the-winter/">South for the winter</a></h3>
           <p>A 2024 map of mule deer corridors rebuilt in 3D, with 280 tracked trips, a deer built in code, and the fence along US 89.</p>
-          <p class="project-meta"><time datetime="2026-12-22">December 22, 2026</time></p>
+          <time datetime="2026-12-22">December 22, 2026</time>
         </article>
 
-        <article class="note-entry" id="where-utah-gets-dark">
-          <p class="project-meta">Personal Project | Night sky</p>
+        <article class="note-entry" id="where-utah-gets-dark" data-keywords="Personal Project Night sky">
           <h3><a href="/notes/where-utah-gets-dark/">Where Utah gets dark</a></h3>
           <p>A print, a 3D scene and a silent film of the town light at 28 certified dark-sky places, with checks against measurements and photos.</p>
-          <p class="project-meta"><time datetime="2026-12-21">December 21, 2026</time></p>
+          <time datetime="2026-12-21">December 21, 2026</time>
         </article>
 
-        <article class="note-entry" id="wasatch-avalanche-paths">
-          <p class="project-meta">Personal Project | 3D map and film</p>
+        <article class="note-entry" id="wasatch-avalanche-paths" data-keywords="Personal Project 3D map and film">
           <h3><a href="/notes/wasatch-avalanche-paths/">Avalanche Paths on the Road to Alta</a></h3>
           <p>A 30-second film of the 3D Wasatch avalanche map, and how much of the drive up Little Cottonwood Canyon lies inside a mapped path.</p>
-          <p class="project-meta"><time datetime="2026-12-21">December 21, 2026</time></p>
+          <time datetime="2026-12-21">December 21, 2026</time>
         </article>
 
-        <article class="note-entry" id="great-salt-lake-1847-to-2025">
-          <p class="project-meta">Personal Project | Relief map film</p>
+        <article class="note-entry" id="great-salt-lake-1847-to-2025" data-keywords="Personal Project Relief map film">
           <h3><a href="/notes/great-salt-lake-1847-to-2025/">Great Salt Lake, 1847 to 2025</a></h3>
           <p>A film of the lake level for 178 years on a relief model of the basin, with the data, style and render steps.</p>
-          <p class="project-meta"><time datetime="2026-12-19">December 19, 2026</time></p>
+          <time datetime="2026-12-19">December 19, 2026</time>
         </article>
 
-        <article class="note-entry" id="the-lines-moved-too">
-          <p class="project-meta">Personal Project | Census and land cover</p>
+        <article class="note-entry" id="the-lines-moved-too" data-keywords="Personal Project Census and land cover">
           <h3><a href="/notes/the-lines-moved-too/">The Lines Moved Too</a></h3>
           <p>Sixty years of growth in Salt Lake County, in 3D and interactive maps. The census lines changed too, so each finding is tested two ways. The <a href="/notes/the-lines-moved-too/paper/">full working paper</a> is included.</p>
-          <p class="project-meta"><time datetime="2026-12-16">December 16, 2026</time></p>
+          <time datetime="2026-12-16">December 16, 2026</time>
         </article>
 
-        <article class="note-entry" id="salt-lake-county-traffic-flow">
-          <p class="project-meta">GIS Day 2026 | Personal project</p>
+        <article class="note-entry" id="salt-lake-county-traffic-flow" data-keywords="GIS Day 2026 Personal project">
           <h3><a href="/notes/salt-lake-county-traffic-flow/">Traffic Flow on Salt Lake County's State Highways</a></h3>
           <p>A print map of 2025 annual average daily traffic on state highways. Line width shows the traffic on each count section, in six classes.</p>
-          <p class="project-meta"><time datetime="2026-11-18">November 18, 2026</time></p>
+          <time datetime="2026-11-18">November 18, 2026</time>
         </article>
 
-        <article class="note-entry" id="white-rim-sunrise-skyline">
-          <p class="project-meta">Personal Project | GIS and photography</p>
+        <article class="note-entry" id="white-rim-sunrise-skyline" data-keywords="Personal Project GIS and photography">
           <h3><a href="/notes/white-rim-sunrise-skyline/">Reading First Light Off a DEM</a></h3>
           <p>An ArcGIS Pro method for predicting when the sun clears a desert rim. At a White Rim camp, the rim delayed first light by about 26 minutes.</p>
-          <p class="project-meta"><time datetime="2026-11-09">November 9, 2026</time></p>
+          <time datetime="2026-11-09">November 9, 2026</time>
         </article>
 
-        <article class="note-entry" id="ugem-hub">
-          <p class="project-meta">Utah | Emergency management GIS</p>
+        <article class="note-entry" id="ugem-hub" data-keywords="Utah Emergency management GIS">
           <h3><a href="/notes/ugem-hub/">UGEM Hub</a></h3>
           <p>The emergency management GIS site for Utah. Placeholder pages became working guides, and every page and link was checked.</p>
-          <p class="project-meta"><time datetime="2026-11-03">November 3, 2026</time></p>
+          <time datetime="2026-11-03">November 3, 2026</time>
         </article>
 
-        <article class="note-entry" id="utah-water-dashboard-rebuild">
-          <p class="project-meta">Personal Project | 2026</p>
-          <h3><a href="/notes/utah-water-dashboard-rebuild/">One place to see the water in the West</a></h3>
-          <p>Reservoir storage, mountain snow, and drought for eleven western states, in one ArcGIS application. Artificial intelligence (AI) agents did most of the work under written rules.</p>
-          <p class="project-meta"><time datetime="2026-08-17">August 17, 2026</time></p>
-        </article>
-
-        <article class="note-entry" id="agentic-ai-lessons">
-          <p class="project-meta">Personal Project | 2026</p>
-          <h3><a href="/notes/agentic-ai-lessons/">No test goes red on a misleading name</a></h3>
-          <p>Four failures from building a GIS application with AI agents. The code was good. The bugs were about meaning, and the tests stayed green.</p>
-          <p class="project-meta"><time datetime="2026-08-24">August 24, 2026</time></p>
-        </article>
-
-        <article class="note-entry" id="millcreek-planning-map">
-          <p class="project-meta">Millcreek, Utah | Web GIS</p>
+        <article class="note-entry" id="millcreek-planning-map" data-keywords="Millcreek, Utah Web GIS">
           <h3><a href="/notes/millcreek-planning-map/">Millcreek Planning Map</a></h3>
           <p>The public planning and zoning map, rebuilt on the ArcGIS Maps SDK for JavaScript with Nearmap imagery.</p>
-          <p class="project-meta"><time datetime="2026-09-21">September 21, 2026</time></p>
+          <time datetime="2026-09-21">September 21, 2026</time>
         </article>
 
-        <article class="note-entry" id="millcreek-property-lookup">
-          <p class="project-meta">Millcreek, Utah | Accessible web GIS</p>
+        <article class="note-entry" id="millcreek-property-lookup" data-keywords="Millcreek, Utah Accessible web GIS">
           <h3><a href="/notes/millcreek-property-lookup/">Millcreek Property Lookup</a></h3>
           <p>Zoning, hazard, and district facts for a property, as text. No map, mouse, or vision needed.</p>
-          <p class="project-meta"><time datetime="2026-09-21">September 21, 2026</time></p>
+          <time datetime="2026-09-21">September 21, 2026</time>
         </article>
 
-        <article class="note-entry" id="sidewalk-trails-master-plan">
-          <p class="project-meta">Millcreek, Utah | Esri UC Map Gallery Finalist 2026</p>
+        <article class="note-entry" id="agentic-ai-lessons" data-keywords="Personal Project 2026">
+          <h3><a href="/notes/agentic-ai-lessons/">No test goes red on a misleading name</a></h3>
+          <p>Four failures from building a GIS application with AI agents. The code was good. The bugs were about meaning, and the tests stayed green.</p>
+          <time datetime="2026-08-24">August 24, 2026</time>
+        </article>
+
+        <article class="note-entry" id="utah-water-dashboard-rebuild" data-keywords="Personal Project 2026">
+          <h3><a href="/notes/utah-water-dashboard-rebuild/">One place to see the water in the West</a></h3>
+          <p>Reservoir storage, mountain snow, and drought for eleven western states, in one ArcGIS application. Artificial intelligence (AI) agents did most of the work under written rules.</p>
+          <time datetime="2026-08-17">August 17, 2026</time>
+        </article>
+
+        <article class="note-entry" id="sidewalk-trails-master-plan" data-keywords="Millcreek, Utah Esri UC Map Gallery Finalist 2026">
           <h3><a href="/notes/sidewalk-trails-master-plan/">Sidewalk &amp; Trails Master Plan</a></h3>
           <p>A city-wide plan that turns sidewalk gaps into a connected trail network.</p>
-          <p class="project-meta"><time datetime="2026-08-07">August 7, 2026</time></p>
+          <time datetime="2026-08-07">August 7, 2026</time>
         </article>
 
-        <article class="note-entry" id="future-land-use-millcreek">
-          <p class="project-meta">Millcreek, Utah | Esri UC Map Gallery Finalist 2025</p>
+        <article class="note-entry" id="utah-reservoir-dashboard" data-keywords="Personal Project 2026 Earlier version">
+          <h3><a href="/notes/utah-reservoir-dashboard/">One drought dashboard, two WebGL renderers</a></h3>
+          <p>The first version of the water dashboard, built twice to compare a commercial renderer with an open-source one.</p>
+          <time datetime="2026-08-03">August 3, 2026</time>
+        </article>
+
+        <article class="note-entry" id="millcreek-redistricting" data-keywords="Millcreek, Utah 2020 Census">
+          <h3><a href="/notes/millcreek-redistricting/">Millcreek Redistricting</a></h3>
+          <p>ArcGIS Pro analysis and a public feedback loop, used to redraw the City Council districts.</p>
+          <time datetime="2022-02-18">February 18, 2022</time>
+        </article>
+
+        <article class="note-entry" id="future-land-use-millcreek" data-keywords="Millcreek, Utah Esri UC Map Gallery Finalist 2025">
           <h3><a href="/notes/future-land-use-millcreek/">Future Land Use, Millcreek</a></h3>
           <p>The General Plan land use chapter, made into a map the public can read.</p>
         </article>
 
-        <article class="note-entry" id="millcreek-redistricting">
-          <p class="project-meta">Millcreek, Utah | 2020 Census</p>
-          <h3><a href="/notes/millcreek-redistricting/">Millcreek Redistricting</a></h3>
-          <p>ArcGIS Pro analysis and a public feedback loop, used to redraw the City Council districts.</p>
-          <p class="project-meta"><time datetime="2022-02-18">February 18, 2022</time></p>
-        </article>
-
-        <article class="note-entry" id="wui-boundary-mapping">
-          <p class="project-meta">GIS Policy Work | HB 48 &amp; HB 41</p>
+        <article class="note-entry" id="wui-boundary-mapping" data-keywords="GIS Policy Work HB 48 &amp; HB 41">
           <h3><a href="/notes/wui-boundary-mapping/">WUI Boundary Mapping</a></h3>
           <p>Wildland-Urban Interface boundaries for Utah local governments. The Wildland-Urban Interface is where houses meet wildland fuel.</p>
         </article>
 
-        <article class="note-entry" id="alcohol-spacing-regulations">
-          <p class="project-meta">Millcreek, Utah | Regulatory Mapping</p>
+        <article class="note-entry" id="alcohol-spacing-regulations" data-keywords="Millcreek, Utah Regulatory Mapping">
           <h3><a href="/notes/alcohol-spacing-regulations/">Alcohol Spacing Regulations</a></h3>
           <p>A map and a web application that show where state spacing rules permit an alcohol license.</p>
         </article>
 
-        <article class="note-entry" id="polygon-neighbor-coloring">
-          <p class="project-meta">Open Source | Python &amp; ArcPy</p>
+        <article class="note-entry" id="polygon-neighbor-coloring" data-keywords="Open Source Python &amp; ArcPy">
           <h3><a href="/notes/polygon-neighbor-coloring/">Keeping neighboring polygons apart</a></h3>
           <p>A Python script that gives a different color to each adjacent polygon.</p>
-        </article>
-
-        <article class="note-entry" id="utah-reservoir-dashboard">
-          <p class="project-meta">Personal Project | 2026 | Earlier version</p>
-          <h3><a href="/notes/utah-reservoir-dashboard/">One drought dashboard, two WebGL renderers</a></h3>
-          <p>The first version of the water dashboard, built twice to compare a commercial renderer with an open-source one.</p>
-          <p class="project-meta"><time datetime="2026-08-03">August 3, 2026</time></p>
         </article>
       </div>
 
@@ -277,218 +180,190 @@
 
       <div class="note-group">
       <div class="section-heading project-stack-heading" id="map-challenge-2026">
-        <p class="eyebrow">30 Day Map Challenge, 2026</p>
-        <h2>30 Day Map Challenge</h2>
-        <p>The data and method behind each map in the 2026 challenge.</p>
+        <h2>2026 30 Day Map Challenge</h2>
       </div>
 
       <details class="fa-collection" open data-archive-for="map-challenge-2026">
-      <summary>30 notes, November 1 to 30, 2026</summary>
+      <summary>30 notes</summary>
       <div class="note-list">
-        <article class="note-entry" id="western-reservoir-storage">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 1: Points, with a bonus map</p>
+        <article class="note-entry" id="western-reservoir-storage" data-keywords="30 Day Map Challenge 2026 Day 1: Points, with a bonus map">
           <h3><a href="/notes/western-reservoir-storage/">Western Reservoir Storage</a></h3>
           <p>Monthly reservoir storage, replayed over the Western Water Dashboard’s ArcGIS basemap.</p>
-          <p class="project-meta"><time datetime="2026-11-01">November 1, 2026</time></p>
+          <time datetime="2026-11-01">Day 1: Points</time>
         </article>
 
-        <article class="note-entry" id="two-lakes-two-river-systems">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 2: Lines</p>
+        <article class="note-entry" id="two-lakes-two-river-systems" data-keywords="30 Day Map Challenge 2026 Day 2: Lines">
           <h3><a href="/notes/two-lakes-two-river-systems/">Two Lakes, Two River Systems</a></h3>
           <p>Two lakes as lines, then two river systems drawn as lines instead of maps.</p>
-          <p class="project-meta"><time datetime="2026-11-02">November 2, 2026</time></p>
+          <time datetime="2026-11-02">Day 2: Lines</time>
         </article>
 
-        <article class="note-entry" id="drought-in-western-basins">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 3: Polygons</p>
+        <article class="note-entry" id="drought-in-western-basins" data-keywords="30 Day Map Challenge 2026 Day 3: Polygons">
           <h3><a href="/notes/drought-in-western-basins/">Drought in 75 Western Basins</a></h3>
           <p>The weekly drought map across western drainage basins, then ten years of drought, basin by basin.</p>
-          <p class="project-meta"><time datetime="2026-11-03">November 3, 2026</time></p>
+          <time datetime="2026-11-03">Day 3: Polygons</time>
         </article>
 
-        <article class="note-entry" id="utah-wildfire-starts-by-cause">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 4: Clusters</p>
+        <article class="note-entry" id="utah-wildfire-starts-by-cause" data-keywords="30 Day Map Challenge 2026 Day 4: Clusters">
           <h3><a href="/notes/utah-wildfire-starts-by-cause/">Utah Wildfire Starts by Cause</a></h3>
           <p>Natural and human-caused wildfire starts in Utah, as dots, as density, and on one combined map.</p>
-          <p class="project-meta"><time datetime="2026-11-04">November 4, 2026</time></p>
+          <time datetime="2026-11-04">Day 4: Clusters</time>
         </article>
 
-        <article class="note-entry" id="canyon-overlook-trail-viewshed">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 5: Sight, with a bonus map</p>
+        <article class="note-entry" id="canyon-overlook-trail-viewshed" data-keywords="30 Day Map Challenge 2026 Day 5: Sight, with a bonus map">
           <h3><a href="/notes/canyon-overlook-trail-viewshed/">What the Canyon Overlook Trail Sees</a></h3>
           <p>A modeled walk along Zion’s Canyon Overlook Trail. Nearly half the visible ground first appears in the final 15 m.</p>
-          <p class="project-meta"><time datetime="2026-11-05">November 5, 2026</time></p>
+          <time datetime="2026-11-05">Day 5: Sight</time>
         </article>
 
-        <article class="note-entry" id="holmes-zion-panorama">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 6: Vintage</p>
+        <article class="note-entry" id="holmes-zion-panorama" data-keywords="30 Day Map Challenge 2026 Day 6: Vintage">
           <h3><a href="/notes/holmes-zion-panorama/">Holmes's 1882 Zion Panorama, Redrawn</a></h3>
           <p>W. H. Holmes's 1882 panorama of Zion, matched to today's elevation data and drawn again in his hatching.</p>
-          <p class="project-meta"><time datetime="2026-11-06">November 6, 2026</time></p>
+          <time datetime="2026-11-06">Day 6: Vintage</time>
         </article>
 
-        <article class="note-entry" id="wasatch-front-walk-to-transit">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 7: 10 minute map</p>
+        <article class="note-entry" id="wasatch-front-walk-to-transit" data-keywords="30 Day Map Challenge 2026 Day 7: 10 minute map">
           <h3><a href="/notes/wasatch-front-walk-to-transit/">A 10-Minute Walk to Transit on the Wasatch Front</a></h3>
           <p>A model of walking access to scheduled transit, using 2020 Census counts and weekday midday service in four Wasatch Front counties.</p>
-          <p class="project-meta"><time datetime="2026-11-07">November 7, 2026</time></p>
+          <time datetime="2026-11-07">Day 7: 10 minute map</time>
         </article>
 
-        <article class="note-entry" id="great-salt-lake-at-4198-feet">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 8: Utopia</p>
+        <article class="note-entry" id="great-salt-lake-at-4198-feet" data-keywords="30 Day Map Challenge 2026 Day 8: Utopia">
           <h3><a href="/notes/great-salt-lake-at-4198-feet/">Great Salt Lake at 4,198 Feet</a></h3>
           <p>Great Salt Lake flooded to 4,198 feet on the U.S. Geological Survey (USGS) lake model, the low end of the range the Strike Team calls healthy.</p>
-          <p class="project-meta"><time datetime="2026-11-08">November 8, 2026</time></p>
+          <time datetime="2026-11-08">Day 8: Utopia</time>
         </article>
 
-        <article class="note-entry" id="utah-urban-and-rural">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 9: Urban-rural, with a bonus map</p>
+        <article class="note-entry" id="utah-urban-and-rural" data-keywords="30 Day Map Challenge 2026 Day 9: Urban-rural, with a bonus map">
           <h3><a href="/notes/utah-urban-and-rural/">Nine in Ten Utahns Live on About 1% of the Land</a></h3>
           <p>Utah's urban and rural land, side by side at one scale, counted from 2020 Census blocks.</p>
-          <p class="project-meta"><time datetime="2026-11-09">November 9, 2026</time></p>
+          <time datetime="2026-11-09">Day 9: Urban-rural</time>
         </article>
 
-        <article class="note-entry" id="beneath-japan-one-prompt">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 10: Prompting</p>
+        <article class="note-entry" id="beneath-japan-one-prompt" data-keywords="30 Day Map Challenge 2026 Day 10: Prompting">
           <h3><a href="/notes/beneath-japan-one-prompt/">One Prompt, Six Maps of Japan</a></h3>
           <p>One prompt, six earthquake posters, and a 30-minute limit for each. Every number held. The text did not.</p>
-          <p class="project-meta"><time datetime="2026-11-10">November 10, 2026</time></p>
+          <time datetime="2026-11-10">Day 10: Prompting</time>
         </article>
 
-        <article class="note-entry" id="beneath-japan-seven-more-maps">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 10: Prompting, part 2</p>
+        <article class="note-entry" id="beneath-japan-seven-more-maps" data-keywords="30 Day Map Challenge 2026 Day 10: Prompting, part 2">
           <h3><a href="/notes/beneath-japan-seven-more-maps/">One Prompt, Seven More Maps of Japan</a></h3>
           <p>Seven more models, one brief, and the same 515 earthquakes. Two runs with nearly the same tokens differed in cost by four times.</p>
-          <p class="project-meta"><time datetime="2026-11-22">November 22, 2026</time></p>
+          <time datetime="2026-11-22">Day 10: Prompting, part 2</time>
         </article>
 
-        <article class="note-entry" id="the-mighty-five-by-decibel">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 11: Senses: Sound, with a bonus map</p>
+        <article class="note-entry" id="the-mighty-five-by-decibel" data-keywords="30 Day Map Challenge 2026 Day 11: Senses: Sound, with a bonus map">
           <h3><a href="/notes/the-mighty-five-by-decibel/">The Mighty Five, by Decibel</a></h3>
           <p>The National Park Service (NPS) sound model compares existing and natural sound across Utah. Five park meters show the share at 6 decibels (dB) or more.</p>
-          <p class="project-meta"><time datetime="2026-11-11">November 11, 2026</time></p>
+          <time datetime="2026-11-11">Day 11: Senses: Sound</time>
         </article>
 
-        <article class="note-entry" id="a-field-guide-to-the-megawatt">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 12: Power</p>
+        <article class="note-entry" id="a-field-guide-to-the-megawatt" data-keywords="30 Day Map Challenge 2026 Day 12: Power">
           <h3><a href="/notes/a-field-guide-to-the-megawatt/">A Field Guide to the Megawatt</a></h3>
           <p>48 Utah solar farms, each scaled to one megawatt at one ground scale. The median footprint is 5.9 acres of panels per megawatt of alternating-current (AC) capacity.</p>
-          <p class="project-meta"><time datetime="2026-11-12">November 12, 2026</time></p>
+          <time datetime="2026-11-12">Day 12: Power</time>
         </article>
 
-        <article class="note-entry" id="utah-park-drive-times">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 13: Interactions</p>
+        <article class="note-entry" id="utah-park-drive-times" data-keywords="30 Day Map Challenge 2026 Day 13: Interactions">
           <h3><a href="/notes/utah-park-drive-times/">Drive Times to Utah's Five National Parks</a></h3>
           <p>An interactive map of drive times from every place in Utah to its five national parks. Within 4 hours 30 minutes, 63% of Utahns can reach all five.</p>
-          <p class="project-meta"><time datetime="2026-11-13">November 13, 2026</time></p>
+          <time datetime="2026-11-13">Day 13: Interactions</time>
         </article>
 
-        <article class="note-entry" id="zion-narrows-lidar">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 14: Borgesian Map</p>
+        <article class="note-entry" id="zion-narrows-lidar" data-keywords="30 Day Map Challenge 2026 Day 14: Borgesian Map">
           <h3><a href="/notes/zion-narrows-lidar/">The Zion Narrows in Lidar</a></h3>
           <p>A view down into the Narrows of Zion National Park, drawn from U.S. Geological Survey (USGS) lidar points. The slot canyon is a maze that you walk in the river.</p>
-          <p class="project-meta"><time datetime="2026-11-14">November 14, 2026</time></p>
+          <time datetime="2026-11-14">Day 14: Borgesian Map</time>
         </article>
 
-        <article class="note-entry" id="western-reservoir-sources">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 15: Inside out</p>
+        <article class="note-entry" id="western-reservoir-sources" data-keywords="30 Day Map Challenge 2026 Day 15: Inside out">
           <h3><a href="/notes/western-reservoir-sources/">Who Measures the West's Reservoirs?</a></h3>
           <p>Nine public sources report the storage of 424 reservoirs in 11 western states. Select a source to light its reservoirs on a 3D map.</p>
-          <p class="project-meta"><time datetime="2026-11-15">November 15, 2026</time></p>
+          <time datetime="2026-11-15">Day 15: Inside out</time>
         </article>
 
-        <article class="note-entry" id="two-years-of-utah">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 16: Collaborative map</p>
+        <article class="note-entry" id="two-years-of-utah" data-keywords="30 Day Map Challenge 2026 Day 16: Collaborative map">
           <h3><a href="/notes/two-years-of-utah/">2 Years of Utah in 136 Photographs</a></h3>
           <p>A Reel of 136 edited Dust &amp; Starlight photographs landing on a map of Utah in the order of their capture dates.</p>
-          <p class="project-meta"><time datetime="2026-11-16">November 16, 2026</time></p>
+          <time datetime="2026-11-16">Day 16: Collaborative map</time>
         </article>
 
-        <article class="note-entry" id="left-fork-light-and-dark">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 17: Light and dark</p>
+        <article class="note-entry" id="left-fork-light-and-dark" data-keywords="30 Day Map Challenge 2026 Day 17: Light and dark">
           <h3><a href="/notes/left-fork-light-and-dark/">Sun and Shade on the Walk to the Subway</a></h3>
           <p>A terrain model of direct sun in the Left Fork of North Creek, Zion National Park, with a GPS track from a hike to the Subway.</p>
-          <p class="project-meta"><time datetime="2026-11-17">November 17, 2026</time></p>
+          <time datetime="2026-11-17">Day 17: Light and dark</time>
         </article>
 
-        <article class="note-entry" id="western-reservoir-absences">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 18: NULL</p>
+        <article class="note-entry" id="western-reservoir-absences" data-keywords="30 Day Map Challenge 2026 Day 18: NULL">
           <h3><a href="/notes/western-reservoir-absences/">The Reservoirs the Dashboard Does Not Show</a></h3>
           <p>151 of the West's 497 reservoirs of 10,000 acre-feet or more are not on the Western Water Dashboard. A map sorts them by kind of absence.</p>
-          <p class="project-meta"><time datetime="2026-11-18">November 18, 2026</time></p>
+          <time datetime="2026-11-18">Day 18: NULL</time>
         </article>
 
-        <article class="note-entry" id="grand-staircase-scent-strata">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 19: Smell</p>
+        <article class="note-entry" id="grand-staircase-scent-strata" data-keywords="30 Day Map Challenge 2026 Day 19: Smell">
           <h3><a href="/notes/grand-staircase-scent-strata/">Scent Strata</a></h3>
           <p>Twelve plant communities of Utah's five national parks on one elevation scale, each with its published smell, under a 3D block of the Grand Staircase colored by plant community.</p>
-          <p class="project-meta"><time datetime="2026-11-19">November 19, 2026</time></p>
+          <time datetime="2026-11-19">Day 19: Smell</time>
         </article>
 
-        <article class="note-entry" id="forty-years-of-ground">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 20: Hexagons</p>
+        <article class="note-entry" id="forty-years-of-ground" data-keywords="30 Day Map Challenge 2026 Day 20: Hexagons">
           <h3><a href="/notes/forty-years-of-ground/">Forty Years of Ground</a></h3>
           <p>Utah's land cover in 1,023 hexagons, 10 miles across, each raised to its mean elevation, with close-ups of six hexagons from 1985 to 2025.</p>
-          <p class="project-meta"><time datetime="2026-11-20">November 20, 2026</time></p>
+          <time datetime="2026-11-20">Day 20: Hexagons</time>
         </article>
 
-        <article class="note-entry" id="utah-ski-runs-rated-and-measured">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 21: OpenStreetMap</p>
+        <article class="note-entry" id="utah-ski-runs-rated-and-measured" data-keywords="30 Day Map Challenge 2026 Day 21: OpenStreetMap">
           <h3><a href="/notes/utah-ski-runs-rated-and-measured/">Utah Ski Runs, Rated and Measured</a></h3>
           <p>One plate for each of 14 Utah ski resorts, from OpenStreetMap's runs and lifts, with each run measured at its steepest 330 feet on USGS elevation.</p>
-          <p class="project-meta"><time datetime="2026-11-21">November 21, 2026</time></p>
+          <time datetime="2026-11-21">Day 21: OpenStreetMap</time>
         </article>
 
-        <article class="note-entry" id="ways-to-flatten-utah">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 22: Projections</p>
+        <article class="note-entry" id="ways-to-flatten-utah" data-keywords="30 Day Map Challenge 2026 Day 22: Projections">
           <h3><a href="/notes/79-ways-to-flatten-utah/">79 Ways to Flatten Utah</a></h3>
           <p>Utah's draft State Plane Coordinate System of 2022 has 79 low-distortion zones, each with its own projection. Two posters map the zones and show how long a mapped mile is against the ground.</p>
-          <p class="project-meta"><time datetime="2026-11-22">November 22, 2026</time></p>
+          <time datetime="2026-11-22">Day 22: Projections</time>
         </article>
 
-        <article class="note-entry" id="utah-fruit-belts">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 23: Taste</p>
+        <article class="note-entry" id="utah-fruit-belts" data-keywords="30 Day Map Challenge 2026 Day 23: Taste">
           <h3><a href="/notes/utah-fruit-belts/">Utah's Fruit Belts</a></h3>
           <p>Utah's two fruit belts and the historic orchards of Fruita in Capitol Reef, mapped field by field on aerial imagery from the state's 2025 water-related land use data.</p>
-          <p class="project-meta"><time datetime="2026-11-23">November 23, 2026</time></p>
+          <time datetime="2026-11-23">Day 23: Taste</time>
         </article>
 
-        <article class="note-entry" id="where-utah-raindrops-end-up">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 24: Network</p>
+        <article class="note-entry" id="where-utah-raindrops-end-up" data-keywords="30 Day Map Challenge 2026 Day 24: Network">
           <h3><a href="/notes/where-utah-raindrops-end-up/">Where a Raindrop in Utah Ends Up</a></h3>
           <p>Every stream in Utah, colored by where its water ends up by the drainage network, with line width by mean annual flow, from the NHDPlus Version 2 stream data.</p>
-          <p class="project-meta"><time datetime="2026-11-24">November 24, 2026</time></p>
-          </article>
+          <time datetime="2026-11-24">Day 24: Network</time>
+        </article>
 
-        <article class="note-entry" id="subway-gaussian-splat">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 25: Is this a map?</p>
+        <article class="note-entry" id="subway-gaussian-splat" data-keywords="30 Day Map Challenge 2026 Day 25: Is this a map?">
           <h3><a href="/notes/subway-gaussian-splat/">The Subway as a Gaussian Splat</a></h3>
           <p>Eighty seconds of GoPro video from the Subway in Zion National Park, rebuilt as a gaussian splat, mapped from a bird's-eye view, and open to explore in 3D.</p>
-          <p class="project-meta"><time datetime="2026-11-25">November 25, 2026</time></p>
+          <time datetime="2026-11-25">Day 25: Is this a map?</time>
         </article>
-        <article class="note-entry" id="four-rivers-in-relative-elevation">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 26: Water</p>
+
+        <article class="note-entry" id="four-rivers-in-relative-elevation" data-keywords="30 Day Map Challenge 2026 Day 26: Water">
           <h3><a href="/notes/four-rivers-in-relative-elevation/">Four Rivers in Relative Elevation</a></h3>
           <p>Four western rivers show how low ground and old channels emerge when height is measured from the river surface.</p>
-          <p class="project-meta"><time datetime="2026-11-26">November 26, 2026</time></p>
+          <time datetime="2026-11-26">Day 26: Water</time>
         </article>
-        <article class="note-entry" id="shading-the-san-rafael-swell">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 27: New tool</p>
+
+        <article class="note-entry" id="shading-the-san-rafael-swell" data-keywords="30 Day Map Challenge 2026 Day 27: New tool">
           <h3><a href="/notes/shading-the-san-rafael-swell/">Shading the San Rafael Swell</a></h3>
           <p>Eight tests with Eduard Cloud show how nearby terrain changes the shaded relief of the San Rafael Swell.</p>
-          <p class="project-meta"><time datetime="2026-11-27">November 27, 2026</time></p>
+          <time datetime="2026-11-27">Day 27: New tool</time>
         </article>
-        <article class="note-entry" id="exposure-around-moab">
-          <p class="project-meta">30 Day Map Challenge 2026 | Day 28: Feeling</p>
+
+        <article class="note-entry" id="exposure-around-moab" data-keywords="30 Day Map Challenge 2026 Day 28: Feeling">
           <h3><a href="/notes/exposure-around-moab/">Exposure Around Moab</a></h3>
           <p>Five cliff edges near Moab show how far the ground drops within 164 feet of where a person can stand.</p>
-          <p class="project-meta"><time datetime="2026-11-28">November 28, 2026</time></p>
+          <time datetime="2026-11-28">Day 28: Feeling</time>
         </article>
-        <article class="note-entry" id="utah-five-parks-one-brief">
-          <p class="project-meta">30 Day Map Challenge 2026 | Days 29 and 30: Raster; Pen &amp; paper</p>
+
+        <article class="note-entry" id="utah-five-parks-one-brief" data-keywords="30 Day Map Challenge 2026 Days 29 and 30: Raster; Pen &amp; paper">
           <h3><a href="/notes/utah-five-parks-one-brief/">The Last Two Days: Six Palettes and Five Drawn Maps of Utah</a></h3>
           <p>Day 29 tests six color ramps on one shaded relief of Utah. For Day 30, five AI models drew the same map of Utah’s five national parks from one brief.</p>
-          <p class="project-meta"><time datetime="2026-11-30">November 30, 2026</time></p>
+          <time datetime="2026-11-30">Days 29 and 30: Raster; Pen &amp; paper</time>
         </article>
       </div>
       </details>
@@ -497,96 +372,82 @@
 
       <div class="note-group">
       <div class="section-heading project-stack-heading" id="map-challenge-2024">
-        <p class="eyebrow">30 Day Map Challenge, 2024</p>
-        <h2>Selected maps from the 2024 30 Day Map Challenge</h2>
-        <p>Twelve Utah maps, each made for one daily theme of the 2024 challenge.</p>
+        <h2>2024 30 Day Map Challenge</h2>
       </div>
 
       <details class="fa-collection" open data-archive-for="map-challenge-2024">
-      <summary>12 notes, November 2024</summary>
+      <summary>12 notes</summary>
       <div class="note-list">
-        <article class="note-entry" id="utah-dark-sky-points">
-          <p class="project-meta">30 Day Map Challenge 2024 | Points</p>
+        <article class="note-entry" id="utah-dark-sky-points" data-keywords="30 Day Map Challenge 2024 Points">
           <h3><a href="/notes/utah-dark-sky-points/">Utah Dark-Sky Points</a></h3>
           <p>Utah's International Dark-Sky Parks, mapped as points to open the challenge.</p>
-          <p class="project-meta"><time datetime="2024-11-01">November 1, 2024</time></p>
+          <time datetime="2024-11-01">Points</time>
         </article>
 
-        <article class="note-entry" id="utah-scenic-byways">
-          <p class="project-meta">30 Day Map Challenge 2024 | Line Features</p>
+        <article class="note-entry" id="utah-scenic-byways" data-keywords="30 Day Map Challenge 2024 Line Features">
           <h3><a href="/notes/utah-scenic-byways/">Utah Scenic Byways</a></h3>
           <p>All 27 of Utah's Scenic Byways, 1,893.84 miles, individually symbolized with ArcPy.</p>
-          <p class="project-meta"><time datetime="2024-11-02">November 2, 2024</time></p>
+          <time datetime="2024-11-02">Line Features</time>
         </article>
 
-        <article class="note-entry" id="utah-federal-land-ownership">
-          <p class="project-meta">30 Day Map Challenge 2024 | Polygons</p>
+        <article class="note-entry" id="utah-federal-land-ownership" data-keywords="30 Day Map Challenge 2024 Polygons">
           <h3><a href="/notes/utah-federal-land-ownership/">Utah Government Land Ownership</a></h3>
           <p>Government land ownership across Utah, federal and state trust lands, in Esri's "Firefly" style and color-matched to the reference map of the School and Institutional Trust Lands Administration (SITLA).</p>
-          <p class="project-meta"><time datetime="2024-11-03">November 3, 2024</time></p>
+          <time datetime="2024-11-03">Polygons</time>
         </article>
 
-        <article class="note-entry" id="utah-population-hexagons">
-          <p class="project-meta">30 Day Map Challenge 2024 | Hexagons</p>
+        <article class="note-entry" id="utah-population-hexagons" data-keywords="30 Day Map Challenge 2024 Hexagons">
           <h3><a href="/notes/utah-population-hexagons/">Utah Population Hexagons</a></h3>
           <p>Census 2020 population summed into a 50-square-mile hexagon grid, extruded and colored by density so every part of the state compares the same way.</p>
-          <p class="project-meta"><time datetime="2024-11-04">November 4, 2024</time></p>
+          <time datetime="2024-11-04">Hexagons</time>
         </article>
 
-        <article class="note-entry" id="utah-old-spanish-trail">
-          <p class="project-meta">30 Day Map Challenge 2024 | A Journey</p>
+        <article class="note-entry" id="utah-old-spanish-trail" data-keywords="30 Day Map Challenge 2024 A Journey">
           <h3><a href="/notes/utah-old-spanish-trail/">Old Spanish Trail</a></h3>
           <p>The Utah segment of the Old Spanish National Historic Trail, from historic site to historic site.</p>
-          <p class="project-meta"><time datetime="2024-11-05">November 5, 2024</time></p>
+          <time datetime="2024-11-05">A Journey</time>
         </article>
 
-        <article class="note-entry" id="raster-terrain-study">
-          <p class="project-meta">30 Day Map Challenge 2024 | Raster</p>
+        <article class="note-entry" id="raster-terrain-study" data-keywords="30 Day Map Challenge 2024 Raster">
           <h3><a href="/notes/raster-terrain-study/">Raster Terrain Study</a></h3>
           <p>An Imhof-style hillshade of Utah built on Esri's Terrain Service, after John Nelson's modern version of classic relief shading.</p>
-          <p class="project-meta"><time datetime="2024-11-06">November 6, 2024</time></p>
+          <time datetime="2024-11-06">Raster</time>
         </article>
 
-        <article class="note-entry" id="utah-vintage-atlas">
-          <p class="project-meta">30 Day Map Challenge 2024 | Vintage Style</p>
+        <article class="note-entry" id="utah-vintage-atlas" data-keywords="30 Day Map Challenge 2024 Vintage Style">
           <h3><a href="/notes/utah-vintage-atlas/">Vintage Atlas Style</a></h3>
           <p>Utah's urban areas and rivers, styled after an 1854 atlas via Esri's Physical Atlas style.</p>
-          <p class="project-meta"><time datetime="2024-11-07">November 7, 2024</time></p>
+          <time datetime="2024-11-07">Vintage Style</time>
         </article>
 
-        <article class="note-entry" id="utah-localities-hdx">
-          <p class="project-meta">30 Day Map Challenge 2024 | Humanitarian Data Exchange</p>
+        <article class="note-entry" id="utah-localities-hdx" data-keywords="30 Day Map Challenge 2024 Humanitarian Data Exchange">
           <h3><a href="/notes/utah-localities-hdx/">Utah Localities via HDX</a></h3>
           <p>Utah's populated places, built from a global humanitarian locality dataset.</p>
-          <p class="project-meta"><time datetime="2024-11-08">November 8, 2024</time></p>
+          <time datetime="2024-11-08">Humanitarian Data Exchange</time>
         </article>
 
-        <article class="note-entry" id="utah-ai-fictional-map">
-          <p class="project-meta">30 Day Map Challenge 2024 | AI</p>
+        <article class="note-entry" id="utah-ai-fictional-map" data-keywords="30 Day Map Challenge 2024 AI">
           <h3><a href="/notes/utah-ai-fictional-map/">AI-Generated Fictional Map</a></h3>
           <p>A ChatGPT-generated "map" of fictional Utah water resources, kept for what it gets wrong.</p>
-          <p class="project-meta"><time datetime="2024-11-09">November 9, 2024</time></p>
+          <time datetime="2024-11-09">AI</time>
         </article>
 
-        <article class="note-entry" id="utah-counties-pen-paper">
-          <p class="project-meta">30 Day Map Challenge 2024 | Pen &amp; Paper</p>
+        <article class="note-entry" id="utah-counties-pen-paper" data-keywords="30 Day Map Challenge 2024 Pen &amp; Paper">
           <h3><a href="/notes/utah-counties-pen-paper/">Utah Counties, Pen &amp; Paper</a></h3>
           <p>Utah's counties and county seats, styled to look hand-drawn.</p>
-          <p class="project-meta"><time datetime="2024-11-10">November 10, 2024</time></p>
+          <time datetime="2024-11-10">Pen &amp; Paper</time>
         </article>
 
-        <article class="note-entry" id="utah-avalanche-paths">
-          <p class="project-meta">30 Day Map Challenge 2024 | Arctic</p>
+        <article class="note-entry" id="utah-avalanche-paths" data-keywords="30 Day Map Challenge 2024 Arctic">
           <h3><a href="/notes/utah-avalanche-paths/">Avalanche Paths</a></h3>
           <p>A 3D map of avalanche activity in Little Cottonwood Canyon, in cool Arctic colors.</p>
-          <p class="project-meta"><time datetime="2024-11-11">November 11, 2024</time></p>
+          <time datetime="2024-11-11">Arctic</time>
         </article>
 
-        <article class="note-entry" id="utah-time-and-space">
-          <p class="project-meta">30 Day Map Challenge 2024 | Time and Space</p>
+        <article class="note-entry" id="utah-time-and-space" data-keywords="30 Day Map Challenge 2024 Time and Space">
           <h3><a href="/notes/utah-time-and-space/">Utah Time and Space</a></h3>
           <p>Mule deer migration corridors and stopover habitats across the Paunsaugunt Plateau.</p>
-          <p class="project-meta"><time datetime="2024-11-12">November 12, 2024</time></p>
+          <time datetime="2024-11-12">Time and Space</time>
         </article>
       </div>
       </details>

@@ -12,11 +12,11 @@ if (search) {
       const category = group.querySelector("h2").textContent;
       const items = [...group.querySelectorAll(".project-feature, .map-card, .note-entry")].map(item => ({
         item,
-        text: (category + " " + item.textContent).toLowerCase()
+        text: [category, item.textContent, item.dataset.keywords].join(" ").toLowerCase()
       }));
       return { group, details, summary, label: summary?.textContent, items };
     });
-    const browseOnly = document.querySelectorAll(".section-nav, .day-nav, .challenge-film, .fa-start, .fa-topics");
+    const browseOnly = document.querySelectorAll(".section-nav, .day-nav, .challenge-film");
     const savedOpen = new Map();
     let wasActive = false;
 
