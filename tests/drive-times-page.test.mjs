@@ -5,7 +5,7 @@ import { gunzipSync } from "node:zlib";
 import { arrange, steps } from "../projects/utah-park-drive-times-3d/labels.js";
 import { model } from "../projects/utah-park-drive-times-3d/model.js";
 import { beats, player } from "../projects/utah-park-drive-times-3d/story.js";
-import { FIRST, albers, arrivals, clock, finding, fromPlace, minutesOf, nearest, percent, readHash, search, shares, spoken, step, townList, writeHash } from "../projects/utah-park-drive-times-3d/words.js";
+import { FIRST, albers, arrivals, clock, finding, fromPlace, means, minutesOf, nearest, percent, readHash, search, shares, spoken, step, townList, writeHash } from "../projects/utah-park-drive-times-3d/words.js";
 
 const file = path => readFile(new URL("../" + path, import.meta.url));
 const json = async path => JSON.parse(await file(path));
@@ -45,6 +45,16 @@ test("times and findings read well", () => {
   assert.match(say(finding(165, .0014, null)), /fewer than 1% of Utahns/);
   assert.equal(say(fromPlace(270, [90, Infinity, 120, 180, Infinity], "Blanding")), "From Blanding, three of the five parks are within 4 h 30 min.");
   assert.equal(say(fromPlace(60, [90, 120, 120, 180, 200], "Here")), "From Here, the closest park is 1 h 30 min away.");
+});
+
+test("the page says which places are off the raised land", () => {
+  const far = land.origins.filter(o => land.times(...o.xy).some(m => m > 300)).map(o => o.park).sort();
+  assert.deepEqual(far, ["Canyonlands", "Zion"]);
+  for (const name of ["Vernal", "Moab"]) assert.ok(minutesOf(towns[index(name)].times).includes(Infinity), name);
+  assert.ok(html.includes("The Zion and Canyonlands visitor centers are each more than 5 hours from at least one other park"));
+  assert.ok(html.includes(means({ hours: true })));
+  assert.equal(means({ hours: true, name: "Blanding", over: ["Bryce Canyon", "Zion"] }), "Blanding is over 5 h from Bryce Canyon and Zion, so it is on the flat land beside the raised part.");
+  assert.match(means({ hours: true, park: "Zion" }), /time to Zion\. The flat land is over 5 h from it\./);
 });
 
 test("the hash keeps a view and ignores what it can't read", () => {

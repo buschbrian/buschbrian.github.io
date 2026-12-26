@@ -36,6 +36,14 @@ export function fromPlace(m, times, name) {
   return [["From "], ...from, [", the closest park is "], [clock(near), true], [" away."]];
 }
 
+const list = names => names.length < 3 ? names.join(" and ") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+// What height and the lights mean. over: the parks more than 5 hours from the chosen place, which leaves it on the flat land.
+export function means({ hours, park = null, name = null, over = [] }) {
+  if (!hours) return "Height is elevation, exaggerated. Each light is 250 Utahns.";
+  if (over.length) return `${name} is over 5 h from ${over.length === 5 ? "all five parks" : list(over)}, so it is on the flat land beside the raised part.`;
+  return `Height is the time to ${park ?? "the farthest park"}. The flat land is over 5 h from ${park ? "it" : "at least one"}. Each light is 250 Utahns.`;
+}
+
 // A town whose name starts with the words comes first, then one with a later word that does, then any match. Larger towns break ties.
 export function search(towns, text, limit = 6) {
   const q = plain(text);
