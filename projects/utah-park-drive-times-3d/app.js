@@ -165,13 +165,14 @@ function tell(beat, i) {
   if (beat.minutes !== state.minutes) sweep(beat.minutes, still.matches || !beat.sweep ? 0 : beat.sweep);
 }
 function told() {
+  const held = get("tale").contains(document.activeElement);
   halt();
   document.body.classList.remove("telling");
   get("tale").hidden = true;
   setMinutes(Math.round(state.minutes / STEP) * STEP || FIRST.minutes);
   if (!state.hours) setShape(true);
   layout();
-  if (document.activeElement === document.body) get("story").focus({ preventScroll: true });
+  if (held) get("story").focus({ preventScroll: true });
 }
 
 // The part of the window that no card covers goes to the scene, and the cards themselves to the labels.
