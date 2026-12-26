@@ -24,6 +24,20 @@ All were retrieved on December 26, 2026.
 - **People:** U.S. Census Bureau, TIGER/Line 2020 tabulation blocks for Utah with the 2020 count (`POP20`). Public domain. Each block counts at its internal point.
 - **Ground:** USGS 3D Elevation Program (3DEP), from the National Map image service at about 400 m. Public domain.
 
+## How the routes are made
+
+`graph.py` reads motorway through tertiary roads in all eight states, local streets in Utah, and service roads within 3 km of a visitor center. `routes.py` gives each road a speed from its posted limit or its class, slows unpaved roads to 15 mph, and leaves out private roads, locked gates and roads tagged as closed for part of the year. A shortest-time search from each visitor center then finds the road from every town.
+
+The modeled minutes only choose the road. The minutes in the files are the posted 15-minute rings. Against the 443 posted pairs, the modeled time falls inside its ring for 319 and within 5 minutes of it for 423. The largest miss is 10 minutes. Every pair and its list of roads is written to `compare.csv` in the work folder.
+
+## Limits
+
+- The search knows no turn restrictions, traffic or weather. Where two roads take nearly the same time, such as SR 20 and SR 14 between Cedar City and Bryce Canyon, the solve of November 5, 2026 may have used the other one.
+- A route starts at the nearest public road to the town's point and ends on the visitor center's own road, within 50 m of the building.
+- The 37 pairs without a posted time are more than five hours apart. Their lines are drawn, but no number belongs with them.
+- Both directions of a divided highway are drawn as one line in the roads files. State roads shorter than 20 km are left out.
+- California holds only motorway, trunk and primary roads.
+
 ## Run it
 
 Use a work folder outside the repository. It needs about 2 GB.
