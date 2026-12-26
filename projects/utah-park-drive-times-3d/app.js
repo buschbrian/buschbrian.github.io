@@ -10,10 +10,10 @@ const json = url => fetch(url).then(r => { if (!r.ok) throw new Error(`${url}: $
 // Towns outside Utah are only names here. The counts stop at the state line.
 const BEYOND = [["Las Vegas", 36.17, -115.14], ["Grand Junction", 39.064, -108.55], ["Page", 36.914, -111.458]];
 const MAIN = ["Salt Lake City", "Provo", "St. George", "Moab", "Ogden", "Logan", "Vernal", "Cedar City", "Price", "Richfield", "Blanding", "Delta", "Salina", "Kanab", "Green River", "Escalante"];
-const YELLOW = "#f2d15c";
+const RAMP = ["#35507d", "#2b7191", "#22958a", "#5cc07f", "#f2d15c"];
 
 let land, view, series, tags, towns = [], routes = null, state = { ...FIRST }, tale, hourSpots = [], room = [0, 0, 0, 0], blocks = [], moving = 0, saving = 0;
-const color = k => k < 0 ? YELLOW : land.colors[land.parks[k]];
+const color = k => k < 0 ? RAMP[4] : land.colors[land.parks[k]];
 const place = () => state.town !== null ? towns[state.town] : null;
 const spot = () => { const t = place(); return t ? [t.x, t.y] : state.at; };
 const times = () => { const t = place(); return t ? minutesOf(t.times) : state.at ? land.times(...state.at) : null; };
@@ -42,7 +42,8 @@ function sayTime() {
 }
 function sayPark() {
   root.style.setProperty("--mark", color(state.park));
-  get("key").hidden = state.park >= 0;
+  const one = state.park >= 0, swatch = (text, color) => { const i = make("i", { textContent: text }); i.style.background = color; return i; };
+  get("key").replaceChildren(...one ? ["In reach", swatch("", color(state.park)), "Farther", swatch("", "#4a505c")] : ["Parks in reach", make("span", { id: "swatches" }, ...land.parks.map((_, k) => swatch(k + 1, RAMP[k])))]);
   document.querySelectorAll("#parks button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.park === state.park)));
   const come = arrivals(series[state.park + 1]);
   [...get("bars").children].forEach((bar, i) => {
@@ -52,6 +53,9 @@ function sayPark() {
   });
   const field = state.park < 0 ? i => land.reach[4][i] : i => land.at(state.park, i), found = steps(land, field);
   tags?.all.forEach(o => { if (o.hour) o.at = found.get(o.hour); });
+}
+function sayShape() {
+  get("means").textContent = `Height is ${!state.hours ? "elevation, exaggerated" : state.park < 0 ? "the time to the farthest park" : `the time to ${land.parks[state.park]}`}. Lights are Utahns.`;
 }
 function sayPlace() {
   const at = times(), t = place();
@@ -86,6 +90,7 @@ function setPark(k) {
   state.park = k;
   view.setPark(k);
   sayPark();
+  sayShape();
   sayTime();
 }
 function setShape(hours) {
@@ -93,6 +98,7 @@ function setShape(hours) {
   view.setShape(hours ? 1 : 0);
   get("hours").setAttribute("aria-pressed", String(hours));
   get("ground").setAttribute("aria-pressed", String(!hours));
+  sayShape();
   save();
 }
 function setPlace(town, at = null) {
@@ -190,15 +196,16 @@ function label() {
     if (o.kind.startsWith("park")) return state.park < 0 || five ? 1 : +o.data.park === state.park ? 1 : 3;
     if (o.hour) return state.hours && !five ? 2 + o.hour / 10 : null;
     if (o.town === state.town) return null;
-    if (o.main >= 0) return 4 + o.main / 100;
+    if (o.main === 0) return 1.5;
+    if (o.main > 0) return 4 + o.main / 100;
     return scale > 1.9 ? 6 - Math.min(o.people / 3e5, 1) + (scale > 3.4 || o.people > 3e4 ? 0 : 99) : null;
   });
 }
 function nameAll() {
   const center = name => land.origins.find(o => o.park === name).xy, list = [];
   list.push({ id: "here", kind: "here", text: "", at: [], firm: true });
-  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [center(name)], firm: true, data: { park: k } }));
-  for (const h of [2, 3, 4]) list.push({ id: `h${h}`, kind: "hour", hour: h, text: `${h} h`, at: [], sides: ["over"], clear: 14 });
+  land.parks.forEach((name, k) => list.push({ id: name, kind: "park", text: name, color: color(k), at: [center(name)], firm: true, clear: 1, data: { park: k } }));
+  for (const h of [1, 2, 3, 4]) list.push({ id: `h${h}`, kind: "hour", hour: h, text: `${h} h`, at: [], sides: ["over"], clear: 14 });
   towns.forEach((t, i) => list.push({ id: t.name, kind: "town", town: i, people: t.people, main: MAIN.indexOf(t.name), text: t.name, at: [[t.x, t.y]], dot: true, clear: 5, data: { town: i } }));
   for (const [name, lat, lon] of BEYOND) list.push({ id: name, kind: "town beyond", people: 0, main: 20, text: name, at: [albers(lat, lon)], dot: true, clear: 5 });
   get("names").replaceChildren();
@@ -304,7 +311,6 @@ function wire() {
     b.onclick = () => setPark(k);
     return b;
   }));
-  get("swatches").append(...land.parks.map((_, k) => make("i", { textContent: k + 1 })));
   get("play").onclick = play;
   get("hours").onclick = () => setShape(true);
   get("ground").onclick = () => setShape(false);

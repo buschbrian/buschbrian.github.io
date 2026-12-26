@@ -13,13 +13,13 @@ export function arrange(items, room, blocks, last = new Map()) {
   const out = new Map(), taken = [...blocks];
   // The dots that matter most stay clear of every name.
   for (const { firm, points: [p] } of items) if (firm && p && !p.behind) taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5]);
-  const fits = function* ({ id, w, h, clear = 2, sides = AROUND, points }) {
+  const fits = function* ({ id, w, h, clear = 2, sides = AROUND, points, dot }) {
     const was = last.get(id), order = was ? [[was.point, was.side]] : [];
     points.forEach((_, i) => sides.forEach(side => order.push([i, side])));
     for (const [i, side] of order) {
       const p = points[i];
       if (!p || p.behind || p.x < room[0] || p.x > room[2] || p.y < room[1] || p.y > room[3]) continue;
-      if (blocks.some(b => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3])) continue;
+      if ((dot ? taken : blocks).some(b => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3])) continue;
       const [dx, dy] = PLACES[side](w, h), x = p.x + dx, y = p.y + dy;
       if (x < room[0] || y < room[1] || x + w > room[2] || y + h > room[3]) continue;
       const box = [x - clear, y - clear, x + w + clear, y + h + clear];
@@ -32,7 +32,7 @@ export function arrange(items, room, blocks, last = new Map()) {
   const settle = i => {
     if (i === firm.length) return true;
     for (const { box, spot } of fits(firm[i])) {
-      if (++tries > 600) return false;
+      if (++tries > 2000) return false;
       taken.push(box);
       out.set(firm[i].id, spot);
       if (settle(i + 1)) return true;
@@ -49,8 +49,8 @@ export function arrange(items, room, blocks, last = new Map()) {
   return out;
 }
 
-// Where to write "3 h", "4 h" and "5 h": the first cells past that hour, going out from the lowest cell in several directions.
-export function steps(land, field, hours = [2, 3, 4], ways = 16) {
+// Where to write "1 h" to "4 h": the first cells past that hour, going out from the lowest cell in several directions.
+export function steps(land, field, hours = [1, 2, 3, 4], ways = 16) {
   let low = 0;
   for (let i = 1; i < land.n; i++) if (field(i) < field(low)) low = i;
   const [cx, cy] = land.center(low), found = new Map(hours.map(h => [h, []]));
