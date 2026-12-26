@@ -8,7 +8,7 @@ for s in utah nevada arizona colorado new-mexico idaho wyoming; do
 done
 curl -sSfL -o "$1/census/tl_2020_49_tabblock20.zip" "https://www2.census.gov/geo/tiger/TIGER2020/TABBLOCK20/tl_2020_49_tabblock20.zip" &
 # California needs only the main roads in the strip that the time grid reaches.
-curl -sSf -A "map-data-script/1.0" -o "$1/osm/california.osm.xml" --data-urlencode 'data=[out:xml][timeout:180];way["highway"~"^(motorway|trunk|primary)$"](34,-118,38.8,-114.1);(._;>;);out;' https://overpass-api.de/api/interpreter &
+curl -sSf -A "map-data-script/1.0" -o "$1/osm/california.osm.xml" --data-urlencode 'data=[out:xml][timeout:180];way["highway"~"^(motorway|trunk|primary)$"](33.4,-119,39,-114.1);(._;>;);out;' https://overpass-api.de/api/interpreter &
 # 3DEP elevation at 1/240 degree, about 400 meters, in two halves.
 for half in "west -118.2,33.6,-111.4,43.0" "east -111.4,33.6,-104.6,43.0"; do
   set -- "$1" $half
