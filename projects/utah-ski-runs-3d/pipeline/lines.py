@@ -239,7 +239,8 @@ def osm_ways(cache, runs, lines):
     low, high = tree.mins - 10, tree.maxes + 10
     ids, gladed = [], False
     for way, tags, xy in ways:
-      if tags.get("name") != runs[run][1] or (xy.max(0) < low).any() or (xy.min(0) > high).any():
+      name = None if re.search("s.uaw", tags.get("name") or "", re.I) else tags.get("name")  # a slur, left blank in our data
+      if name != runs[run][1] or (xy.max(0) < low).any() or (xy.min(0) > high).any():
         continue
       if np.median(tree.query(xy)[0]) < 6:
         ids.append(way)

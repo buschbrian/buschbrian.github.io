@@ -15,7 +15,7 @@ A first version colored all runs of a resort by their angle off the fall line. I
 - **Bare ground for the numbers.** The snow button adds the usual March 1 depth of the nearest station and says how many balls go another way.
 - **Slow work goes to workers.** Decoding tiles, smoothing, snow and the balls run off the page's own thread. The picture rests when nobody touches it.
 - **Say when a source fails.** A tile server that sends nothing for 15 seconds counts as failed. The page then offers to try again. Photos never take every download slot. Without photos, the ground is drawn as plain snow, with a note.
-- **One name is left out.** One run at Alta has a slur in its OpenStreetMap name. The page shows it as a run with no name.
+- **One name is left out.** One run at Alta has a slur in its OpenStreetMap name. The data leaves that name blank, so both ski scenes show a run with no name. Three creek names on Day 24 are blank for the same reason.
 
 ## What was measured
 

@@ -112,7 +112,7 @@
 "97":["alta","Waldron's Way","intermediate","open ground","tree map",null,null,1.0,0.12,430,[564199027]],
 "98":["alta","Watson Line","advanced","open ground","tree map",null,null,0.98,0.02,235,[776839672]],
 "99":["alta","Westward Ho","advanced","on the run","tree map",4.5,35.0,0.9,0.31,1755,[770892108,1303379804]],
-"100":["alta","White Squaw Areae","advanced","on the run","tree map",-4.8,40.0,0.88,0.64,575,[]],
+"100":["alta",null,"advanced","on the run","tree map",-4.8,40.0,0.88,0.64,575,[]],
 "101":["alta","Wildcat Bowl","advanced","on the run","tree map",-2.0,27.0,0.75,0.51,355,[770892109]],
 "102":["alta","Wildcat Face","advanced","on the run","tree map",0.5,34.0,0.89,0.48,710,[564198993]],
 "103":["alta",null,"intermediate","open ground","tree map",null,null,1.0,0.16,340,[]],

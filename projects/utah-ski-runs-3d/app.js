@@ -50,7 +50,6 @@ async function load() {
   for (const r of resorts) for (const one of r.runs) {
     const { codes, ...pull } = Object.fromEntries(pulls.columns.map((name, i) => [name, pulls.runs[id][i]]));
     Object.assign(one, { id: id++, resort: r, codes, pull: { ...pull, kind: pulls.kinds[pull.kind] } });
-    if (/squaw/i.test(one.name)) one.name = ""; // a slur that is still in OpenStreetMap
   }
   return resorts;
 }

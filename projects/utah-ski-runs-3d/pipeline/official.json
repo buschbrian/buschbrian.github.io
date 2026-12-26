@@ -9,7 +9,7 @@
   "read": "2026-12-24",
   "note": "Three classes. Everything above blue is one class, called expert on the map. The list and the map disagree twice: Lower Rustler is blue on the list and black on the map, and Sugar Way is green on the list and blue on the map. The ratings here are the list's.",
   "osm_runs": 105,
-  "osm_named": 103,
+  "osm_named": 102,
   "official_names": 117,
   "matched": 94,
   "rated": 94,
@@ -56,8 +56,7 @@
    "Little Chute",
    "Main Chute",
    "Nina's Curve",
-   "Waldron's Way",
-   "White Squaw Areae"
+   "Waldron's Way"
   ]
  },
  "snowbird": {
@@ -959,7 +958,7 @@
 "97":{"resort": "alta", "name": "Waldron's Way", "osm": "intermediate", "official_name": [], "match": null, "official": [], "pitch": 10.9, "steps": null},
 "98":{"resort": "alta", "name": "Watson Line", "osm": "advanced", "official_name": ["Watson Line"], "match": "same", "official": ["advanced"], "pitch": 31.6, "steps": 0},
 "99":{"resort": "alta", "name": "Westward Ho", "osm": "advanced", "official_name": ["Westward Ho"], "match": "same", "official": ["advanced"], "pitch": 36, "steps": 0},
-"100":{"resort": "alta", "name": "White Squaw Areae", "osm": "advanced", "official_name": [], "match": null, "official": [], "pitch": 36.2, "steps": null},
+"100":{"resort": "alta", "name": null, "osm": "advanced", "official_name": [], "match": null, "official": [], "pitch": 36.2, "steps": null},
 "101":{"resort": "alta", "name": "Wildcat Bowl", "osm": "advanced", "official_name": ["Wildcat Bowl"], "match": "same", "official": ["advanced"], "pitch": 37.2, "steps": 0},
 "102":{"resort": "alta", "name": "Wildcat Face", "osm": "advanced", "official_name": ["Wildcat Face"], "match": "same", "official": ["advanced"], "pitch": 32.2, "steps": 0},
 "103":{"resort": "alta", "name": null, "osm": "intermediate", "official_name": [], "match": null, "official": [], "pitch": 28.5, "steps": null},
