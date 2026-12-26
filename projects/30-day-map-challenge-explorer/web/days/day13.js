@@ -101,6 +101,7 @@ export default async function build(ctx) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeVertexNormals();
   geo.computeBoundingSphere();
 
   const col = (c) => new THREE.Color(c);
@@ -114,9 +115,9 @@ export default async function build(ctx) {
     uniforms, transparent: true, depthWrite: false, fog: true,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
     vertexShader: `#include <fog_pars_vertex>
-      varying vec2 vXZ;
+      varying vec2 vXZ; varying vec3 vN;
       void main() {
-        vXZ = position.xz;
+        vXZ = position.xz; vN = normal;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -124,7 +125,7 @@ export default async function build(ctx) {
     fragmentShader: `
       #include <fog_pars_fragment>
       uniform sampler2D tA, tB; uniform vec4 rect; uniform float M, sel, time, flash; uniform vec3 K[5], P[5];
-      varying vec2 vXZ;
+      varying vec2 vXZ; varying vec3 vN;
       vec3 ramp(float i) { return i < 1.5 ? K[0] : i < 2.5 ? K[1] : i < 3.5 ? K[2] : i < 4.5 ? K[3] : K[4]; }
       // One cell's ring for every park: its upper edge in minutes, or -1 beyond five hours.
       void cellMinutes(ivec2 p, out float m[5]) {
@@ -172,6 +173,8 @@ export default async function build(ctx) {
         }
         c.rgb = mix(c.rgb, front / max(glow, 1e-3) * 1.25, clamp(glow, 0.0, 1.0) * 0.7);
         c.a = max(c.a, clamp(glow, 0.0, 1.0) * 0.9);
+        // light from the northwest, so the ranges show through the color
+        c.rgb *= mix(0.42, 1.3, smoothstep(0.15, 1.0, dot(normalize(vN), normalize(vec3(-0.62, 0.62, -0.48)))));
         if (c.a < 0.004) discard;
         gl_FragColor = c;
         #include <fog_fragment>
@@ -195,7 +198,7 @@ export default async function build(ctx) {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false }));
     s.center.set(-0.08, 0.5); s.renderOrder = 20;
-    s.scale.set(0.026 * cv.width / cv.height, 0.026, 1);
+    s.scale.set(0.017 * cv.width / cv.height, 0.017, 1);
     return s;
   };
   const dots = [];
@@ -272,7 +275,7 @@ export default async function build(ctx) {
     }
     for (const d of dots) d.dot.scale.setScalar(1 + 0.25 * Math.sin(uniforms.time.value * 3));
   };
-  world.view = viewOf(look(-15, -120), 900, 0.92);
+  world.view = viewOf(look(50, -135), 900, 0.92);
   world.minDist = 20; world.maxDist = 3000;
 
   const legend = () => sel < 0
@@ -287,7 +290,7 @@ export default async function build(ctx) {
     <div class="row" style="flex-wrap:wrap;gap:4px"><button id="d13-all" class="${sel < 0 ? 'on' : ''}">All five</button>${parks.map((p, k) =>
       `<button data-k="${k}" class="${sel === k ? 'on' : ''}" style="border-color:${meta.colors[p]}">${p}</button>`).join('')}</div>
     <div style="margin-top:10px">${legend()}</div>
-    <div class="hint">Each place uses the upper limit of its 15-minute ring, as on the card. Ring edges are smoothed on a 1 km grid. The solve limit is five hours.</div>
+    <div class="hint">Times are rounded up to 15 minutes and stop at five hours.</div>
     <div class="credit">Drive times: ArcGIS Online Service Area, solved Nov 5, 2026, to each park's main visitor center · 2020 Census blocks (${meta.population.toLocaleString('en-US')} people) · NPS park boundaries · Place names: GNIS.</div>`;
   const repaint = () => { const p = $('panel'); if (p) { p.innerHTML = world.panel(); world.bind(); } };
   world.bind = () => {

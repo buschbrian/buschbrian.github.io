@@ -535,7 +535,7 @@ async function start() {
       yield [p.x + c * r + (c - 1) * l.w / 2, p.y + s * r + (s - 1) * l.h / 2];
     }
   }
-  const PARK_SPOTS = [["ne", "right", "above", "nw"], ["right", "se", "below", "left"], ["left", "sw", "nw", "below"], ["left", "nw", "above", "right"], ["below", "se", "right", "left"]];
+  const PARK_SPOTS = [["ne", "right", "above", "nw"], ["right", "se", "below", "left"], ["left", "below", "sw", "nw"], ["left", "nw", "above", "right"], ["below", "se", "right", "left"]];
   const parkXY = PARKS.map(p => origins.rows.find(r => r[1] === p)[2]), parkPt = parkXY.map(pt);
   const parkLabels = PARKS.map((p, k) => {
     const l = label(`${p}<small></small>`, "park", parkXY[k], 0, PARK_SPOTS[k], 9);
@@ -575,6 +575,7 @@ async function start() {
       l.el.hidden = !spot;
       if (!spot) continue;
       boxes.push(spot[2]);
+      l.el.style.textAlign = spot[0] + l.w <= p.x ? "right" : "";
       l.el.style.transform = `translate(${spot[0]}px, ${spot[1]}px)`;
     }
   };
