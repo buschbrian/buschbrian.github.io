@@ -449,7 +449,7 @@ async function start() {
     const data = await json("roads-west");
     return layerFrom(data, {
       title: "Roads",
-      copyright: "OpenStreetMap contributors",
+      copyright: "© OpenStreetMap contributors",
       orderBy: [{ valueExpression: "Decode($feature.cls, 'interstate', 3, 'us', 2, 1)", order: "ascending" }],
       renderer: {
         type: "unique-value",
@@ -481,8 +481,8 @@ async function start() {
   el.extent = home();
   el.map = new ArcMap({ layers: [
     custom.land,
-    layerFrom(lakes, { title: "Lakes", copyright: "OpenStreetMap contributors", renderer: { type: "simple", symbol: fill("#122438", { color: "#37638a", width: 0.5 }) } }),
-    layerFrom(rivers, { title: "Rivers", copyright: "OpenStreetMap contributors", renderer: { type: "simple", symbol: line([74, 132, 178, 0.75], 0.8) } }),
+    layerFrom(lakes, { title: "Lakes", copyright: "© OpenStreetMap contributors", renderer: { type: "simple", symbol: fill("#122438", { color: "#37638a", width: 0.5 }) } }),
+    layerFrom(rivers, { title: "Rivers", copyright: "© OpenStreetMap contributors", renderer: { type: "simple", symbol: line([74, 132, 178, 0.75], 0.8) } }),
     parksLayer,
     roads,
     layerFrom(utah, { title: "Utah", copyright: "UGRC", renderer: { type: "simple", symbol: fill([0, 0, 0, 0], { color: [255, 255, 255, 0.6], width: 1 }) } }),

@@ -11,6 +11,14 @@ const PLACE = `
   vec2 screen(vec2 p) { return u_view.xy + (p - u_center) * vec2(u_view.z, -u_view.z); }
   vec4 clip(vec2 s) { return vec4(s.x / u_size.x * 2.0 - 1.0, 1.0 - s.y / u_size.y * 2.0, 0.0, 1.0); }`;
 
+// How much of the picture to show: 0 past the end of the elevation data, 1 well inside it. The west end is a meridian,
+// which slants in this projection.
+const EDGE = `
+  float shown(vec2 uv) {
+    float west = uv.x - 0.066 - 0.139 * uv.y;
+    return smoothstep(0.0, 0.1, west) * smoothstep(0.0, 0.1, 1.0 - uv.x) * smoothstep(0.0, 0.1, uv.y) * smoothstep(0.0, 0.1, 1.0 - uv.y);
+  }`;
+
 const LAND_VERTEX = `#version 300 es
   precision highp float;
   in vec2 a_pos;
@@ -30,13 +38,24 @@ const LAND_FRAGMENT = `#version 300 es
   uniform vec3 u_back;
   uniform float u_depth, u_ink;
   out vec4 color;
+  ${EDGE}
   void main() {
     // The hillshade is centered on middle gray: slopes in shadow darken the color, lit slopes add light to it.
     float s = (texture(u_tex, v_uv).r - 0.5) * 2.0;
     vec3 base = u_color.rgb * u_ink;
     vec3 c = base * (1.0 + u_depth * min(s, 0.0)) + (base * 0.8 + 0.2) * max(s, 0.0) * 0.9;
-    vec2 e = smoothstep(0.0, 0.12, v_uv) * smoothstep(0.0, 0.12, 1.0 - v_uv);
-    color = vec4(mix(u_back, c, e.x * e.y) * u_color.a, u_color.a);
+    color = vec4(mix(u_back, c, shown(v_uv)) * u_color.a, u_color.a);
+  }`;
+
+const FADE_FRAGMENT = `#version 300 es
+  precision highp float;
+  in vec2 v_uv;
+  uniform vec3 u_back;
+  out vec4 color;
+  ${EDGE}
+  void main() {
+    float a = 1.0 - shown(v_uv);
+    color = vec4(u_back * a, a);
   }`;
 
 const LINE_VERTEX = `#version 300 es
@@ -339,8 +358,8 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
       for (const [step, key, color, alpha] of stack) {
         const r = edges[name].range.get(step * 10 + key);
         if (!r) continue;
-        const hour = one && step % 4 === 0;
-        lines(gl, line, { width: hour ? 1.6 : 1, color: one ? "#0b0e13" : color, alpha: alpha * (one ? (hour ? 0.6 : 0.22) : 0.75), ratio });
+        const hour = one && step % 4 === 0, far = Math.min(1, 700 / state.resolution);   // quieter when zoomed out
+        lines(gl, line, { width: hour ? 1.6 : 1, color: one ? "#0b0e13" : color, alpha: alpha * (one ? (hour ? 0.6 : 0.22) * far * far : 0.75), ratio });
         pieces(gl, line, this.corner, this.edge[name], r[0], r[1]);
       }
       for (const i of Object.values(line.a)) { gl.vertexAttribDivisor(i, 0); gl.disableVertexAttribArray(i); }
@@ -355,6 +374,9 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
       const gl = this.context;
       this.line = program(gl, LINE_VERTEX, LINE_FRAGMENT);
       this.dot = program(gl, DOT_VERTEX, DOT_FRAGMENT);
+      this.fade = program(gl, LAND_VERTEX, FADE_FRAGMENT);
+      const { xmin, ymin, xmax, ymax } = relief, far = 2e6;
+      this.around = buffer(gl, gl.ARRAY_BUFFER, new Float32Array([xmin - far, ymin - far, xmax + far, ymin - far, xmin - far, ymax + far, xmax + far, ymax + far]));
       this.vao = gl.createVertexArray();
       this.corner = corners(gl);
       this.edge = { counts: buffer(gl, gl.ARRAY_BUFFER, edges.counts.data), parks: buffer(gl, gl.ARRAY_BUFFER, edges.parks.data) };
@@ -362,9 +384,22 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
       views.life = this;
     },
     render({ state }) {
-      const gl = this.context, ratio = state.pixelRatio, { line, dot } = this;
+      const gl = this.context, ratio = state.pixelRatio, { line, dot, fade } = this;
       gl.bindVertexArray(this.vao);
       setup(gl);
+
+      // The roads run past the end of the relief, so they fade out with it.
+      gl.useProgram(fade.p);
+      place(gl, fade.u, state);
+      gl.uniform4f(fade.u.u_relief, relief.xmin, relief.ymax, 1 / (relief.xmax - relief.xmin), 1 / (relief.ymax - relief.ymin));
+      gl.uniform3f(fade.u.u_back, ...rgb(back));
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.around);
+      gl.enableVertexAttribArray(fade.a.a_pos);
+      gl.vertexAttribPointer(fade.a.a_pos, 2, gl.FLOAT, false, 0, 0);
+      gl.vertexAttribDivisor(fade.a.a_pos, 0);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      gl.disableVertexAttribArray(fade.a.a_pos);
+
       gl.useProgram(line.p);
       place(gl, line.u, state);
 

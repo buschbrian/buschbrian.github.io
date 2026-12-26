@@ -304,7 +304,7 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
   .embed .head { left: auto; right: 44px; bottom: auto; top: 6px; padding-top: 0; }
   .embed .tally { display: none; }
   .embed .panel { padding-bottom: 8px; }
-  .embed .app { grid-template-rows: 0 max(46dvh, calc(100dvh - 404px)) auto; }
+  .embed .app { grid-template-rows: 0 max(40dvh, calc(100dvh - 404px)) auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
