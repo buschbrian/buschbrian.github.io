@@ -148,3 +148,28 @@ input[type=range] { width: 100%; accent-color: var(--warm); }
   [data-day] #top { flex-direction: row; }
   [data-day] #intro picture::after { background: linear-gradient(0deg, #0b0f1c 0%, rgba(11,15,28,.86) 60%, rgba(11,15,28,.3) 100%); }
 }
+
+/* the West on paper: light panels and dark text */
+.west { --paper: #2b2620; --warm: #8f3f1b; --ink: #fff; --glass: rgba(250, 247, 238, .92); --rule: rgba(70, 50, 25, .22); color: var(--paper); }
+.west button, .west select, .west :is(#back, .scene-note) { border-color: rgba(70, 50, 25, .3); }
+.west #panel { box-shadow: 0 2px 14px rgba(70, 50, 25, .16); }
+.west :is(#where, .kicker, #title) { text-shadow: none; }
+.west select option { background: #faf7ee; }
+.west .hub-live { border-color: transparent; }
+.west .hub-live .sw { background: #a5421a; }
+.west .hub-live:hover, .west .hub-live:focus-visible { background: rgba(143, 63, 27, .1); border-color: rgba(143, 63, 27, .4); }
+.west #tip { background: rgba(250, 247, 238, .96); box-shadow: 0 4px 18px rgba(70, 50, 25, .2); }
+@media (max-aspect-ratio: 1) { .west #panel { max-height: 24vh; } }   /* room for all thirty maps */
+.opens { color: var(--warm); }
+.west :is(#index, #lightbox) { --paper: #f4efe6; --warm: #ffc79a; --glass: rgba(12, 16, 28, .62); --rule: rgba(244, 239, 230, .16); }
+#title, #panel { transition: opacity .3s; }
+.moving :is(#title, #panel, #labels) { opacity: 0; pointer-events: none; }
+
+/* the launch page of the explorer, on the same paper */
+html:not([data-day]) #intro { --paper: #2b2620; --warm: #8f3f1b; --ink: #fff; background: #ece7da; color: var(--paper); }
+html:not([data-day]) #intro picture::after { background: linear-gradient(35deg, rgba(236, 231, 218, .97) 0%, rgba(236, 231, 218, .88) 34%, transparent 66%); }
+html:not([data-day]) #intro .kicker { color: #7a4b1f; opacity: 1; text-shadow: none; }
+@media (max-width: 760px) {
+  html:not([data-day]) #intro picture::after { background: linear-gradient(0deg, #ece7da 0%, rgba(236, 231, 218, .94) 52%, transparent 88%); }
+  html:not([data-day]) #intro img { object-position: 52% 0; }
+}

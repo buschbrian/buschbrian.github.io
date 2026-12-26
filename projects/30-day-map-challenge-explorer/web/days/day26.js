@@ -315,7 +315,7 @@ export default async function build(ctx) {
       inside = true;
       if (!opened && !ctx.reducedMotion.matches && feet === 0) climb(5, 5);
       opened = true;
-      // the portal from the West is aimed at the first river's frame
+      // the posted map opens on the first river
       if (name !== "sevier") ctx.flyTo(world.view, 1.2);
     },
     async tour() {

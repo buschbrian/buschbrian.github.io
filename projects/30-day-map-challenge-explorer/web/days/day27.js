@@ -260,6 +260,8 @@ export default async function build(ctx) {
       p: new THREE.Vector3(west + x / 1000, 0, north + y / 1000),
     })),
     get view() { return fit(); },
+    // The posted map at its own scale: 108.75 km from top to bottom, its map over this ground, its margin south of it.
+    sheet: { at: new THREE.Vector3(0, -441 * LIFT / 1000, north + 108.75 / 2), high: 108.75, share: depth / 108.75, heights: uniforms.uHeight.value, base: 441, rise: LIFT / 1000 },
     // explore.js makes new label elements on each visit but remembers where the old ones stood.
     enter() { for (const l of world.labels) l._x = l._y = undefined; },
     leave() { shown = target; apply(); },

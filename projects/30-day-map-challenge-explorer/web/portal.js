@@ -1,13 +1,10 @@
-// The doors between the West and the days. A door opens in the land the way a hollow shows on a topographic map: an
-// uneven oval with contour lines around it, every fifth one heavier. While its day is still loading, the contours run
-// on across the inside.
-// The idea of stepping through a door into another map came from Adam Chernick's Codevember 2026
-// (github.com/acher249/codevember-2026).
+// The lens: an opening into another drawing of the same ground, held in front of the view. It looks the way a hollow
+// shows on a topographic map: an uneven oval with contour lines around it, every fifth one heavier.
+// The idea of an opening into another map came from Adam Chernick's Codevember 2026 (github.com/acher249/codevember-2026).
 import * as THREE from 'three';
 
 export const HALF = new THREE.Vector2(0.66, 1.08);   // the oval's half width and height at size 1, in portal units
 export const REACH = 2;                              // how far from the middle the contours can run, in ovals
-export const CARRY_SCALE = 0.62;
 
 export const makePortal = (seed = 0) => ({ scale: 0, scaleVel: 0, scaleGoal: 0, size: 1, sizeGoal: 1, energy: 1, energyGoal: 1, flow: 0, seed });
 export const extent = (p) => p.size * p.scale;
@@ -26,9 +23,9 @@ export function stepPortal(p, dt) {
 }
 
 const FS = `
-  uniform sampler2D view, cardMap;
+  uniform sampler2D view;
   uniform vec2 res;
-  uniform float ext, energy, clock, flow, seed, linked, hasCard, SW, SH, M, U, dim, live, hover;
+  uniform float ext, energy, clock, flow, seed, linked;
   varying vec2 vUv;
   const vec2 HALF = vec2(${HALF.x.toFixed(3)}, ${HALF.y.toFixed(3)});
   const float REACH = ${REACH.toFixed(3)};
@@ -50,32 +47,8 @@ const FS = `
   }
 
   void main() {
-    vec3 card = vec3(0.0);
     vec2 q = (vUv - 0.5) * REACH * 2.0;
-    if (hasCard > 0.5) q = (vUv - 0.5) * vec2(SW, SH) / U / (HALF * max(ext, 0.003));
-    float h = height(q), px = max(fwidth(h), 1e-5);   // before any branch, where derivatives hold
-    if (hasCard > 0.5) {
-      vec2 iuv = (vUv * vec2(SW, SH) - M) / vec2(SW - 2.0 * M, SH - 2.0 * M);
-      card = pow(vec3(0.957, 0.937, 0.902), vec3(2.2));
-      if (live > 0.5) card = mix(card, pow(vec3(1.0, 0.62, 0.32), vec3(2.2)), 0.75 + 0.2 * sin(clock * 2.2));
-      if (gl_FrontFacing && all(greaterThanEqual(iuv, vec2(0.0))) && all(lessThanEqual(iuv, vec2(1.0)))) card = texture2D(cardMap, iuv).rgb;
-      if (!gl_FrontFacing) card = pow(vec3(0.88, 0.85, 0.80), vec3(2.2));
-      card *= dim;
-      if (live > 0.5) {
-        float bx = min(min(vUv.x, 1.0 - vUv.x) * SW, min(vUv.y, 1.0 - vUv.y) * SH);
-        card += vec3(1.0, 0.68, 0.40) * (1.0 - smoothstep(0.0, M * 1.4, bx)) * 0.9 * hover;
-      }
-      if (ext < 0.003 || !gl_FrontFacing) {
-        gl_FragColor = vec4(card, 1.0);
-        #include <colorspace_fragment>
-        return;
-      }
-    }
-    #ifdef DEPTH_ONLY
-      if (h > 0.0) discard;
-      gl_FragColor = vec4(0.0);
-      return;
-    #endif
+    float h = height(q), px = max(fwidth(h), 1e-5);
 
     // contour lines a set number of pixels wide, thinned out where they would run together
     float f = h / INTERVAL - flow, n = floor(f + 0.5), w = px / INTERVAL;
@@ -85,7 +58,7 @@ const FS = `
     float rim = 1.0 - smoothstep(1.2, 2.6, abs(h) / px), glow = exp(-abs(h) / 0.035) * 0.35 * energy;
 
     float outer = 1.0 - smoothstep(0.0, 0.55 * energy, max(h, 0.0));
-    outer *= 1.0 - smoothstep(REACH * 0.8, REACH * 0.98, length(q) * step(hasCard, 0.5));
+    outer *= 1.0 - smoothstep(REACH * 0.8, REACH * 0.98, length(q));
     float shade = outer * outer * 0.62;
     vec3 around = mix(NIGHT * shade, LINE * 1.15, contour * outer);
     float cover = max(shade, contour * outer);
@@ -96,33 +69,20 @@ const FS = `
     vec3 within = mix(waiting, beyond, linked);
 
     vec4 o = vec4(mix(around, within, inside) + LINE * (rim * 1.5 + glow), max(mix(cover, 1.0, inside), rim));
-    if (hasCard > 0.5) o = vec4(o.rgb + card * (1.0 - o.a), 1.0);
-    else if (max(o.a, o.r) < 0.004) discard;
+    if (max(o.a, o.r) < 0.004) discard;
     gl_FragColor = o;
     #include <colorspace_fragment>
   }`;
 
-export function portalMaterial({ seed = 0, card } = {}) {
-  const u = {
-    view: { value: null }, cardMap: { value: card?.map ?? null }, res: { value: new THREE.Vector2(1, 1) },
-    ext: { value: 0 }, energy: { value: 1 }, clock: { value: 0 }, flow: { value: 0 }, seed: { value: seed }, linked: { value: 0 },
-    hasCard: { value: card ? 1 : 0 }, SW: { value: card?.SW ?? 1 }, SH: { value: card?.SH ?? 1 }, M: { value: card?.M ?? 0 }, U: { value: card?.U ?? 1 },
-    dim: { value: 1 }, live: { value: 0 }, hover: { value: 0 },
-  };
-  const m = new THREE.ShaderMaterial({
-    uniforms: u, fragmentShader: FS, side: card ? THREE.DoubleSide : THREE.FrontSide,
-    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    transparent: !card, depthWrite: !!card,
-  });
-  if (!card) Object.assign(m, { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-  return m;
-}
-// Depth for the hole alone, under a portal drawn without depth, so depth of field reads it where it is solid and not
-// across its contours. It shares the portal's uniforms, so it follows the portal's shape as it opens.
-export function portalDepthMaterial(mat) {
+export function portalMaterial({ seed = 0 } = {}) {
   return new THREE.ShaderMaterial({
-    uniforms: mat.uniforms, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader,
-    defines: { DEPTH_ONLY: 1 }, side: mat.side, colorWrite: false,
+    uniforms: {
+      view: { value: null }, res: { value: new THREE.Vector2(1, 1) }, ext: { value: 0 }, energy: { value: 1 },
+      clock: { value: 0 }, flow: { value: 0 }, seed: { value: seed }, linked: { value: 0 },
+    },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: FS, transparent: true, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
 }
 // Writes a portal's state to its material; the caller sets the size of the view once a frame.
@@ -132,7 +92,7 @@ export function dressPortal(mat, p, time) {
 }
 
 // Bends a camera's near plane onto a plane (Lengyel's oblique frustum, OpenGL depth range, as three's Reflector does),
-// so nothing between the camera and the exit portal gets in the way. `normal` points into the part that stays.
+// so nothing between the camera and the opening gets in the way. `normal` points into the part that stays.
 const _plane = new THREE.Plane(), _v4 = new THREE.Vector4(), _q4 = new THREE.Vector4();
 export function oblique(camera, normal, point) {
   camera.updateMatrixWorld();
