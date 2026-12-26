@@ -52,11 +52,32 @@ function blur(values, w, h, times) {
   return values;
 }
 
+// Islands and holes of a few cells would stand as poles and wells, so they join the land around them.
+const SPECK = 14;
+function tidy(mask, w, h) {
+  const seen = new Uint8Array(mask.length), queue = new Int32Array(mask.length);
+  for (let i = 0; i < mask.length; i++) {
+    if (seen[i]) continue;
+    let a = 0, b = 1;
+    queue[0] = i;
+    seen[i] = 1;
+    while (a < b) {
+      const j = queue[a++], c = j % w;
+      for (const k of [c ? j - 1 : -1, c < w - 1 ? j + 1 : -1, j - w, j + w]) if (k >= 0 && k < mask.length && !seen[k] && mask[k] === mask[i]) { seen[k] = 1; queue[b++] = k; }
+    }
+    if (b < SPECK) for (let j = 0; j < b; j++) mask[queue[j]] = 2 + mask[i];
+  }
+  for (let i = 0; i < mask.length; i++) if (mask[i] > 1) mask[i] = 3 - mask[i];
+}
+
 // ring[i]: 1 to 20, or 0 where the drive is longer than five hours.
 function smooth(ring, w, h) {
   const n = w * h, mask = new Uint8Array(n), out = new Uint8Array(n);
-  for (let i = 0; i < n; i++) out[i] = 1 - (mask[i] = ring[i] ? 1 : 0);
-  const [near, away] = nearest(mask, w, h), [, inside] = nearest(out, w, h);
+  const known = ring.map(v => v ? 1 : 0), [near] = nearest(known, w, h);
+  mask.set(known);
+  tidy(mask, w, h);
+  for (let i = 0; i < n; i++) out[i] = 1 - mask[i];
+  const [, away] = nearest(mask, w, h), [, inside] = nearest(out, w, h);
   const level = new Float32Array(n), edge = new Float32Array(n);
   for (let i = 0; i < n; i++) {
     level[i] = near[i] < 0 ? RINGS : ring[near[i]];
@@ -143,11 +164,11 @@ export function relief(meters, w, h) {
   return { km, ground: texture(copies(out, w, h, 4, 5, mean), 4), peak: peaks([km], w, h) };
 }
 
-// The distance to the nearest line, in half-km pixels. One byte for each kind: interstates, highways, the state line and
+// The distance to the nearest line, in pixels of a half or a third of a km. One byte for each kind: interstates, highways, the state line and
 // the edges of the parks. A distance draws a sharp line at any zoom.
 export const LINE_REACH = 2.5;
-export function lines(land, kinds) {
-  const k = 2, W = land.w * k, H = land.h * k, out = new Uint8Array(W * H * 4), R = LINE_REACH * k;
+export function lines(land, kinds, k) {
+  const W = land.w * k, H = land.h * k, out = new Uint8Array(W * H * 4), R = LINE_REACH * k;
   kinds.forEach((set, j) => {
     for (const line of set) for (let i = 2; i < line.length; i += 2) {
       const ax = (line[i - 2] - land.x0) * k, ay = (land.ytop - line[i - 1]) * k, dx = (line[i] - land.x0) * k - ax, dy = (land.ytop - line[i + 1]) * k - ay, long = dx * dx + dy * dy || 1e-9;
