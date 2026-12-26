@@ -55,7 +55,7 @@
   <div class="panel">
     <section class="when" aria-label="Drive time and residents in reach">
       <div class="now">
-        <output id="time-out" for="minutes">4 h 30 min</output>
+        <output id="time-out" for="minutes" aria-live="off">4 h 30 min</output>
         <button type="button" id="play"><svg viewBox="0 0 12 12" aria-hidden="true"><path id="play-icon" d="M2 1 L11 6 L2 11 Z" fill="currentColor"/></svg><span id="play-text">Play</span></button>
       </div>
       <p class="answer" id="answer"><b>63%</b> of Utahns can reach <b>all five parks</b></p>
@@ -91,8 +91,8 @@
     <details class="about">
       <summary>About the data</summary>
       <p>Times are separate drives to each park's main visitor center, rounded up to the next 15 minutes. They come from the ArcGIS Online Service Area solver on November 5, 2026, with no time of day. Traffic, weather and stops change a real trip.</p>
-      <p id="route-note">The drawn drives are likely road routes from OpenStreetMap. The times do not come from those lines. A dashed line only points from your place to a park.</p>
-      <p>Each point of light stands for about 500 residents in the 2020 Census, placed within 2.5 km of where they live. The points and the shares count Utah residents only. People in nearby states are not shown.</p>
+      <p id="route-note">The drawn drives are likely road routes from OpenStreetMap. The times do not come from those lines. A dashed line only points from the selected place to a park.</p>
+      <p>Each point of light stands for about 500 residents in the 2020 Census, placed at random in the 2.5 km square where they live. The points and the shares count Utah residents only. People in nearby states are not shown.</p>
       <p>Your location stays in this browser.</p>
       <p>Drive times: Esri. Residents: U.S. Census Bureau. Park boundaries: NPS Land Resources Division. Roads, drives, water and towns: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a> (ODbL). Relief: USGS 3DEP. Utah boundary: UGRC. Made with the ArcGIS Maps SDK for JavaScript 5.1 and Python.</p>
       <p class="handles">Brian Busch ·

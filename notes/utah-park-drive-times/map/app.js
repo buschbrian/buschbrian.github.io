@@ -251,10 +251,11 @@ async function start() {
 
   // Where the drives start. Towns have drive times worked out in advance; other places read them from the areas.
   const fromEl = $("#from"), msg = $("#from-msg");
+  const brief = name => name.replace(/(miles?) (north|south)?(east|west)? of/, (_, m, a, b) => `${m} ${[a, b].map(d => d?.[0].toUpperCase() ?? "").join("")} of`);
   function setFrom(from, times) {
     state.from = from;
     state.times = times;
-    fromEl.value = from.name;
+    fromEl.value = brief(from.name);
     msg.textContent = times.every(t => t === null) ? "This place is more than 5 h from every park, or outside the mapped area." : "";
     apply();
     map?.start();
@@ -321,7 +322,7 @@ async function start() {
     listEl.hidden = true;
     fromEl.setAttribute("aria-expanded", "false");
     fromEl.removeAttribute("aria-activedescendant");
-    if (revert) fromEl.value = state.from?.name ?? "";
+    if (revert) fromEl.value = brief(state.from?.name ?? "");
   }
   function pick(name) {
     closeList(false);
@@ -626,7 +627,7 @@ async function start() {
       show.drivesVersion++;
       drawn = calm.matches ? 0 : performance.now();
       startLabel.point = pt(xy);
-      startLabel.el.textContent = town || name === "Your location" ? name : "Your place";
+      startLabel.el.textContent = town || name === "Your location" ? name : "Selected place";
       marksNow();
       this.refresh();
       measure();

@@ -177,7 +177,7 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
     count: 5, park: -1,
     parkRamp: [],      // 20 colors, for one park
     front: "#fff2c2",
-    dots: null, dotDim: 1,
+    dots: null,
     drives: [],        // [{ color, bright, dash, cut, light, points, slot }]; cut and light are shares of the drive
     drivesVersion: 0,
   };
@@ -420,9 +420,9 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
         gl.useProgram(dot.p);
         place(gl, dot.u, state);
         gl.uniform1f(dot.u.u_clock, show.clock);
-        gl.uniform1f(dot.u.u_radius, Math.min(3, Math.max(0.8, 0.95 * Math.pow(650 / state.resolution, 0.45))));
+        gl.uniform1f(dot.u.u_radius, Math.min(2.3, Math.max(0.8, 0.95 * Math.pow(650 / state.resolution, 0.45))));
         gl.uniform1f(dot.u.u_ratio, ratio);
-        gl.uniform1f(dot.u.u_dim, show.dotDim);
+        gl.uniform1f(dot.u.u_dim, Math.min(1, Math.max(0.6, state.resolution / 450)));   // softer close up, under the names
         gl.bindBuffer(gl.ARRAY_BUFFER, dots.vbo);
         for (const i of Object.values(line.a)) gl.disableVertexAttribArray(i);
         gl.enableVertexAttribArray(dot.a.a_pos);
