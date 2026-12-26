@@ -139,7 +139,7 @@ def network(reaches, gsl, sevier, utah):
   print(int(inside.sum()), "reaches in Utah:", {k: round(v, 2) for k, v in share.items()})
   assert all(abs(share[k] - PUBLISHED[k]) < 0.1 for k in ORDER), "the shares are not the published ones"
   names = [(f["properties"]["gnis_name"] or "").strip() for f in kept]
-  names = ["" if re.search("s.uaw", n, re.I) else n for n in names]  # a slur still in the source data
+  names = ["" if re.search(r"s.uaw|\bcoon\b", n, re.I) else n for n in names]  # names that are or can read as slurs
   return dict(line=line, dest=dest, flow=flow, down=down, drop=drop, link=link, inside=inside, in_utah=in_utah, names=names, **num)
 
 
