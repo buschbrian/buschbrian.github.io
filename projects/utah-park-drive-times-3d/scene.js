@@ -34,7 +34,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
   let now = forms.get(-1), next = null, waiting = null, park = -1;
   const shared = {
     uA: u(now.field), uB: u(now.field), uGround: u(blank), uSize: u(new THREE.Vector2(w, h)), uMix: u(0), uShape: u(1), uBase: u(FLOOR), uRise: u(RISE), uTall: u(0), uLow: u(LOW), uFront: u(0),
-    uPixel: u(1), uCorner: u(new THREE.Vector3(x0, 0, -ytop)), uScreen: u(new THREE.Vector2(1, 1))
+    uPixel: u(1), uLane: u(1), uCorner: u(new THREE.Vector3(x0, 0, -ytop)), uScreen: u(new THREE.Vector2(1, 1))
   };
   const uniforms = {
     ...shared, uPeakA: u(now.peak), uPeakB: u(now.peak), uPeakGround: u(blank), uCounts: u(forms.counts()), uGlow: u(blank), uCrowd: u(0),
@@ -65,7 +65,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
   let people = null, drives = [], town = null, km = null;
 
   let wide = 1, tall = 1, ratio = 1, speed = 1, inset = { top: 0, right: 0, bottom: 0, left: 0 };
-  let queued = 0, still = 0, gone = false, minutes = 0, aim = 0, shape = 1, last = 0, held = false;
+  let touched = false, queued = 0, still = 0, gone = false, minutes = 0, aim = 0, shape = 1, last = 0, held = false;
   const after = [], motions = new Map(), point = new THREE.Vector3();
 
   // ---- heights on the processor, the same as in the shader ----
@@ -205,16 +205,17 @@ export async function createScene(canvas, land, { reduced = false, small = false
   }
 
   // ---- drawing: a quick picture while something moves, then an average of several for smooth edges and soft shadow ----
+  const ask = () => { if (!queued && !gone && !document.hidden) queued = requestAnimationFrame(render); };
   function draw() {
     still = 0;
-    if (!queued && !gone && !document.hidden) queued = requestAnimationFrame(render);
+    ask();
   }
   const halton = (i, b) => { let f = 1, r = 0; for (; i > 0; i = Math.floor(i / b)) { f /= b; r += f * (i % b); } return r; };
   function sun(i) {
     const a = 6.283 * halton(i, 5), r = Math.sqrt(halton(i, 7)) * (i ? 3.2 : 0), az = (302 + r * Math.cos(a)) * RAD, high = (37 + r * Math.sin(a)) * RAD;
     uniforms.uSun.value.set(Math.sin(az) * Math.cos(high), Math.sin(high), -Math.cos(az) * Math.cos(high));
   }
-  let slow = 0, beat = 0;
+  let slow = 0;
   function render(time) {
     queued = 0;
     if (gone) return;
@@ -229,8 +230,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
     last = busy ? time : 0;
     if (busy) still = 0;
     paint(busy);
-    if (busy) queued = requestAnimationFrame(render);
-    else if (++still < FRAMES) queued = requestAnimationFrame(render);
+    if (busy || ++still < FRAMES) ask();
     for (const fn of after) fn();
   }
   function paint(busy) {
@@ -247,6 +247,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
     uniforms.uForward.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     uniforms.uInverse.value.copy(uniforms.uForward.value).invert();
     uniforms.uPixel.value = 2 * Math.tan(camera.fov / 2 * RAD) / H;
+    s.uLane.value = 2 * Math.tan(camera.fov / 2 * RAD) / tall;
     uniforms.uTop.value = Math.max(1, km ? 3.8 * TALL * (1 - s.uShape.value) + (RINGS - s.uBase.value) * RISE * s.uShape.value : (RINGS - s.uBase.value) * RISE) + .05;
     const high = minutes / STEP + .13 - s.uBase.value;
     uniforms.uSheet.value = high * RISE;
@@ -350,7 +351,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
     // Drives share roads near the town, so each keeps its own lane on the screen.
     (sets ?? []).forEach((line, k) => {
       if (!line || line.length < 2) return;
-      const d = drive(shared, line.map(([x, y]) => [x - x0, ytop - y]), colors[k], (k - 2) * 2.8);
+      const d = drive(shared, line.map(([x, y]) => [x - x0, ytop - y]), colors[k], (k - 2) * 3.4);
       const time = hours?.[k];
       d.time = time && time < Infinity ? time / 60 : 5.5;
       drives.push(d);
@@ -369,11 +370,12 @@ export async function createScene(canvas, land, { reduced = false, small = false
     else draw();
   }
   function fly(name, seconds = 1.8) {
-    const from = pose(), was = shared.uMix.value;
     // Aim at the land as it will be when a change of shape ends.
-    let to;
-    if (next) { const a = now, base = shared.uBase.value; now = next; shared.uMix.value = 0; shared.uBase.value = park < 0 ? FLOOR : 0; to = view(name); now = a; shared.uMix.value = was; shared.uBase.value = base; }
-    else to = view(name);
+    const from = pose(), was = [now, shared.uMix.value, shared.uBase.value, shared.uShape.value];
+    if (next) [now, shared.uMix.value, shared.uBase.value] = [next, 0, park < 0 ? FLOOR : 0];
+    shared.uShape.value = shape;
+    const to = view(name);
+    [now, shared.uMix.value, shared.uBase.value, shared.uShape.value] = was;
     animate("view", seconds, t => place(between(from, to, ease(t))));
   }
   let goal = null;
@@ -432,9 +434,10 @@ export async function createScene(canvas, land, { reduced = false, small = false
     if (frame.width !== pw || frame.height !== ph) { frame.setSize(pw, ph); sum.setSize(pw, ph); }
     lens();
     camera.updateProjectionMatrix();
+    if (!touched && !motions.has("view")) place(view("all"));
     draw();
   }
-  let touched = false;
+
   function setInsets(i) {
     inset = { top: 0, right: 0, bottom: 0, left: 0, ...i };
     if (!touched && !motions.has("view")) place(view("all"));
