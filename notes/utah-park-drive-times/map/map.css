@@ -307,6 +307,13 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
   .embed .panel { padding-bottom: 8px; }
   .embed .app { grid-template-rows: 0 max(40dvh, calc(100dvh - 404px)) auto; }
 }
+/* A wide frame puts the five drives side by side, so the map gets the height. */
+@media (min-width: 560px) and (max-width: 699px), (min-width: 560px) and (max-aspect-ratio: 899/1000) {
+  .embed .rows { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+  .embed .row { height: 46px; flex-wrap: wrap; align-content: flex-start; font-size: 13px; line-height: 18px; }
+  .embed .row .name, .embed .row .t { flex: 0 0 100%; text-align: left; }
+  .embed .app { grid-template-rows: 0 max(40dvh, calc(100dvh - 312px)) auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .row i, .chart .bar { transition: none; }

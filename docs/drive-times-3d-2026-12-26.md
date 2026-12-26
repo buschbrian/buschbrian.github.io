@@ -8,7 +8,7 @@ The first 3D scene laid flat colors over the real terrain. Height said nothing a
 
 ## The idea
 
-In the 3D scene, height is drive time. Each step is one 15-minute ring. With all five parks, the height is the time to the farthest one, so the land makes a bowl with its floor near Salina. The drive time is a sheet of light that rises through it. Most Utahns live on a few steps along the Wasatch Front, so the jump from 17% at 4 hours to 63% at 4 h 30 min can be seen.
+In the 3D scene, height is drive time. Each step is one 15-minute ring. With all five parks, the height is the time to the farthest one, so the land makes a bowl with its floor between Richfield and Salina. The drive time is a sheet of light that rises through it. Most Utahns live on a few steps along the Wasatch Front, so the jump from 17% at 4 hours to 63% at 4 h 30 min can be seen.
 
 ## Decisions
 

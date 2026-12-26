@@ -6,7 +6,7 @@ export function beats(land) {
   return [
     { seconds: 7, hours: false, minutes: 0, view: "all", text: "Utah’s five national parks are in the south and east of the state, and most Utahns live in the north, along the Wasatch Front." },
     { seconds: 8, hours: true, minutes: 0, view: "all", text: "Here driving time replaces elevation. The higher the land stands, the longer it takes to reach the farthest of the five parks. Each step up is 15 minutes." },
-    { seconds: 9, hours: true, minutes: 195, sweep: 6, view: "all", text: "As the clock runs, land turns yellow where all five parks are in reach. The first places are near Salina, at 2 h 45 min." },
+    { seconds: 9, hours: true, minutes: 195, sweep: 6, view: "all", text: "As the clock runs, land turns yellow where all five parks are in reach. The first places are between Richfield and Salina, at 2 h 45 min." },
     { seconds: 8, hours: true, minutes: 240, sweep: 3, view: "front", text: `At 4 h, ${at(240)} of Utahns can reach all five. The yellow covers most of Utah Valley, around Provo, and stops short of the Salt Lake Valley.` },
     { seconds: 8, hours: true, minutes: 270, sweep: 2.5, view: "front", text: `By 4 h 30 min it is ${at(270)}. The yellow has climbed two more steps and covers Salt Lake City and most of its valley.` },
     { seconds: 5, hours: true, minutes: 270, view: "all", text: "Change the drive time, pick one park, or find a town to see its five drives." }
