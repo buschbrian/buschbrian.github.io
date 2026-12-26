@@ -261,7 +261,8 @@
   "lat": 40.62,
   "scale": "region",
   "x": 31.98,
-  "y": 69.29
+  "y": 69.29,
+  "full": "/projects/utah-ski-runs-3d/"
  },
  {
   "day": 22,
@@ -273,7 +274,8 @@
   "lat": 39.3,
   "scale": "state",
   "x": 25.74,
-  "y": -78.1
+  "y": -78.1,
+  "full": "/projects/flatten-utah-3d/"
  },
  {
   "day": 23,

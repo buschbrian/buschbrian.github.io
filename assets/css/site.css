@@ -1095,7 +1095,7 @@ body.lightbox-open { overflow: hidden; }
   .threed-hero img { transition: transform .8s ease; }
   .threed-hero:hover img, .threed-hero:focus-visible img { transform: scale(1.03); }
 }
-.threed-hero::after { content: ""; background: linear-gradient(0deg, #091726fa, #091726e0 38%, #09172633 78%); z-index: -1; }
+.threed-hero::after { content: ""; background: linear-gradient(0deg, #091726fa, #091726e0 56%, #09172633 88%); z-index: -1; }
 .threed-hero div { padding: clamp(24px, 3vw, 44px); max-width: 640px; }
 .threed-hero .home-label { color: var(--fa-peach); }
 .threed .threed-hero h2 { color: white; margin: 8px 0 12px; font-size: clamp(32px, 4vw, 52px); font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
@@ -1108,7 +1108,10 @@ body.lightbox-open { overflow: hidden; }
 .threed-grid .work-card h3 { font-size: clamp(20px, 1.9vw, 24px); margin: 6px 0 8px; }
 .threed-grid .work-card > p { font-size: 15px; margin: 0; }
 .threed-grid .work-card > a:hover h3 { color: var(--fa-rust); }
-@media (max-width: 1024px) { .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1024px) {
+  .threed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .threed-hero::after { background: linear-gradient(0deg, #091726fa, #091726e0 60%, #091726b8); }
+}
 @media (max-width: 640px) { .threed-grid { grid-template-columns: minmax(0, 1fr); } }
 .section-heading + .section-nav { margin: 16px 0 24px; }
 .threed-grid .work-card-wide { padding-bottom: 0; border-bottom: 0; }
