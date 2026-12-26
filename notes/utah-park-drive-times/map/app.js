@@ -18,13 +18,14 @@ const hm = m => (m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 6
 const short = m => (m === null ? "over 5 h" : m < 60 || m % 60 === 0 ? hm(m) : `${Math.floor(m / 60)} h ${m % 60}`);
 const spoken = m => hm(m).replace(" h", m >= 120 ? " hours" : " hour").replace(" min", " minutes");
 const pct = v => (v > 0 && v < 0.005 ? "under 1%" : v > 0.995 && v < 1 ? "over 99%" : `${Math.round(100 * v)}%`);
+const tight = v => pct(v).replace("under ", "<").replace("over ", ">");
 const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const mix = (a, b, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t)
   .toString(16).padStart(2, "0")).join("");
 const about = n => (n >= 1e6 ? `${(n / 1e6).toFixed(2)} million` : n >= 1000 ? (Math.round(n / 1000) * 1000).toLocaleString("en-US") : "fewer than 1,000");
 
 // One park's ramp: its own color near the park, darker with each quarter hour.
-const parkRamp = k => Array.from({ length: STEPS }, (_, i) => mix(mix(PARK_COLOR[k], "#ffffff", 0.12 * (1 - i / 6 > 0 ? 1 - i / 6 : 0)), "#262f42", 0.86 * Math.pow(i / (STEPS - 1), 0.8)));
+const parkRamp = k => Array.from({ length: STEPS }, (_, i) => mix(mix(PARK_COLOR[k], "#ffffff", 0.12 * (1 - i / 6 > 0 ? 1 - i / 6 : 0)), "#2a3448", 0.76 * Math.pow(i / (STEPS - 1), 0.8)));
 
 const state = { minutes: 270, count: 5, park: -1, from: null, times: null };
 let map = null;   // set when the ArcGIS map is ready
@@ -71,7 +72,7 @@ async function start() {
     add("line", { class: "base", x1: 0, x2: W - EDGE, y1: H, y2: H });
     hand = {
       past: add("line", { class: "past", x1: 0, y1: H, y2: H }),
-      line: add("line", { class: "head-line", y1: 0, y2: H + 32 }),
+      line: add("line", { class: "head-line", y1: 0, y2: H }),
       grip: add("circle", { class: "grip", r: 7, cy: H }),
     };
     chart.setAttribute("aria-label", `Residents of Utah who come into reach of ${target()} at each 15-minute step, up to 5 hours.` +
@@ -114,11 +115,11 @@ async function start() {
     $("#time-out").textContent = hm(m);
     slider.value = m;
     slider.setAttribute("aria-valuetext", spoken(m));
-    $("#answer").innerHTML = `<b>${pct(share(m))}</b> of Utahns can reach <b>${target()}</b>`;
+    $("#answer").innerHTML = `<b>${esc(tight(share(m)))}</b> of Utahns can reach <b>${target()}</b>`;
     const gain = (share(m) - share(m - STEP)) * pop;
     $("#gain").innerHTML = gain < 1 ? "No one new at this step" : `<b>+${about(gain)}</b> people at this step`;
     keys.forEach((b, i) => {
-      b.firstChild.textContent = pct(reach.share_at_least_k[m][i]).replace("under ", "<").replace("over ", ">");
+      b.firstChild.textContent = tight(reach.share_at_least_k[m][i]);
       b.setAttribute("aria-pressed", String(state.park < 0 && state.count === i + 1));
       b.setAttribute("aria-label", `${pct(reach.share_at_least_k[m][i])} of Utahns: ${WORDS[i]}`);
     });
@@ -141,8 +142,8 @@ async function start() {
   }
   const announce = () => {
     const m = state.minutes;
-    status.textContent = state.park >= 0
-      ? `Within ${spoken(m)}: ${pct(share(m))} of Utahns can reach ${PARKS[state.park]}.`
+    status.textContent = state.park >= 0 || state.count < 5
+      ? `Within ${spoken(m)}: ${pct(share(m))} of Utahns can reach ${target()}.`
       : `Within ${spoken(m)}: ${pct(reach.share_at_least_k[m][4])} of Utahns can reach all five parks, ${pct(reach.share_at_least_k[m][0])} at least one.`;
   };
 
@@ -388,7 +389,6 @@ async function start() {
     choose(state.park, state.count);
   }
 
-  $("#per-dot").textContent = PER_DOT;
   let mapDone;
   const mapReady = new Promise(done => (mapDone = done));
   readHash();
@@ -397,6 +397,8 @@ async function start() {
   addEventListener("hashchange", () => { quiet = true; readHash(); quiet = false; });
   draw();
   new ResizeObserver(draw).observe(chart);
+
+  if (document.documentElement.classList.contains("embed")) document.querySelectorAll(".links a").forEach(l => (l.target = "_top"));
 
   // The map. Everything above works before it loads.
   const [[lakes, rivers, parkShapes, utah, origins, relief], rings, picture] = await Promise.all([early, ringsLoading,
@@ -444,7 +446,7 @@ async function start() {
   const parksLayer = layerFrom(parkShapes, { title: "National parks", copyright: "NPS Land Resources Division", renderer: parkRenderer(-1) });
   const roads = await roadLayer();
   async function roadLayer() {
-    const data = await json("roads");
+    const data = await json("roads-west");
     return layerFrom(data, {
       title: "Roads",
       copyright: "OpenStreetMap contributors",
@@ -495,7 +497,7 @@ async function start() {
   view.constraints = { rotationEnabled: false, minScale: 20e6, maxScale: 150000, geometry: Polygon.fromExtent(extent.clone().expand(3)) };
   let touched = false;
   const pad = () => {
-    view.padding = side() ? { left: side() + 16, top: 12, right: 60, bottom: 26 } : { left: 6, top: 6, right: 6, bottom: 22 };
+    view.padding = side() ? { left: side() + 16, top: 12, right: 60, bottom: 26 } : { left: 6, top: 6, right: 6, bottom: 30 };
     view.ui.padding = { left: side() ? side() + 24 : 0, top: 0, right: 0, bottom: 0 };
   };
   const fit = animate => view.width > 100 && view.height > 100 && view.goTo(home(), { animate, duration: 500 }).catch(() => {});
@@ -524,6 +526,14 @@ async function start() {
     nw: (l, p) => [p.x - l.w - l.gap, p.y - l.h + 2], sw: (l, p) => [p.x - l.w - l.gap, p.y - 2],
     center: (l, p) => [p.x - l.w / 2, p.y - l.h / 2],
   };
+  // The preferred sides first. A park or a start never goes without its name, so those search farther out.
+  function* around(l, p) {
+    for (const s of l.spots) yield SPOT[s](l, p);
+    if (l.rank < 2.3) for (let r = 12; r < 50; r += 6) for (let i = 0; i < 16; i++) {
+      const c = Math.cos((i * Math.PI) / 8), s = Math.sin((i * Math.PI) / 8);
+      yield [p.x + c * r + (c - 1) * l.w / 2, p.y + s * r + (s - 1) * l.h / 2];
+    }
+  }
   const PARK_SPOTS = [["ne", "right", "above", "nw"], ["right", "se", "below", "left"], ["left", "sw", "nw", "below"], ["left", "nw", "above", "right"], ["below", "se", "right", "left"]];
   const parkXY = PARKS.map(p => origins.rows.find(r => r[1] === p)[2]), parkPt = parkXY.map(pt);
   const parkLabels = PARKS.map((p, k) => {
@@ -545,7 +555,7 @@ async function start() {
       symbol: { type: "simple-marker", size: 4, color: "#eef2f6", outline: { color: BG, width: 1 } },
     }));
   });
-  for (const [kind, num, ...xy] of points.shields) label(num, "route", xy, kind === "I" ? 3.5 : 6, ["center"], 0).near = kind === "I" ? 6e6 : 3.4e6;
+  for (const [kind, num, ...xy] of points.shields) label(num, "route", xy, kind === "I" ? 3.5 : 6, ["center"], 0).near = num === "215" ? 1.6e6 : kind === "I" ? 6e6 : 3.4e6;
   labels.sort((a, b) => a.rank - b.rank);
   const measure = () => { for (const l of labels) { l.el.hidden = false; l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; } };
   const placeLabels = () => {
@@ -557,8 +567,8 @@ async function start() {
     for (const l of labels) {
       const p = l.point && (!l.near || view.scale < l.near) && l !== townLabels[state.from?.name] && view.toScreen(l.point);
       let spot = null;
-      if (p) for (const s of l.spots) {
-        const [bx, by] = SPOT[s](l, p).map(Math.round), box = [bx - 2, by - 1, bx + l.w + 2, by + l.h + 1];
+      if (p) for (const at of around(l, p)) {
+        const [bx, by] = at.map(Math.round), box = [bx - 2, by, bx + l.w + 2, by + l.h];
         if (free(box)) { spot = [bx, by, box]; break; }
       }
       l.el.hidden = !spot;
@@ -568,9 +578,18 @@ async function start() {
     }
   };
 
-  const routes = null;
-  const routeOf = () => null;
-  void routes;
+  // The drives from each town: { towns, segments, routes[town][park] }. ~i means segment i drawn backward.
+  let routes = null;
+  const routeOf = (name, k) => {
+    const town = routes ? routes.towns.findIndex(t => t.name === name) : -1, out = [];
+    for (const s of routes?.routes[town]?.[k] ?? []) {
+      const flat = routes.segments[s < 0 ? ~s : s], piece = [];
+      for (let i = 0; i < flat.length; i += 2) piece.push([flat[i], flat[i + 1]]);
+      if (s < 0) piece.reverse();
+      out.push(...(out.length ? piece.slice(1) : piece));
+    }
+    return out.length > 1 ? out : null;
+  };
 
   // The parks and the start, and the five drives between them.
   let lifted = -1, drawn = 0;
@@ -601,8 +620,9 @@ async function start() {
       const order = PARKS.map((_, k) => k).sort((a, b) => swing(a) - swing(b));
       show.drives = PARKS.map((_, k) => {
         const route = town ? routeOf(name, k) : null;
+        if (town && !route) return null;
         return { park: k, color: PARK_COLOR[k], bright: bright(k), dash: route ? 0 : 7, points: route ?? [xy, parkXY[k]], slot: route ? order.indexOf(k) : 2, cut: 2, light: -1 };
-      });
+      }).filter(Boolean);
       show.drivesVersion++;
       drawn = calm.matches ? 0 : performance.now();
       startLabel.point = pt(xy);
@@ -642,6 +662,11 @@ async function start() {
     },
   };
   mapDone();
+
+  json("routes").then(r => {
+    routes = r;
+    if (state.from?.town) { map.start(); wake(); }
+  });
 
   // Residents as points of light, Census blocks summed to 2.5 km cells.
   json("people").then(({ cell, col, row, people }) => {

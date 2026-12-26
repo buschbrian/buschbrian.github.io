@@ -95,10 +95,10 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
 .answer b { color: var(--accent); font-weight: 640; }
 
 /* The time control is the chart: drag anywhere on it. */
-.hours { position: relative; margin-top: 14px; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
-.gain { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.hours { position: relative; margin-top: 12px; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none; }
+.gain { position: absolute; left: 0; top: 0; font-size: 12px; line-height: 17px; pointer-events: none; text-shadow: 0 0 4px var(--bg), 0 0 4px var(--bg); color: var(--muted); font-variant-numeric: tabular-nums; }
 .gain b { color: var(--text); font-weight: 600; }
-.chart { width: 100%; height: 92px; display: block; overflow: visible; }
+.chart { width: 100%; height: 112px; display: block; overflow: visible; }
 .chart text { font: 500 11px var(--font); fill: var(--muted); }
 .chart .bar { transition: opacity 0.2s; }
 .chart .base { stroke: var(--line-2); }
@@ -236,7 +236,7 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
 .labels .route { font-size: 9px; line-height: 11px; padding: 0 3px; font-weight: 600; color: #aab4c0; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 3px; background: rgba(11, 14, 19, 0.6); text-shadow: none; }
 .labels .state { font-size: 10.5px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #7f8a99; text-shadow: none; }
 
-.tip { position: absolute; left: 0; top: 0; z-index: 3; width: 196px; padding: 10px 12px; border-radius: 6px; background: rgba(16, 20, 27, 0.95); border: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 17px; pointer-events: none; font-variant-numeric: tabular-nums; }
+.tip { position: absolute; left: 0; top: 0; z-index: 3; width: 224px; padding: 10px 12px; border-radius: 6px; background: rgba(16, 20, 27, 0.95); border: 1px solid var(--line-2); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); font-size: 12px; line-height: 17px; pointer-events: none; font-variant-numeric: tabular-nums; }
 .tip strong { display: block; font-size: 13px; font-weight: 640; }
 .tip p { margin-bottom: 6px; color: var(--soft); }
 .tip div { display: flex; justify-content: space-between; color: var(--c); }
@@ -246,11 +246,13 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
 @media (min-width: 700px) and (min-aspect-ratio: 9/10) and (max-width: 1100px) {
   :root { --side: 300px; --pad: 18px; }
   h1 { font-size: 21px; }
+  .answer { font-size: 13.5px; letter-spacing: -0.01em; }
+  .app::before { width: calc(var(--side) + 24px); background: linear-gradient(90deg, var(--bg) 88%, transparent); }
   .wide-only { display: none !important; }
 }
 @media (min-width: 700px) and (min-aspect-ratio: 9/10) and (max-height: 720px) {
   .panel { padding-top: 14px; }
-  .chart { height: 76px; }
+  .chart { height: 88px; }
   .from { margin-top: 12px; padding-top: 10px; }
   .row { height: 28px; padding-top: 2px; }
 }
@@ -258,7 +260,7 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
 /* Narrow: the map on top, the time under it. The first screen holds both. */
 @media (max-width: 699px), (max-aspect-ratio: 899/1000) {
   :root { --side: 0px; --pad: 14px; }
-  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto max(48dvh, calc(100dvh - 466px)) auto; }
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto max(46dvh, calc(100dvh - 458px)) auto; }
   .app::before { display: none; }
   .stage { position: relative; inset: auto; grid-row: 2; }
   .head { grid-row: 1; flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; padding-bottom: 8px; }
@@ -266,31 +268,44 @@ h1 { margin: 0; font-size: 25px; line-height: 1.16; font-weight: 680; letter-spa
   .links { gap: 12px; flex: none; }
   .links a { min-height: 32px; }
   .wide-only { display: none !important; }
-  .panel { grid-row: 3; padding-top: 8px; padding-bottom: 14px; }
+  .panel { grid-row: 3; padding-top: 6px; padding-bottom: 14px; }
   .now output { font-size: 26px; line-height: 34px; }
   .answer { margin-top: 0; font-size: 14px; }
-  .hours { margin-top: 6px; }
-  .chart { height: 74px; }
-  .key { margin-top: 8px; }
-  .from { margin-top: 10px; padding-top: 10px; }
-  .row { height: 32px; }
+  .hours { margin-top: 4px; }
+  .chart { height: 82px; }
+  .key { margin-top: 6px; }
+  .from { margin-top: 6px; padding-top: 8px; }
+  .row { height: 28px; padding-top: 3px; }
+  .drives { margin-top: 6px; }
   .zoom { top: 10px; right: 10px; }
+  .zoom button { width: 32px; height: 32px; }
   .about { padding-top: 12px; }
 }
 @media (max-width: 699px) {
   #from { font-size: 16px; }
+  .labels .park { font-size: 12px; line-height: 14px; }
+  .labels .park small { font-size: 11px; line-height: 13px; }
+  .labels .town { font-size: 11px; }
+}
+@media (max-width: 374px) {
+  h1 { font-size: 13px; }
 }
 @media (min-width: 700px) and (max-aspect-ratio: 899/1000) {
   :root { --pad: 28px; }
-  .app { grid-template-rows: auto max(48dvh, calc(100dvh - 500px)) auto; }
+  .app { grid-template-rows: auto max(48dvh, calc(100dvh - 480px)) auto; }
   h1 { font-size: 20px; }
 }
 
 /* ?embed: the article has the title and the credits. The frame keeps the map, the time and the drives. */
-.embed .head { padding: 0; }
-.embed .about, .embed .links a:first-child { display: none; }
+.embed .about, .embed .links a:first-child, .embed .wide-only { display: none; }
 .embed h1 { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
-.embed .links { position: absolute; z-index: 3; }
+.embed .head { position: absolute; left: 0; bottom: 30px; padding-bottom: 0; }
+@media (max-width: 699px), (max-aspect-ratio: 899/1000) {
+  .embed .head { left: auto; right: 44px; bottom: auto; top: 6px; padding-top: 0; }
+  .embed .tally { display: none; }
+  .embed .panel { padding-bottom: 8px; }
+  .embed .app { grid-template-rows: 0 max(46dvh, calc(100dvh - 404px)) auto; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .row i, .chart .bar { transition: none; }

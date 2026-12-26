@@ -102,7 +102,7 @@ const DOT_FRAGMENT = `#version 300 es
   void main() {
     float d = length(gl_PointCoord - 0.5) * (v_r * 2.0 + 2.0);
     float core = 1.0 - smoothstep(v_r - 0.6, v_r + 0.3, d);
-    float rim = (1.0 - smoothstep(v_r, v_r + 1.0, d)) * 0.16 * v_lit;
+    float rim = (1.0 - smoothstep(v_r, v_r + 1.0, d)) * 0.35 * v_lit * smoothstep(1.4, 2.4, v_r);   // only once the lights stand apart
     vec3 c = mix(vec3(0.72, 0.79, 0.88), mix(vec3(1.0, 0.95, 0.82), vec3(1.0), v_new), v_lit);
     float a = core * mix(0.42, mix(0.86, 1.0, v_new), v_lit) * u_dim;
     float dark = rim * (1.0 - a) * u_dim;
@@ -176,7 +176,7 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
   };
   const place = (gl, u, state) => {
     const [cx, cy] = state.center, o = state.toScreen([0, 0], cx, cy);
-    gl.uniform4f(u.u_view, o[0], o[1], 1 / state.resolution, 0);
+    gl.uniform4f(u.u_view, o[0] / state.pixelRatio, o[1] / state.pixelRatio, 1 / state.resolution, 0);
     gl.uniform2f(u.u_center, cx, cy);
     gl.uniform2f(u.u_size, state.size[0], state.size[1]);
   };
@@ -429,7 +429,7 @@ export function createLayers({ BaseLayerViewGL2D, Layer, Polygon, spatialReferen
           if (!r[1]) continue;
           const width = d.dash ? 1.6 : 2;
           lines(gl, line, casing
-            ? { width: width + 2.6, color: "#0b0e13", alpha: d.bright ? 0.75 : 0.35, ratio, cut: d.cut, dash: d.dash, per: r[2] / resolution }
+            ? { width: width + 2.6, color: "#0b0e13", alpha: d.dash ? 0.4 : d.bright ? 0.75 : 0.35, ratio, cut: d.cut }
             : { width, color: d.color, alpha: d.bright ? 1 : 0.42, ratio, cut: d.cut, dash: d.dash, light: d.bright ? d.light : -1, per: r[2] / resolution });
           pieces(gl, line, this.corner, this.strand, r[0], r[1], 40);
         }

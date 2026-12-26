@@ -60,7 +60,7 @@
       </div>
       <p class="answer" id="answer"><b>63%</b> of Utahns can reach <b>all five parks</b></p>
       <div class="hours" id="hours">
-        <p class="gain" id="gain"></p>
+        <p class="gain"><span id="gain"></span><br>One light on the map: 500 people</p>
         <svg class="chart" id="chart" role="img" aria-label="Residents who come into reach at each 15-minute step."></svg>
         <label class="sr-only" for="minutes">Drive time</label>
         <input type="range" id="minutes" min="15" max="300" step="15" value="270" aria-valuetext="4 hours 30 minutes">
@@ -92,7 +92,7 @@
       <summary>About the data</summary>
       <p>Times are separate drives to each park's main visitor center, rounded up to the next 15 minutes. They come from the ArcGIS Online Service Area solver on November 5, 2026, with no time of day. Traffic, weather and stops change a real trip.</p>
       <p id="route-note">The drawn drives are likely road routes from OpenStreetMap. The times do not come from those lines. A dashed line only points from your place to a park.</p>
-      <p>Each point of light stands for about <span id="per-dot">500</span> residents in the 2020 Census, placed within 2.5 km of where they live. The points and the shares count Utah residents only. People in nearby states are not shown.</p>
+      <p>Each point of light stands for about 500 residents in the 2020 Census, placed within 2.5 km of where they live. The points and the shares count Utah residents only. People in nearby states are not shown.</p>
       <p>Your location stays in this browser.</p>
       <p>Drive times: Esri. Residents: U.S. Census Bureau. Park boundaries: NPS Land Resources Division. Roads, water and towns: OpenStreetMap contributors (ODbL). Relief: USGS 3DEP. Utah boundary: UGRC. Made with the ArcGIS Maps SDK for JavaScript 5.1 and Python.</p>
       <p class="handles">Brian Busch ·
