@@ -1,5 +1,5 @@
 import { LIMIT, STEP, line, load, loadGround, loadPeople, loadRoads, loadRoutes } from "./model.js";
-import { FIRST, albers, arrivals, clock, finding, fromPlace, minutesOf, nearest, readHash, search, shares, spoken, step, townList, writeHash } from "./words.js";
+import { FIRST, albers, arrivals, clock, finding, fromPlace, means, minutesOf, nearest, readHash, search, shares, spoken, step, townList, writeHash } from "./words.js";
 import { beats, player } from "./story.js";
 import { names, steps } from "./labels.js";
 
@@ -43,7 +43,7 @@ function sayTime() {
 function sayPark() {
   root.style.setProperty("--mark", color(state.park));
   const one = state.park >= 0, swatch = (text, color) => { const i = make("i", { textContent: text }); i.style.background = color; return i; };
-  get("key").replaceChildren(...one ? ["In reach", swatch("", color(state.park)), "Farther", swatch("", "#4a505c")] : ["Parks in reach", make("span", { id: "swatches" }, ...land.parks.map((_, k) => swatch(k + 1, RAMP[k])))]);
+  get("key").replaceChildren(...one ? ["In reach, near", make("i", { className: "shade" }), "to far"] : ["Parks in reach", make("span", { id: "swatches" }, ...land.parks.map((_, k) => swatch(k + 1, RAMP[k])))]);
   document.querySelectorAll("#parks button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.park === state.park)));
   const come = arrivals(series[state.park + 1]);
   [...get("bars").children].forEach((bar, i) => {
@@ -55,13 +55,16 @@ function sayPark() {
   tags?.all.forEach(o => { if (o.hour) o.at = found.get(o.hour); });
 }
 function sayShape() {
-  get("means").textContent = `Height is ${!state.hours ? "elevation, exaggerated" : state.park < 0 ? "the time to the farthest park" : `the time to ${land.parks[state.park]}`}. Lights are Utahns.`;
+  const at = times(), t = place(), all = state.park < 0, over = at && all ? land.parks.filter((_, k) => at[k] > LIMIT) : [], box = get("means");
+  box.textContent = means({ hours: state.hours, park: all ? null : land.parks[state.park], name: at && (t?.name ?? "This place"), over });
+  box.classList.toggle("must", state.hours && over.length > 0);
 }
 function sayPlace() {
   const at = times(), t = place();
   get("bars").hidden = !!at;
   get("drives").hidden = !at;
   get("town").value = t ? t.name : at ? "A place on the map" : "";
+  sayShape();
   get("clear").hidden = !at;
   get("seek").textContent = t ? t.name : at ? "This place" : "Find a town";
   get("chart-title").textContent = at ? `Drives from ${t ? t.name : "here"}, rounded up to 15 minutes` : "Utahns who come into reach, by 15-minute step";
@@ -89,6 +92,8 @@ function setMinutes(m) {
 function setPark(k) {
   state.park = k;
   view.setPark(k);
+  // Each shape has its own best side, so the camera goes round to it.
+  if (!tale.on) view.fly("all", still.matches ? 0 : 1.6);
   sayPark();
   sayShape();
   sayTime();
@@ -156,27 +161,28 @@ function tell(beat, i) {
   get("next").textContent = i === 5 ? "Done" : "Next";
   [...get("pips").children].forEach((p, k) => p.classList.toggle("in", k <= i));
   if (state.hours !== beat.hours) setShape(beat.hours);
-  // The front runs from Utah Valley to Salt Lake City, seen from the west. A narrow screen needs more distance to hold both.
-  const front = { x: 14, y: 58, distance: innerWidth < innerHeight ? 520 : 370, turn: 62, tilt: 30 };
-  view.fly(beat.view === "front" ? front : beat.view, still.matches ? 0 : 2.6);
+  view.fly(beat.view, still.matches ? 0 : 2.6);
   if (beat.minutes !== state.minutes) sweep(beat.minutes, still.matches || !beat.sweep ? 0 : beat.sweep);
 }
 function told() {
+  const held = get("tale").contains(document.activeElement);
   halt();
   document.body.classList.remove("telling");
   get("tale").hidden = true;
   setMinutes(Math.round(state.minutes / STEP) * STEP || FIRST.minutes);
   if (!state.hours) setShape(true);
   layout();
-  if (document.activeElement === document.body) get("story").focus({ preventScroll: true });
+  if (held) get("story").focus({ preventScroll: true });
 }
 
 // The part of the window that no card covers goes to the scene, and the cards themselves to the labels.
 function layout() {
   const box = id => get(id).getBoundingClientRect(), W = innerWidth, H = innerHeight;
-  const deck = box("deck"), tools = box("tools"), say = tale?.on ? box("tale") : box("say"), head = document.querySelector("header").getBoundingClientRect();
+  const deck = box("deck");
+  // The tools and the search stand on these two, so they are measured after.
   root.style.setProperty("--deck", `${Math.round(H - deck.top)}px`);
-  root.style.setProperty("--say", `${Math.round(say.bottom)}px`);
+  root.style.setProperty("--say", `${Math.round(box("say").bottom)}px`);
+  const tools = box("tools"), say = tale?.on ? box("tale") : box("say"), head = document.querySelector("header").getBoundingClientRect();
   const beside = say.width < W / 2;
   const wide = !small.matches;
   view?.setInsets({ top: beside ? head.bottom : say.bottom, bottom: H - (wide || beside || tale?.on ? deck.top : tools.top), left: beside ? Math.round(wide ? say.right * .6 : say.right) : 0, right: beside && !wide ? W - tools.left : 0 });
