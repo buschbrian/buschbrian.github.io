@@ -16,20 +16,21 @@ from common import ASSETS, DATA, EXPLORER, FLAT, H, W, X0, YTOP, to_explorer, wo
 
 APART = 400  # meters: two lines of one road closer than this are its two directions
 STUB = 3000  # meters: shorter leftovers are dropped
-SHORTEST = {"interstate": 8, "us": 8, "state": 25}  # km: city streets with a state number drop out
+SHORTEST = {"interstate": 8, "us": 8, "state": 20}  # km: city streets with a state number drop out
 TOLERANCE = 100  # meters
 
 explorer_to_flat = Transformer.from_crs(EXPLORER, FLAT, always_xy=True).transform
 grid_box = box(X0 * 1000, (YTOP - H) * 1000, (X0 + W) * 1000, YTOP * 1000)
 relief = json.loads((ASSETS / "day-13-relief.json").read_text())
-flat_box = box(relief["xmin"], relief["ymin"], relief["xmax"], relief["ymax"])
+# The relief and the drive times both stop short of Los Angeles.
+flat_box = box(-520000, relief["ymin"], relief["xmax"], relief["ymax"])
 
 
 def identify(tags):
     """The class and the one name of a road, or None. A shared stretch belongs to its most important road."""
     if tags["highway"].endswith("_link"):
         return None
-    refs = [r.strip() for r in tags.get("ref", "").split(";")]
+    refs = [r.strip() for r in tags.get("ref", "").replace("Highway ", "").split(";")]
     refs = [r for r in refs if r and not re.search(r"bus|spur|loop|alt|hist|old", r, re.I)]
     interstates = sorted((r for r in refs if re.fullmatch(r"I[ -]?\d+", r)), key=lambda r: int(re.search(r"\d+", r)[0]))
     if interstates and tags["highway"] == "motorway":
@@ -55,7 +56,7 @@ def single(lines):
         rest = chain.difference(union_all(near)) if near else chain
         pieces = [chain] if rest.length > .6 * chain.length else [p for p in getattr(rest, "geoms", [rest]) if p.length > STUB]
         kept += pieces
-        shapes += [p.buffer(APART, quad_segs=2) for p in pieces]
+        shapes += [p.buffer(APART, cap_style="flat") for p in pieces]
     return kept
 
 
