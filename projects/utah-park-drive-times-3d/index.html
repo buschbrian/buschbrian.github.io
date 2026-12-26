@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en" data-base="/projects/30-day-map-challenge-explorer/" data-day="13">
+<html lang="en" data-day="13">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Drive times in 3D from the visitor centers of Utah’s five national parks, with the share of Utahns who can reach them.">
+  <meta name="description" content="Utah in 3D, raised by drive time instead of elevation. See where people live, how many can reach the five national parks, and the drives from 96 towns.">
   <meta name="theme-color" content="#0b0f1c">
   <title>Drive times to five parks in 3D | Brian Busch, GISP</title>
   <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
@@ -14,43 +14,80 @@
   <meta property="og:site_name" content="Brian Busch">
   <meta property="og:url" content="https://buschbrian.github.io/projects/utah-park-drive-times-3d/">
   <meta property="og:title" content="Drive times to five parks in 3D | Brian Busch, GISP">
-  <meta property="og:description" content="Drive times in 3D from the visitor centers of Utah’s five national parks, with the share of Utahns who can reach them.">
+  <meta property="og:description" content="Utah in 3D, raised by drive time instead of elevation. See where people live, how many can reach the five national parks, and the drives from 96 towns.">
   <meta property="og:image" content="https://buschbrian.github.io/assets/images/utah-park-drive-times-3d.jpg">
-  <meta property="og:image:alt" content="Utah in 3D. Color shows how many of the five national parks each place can reach in the selected drive time.">
+  <meta property="og:image:alt" content="Utah in 3D, raised by drive time in 15-minute steps. A yellow bowl through the middle of the state, up to Salt Lake City, has all five national parks within 4 hours 30 minutes. Points of light crowd the Wasatch Front.">
   <meta property="og:image:width" content="1440">
   <meta property="og:image:height" content="900">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://buschbrian.github.io/projects/utah-park-drive-times-3d/">
-  <link rel="stylesheet" href="/projects/30-day-map-challenge-explorer/explorer.css">
+  <link rel="preload" href="/assets/fonts/inter-latin-var.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/projects/utah-park-drive-times-3d/hours.css">
   <script type="importmap">{ "imports": { "three": "/projects/30-day-map-challenge-explorer/three/build/three.module.js", "three/addons/": "/projects/30-day-map-challenge-explorer/three/examples/jsm/" } }</script>
+  <script type="module" src="/projects/utah-park-drive-times-3d/app.js"></script>
 </head>
 <body>
-<main id="intro">
-  <picture>
-    <source type="image/webp" srcset="/assets/images/r/utah-park-drive-times-3d-480.webp 480w, /assets/images/r/utah-park-drive-times-3d-960.webp 960w, /assets/images/r/utah-park-drive-times-3d-1440.webp 1440w" sizes="100vw">
-    <img src="/assets/images/utah-park-drive-times-3d.jpg" alt="Utah in 3D. Color shows how many of the five national parks each place can reach in the selected drive time." width="1440" height="900">
-  </picture>
-  <div id="intro-copy">
-    <p class="kicker"><a href="/3d/#scenes">3D map scenes</a></p>
+<main id="experience">
+  <section id="map" aria-label="3D map of Utah in hours of driving">
+    <canvas tabindex="0" aria-label="Utah in 3D, raised by driving time. Arrow keys turn it. Shift and arrows move it. Plus and minus zoom. Home resets the view."></canvas>
+    <div id="names" aria-hidden="true"></div>
+  </section>
+  <header>
+    <a href="/3d/#scenes"><span aria-hidden="true">←</span> 3D maps</a>
+    <nav aria-label="Day 13"><a href="/notes/utah-park-drive-times/">Note</a><a href="/notes/utah-park-drive-times/map/">2D map</a><button type="button" id="about">About<span class="wide"> the data</span></button></nav>
+  </header>
+  <section id="say" aria-label="At this drive time">
     <h1>Drive times to five parks</h1>
-    <p>Move the drive time and see how many of Utah’s five national parks each place can reach. Within 4 h 30 min, 63% of Utahns can reach all five parks. You can also select one park.</p>
-    <div id="intro-actions">
-      <button id="launch" type="button" hidden>Open the 3D scene</button>
-      <a href="/notes/utah-park-drive-times/">Read the note</a>
-      <a href="/projects/30-day-map-challenge-explorer/">See all scenes in one explorer</a>
-    </div>
-    <p class="hint">The scene downloads about 6 MB. It works best on a computer with a graphics card.</p>
-    <p id="status" role="status"></p>
+    <p id="finding">Within <strong>4 h 30 min</strong>, <strong>63%</strong> of Utahns can reach all five parks.</p>
+    <p id="key"><span id="swatches"></span></p>
+    <p id="means">Height is the time to the farthest park. The flat land is over 5 h from at least one. Each light is 250 Utahns.</p>
+    <p id="credit"><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></p>
+  </section>
+  <section id="tale" aria-label="Story" hidden>
+    <p id="caption" role="status"></p>
+    <div><span id="pips" aria-hidden="true"></span><button type="button" id="next" hidden>Next</button><button type="button" id="stop">Stop</button></div>
+  </section>
+  <div id="find">
+    <label for="town" class="quiet">Find a town</label>
+    <input id="town" type="text" placeholder="Find a town" role="combobox" aria-expanded="false" aria-controls="towns" aria-autocomplete="list" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="go" disabled>
+    <button type="button" id="clear" aria-label="Clear the town" hidden>×</button>
+    <div id="towns" hidden></div>
   </div>
+  <div id="tools">
+    <button type="button" id="seek">Find a town</button>
+    <div id="shape" role="group" aria-label="Shape of the land"><span aria-hidden="true">Shape</span><button type="button" id="hours" aria-pressed="true">Hours</button><button type="button" id="ground" aria-pressed="false">Ground</button></div>
+    <div id="zoom" role="group" aria-label="View"><button type="button" id="in" aria-label="Zoom in">+</button><button type="button" id="out" aria-label="Zoom out">−</button><button type="button" id="reset" aria-label="Reset the view">↺</button></div>
+  </div>
+  <section id="deck" aria-label="Drive time and parks">
+    <div id="parks" role="group" aria-label="Parks"></div>
+    <button type="button" id="story">Play the story</button>
+    <div id="clock"><button type="button" id="play" aria-label="Play the drive time"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="go" d="M5 3l12 7-12 7z"></path><path class="wait" d="M4 3h4v14H4zM12 3h4v14h-4z"></path></svg></button><output id="time" for="minutes" aria-live="off">4 h 30 min</output></div>
+    <div id="chart">
+      <p id="chart-title">Utahns who come into reach, by 15-minute step</p>
+      <div id="plot"><div id="bars" aria-hidden="true"></div><div id="drives" hidden></div><div id="hand" aria-hidden="true"></div>
+        <input id="minutes" type="range" min="0" max="300" step="15" value="270" aria-label="Drive time" aria-valuetext="4 hours 30 minutes"></div>
+      <div id="ticks" aria-hidden="true"><span>1 h</span><span>2 h</span><span>3 h</span><span>4 h</span><span>5 h</span></div>
+    </div>
+  </section>
+  <p id="load" role="status">Loading the drive times…</p>
+  <noscript><p>This scene needs JavaScript. <a href="/notes/utah-park-drive-times/">The Day 13 note has the same figures and a still map.</a></p></noscript>
 </main>
-<div id="experience" hidden>
-  <div id="top" class="hud"><div><a id="back" href="/3d/#scenes">&larr; All 3D maps</a> <a class="scene-note" href="/notes/utah-park-drive-times/">Read the note</a><div id="where" class="hint" role="status"></div></div><div id="nav"></div></div>
-  <div id="title" class="hud"></div>
-  <div id="panel" class="hud"></div>
-  <div id="labels" class="hud"></div>
-  <div id="caption" class="hud" role="status" aria-live="polite"></div>
-  <div id="tip"></div>
-</div>
-<script type="module" src="/projects/30-day-map-challenge-explorer/web/scene.js"></script>
+<dialog id="details" aria-labelledby="about-title">
+  <button type="button" id="close" aria-label="Close">×</button>
+  <h2 id="about-title">About the data</h2>
+  <p>This is the 3D version of the <a href="/notes/utah-park-drive-times/map/">Day 13 map</a> for the 2026 30 Day Map Challenge. The land is raised by driving time instead of elevation, so a low place is close to the parks and a high place is far from them.</p>
+  <h3>What the height means</h3>
+  <p>With all five parks selected, height is the time it takes to reach the farthest of the five. With one park, it is the time to that park. The raised land stops where the drive is longer than 5 hours, and the flat land beside it is farther than that.</p>
+  <p>With all five selected, some of the parks are on the flat land themselves. The Zion and Canyonlands visitor centers are each more than 5 hours from at least one other park, and so are towns such as Vernal and Moab. “Ground” shows the real terrain, with its height exaggerated.</p>
+  <h3>Drive times</h3>
+  <p>The times come from one ArcGIS Online Service Area solve on November 5, 2026, with no time of day. They come in 15-minute steps and are rounded up, so 4 h 30 min means more than 4 h 15 min and no more than 4 h 30 min. Traffic, weather, road work and stops all change a real trip.</p>
+  <p>Each park has one destination, its main visitor center. For Canyonlands that is Island in the Sky, and for Zion it is Zion Canyon, near Springdale.</p>
+  <h3>People</h3>
+  <p>Each point of light stands for about 250 residents counted in the 2020 Census. Only Utah’s 3.27 million residents are counted, so neighboring states have no lights here even though people live there. The shares come from Census blocks, as in the note.</p>
+  <h3>The drives from a town</h3>
+  <p>The lines are likely routes along OpenStreetMap roads. They show the way and are not the source of the times, which come from the ArcGIS solve. For a place you tap on the map, the times come from a 1-kilometer grid and no route is drawn.</p>
+  <h3>Sources</h3>
+  <p>Esri’s ArcGIS Online routing service solved the drive times. The U.S. Census Bureau provides the population blocks and the National Park Service the park boundaries. Roads, routes, towns and visitor center locations are <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>, under the Open Database License. The ground is elevation from the U.S. Geological Survey’s 3D Elevation Program (USGS 3DEP). I worked through the data and the page with Claude.</p>
+</dialog>
 </body>
 </html>
