@@ -29,6 +29,8 @@ header nav { display: flex; gap: 24px; }
 
 #say, #tale { position: absolute; left: 28px; top: 62px; width: 330px; pointer-events: none; }
 h1 { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--soft); }
+#credit { margin-top: 6px; font-size: 11px; line-height: 16px; color: var(--soft); }
+#credit a { color: inherit; pointer-events: auto; }
 #finding { margin-top: 6px; font-size: 27px; font-weight: 420; line-height: 1.22; letter-spacing: -.022em; text-wrap: pretty; font-variant-numeric: tabular-nums; }
 #finding strong { font-weight: 720; white-space: nowrap; }
 #finding strong + strong, #finding strong:last-of-type { color: var(--mark); }
@@ -159,6 +161,7 @@ dialog p + p { margin-top: 10px; }
   .wide { display: none; }
   #say, #tale { left: 16px; right: 16px; top: 44px; width: auto; }
   h1 { font-size: 13px; }
+  #credit { position: absolute; top: 0; right: 0; margin: 0; line-height: 18px; }
   #finding { margin-top: 1px; font-size: 20px; line-height: 1.25; min-height: 2.5em; }
   #key { margin-top: 4px; }
   #means { margin-top: 2px; }
@@ -219,11 +222,13 @@ dialog p + p { margin-top: 10px; }
   #story { padding: 0 11px; font-size: 13px; }
   #parks button { font-size: 10.5px; letter-spacing: -.03em; }
 }
-@media (max-width: 599px) and (max-height: 720px) { #means:not(.must) { display: none; } }
+/* The smallest screens keep only the first sentence, what height is. */
+@media (max-width: 599px) and (max-height: 720px) { #means span { display: none; } }
 /* A phone on its side: words on the left, a thin sheet below. */
 @media (max-height: 560px) {
   main::before { background: linear-gradient(90deg, #0b0e16e6 180px, #0b0e1600 340px); }
   #say, #tale { left: 16px; right: auto; top: 42px; width: 220px; }
+  #credit { position: static; }
   #finding { font-size: 17px; }
   #key i { width: 20px; }
   #caption { font-size: 14px; line-height: 1.35; min-height: 0; }

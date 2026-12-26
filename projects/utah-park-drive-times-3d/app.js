@@ -56,8 +56,9 @@ function sayPark() {
 }
 function sayShape() {
   const at = times(), t = place(), all = state.park < 0, over = at && all ? land.parks.filter((_, k) => at[k] > LIMIT) : [], box = get("means");
-  box.textContent = means({ hours: state.hours, park: all ? null : land.parks[state.park], name: at && (t?.name ?? "This place"), over });
-  box.classList.toggle("must", state.hours && over.length > 0);
+  const [first, ...rest] = means({ hours: state.hours, park: all ? null : land.parks[state.park], name: at && (t?.name ?? "This place"), over }).split(/(?<=\.) /), more = document.createElement("span");
+  more.textContent = " " + rest.join(" ");
+  box.replaceChildren(first, more);
 }
 function sayPlace() {
   const at = times(), t = place();
