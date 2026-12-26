@@ -333,7 +333,7 @@ function wire() {
     if (event.key === " " || event.key === "Enter") event.preventDefault();
     tale.stop();
   }, true);
-  addEventListener("resize", () => { layout(); view.resize(); });
+  addEventListener("resize", () => { tags.measure(); layout(); view.resize(); });
   new ResizeObserver(layout).observe(get("say"));
   document.addEventListener("visibilitychange", () => { if (document.hidden) { tale.stop(); halt(); } });
   addEventListener("hashchange", () => restore());
