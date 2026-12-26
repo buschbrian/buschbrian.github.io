@@ -1095,7 +1095,7 @@ body.lightbox-open { overflow: hidden; }
   .threed-hero img { transition: transform .8s ease; }
   .threed-hero:hover img, .threed-hero:focus-visible img { transform: scale(1.03); }
 }
-.threed-hero::after { content: ""; background: linear-gradient(0deg, #091726fa, #091726e0 38%, #09172633 78%); z-index: -1; }
+.threed-hero::after { content: ""; background: linear-gradient(0deg, #091726fa, #091726e0 56%, #09172633 88%); z-index: -1; }
 .threed-hero div { padding: clamp(24px, 3vw, 44px); max-width: 640px; }
 .threed-hero .home-label { color: var(--fa-peach); }
 .threed .threed-hero h2 { color: white; margin: 8px 0 12px; font-size: clamp(32px, 4vw, 52px); font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
