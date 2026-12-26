@@ -177,6 +177,12 @@ void main() {
       }
 
       vec4 q = texture(uLines, p.xz / uSize) * (cut ? 0. : 1.);
+      if (wall && !cut) {
+        // A line that runs along a wall would paint all of it. Only a line that crosses it stays.
+        vec2 side = vec2(-n.z, n.x) * .5;
+        vec4 change = max(abs(texture(uLines, (p.xz + side) / uSize) - q), abs(texture(uLines, (p.xz - side) / uSize) - q)) * uLineReach / .5;
+        q *= smoothstep(vec4(.35), vec4(.7), change);
+      }
       float roads = max(stroke(q.r, 1.5, px) * .5, stroke(q.g, .9, px) * .22), state = stroke(q.b, 1.7 - .5 * quiet, px);
       vec3 ink = mix(vec3(.5, .55, .66), vec3(1., .95, .86), glow);
       body = mix(body, ink * .55, roads * (1. - .6 * quiet) * (wall ? .5 : 1.));
@@ -210,7 +216,7 @@ void main() {
         float away = min((next - f.x) / max(length(vec2(fx.x, fz.x)) / (2. * e), 1e-4), f.y / max(length(vec2(fx.y, fz.y)) / (2. * e), .2));
         float flat1 = pow(1. - abs(d.y), 3.);
         vec3 light = mix(vec3(1., .9, .68), vec3(.8, .9, 1.), .25);
-        color = mix(color, light, uSheetOn * (.05 + .2 * flat1));
+        color = mix(color, light, uSheetOn * (.065 + .2 * flat1));
         float line = 1. - smoothstep(.7, 1.7, away / px), halo = exp(-away / max(px * 5., 1.2));
         color += light * uSheetOn * (line * .75 + halo * .16);
       }
@@ -247,8 +253,8 @@ void main() {
   float ring = ringOf(f.x), lit = f.y > 0. ? clamp((uFront - ring + 1.) * 1.6 - aChance * .6, 0., 1.) : 0.;
   gl_Position = projectionMatrix * viewMatrix * vec4(vec3(p.x, surface(p) + .12, p.y) + uCorner, 1.);
   gl_Position.z -= .0004 * gl_Position.w;
-  gl_PointSize = uDot * mix(1., 2.3, lit) * (.8 + .4 * aChance);
-  vColor = mix(vec3(.46, .54, .68), vec3(1., .88, .66), lit);
+  gl_PointSize = uDot * mix(1., 2., lit) * (.8 + .4 * aChance);
+  vColor = mix(vec3(.46, .54, .68), vec3(1., .9, .7), lit);
   vSoft = lit;
 }`;
 export const crowdFragment = `
@@ -260,7 +266,7 @@ void main() {
   if (d > 1.) discard;
   float a = mix(1. - smoothstep(.6, 1., d), exp(-d * d * 7.) + .16 * (1. - d), vSoft);
   a *= mix(.5, 1., vSoft) * uDotOn;
-  gl_FragColor = vec4(vColor * a, a * mix(1., .55, vSoft));
+  gl_FragColor = vec4(vColor * a, a * mix(1., .82, vSoft));
 }`;
 
 // A line with an even width on the screen. aFrom and aTo hold x, z, the part of the way, and a height above the land in km.
@@ -294,7 +300,7 @@ varying float vPart, vSide;
 void main() {
   if (vPart > uHead) discard;
   float edge = clamp((1. - abs(vSide)) * (uWide * .5 + 1.), 0., 1.), tail = vPart < uLight ? exp((vPart - uLight) * 34.) : 0.;
-  vec3 c = mix(uColor, vec3(1.), max(tail * .85, uFadeUp * .35));
+  vec3 c = mix(uColor, vec3(1.), max(tail * .85, uFadeUp * (1. - vPart) * .7));
   gl_FragColor = vec4(c, edge * uAlpha * mix(1., 1. - vPart, uFadeUp) * mix(1., 1.5, tail));
 }`;
 
@@ -319,6 +325,7 @@ varying vec3 vColor;
 varying float vStrong;
 void main() {
   float d = length(gl_PointCoord - .5) * 2., w = fwidth(d);
-  float disc = 1. - smoothstep(.42 - w, .42, d), ring = (1. - smoothstep(.8 - w, .8, d)) * smoothstep(.6 - w, .6, d);
-  gl_FragColor = vec4(mix(vColor, vec3(1.), disc * .55), (disc + ring * .9) * mix(.45, 1., vStrong) * uAlpha);
+  float disc = 1. - smoothstep(.4 - w, .4, d), ring = (1. - smoothstep(.8 - w, .8, d)) * smoothstep(.58 - w, .58, d), dark = 1. - smoothstep(.98 - w, .98, d);
+  float ink = disc + ring;
+  gl_FragColor = vec4(mix(vec3(.03, .035, .055), mix(vColor, vec3(1.), disc * .8 + ring * .2), ink), max(ink, dark * .6) * mix(.45, 1., vStrong) * uAlpha);
 }`;

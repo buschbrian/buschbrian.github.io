@@ -136,13 +136,13 @@ export async function createScene(canvas, land, { reduced = false, small = false
     return v;
   }
   // The way to look down into the pit so that no wall hides its floor.
-  function open(x, y, turn, pitch, highest = 68) {
+  function open(x, y, turn, pitch, highest = 68, most = 50) {
     const height = topAt(x, y) + .5, clear = (turn, pitch) => {
       const flat = Math.cos(pitch * RAD), up = Math.sin(pitch * RAD);
       for (let d = 1; height + up * d < RINGS * RISE; d += 1) if (topAt(x - Math.sin(turn * RAD) * flat * d, y - Math.cos(turn * RAD) * flat * d) > height + up * d) return false;
       return true;
     };
-    for (let p = pitch; p <= highest; p += 3) for (const off of [0, 12, -12, 24, -24, 36, -36, 50, -50]) if (clear(turn + off, p)) return [turn + off, p];
+    for (let p = pitch; p <= highest; p += 3) for (const off of [0, 12, -12, 24, -24, 36, -36, 50, -50]) if (Math.abs(off) <= most && clear(turn + off, p)) return [turn + off, p];
     return [turn, highest];
   }
   const narrow = () => (wide - inset.left - inset.right) / (tall - inset.top - inset.bottom) < .9;
@@ -160,7 +160,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
     for (let x = -230; x <= 310; x += 18) for (let y = -350; y <= 240; y += 18) if (topAt(x, y) > 0) spots.push([x, y]);
     const first = narrow() ? 52 : 43;
     if (park < 0 || shared.uShape.value < .5) return fit(spots, { turn: -16, pitch: first, pad: 1.03 });
-    const [x, z] = origins[park], [turn, pitch] = open(x + x0, ytop - z, -16, 48, 60);
+    const [x, z] = origins[park], [turn, pitch] = open(x + x0, ytop - z, -16, 48, 60, 24);
     return fit(spots, { turn, pitch, pad: 1.03 });
   }
   function between(a, b, t) {
@@ -195,9 +195,10 @@ export async function createScene(canvas, land, { reduced = false, small = false
       minutes = reduced || Math.abs(aim - minutes) < .2 ? aim : minutes + (aim - minutes) * (1 - Math.exp(-dt * 9));
       busy = true;
     }
-    const goal = land.step(aim) / STEP, front = shared.uFront;
+    // The land lights up when the sheet passes it, not before.
+    const goal = land.step(minutes === aim ? aim : minutes + .3) / STEP, front = shared.uFront;
     if (front.value !== goal) {
-      front.value = reduced || Math.abs(goal - front.value) < .01 ? goal : front.value + (goal - front.value) * (1 - Math.exp(-dt * 7));
+      front.value = reduced || Math.abs(goal - front.value) < .01 ? goal : front.value + (goal - front.value) * (1 - Math.exp(-dt * 10));
       busy = true;
     }
     return busy;
@@ -252,9 +253,9 @@ export async function createScene(canvas, land, { reduced = false, small = false
     uniforms.uSheetOn.value = clamp(high * 1.5, 0, 1) * clamp((s.uShape.value - .5) * 2, 0, 1);
     s.uScreen.value.set(wide, tall);
     const density = H / tall, near = clamp(620 / dist, .75, 3.2);
-    if (people) people.points.material.uniforms.uDot.value = 1.9 * near ** .75 * density * (small ? .85 : 1);
-    dots.size.value = 15 * density;
-    if (town) town.dot.size.value = 20 * density;
+    if (people) people.points.material.uniforms.uDot.value = 1.9 * near ** .75 * density * (small ? .75 : 1);
+    dots.size.value = (small ? 12 : 15) * density;
+    if (town) town.dot.size.value = (small ? 16 : 20) * density;
     posts.forEach((p, k) => { p.uniforms.uHigh.value = k === park && s.uShape.value > .5 ? clamp(dist * .12, 30, 75) : clamp(dist * .05, 5, 42); });
     if (town) town.post.uniforms.uHigh.value = clamp(dist * .07, 7, 56);
 
@@ -282,7 +283,7 @@ export async function createScene(canvas, land, { reduced = false, small = false
   const tone = k => k < 0 ? new THREE.Vector3(1, 1, 1) : square(land.colors[parks[k]]);
   function strength() {
     const a = dots.geometry.attributes.aStrong;
-    parks.forEach((_, k) => { const on = park < 0 || k === park; a.setX(k, on ? 1 : 0); posts[k].uniforms.uAlpha.value = on ? 1 : .22; posts[k].dim.value = on ? .3 : .06; });
+    parks.forEach((_, k) => { const on = park < 0 || k === park; a.setX(k, on ? 1 : 0); posts[k].uniforms.uAlpha.value = on ? 1 : .22; posts[k].dim.value = on ? .3 : .06; posts[k].uniforms.uWide.value = k === park ? 3.4 : 2; });
     a.needsUpdate = true;
   }
   function setPark(k) {
