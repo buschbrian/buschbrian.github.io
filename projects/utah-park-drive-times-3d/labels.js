@@ -13,20 +13,38 @@ export function arrange(items, room, blocks, last = new Map()) {
   const out = new Map(), taken = [...blocks];
   // The dots that matter most stay clear of every name.
   for (const { firm, points: [p] } of items) if (firm && p && !p.behind) taken.push([p.x - 5, p.y - 5, p.x + 5, p.y + 5]);
-  for (const { id, w, h, clear = 2, sides = AROUND, points } of items) {
+  const fits = function* ({ id, w, h, clear = 2, sides = AROUND, points }) {
     const was = last.get(id), order = was ? [[was.point, was.side]] : [];
     points.forEach((_, i) => sides.forEach(side => order.push([i, side])));
     for (const [i, side] of order) {
       const p = points[i];
       if (!p || p.behind || p.x < room[0] || p.x > room[2] || p.y < room[1] || p.y > room[3]) continue;
+      if (blocks.some(b => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3])) continue;
       const [dx, dy] = PLACES[side](w, h), x = p.x + dx, y = p.y + dy;
       if (x < room[0] || y < room[1] || x + w > room[2] || y + h > room[3]) continue;
       const box = [x - clear, y - clear, x + w + clear, y + h + clear];
-      if (taken.some(b => hits(box, b)) || blocks.some(b => p.x > b[0] && p.x < b[2] && p.y > b[1] && p.y < b[3])) continue;
-      taken.push(box);
-      out.set(id, { x, y, side, point: i });
-      break;
+      if (!taken.some(b => hits(box, b))) yield { box, spot: { x, y, side, point: i } };
     }
+  };
+  // The firm names go together: if the last one has no place, the ones before it try another side.
+  const firm = items.filter(o => o.firm);
+  let tries = 0;
+  const settle = i => {
+    if (i === firm.length) return true;
+    for (const { box, spot } of fits(firm[i])) {
+      if (++tries > 600) return false;
+      taken.push(box);
+      out.set(firm[i].id, spot);
+      if (settle(i + 1)) return true;
+      taken.pop();
+      out.delete(firm[i].id);
+    }
+    return false;
+  };
+  const rest = settle(0) ? items.filter(o => !o.firm) : items;
+  for (const o of rest) {
+    const { value } = fits(o).next();
+    if (value) { taken.push(value.box); out.set(o.id, value.spot); }
   }
   return out;
 }

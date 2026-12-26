@@ -135,6 +135,12 @@ test("labels stay in the room, off the cards and off each other", () => {
   assert.equal(again.get("a").side, out.get("a").side);
 });
 
+test("a park name moves aside when that lets every park show", () => {
+  const park = (id, x, y) => ({ id, w: 90, h: 18, firm: true, points: [{ x, y, behind: false }] });
+  const out = arrange([park("Arches", 302, 360), park("Bryce Canyon", 168, 402), park("Canyonlands", 292, 366), park("Capitol Reef", 216, 375), park("Zion", 124, 421)], [8, 44, 382, 540], []);
+  assert.equal(out.size, 5);
+});
+
 test("hour labels stand just past their hour", () => {
   const found = steps(land, i => land.reach[4][i]);
   assert.equal(found.get(2).length, 0, "nowhere has all five within 2 h");

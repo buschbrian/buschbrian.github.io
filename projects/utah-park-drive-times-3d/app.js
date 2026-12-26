@@ -170,8 +170,8 @@ function layout() {
   root.style.setProperty("--say", `${Math.round(say.bottom)}px`);
   const beside = say.width < W / 2;
   const wide = !small.matches;
-  view?.setInsets({ top: beside ? head.bottom : say.bottom, bottom: H - (wide ? deck.top : Math.min(deck.top, tools.top)), left: beside ? Math.round(wide ? say.right * .6 : say.right) : 0, right: beside && !wide ? W - tools.left : 0 });
-  blocks = [head, say, tools, box("find")].filter(b => b.width).map(b => [b.left - 6, b.top - 4, b.right + 6, b.bottom + 4]);
+  view?.setInsets({ top: beside ? head.bottom : say.bottom, bottom: H - (wide || beside || tale?.on ? deck.top : tools.top), left: beside ? Math.round(wide ? say.right * .6 : say.right) : 0, right: beside && !wide ? W - tools.left : 0 });
+  blocks = (tale?.on ? [head, say] : [head, say, tools, box("find")]).filter(b => b.width).map(b => [b.left - 6, b.top - 4, b.right + 6, b.bottom + 4]);
   room = [8, head.bottom, W - 8, deck.top - 4];
 }
 function label() {
@@ -214,7 +214,7 @@ function finder() {
     const same = place()?.name === input.value;
     found = search(towns, same ? "" : input.value);
     box.replaceChildren(...found.map((i, k) => {
-      const o = make("div", { id: `t${k}` }, make("span", { textContent: towns[i].name }), make("small", { textContent: farthest(i) }));
+      const o = make("div", { id: `t${k}` }, make("span", { textContent: towns[i].name }), make("small", { textContent: reached(i) }));
       o.setAttribute("role", "option");
       o.onpointerdown = event => event.preventDefault();
       o.onclick = () => choose(i);
@@ -225,7 +225,7 @@ function finder() {
     input.setAttribute("aria-expanded", String(found.length > 0));
     mark(input.value && !same ? 0 : -1);
   };
-  const farthest = i => { const n = minutesOf(towns[i].times).filter(t => t <= step(state.minutes)).length; return `${n} of 5`; };
+  const reached = i => { const n = minutesOf(towns[i].times).filter(t => t <= step(state.minutes)).length; return `${n} ${n === 1 ? "park" : "parks"} in ${clock(step(state.minutes))}`; };
   input.onfocus = () => { finding(true); input.select(); open(); };
   input.oninput = open;
   input.onblur = () => { close(); finding(false); sayPlace(); };
